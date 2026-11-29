@@ -21,6 +21,7 @@ import { section } from '@src/response/presentation/sections';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
 import { PROP_SUB_TABS, renderSubTabs } from '../tabs';
 import { inventoryItemActions, inventoryPageActions } from '../capabilities';
+import { inventoryItemFactLine } from '../itemFacts';
 
 const response = onResponse(selects, async e => {
   const [message] = useMessage();
@@ -112,7 +113,7 @@ const response = onResponse(selects, async e => {
           title: `${item.name}`,
           id: item.id,
           suffix: item.isLocked ? '🔒' : '',
-          lines: [`数量：×${item.quantity} · 品级：${item.grade?.name ?? '未知'} · 境界：${item.realm?.name ?? '未知'}`],
+          lines: [inventoryItemFactLine(item)],
           actions: inventoryItemActions(item, formationBag)
         })
       );
