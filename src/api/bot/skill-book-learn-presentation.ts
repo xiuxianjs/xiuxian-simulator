@@ -13,14 +13,15 @@ const comparisonFields: Array<[keyof SkillBookMaximum, string, boolean]> = [
   ['magicDefensePercent', '法防加成', true],
   ['hpPercent', '气血加成', true],
   ['speed', '速度', false],
+  ['speedPercent', '速度加成', true],
   ['critRate', '暴击率', true],
   ['critDamage', '暴击伤害', true]
 ];
 
 function comparison(oldMaximum: SkillBookMaximum, targetMaximum: SkillBookMaximum): string[] {
   return comparisonFields.flatMap(([key, label, percent]) => {
-    const oldValue = oldMaximum[key];
-    const targetValue = targetMaximum[key];
+    const oldValue = oldMaximum[key] ?? 0;
+    const targetValue = targetMaximum[key] ?? 0;
 
     if (oldValue === 0 && targetValue === 0) {
       return [];

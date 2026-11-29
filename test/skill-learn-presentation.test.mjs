@@ -57,3 +57,14 @@ test('invalid confirmation stops, mute calls parent next, and transport/DTO erro
  for(const transport of [true,false]){state.transport=transport;await run('current',{text:'/学习功法 2',result:{success:true,branch:'business',data:{}}},true);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.legacyCalls,0);assert.equal(state.sent.length,1);}state.transport=false;
  for(const outcome of ['empty_bag','not_found','locked','already_learned'])assert.throws(()=>handlers.parseRobotSkillBookLearn({outcome}));
 });
+
+test('learning comparison shows a rolled speed percentage with the correct unit', async () => {
+  const source = rows.find(row => row.result.data?.outcome === 'confirmation_required' && !rejectsInventoryInput('learn', row.arguments));
+  assert.ok(source);
+  const row = structuredClone(source);
+  row.result.data.targetMaximum.speedPercent = 4.8;
+
+  const sent = await run('current', row, false);
+  const bubble = bubbleSemantics(sent);
+  assert.ok(bubble.text.includes('速度加成: 0% -> 4.8%（↑）'));
+});

@@ -10,6 +10,7 @@ export type SkillBookMaximum = {
   magicDefensePercent: number;
   hpPercent: number;
   speed: number;
+  speedPercent?: number;
   critRate: number;
   critDamage: number;
 };

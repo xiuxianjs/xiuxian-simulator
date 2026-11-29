@@ -26,5 +26,15 @@ export function parseSkillBookMaximum(value: unknown): SkillBookMaximum | undefi
     return undefined;
   }
 
-  return Object.fromEntries(maximumKeys.map(key => [key, row[key]])) as SkillBookMaximum;
+  const maximum = Object.fromEntries(maximumKeys.map(key => [key, row[key]])) as SkillBookMaximum;
+  const { speedPercent } = row;
+
+  if (speedPercent !== undefined) {
+    if (typeof speedPercent !== 'number' || !Number.isFinite(speedPercent)) {
+      return undefined;
+    }
+    maximum.speedPercent = speedPercent;
+  }
+
+  return maximum;
 }

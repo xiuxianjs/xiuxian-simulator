@@ -1,7 +1,7 @@
 import { learnBackendSkillBook } from '@src/api/bot/skill-book-learn';
 import { BackendAPIError } from '@src/api/bot/client';
 import type { BackendRequestContext } from '@src/api/bot/context';
-import type { SkillBookMaximum } from '@src/api/schemas/skill-book-switch';
+import { skillBookLearnConfirmation } from '@src/api/bot/skill-book-learn-presentation';
 import { logger } from 'alemonjs';
 
 export type SkillBookLearnResult =
@@ -14,42 +14,8 @@ export type SkillBookLearnResult =
   | { code: 'FAILED'; data: { message: string } }
   | { code: 'LOAD_FAILED'; data: { message: string } };
 
-const comparisonFields: Array<[keyof SkillBookMaximum, string, boolean]> = [
-  ['physicalAttack', '物攻', false],
-  ['magicAttack', '法攻', false],
-  ['physicalDefense', '物防', false],
-  ['magicDefense', '法防', false],
-  ['hp', '气血', false],
-  ['physicalAttackPercent', '物攻加成', true],
-  ['magicAttackPercent', '法攻加成', true],
-  ['physicalDefensePercent', '物防加成', true],
-  ['magicDefensePercent', '法防加成', true],
-  ['hpPercent', '气血加成', true],
-  ['speed', '速度', false],
-  ['critRate', '暴击率', true],
-  ['critDamage', '暴击伤害', true]
-];
-
-function comparison(oldMaximum: SkillBookMaximum, targetMaximum: SkillBookMaximum): string[] {
-  return comparisonFields.flatMap(([key, label, percent]) => {
-    const oldValue = oldMaximum[key];
-    const targetValue = targetMaximum[key];
-
-    if (oldValue === 0 && targetValue === 0) {
-      return [];
-    }
-    const trend = targetValue > oldValue ? '↑' : targetValue < oldValue ? '↓' : '→';
-
-    return [`${label}: ${oldValue}${percent ? '%' : ''} -> ${targetValue}${percent ? '%' : ''}（${trend}）`];
-  });
-}
-
 function summary(label: string, book: { name: string; grade: string; realm: string }): string {
   return `${label}：${book.name ? `【${book.name}】` : '【未知功法】'}${book.grade ? `【${book.grade}】` : ''}${book.realm ? `【${book.realm}】` : ''}`;
-}
-
-function comparisonSection(lines: string[]): string {
-  return lines.length === 0 ? '' : `\n\n满级上限对比\n${lines.map(line => `> ${line}`).join('\n')}`;
 }
 
 export default async function App(params: {
@@ -92,17 +58,14 @@ export default async function App(params: {
           code: 'FAILED',
           data: { message: `当前待学功法品级低于已学功法\n\n${summary('已学', result.oldSkillBook!)}\n${summary('待学', result.skillBook!)}` }
         };
-      case 'confirmation_required': {
-        const lines = comparison(result.oldMaximum!, result.targetMaximum!);
-
+      case 'confirmation_required':
         return {
           code: 'NEED_CONFIRM',
           data: {
             actualSkillBookId: result.skillBook!.id,
-            message: `检测到已学习相同技能的功法，是否替换？\n\n${summary('已学', result.oldSkillBook!)}\n${summary('待学', result.skillBook!)}${comparisonSection(lines)}\n\n熟练度继承：${result.oldSkillBook!.proficiency}%`
+            message: skillBookLearnConfirmation(result)
           }
         };
-      }
       case 'learned':
         return {
           code: 'OK',
