@@ -31,6 +31,61 @@ export default onResponse(selects, async e => {
   const md = Format.createMarkdown();
 
   md.addText(`${result.data.guildName} · ${result.data.guildLevel}级`).addNewline();
+  const state = result.data.continuousView;
+
+  if (state) {
+    const summary = [
+      `进度：已通关 ${state.stagesCleared}/${state.stageCount}，今日已通关 ${state.dailyStagesCleared}/${state.dailyEndStage - state.dailyStartStage + 1}`,
+      `次数：今日已用 ${result.data.personalAttemptsUsed}/${result.data.personalAttemptsLimit}`,
+      state.participationDone ? '状态：今日参与已完成' : '状态：今日参与待完成，贡献＋50，最多增加15日活'
+    ];
+
+    if (result.data.allCleared) {
+      summary.push('状态：宗门主线已全部通关');
+    } else if (state.dailyAdvanceComplete) {
+      summary.push(`下一关：第${result.data.stageIndex}关，明日00:00开启`);
+      if (result.data.canChallenge) {
+        summary.push(`状态：可重打第${state.replayStage}关完成今日参与`);
+      }
+    } else {
+      summary.push(`关卡：第${result.data.stageIndex}关 ${result.data.stageName}`, `血量：${result.data.bossRemainingHp}/${result.data.bossMaxHp}`);
+    }
+    const buttons = result.data.canChallenge ? [{ label: state.dailyAdvanceComplete ? `重打第${state.replayStage}关` : '挑战', command: '/宗门主线挑战' }] : [];
+
+    md.addBlockquote(createQuoteMarkdown(summary, buttons));
+    const rewards = state.milestones.map(item => {
+      const status = item.state === 'claimable' ? `可领 ${item.spiritCrystal} 灵晶` : item.state === 'claimed' ? '已领' : '未解锁';
+
+      return `第${item.stage}关 · ${status}`;
+    });
+    const claims = state.milestones.filter(item => item.state === 'claimable');
+
+    md.addBlockquote(
+      createQuoteMarkdown(
+        rewards,
+        claims.length
+          ? [
+              { label: '一键领取', command: '/领取宗门主线奖励' },
+              ...claims.map(item => ({ label: `领取第${item.stage}关`, command: `/领取宗门主线奖励 ${item.slot}` }))
+            ]
+          : []
+      )
+    );
+    await message.send(
+      FormatGui({
+        isPrivate,
+        bid,
+        title: '宗门主线',
+        content: md,
+        footer: [
+          { label: '记录', command: '/宗门主线记录' },
+          { label: '宗门日常', command: '/宗门日常' }
+        ]
+      })
+    );
+
+    return;
+  }
   if (result.code === 'ALL_CLEARED') {
     md.addText('今日四关已全通').addNewline();
   }

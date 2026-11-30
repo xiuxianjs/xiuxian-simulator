@@ -176,3 +176,28 @@ for (const isPrivate of [false, true]) for (const state of ['open', 'cleared', '
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
   });
 }
+
+test('连续主线推进满四关，晚到成员仍能重打并领取实际阶段奖励', async t => {
+  const { app } = await gameFixture(t, request => businessEnvelope(request.bid, {
+    guildId: 1, progress: {}, stage: {}, personalAttemptsUsed: 0, claimableStages: [1],
+    home: {
+      continuous: true, participationRewardContribution: 50, allCleared: false, guildName: '青云', guildLevel: 1,
+      stageIndex: 9, stageName: '守阵', isElite: false, bossRemainingHp: 8000, bossMaxHp: 8000, totalDamage: 0,
+      retryBuffUsesLeft: 0, retryBuffDamageRate: 0, retryBuffText: '',
+      personalAttemptsUsed: 0, personalAttemptsLimit: 9, personalDamage: 0,
+      personalParticipation: 0, personalEffectiveChallenges: 0,
+      claimableStagesText: '1', hasClaimableStages: true, canChallenge: true,
+      dailyStartStage: 5, dailyEndStage: 8, dailyStagesCleared: 4, stagesCleared: 8, stageCount: 36,
+      dailyAdvanceComplete: true, replayStage: 8, milestones: [{ slot: 1, stage: 4, spiritCrystal: 1600, state: 'claimable' }]
+    }
+  }));
+  const result = await app.runHandler(home, app.events.privateMessage({ text: '/宗门主线', platform: 'qq-bot' }));
+  const message = result.messages[0];
+  const view = inspectMessage(message.nodes);
+  for (const value of ['8/36', '今日已通关 4/4', '重打第8关', '第9关，明日00:00开启', '1600 灵晶']) {
+    assert.ok(view.text.includes(value), value);
+  }
+  assert.ok(view.commands.includes('/宗门主线挑战'));
+  assert.ok(view.commands.includes('/领取宗门主线奖励 1'));
+  assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
+});

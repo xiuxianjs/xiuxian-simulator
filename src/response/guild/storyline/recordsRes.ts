@@ -38,7 +38,7 @@ export default onResponse(selects, async e => {
   } else {
     result.data.records.forEach(record => {
       md.addText(
-        `第${record.attemptNo}次 · 第${record.stageIndex}关 · 伤害${record.damageDealt} · 参与点${record.participationPoint} · ${record.isEffective ? '有效' : '无效'} · ${record.battleResult ? '胜' : '负'}`
+        `第${record.attemptNo}次 · 第${record.stageIndex}关 · 伤害${record.damageDealt} · 参与点${record.participationPoint} · ${record.replay ? '重打' : record.isEffective ? '有效' : '无效'} · ${record.battleResult ? '胜' : '负'}`
       );
       md.addNewline();
     });

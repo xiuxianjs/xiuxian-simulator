@@ -1327,6 +1327,7 @@ export function parseGuildStorylineRecords(value: unknown) {
         participationPoint: integer(row.participationPoint),
         battleResult: integer(row.battleResult),
         isEffective,
+        ...(typeof row.replay === 'boolean' && { replay: row.replay }),
         attemptNo: integer(row.attemptNo)
       };
     })

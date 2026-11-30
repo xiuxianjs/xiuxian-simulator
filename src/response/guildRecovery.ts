@@ -6,7 +6,11 @@ export function guildRecoveryTips(operation: string, text: string): RecoveryTip[
     return [];
   }
   if (operation.startsWith('guild.storyline-')) {
-    if (/今日宗门主线已全部通关|当前宗门尚未解锁第.*关奖励|奖励已领取|当前没有可领取的宗门主线奖励|关卡序号必须是/.test(text)) {
+    if (
+      /今日宗门主线已全部通关|宗门主线36关已全部通关|今日已完成宗门主线参与|今日参与状态已变化|当前宗门尚未解锁第.*关奖励|奖励已领取|当前没有可领取的宗门主线奖励|关卡序号必须是/.test(
+        text
+      )
+    ) {
       return [
         {
           label: '核对宗门主线奖励',

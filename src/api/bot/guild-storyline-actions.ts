@@ -24,7 +24,19 @@ export type GuildStorylineHome = {
   claimableStages: number[];
   home: GuildStorylineHomeView;
 };
+type GuildStorylineContinuousView = {
+  dailyStartStage: number;
+  dailyEndStage: number;
+  dailyStagesCleared: number;
+  stagesCleared: number;
+  stageCount: number;
+  dailyAdvanceComplete: boolean;
+  replayStage?: number;
+  participationDone: boolean;
+  milestones: { slot: number; stage: number; spiritCrystal: number; state: string }[];
+};
 export type GuildStorylineHomeView = {
+  continuousView?: GuildStorylineContinuousView;
   participationRewardContribution?: number;
   allCleared: boolean;
   guildName: string;
@@ -73,7 +85,41 @@ export function parseGuildStorylineHomeView(value: unknown): GuildStorylineHomeV
     return row[key];
   };
 
+  let continuousView: GuildStorylineContinuousView | undefined;
+
+  if (row.continuous === true) {
+    if (!Array.isArray(row.milestones)) {
+      throw new Error('宗门主线首页缺少阶段奖励');
+    }
+    continuousView = {
+      dailyStartStage: numeric('dailyStartStage'),
+      dailyEndStage: numeric('dailyEndStage'),
+      dailyStagesCleared: numeric('dailyStagesCleared'),
+      stagesCleared: numeric('stagesCleared'),
+      stageCount: numeric('stageCount'),
+      dailyAdvanceComplete: row.dailyAdvanceComplete === true,
+      replayStage: row.replayStage === undefined ? undefined : numeric('replayStage'),
+      participationDone: row.participationDone === true,
+      milestones: row.milestones.map(value => {
+        const item = record(value, '阶段奖励响应不完整');
+        const slot = integer(item.slot, '阶段奖励序号无效');
+
+        if (slot < 1 || slot > 4 || !['claimable', 'claimed', 'locked'].includes(item.state as string)) {
+          throw new Error('阶段奖励响应不完整');
+        }
+
+        return {
+          slot,
+          stage: integer(item.stage, '阶段奖励关号无效'),
+          spiritCrystal: integer(item.spiritCrystal, '阶段奖励金额无效'),
+          state: item.state as string
+        };
+      })
+    };
+  }
+
   return {
+    ...(continuousView && { continuousView }),
     ...(row.participationRewardContribution === undefined ? {} : { participationRewardContribution: numeric('participationRewardContribution') }),
     allCleared: boolean('allCleared'),
     guildName: string('guildName'),

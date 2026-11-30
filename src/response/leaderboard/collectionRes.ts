@@ -47,7 +47,7 @@ const boards: Record<string, Board> = {
     operation: 'leaderboard.guild-story',
     home: { label: '宗门主线', command: '/宗门主线' },
     guild: true,
-    score: row => [`通关：${row.score} 关`, `进度：${row.progress / 100}%`]
+    score: row => [row.level > 0 ? `今日通关：${row.score} 关 · 累计 ${row.level}/36` : `通关：${row.score} 关`, `进度：${row.progress / 100}%`]
   },
   竞技周榜: { operation: 'leaderboard.spar', home: { label: '登天梯', command: '/登天梯' }, score: row => [`战绩：独立胜场 ${row.score}`] },
   珍宝楼商誉榜: { operation: 'leaderboard.merchants', home: { label: '珍宝楼', command: '/珍宝楼' }, score: row => [`成交：${row.score} 位独立买家`] }
