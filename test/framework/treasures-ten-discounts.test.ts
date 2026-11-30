@@ -60,8 +60,8 @@ for (const [spirit, dao] of [[true, true], [false, true], [true, false], [false,
     assert.match(view.text, /消耗12道晶/);
     assert.match(view.text, spirit ? /灵晶探索 · 每日首次十连半价/ : /灵晶探索 · 今日首十连半价已使用 · 后续原价/);
     assert.match(view.text, dao ? /道晶探索 · 每日首次十连半价/ : /道晶探索 · 今日首十连半价已使用 · 后续9折/);
-    assert.ok(view.commands.includes('/上古遗珍 十连探索 灵晶'));
-    assert.ok(view.commands.includes('/上古遗珍 十连探索 道晶'));
+    assert.ok(view.commands.includes(`/上古遗珍 十连探索 灵晶 费用 ${data.spiritTenCost}`));
+    assert.ok(view.commands.includes(`/上古遗珍 十连探索 道晶 费用 ${data.daoTenCost}`));
     assert.equal(requests.length, 1);
   });
 }
@@ -77,9 +77,9 @@ for (const [currency, discount, cost] of [
     const view = sent(await app.runHandler(treasures, app.events.privateMessage({ text: '/上古遗珍', platform: 'qq-bot' })), '', '', '/上古遗珍', false);
     const other = currency === '灵晶' ? '道晶' : '灵晶';
 
-    assert.ok(!view.commands.includes(`/上古遗珍 十连探索 ${currency}`));
-    assert.ok(view.commands.includes(`/上古遗珍 探索 ${currency}`));
-    assert.ok(view.commands.includes(`/上古遗珍 十连探索 ${other}`));
+    assert.ok(!view.commands.some(command => command.startsWith(`/上古遗珍 十连探索 ${currency} 费用 `)));
+    assert.ok(view.commands.some(command => command.startsWith(`/上古遗珍 探索 ${currency} 费用 `)));
+    assert.ok(view.commands.some(command => command.startsWith(`/上古遗珍 十连探索 ${other} 费用 `)));
     assert.ok(view.commands.includes('/上古遗珍 免费探索'));
     assert.ok(view.text.includes(`${currency}探索 · 十连报价暂未取得`));
     assert.ok(!view.text.includes(`消耗${cost}${currency}`));
@@ -91,10 +91,10 @@ test('旧响应缺新权威报价时保留单抽并停发十连，不猜优惠�
   const { app } = await gameFixture(t, request => businessEnvelope(request.bid, legacy));
   const view = sent(await app.runHandler(treasures, app.events.privateMessage({ text: '/上古遗珍', platform: 'qq-bot' })), 'relics-missing-price', '上古遗珍 · 报价未同步', '/上古遗珍');
 
-  assert.ok(view.commands.includes('/上古遗珍 探索 灵晶'));
-  assert.ok(view.commands.includes('/上古遗珍 探索 道晶'));
-  assert.ok(!view.commands.includes('/上古遗珍 十连探索 灵晶'));
-  assert.ok(!view.commands.includes('/上古遗珍 十连探索 道晶'));
+  assert.ok(view.commands.some(command => command.startsWith('/上古遗珍 探索 灵晶 费用 ')));
+  assert.ok(view.commands.some(command => command.startsWith('/上古遗珍 探索 道晶 费用 ')));
+  assert.ok(!view.commands.some(command => command.startsWith('/上古遗珍 十连探索 灵晶 费用 ')));
+  assert.ok(!view.commands.some(command => command.startsWith('/上古遗珍 十连探索 道晶 费用 ')));
   assert.match(view.text, /十连报价暂未取得/);
   assert.doesNotMatch(view.text, /消耗6000灵晶|消耗60道晶|首发9折/);
 });
@@ -107,9 +107,9 @@ for (const daoTenCost of [0, 88]) {
     }));
     const view = sent(await app.runHandler(treasures, app.events.privateMessage({ text: '/上古遗珍', platform: 'qq-bot' })), `relics-invalid-dao-${daoTenCost}`, `上古遗珍 · 道晶报价异常${daoTenCost}`, '/上古遗珍');
 
-    assert.ok(!view.commands.includes('/上古遗珍 十连探索 道晶'));
-    assert.ok(view.commands.includes('/上古遗珍 探索 道晶'));
-    assert.ok(view.commands.includes('/上古遗珍 十连探索 灵晶'));
+    assert.ok(!view.commands.some(command => command.startsWith('/上古遗珍 十连探索 道晶 费用 ')));
+    assert.ok(view.commands.some(command => command.startsWith('/上古遗珍 探索 道晶 费用 ')));
+    assert.ok(view.commands.some(command => command.startsWith('/上古遗珍 十连探索 灵晶 费用 ')));
     assert.ok(view.commands.includes('/上古遗珍 免费探索'));
     assert.ok(view.text.includes(reason));
     assert.doesNotMatch(view.text, /消耗0道晶|消耗88道晶|消耗108道晶/);
@@ -117,19 +117,51 @@ for (const daoTenCost of [0, 88]) {
 }
 
 for (const [name, source, cost] of [['灵晶', 'spirit_crystal', 6000], ['道晶', 'dao_crystal', 60], ['灵晶', 'spirit_crystal', 12000], ['道晶', 'dao_crystal', 108]] as const) {
-  test(`${name}十连确认只使用服务端冻结费用${cost}`, async t => {
+  test(`${name}十连只使用发送指令中列明的费用${cost}`, async t => {
     const reference = 'r1_1_b_mh9of000_0123456789abcdef01234567';
     const action = `上古遗珍：消耗${cost}${name}，获得1000点宝物经验；附赠10次探索。`;
-    const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, {
-      kind: 'explore', operationId: `half-price-${source}-${cost}`, confirmationRef: reference,
-      expiresAt: '2026-10-31T12:00:00+08:00', summary: [action, '原服务端冻结价格；库存或业务日期改变时须重新预览。']
+    const operationId = `half-price-${source}-${cost}`;
+    const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, request.path.endsWith('/treasures.preview') ? {
+      kind: 'explore', operationId, confirmationRef: reference,
+      expiresAt: '2026-10-31T12:00:00+08:00', summary: [action]
+    } : {
+      kind: 'explore', operationId, result: {
+        operationId, count: 10, source, paidAmount: cost, experienceGranted: 1000,
+        rulesVersion: 'treasure-v5-priority-20261029', message: '上古遗珍探索完成',
+        rewards: Array.from({ length: 10 }, (_, index) => ({
+          treasureId: 401, name: '采薇竹篮', rarity: 4, kind: index === 0 ? 'body' : 'fragment', quantity: 1,
+          newlyOwned: index === 0, pullIndex: index + 1
+        }))
+      }
     }));
-    const command = `/上古遗珍 十连探索 ${name}`;
-    const view = sent(await app.runHandler(treasures, app.events.privateMessage({ text: command, platform: 'qq-bot' })), `confirm-${source}-${cost}`, `${name}十连确认 · ${cost}`, command);
+    const command = `/上古遗珍 十连探索 ${name} 费用 ${cost}`;
+    const execution = app.runHandler(treasures, app.events.privateMessage({ text: command, platform: 'qq-bot' }));
+    let completed = false;
+    void execution.then(() => { completed = true; }, () => { completed = true; });
+    const deadline = performance.now() + 2000;
+    while (!completed && app.clock.pending === 0 && performance.now() < deadline) await new Promise<void>(resolve => setImmediate(resolve));
+    assert.ok(app.clock.pending > 0);
+    await app.clock.advance(3000);
+    const response = await execution;
+    assert.equal(response.messages.length, 2);
+    const view = inspectMessage(response.messages[1].nodes);
 
-    assert.ok(view.text.includes(action));
-    assert.ok(view.commands.includes(`/确认宝物 ${reference}`));
-    assert.deepEqual(requests[0].body.arguments, { kind: 'explore', source, count: 10 });
-    assert.equal(requests.length, 1);
+    assert.ok(view.text.includes(`探索 10次 · 消耗 ${cost}${name}`));
+    assert.ok(!view.commands.includes(`/确认宝物 ${reference}`));
+    assert.deepEqual(requests[0].body.arguments, { kind: 'explore', source, count: 10, quotedExploreCost: cost });
+    assert.deepEqual(requests[1].body.arguments, { confirmationRef: reference });
+    assert.equal(requests.length, 2);
   });
 }
+
+test('原首折链接的价格发生变化时停止探索', async t => {
+  const { app, requests } = await gameFixture(t, () => ({
+    code: 'TREASURE_PRICE_CHANGED', message: '探索费用已变化，请刷新上古遗珍后重新选择'
+  }), 409);
+  const command = '/上古遗珍 十连探索 道晶 费用 60';
+  const view = sent(await app.runHandler(treasures, app.events.privateMessage({ text: command, platform: 'qq-bot' })), '', '', command, false);
+  assert.match(view.text, /探索费用已变化/);
+  assert.equal(requests.length, 1);
+  assert.ok(requests[0].path.endsWith('/treasures.preview'));
+  assert.deepEqual(requests[0].body.arguments, { kind: 'explore', source: 'dao_crystal', count: 10, quotedExploreCost: 60 });
+});

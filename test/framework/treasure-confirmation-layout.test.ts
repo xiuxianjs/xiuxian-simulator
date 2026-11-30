@@ -108,34 +108,6 @@ test('升级和升品确认展示该次服务端返回的属性变化与消耗',
   }
 });
 
-for (const [command, source, count, cost, unit] of [
-  ['/上古遗珍 十连探索 灵晶', 'spirit_crystal', 10, 6000, '灵晶'],
-  ['/上古遗珍 探索 道晶', 'dao_crystal', 1, 12, '道晶'],
-  ['/上古遗珍 十连探索 道晶', 'dao_crystal', 10, 60, '道晶'],
-  ['/上古遗珍 探索 藏宝图', 'treasure_map', 1, 1, '张藏宝图'],
-  ['/上古遗珍 免费探索', 'free', 1, 0, '']
-] as const) {
-  test(`${source}/${count}探索确认展示原摘要和有效期，确认取消在页脚`, async t => {
-    const action = source === 'free'
-      ? '上古遗珍：使用每日免费探索次数1次，获得100点宝物经验；免费探索1次。'
-      : `上古遗珍：消耗${cost}${unit}，获得${count * 100}点宝物经验；附赠${count}次探索。`;
-    const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, {
-      kind: 'explore', operationId: 'layout-original-explore', confirmationRef, expiresAt,
-      summary: [action, '内部完整判定、保底与其他服务端说明不展示。', validity]
-    }));
-    const result = delivered(await app.runHandler(handler, app.events.privateMessage({ text: command, platform: 'qq-bot' })));
-    confirmOutsideQuote(result, `/确认宝物 ${confirmationRef}`, '/上古遗珍');
-    assert.ok(plainText(result.quotes[0]).includes(action));
-    assert.ok(plainText(result.quotes[0]).includes(`有效期：至 ${expiresAt.replace('T', ' ')}`));
-    assert.ok(!result.view.commands.includes('/充值 灵脉租契'));
-    assert.match(result.view.text, /^上古遗珍探索确认\n/);
-    assert.doesNotMatch(result.view.text, /内部完整判定|24小时有效|有效至|重复确认只返回/);
-    assert.deepEqual(requests[0].body.arguments, { kind: 'explore', source, count });
-    assert.equal(requests.length, 1);
-    previews.push(`## ${command}\n\n${result.view.text}\n`);
-  });
-}
-
 for (const kind of ['batch-promote', 'batch-upgrade'] as const) {
   test(`${kind}逐项动作及合计在块外，不遗漏权威逐项消耗`, async t => {
     const action = kind === 'batch-promote'

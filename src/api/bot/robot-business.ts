@@ -46,6 +46,7 @@ export type RobotBusinessOperation =
   | 'treasures.overview'
   | 'treasures.catalog'
   | 'treasures.merchant'
+  | 'treasures.merchant-exchange'
   | 'treasures.operation-status'
   | 'treasures.preview'
   | 'treasures.confirm'

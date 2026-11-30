@@ -47,6 +47,11 @@ const preview = {
   summary: ['兑换藏宝图3张，消耗30仙蕴。', '本周报价10仙蕴/张，按本次清单结算。']
 };
 
+const mapReceipt = {
+  operationId, message: '兑换藏宝图3张，消耗30仙蕴。', sku: 'treasure_map', quantity: 3, unitPrice: 10, cost: 30, periodKey: '2026-10-26',
+  items: [{ category: 'item', id: 90001, name: '藏宝图', quantity: 3 }], rewards: []
+};
+
 function delivered(result: TestRunResult, command: string, expectedMessages = 1) {
   assert.deepEqual(result.errors, []);
   assert.equal(result.messages.length, expectedMessages);
@@ -96,7 +101,9 @@ test('秘宝商人沿用商店商品引用布局，仅展示一条藏宝图且�
   assert.match(view.text, /仙蕴：5000/);
   assert.equal([...view.text.matchAll(/^> 藏宝图$/gm)].length, 1);
   for (const text of ['价格：10仙蕴', '价格：12仙蕴', '价格：25仙蕴', '价格：60仙蕴', '价格：160仙蕴', '价格：400仙蕴', '价格：1,000仙蕴', '周限购50 · 剩余50', '月限购5 · 剩余5', '开启时自选一件同稀有度完整宝物']) assert.ok(view.text.includes(text), text);
-  assert.equal(view.commands.filter(command => command.startsWith('/上古遗珍 兑换 ')).length, 7);
+  assert.deepEqual(view.commands.filter(command => command.startsWith('/上古遗珍 兑换 ')), merchant().products.map(
+    product => `/上古遗珍 兑换 ${product.name} 每份${product.unitPrice}仙蕴 1`
+  ));
   assert.equal(requests.length, 1);
   assert.equal(requests[0].path, '/api/v2/robot/business/treasures.merchant');
   assert.deepEqual(requests[0].body.arguments, {});
@@ -113,29 +120,32 @@ test('秘宝商人沿用商店商品引用布局，仅展示一条藏宝图且�
   }
 });
 
-test('兑换只请求原商品的新报价并进入确认，未发送确认命令不会扣仙蕴', async t => {
-  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, request.path.endsWith('/treasures.merchant') ? merchant() : preview));
-  const command = '/上古遗珍 兑换 treasure_map 3';
+test('含中文报价的兑换指令直接结算，不发送确认链接', async t => {
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, mapReceipt));
+  const command = '/上古遗珍 兑换 藏宝图 每份10仙蕴 3';
   const view = delivered(await app.runHandler(handler, app.events.privateMessage({ text: command, platform: 'qq-bot' })), command);
 
   assert.match(view.text, /消耗30仙蕴/);
-  assert.ok(view.commands.includes(`/确认宝物 ${confirmationRef}`));
+  assert.ok(!view.commands.some(command => command.startsWith('/确认宝物')));
   assert.ok(view.commands.includes('/上古遗珍 秘宝商人'));
-  assert.equal(requests.length, 2);
-  assert.equal(requests[0].path, '/api/v2/robot/business/treasures.merchant');
-  assert.equal(requests[1].path, '/api/v2/robot/business/treasures.preview');
-  assert.deepEqual(requests[1].body.arguments, { kind: 'merchant-exchange', sku: 'treasure_map', quantity: 3, expectedUnitPrice: 10, expectedPeriodKey: '2026-10-26' });
-  assert.ok(requests.every(request => !request.path.endsWith('/treasures.confirm')));
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].path, '/api/v2/robot/business/treasures.merchant-exchange');
+  assert.deepEqual(requests[0].body.arguments, { productName: '藏宝图', quantity: 3, expectedUnitPrice: 10 });
 });
 
-test('月礼盒预览携带本月周期和服务端价格，不按周重置或替换成碎片', async t => {
-  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, request.path.endsWith('/treasures.merchant') ? merchant() : { ...preview, summary: ['兑换神话礼盒1个，消耗1000仙蕴。'] }));
-  const command = '/上古遗珍 兑换 mythic_box 1';
+test('兑换碎片展示实际获得的名称与份数，包括用于自动合成的碎片', async t => {
+  const fragment = { treasureId: 401, rarity: 4, name: '玄冰玉壶', quantity: 1, kind: 'fragment', newlyOwned: false };
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, {
+    operationId, sku: 'rare_fragment', message: '兑换随机稀有碎片2份，消耗24仙蕴。', quantity: 2, unitPrice: 12, cost: 24, periodKey: '2026-10-26',
+    items: [], rewards: [fragment, { ...fragment, newlyOwned: true, autoSynthesized: 2 }]
+  }));
+  const command = '/上古遗珍 兑换 随机稀有碎片 2';
   const view = delivered(await app.runHandler(handler, app.events.groupMessage({ text: command, platform: 'qq-bot' })), command);
 
-  assert.match(view.text, /神话礼盒1个/);
-  assert.match(view.text, /消耗1000仙蕴/);
-  assert.deepEqual(requests[1].body.arguments, { kind: 'merchant-exchange', sku: 'mythic_box', quantity: 1, expectedUnitPrice: 1000, expectedPeriodKey: '2026-10-01' });
+  assert.match(view.text, /消耗24仙蕴/);
+  assert.match(view.text, /获得玄冰玉壶碎片 ×2 · 自动合成 ×2/);
+  assert.equal(requests.length, 1);
+  assert.deepEqual(requests[0].body.arguments, { productName: '随机稀有碎片', quantity: 2 });
 });
 
 test('确认兑换只发回执，可手动刷新新价商店，重复确认沿用原引用', async t => {
@@ -157,7 +167,7 @@ test('确认兑换只发回执，可手动刷新新价商店，重复确认沿�
   assert.equal(requests.length, 3);
 });
 
-for (const args of ['treasure_map 0', 'treasure_map -1', 'treasure_map 1.5', 'treasure_map 9007199254740992', 'unknown 1', 'treasure_map 1 extra']) {
+for (const args of ['藏宝图 0', '藏宝图 -1', '藏宝图 1.5', '藏宝图 9007199254740992', 'treasure_map 1', '藏宝图 1 extra', '藏宝图 每份0仙蕴 1']) {
   test(`无效兑换参数不请求后端：${args}`, async t => {
     const { app, requests } = await gameFixture(t, () => { throw new Error('must not request'); });
     const command = `/上古遗珍 兑换 ${args}`;
@@ -168,14 +178,15 @@ for (const args of ['treasure_map 0', 'treasure_map -1', 'treasure_map 1.5', 'tr
   });
 }
 
-test('藏宝图数量超过当前档只显示商店，不预览跨档价格或自动补足', async t => {
-  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, merchant()));
-  const command = '/上古遗珍 兑换 treasure_map 11';
+test('超过当前档由服务端拒绝，保留刷新商店入口', async t => {
+  const { app, requests } = await gameFixture(t, () => ({ code: 'CONFLICT', message: '本次兑换需要11份，当前可兑换10份，还差1份' }), 409);
+  const command = '/上古遗珍 兑换 藏宝图 每份10仙蕴 11';
   const view = delivered(await app.runHandler(handler, app.events.privateMessage({ text: command, platform: 'qq-bot' })), command);
 
-  assert.match(view.text, /超过当前商品可兑换份数/);
+  assert.match(view.text, /还差1份/);
+  assert.ok(view.commands.includes('/上古遗珍 秘宝商人'));
   assert.equal(requests.length, 1);
-  assert.equal(requests[0].path, '/api/v2/robot/business/treasures.merchant');
+  assert.equal(requests[0].path, '/api/v2/robot/business/treasures.merchant-exchange');
 });
 
 test('售罄商品保留价格和剩余数量，移除兑换按钮', async t => {
@@ -189,7 +200,7 @@ test('售罄商品保留价格和剩余数量，移除兑换按钮', async t => 
 
   assert.match(view.text, /月限购1 · 剩余0/);
   assert.match(view.text, /本月限购已用完/);
-  assert.ok(!view.commands.includes('/上古遗珍 兑换 mythic_box 1'));
+  assert.ok(!view.commands.some(command => command.startsWith('/上古遗珍 兑换 神话礼盒 ')));
 });
 
 test('商店解析拒绝重复藏宝图和不安全价格，支持最终不限购档', () => {
@@ -244,9 +255,12 @@ async function merchantReplayFixture(t: TestContext) {
       }
       let data: unknown;
       if (request.path.endsWith('/treasures.merchant')) data = { ...merchant(), xianYun };
-      else if (request.path.endsWith('/treasures.preview')) {
-        assert.equal((request.body.arguments as Record<string, unknown>).kind, 'merchant-exchange');
-        data = preview;
+      else if (request.path.endsWith('/treasures.merchant-exchange')) {
+        assert.deepEqual(request.body.arguments, { productName: '藏宝图', quantity: 3, expectedUnitPrice: 10 });
+        xianYun -= 30;
+        treasureMaps += 3;
+        settled.add(key);
+        data = mapReceipt;
       } else if (request.path.endsWith('/treasures.confirm')) {
         assert.equal((request.body.arguments as Record<string, unknown>).confirmationRef, confirmationRef);
         if (!settled.has(operationId)) {
@@ -283,23 +297,21 @@ async function merchantReplayFixture(t: TestContext) {
 }
 
 for (const isPrivate of [true, false]) {
-  test(`商人查询与兑换预览独立幂等，整条消息重投稳定 private=${isPrivate}`, async t => {
+  test(`直接兑换的整条消息重投只到账一次 private=${isPrivate}`, async t => {
     const { app, requests, state } = await merchantReplayFixture(t);
-    const command = '/上古遗珍 兑换 treasure_map 3';
+    const command = '/上古遗珍 兑换 藏宝图 每份10仙蕴 3';
     const options = { text: command, platform: 'qq-bot', messageId: 'merchant-exchange-original' };
     const event = isPrivate ? app.events.privateMessage(options) : app.events.groupMessage(options);
     for (let i = 0; i < 2; i++) {
       const view = delivered(await app.runHandler(handler, event), command);
       assert.match(view.text, /消耗30仙蕴/);
-      assert.ok(view.commands.includes(`/确认宝物 ${confirmationRef}`));
+      assert.ok(!view.commands.some(command => command.startsWith('/确认宝物')));
       assert.doesNotMatch(view.text, /Idempotency-Key/);
     }
-    assert.deepEqual(requests.map(request => request.path.split('/').at(-1)), ['treasures.merchant', 'treasures.preview', 'treasures.merchant', 'treasures.preview']);
-    assert.notEqual(requests[0].idempotencyKey, requests[1].idempotencyKey);
-    assert.equal(requests[0].idempotencyKey, createBackendRequestContext(event).idempotencyKey, '商店读取保留旧事件键');
-    assert.equal(requests[1].idempotencyKey, createBackendRequestContext(event, 'treasures.preview').idempotencyKey);
-    assert.deepEqual(requests.slice(2).map(request => request.idempotencyKey), requests.slice(0, 2).map(request => request.idempotencyKey));
-    assert.deepEqual(state(), { xianYun: 5000, treasureMaps: 0, settled: 0, conflicts: 0, ledger: 2 });
+    assert.deepEqual(requests.map(request => request.path.split('/').at(-1)), ['treasures.merchant-exchange', 'treasures.merchant-exchange']);
+    assert.equal(requests[0].idempotencyKey, createBackendRequestContext(event, 'treasures.merchant-exchange').idempotencyKey);
+    assert.equal(requests[0].idempotencyKey, requests[1].idempotencyKey);
+    assert.deepEqual(state(), { xianYun: 4970, treasureMaps: 3, settled: 1, conflicts: 0, ledger: 1 });
   });
 
   test(`原引用换消息确认只到账一次，商店由玩家刷新 private=${isPrivate}`, async t => {
@@ -330,9 +342,9 @@ for (const isPrivate of [true, false]) {
   });
 }
 
-test('已缓存商店读取的旧失败消息可用原MessageId重新进入兑换预览', async t => {
+test('直接兑换使用独立幂等键，即使已有同消息的读取缓存', async t => {
   const { app, requests, url, state } = await merchantReplayFixture(t);
-  const command = '/上古遗珍 兑换 treasure_map 3';
+  const command = '/上古遗珍 兑换 藏宝图 每份10仙蕴 3';
   const event = app.events.privateMessage({ text: command, platform: 'qq-bot', messageId: 'merchant-before-upgrade-failed' });
   const context = createBackendRequestContext(event);
   const response = await fetch(url + '/api/v2/robot/business/treasures.merchant', {
@@ -343,10 +355,10 @@ test('已缓存商店读取的旧失败消息可用原MessageId重新进入兑�
   await response.json();
   const view = delivered(await app.runHandler(handler, event), command);
   assert.match(view.text, /消耗30仙蕴/);
-  assert.ok(view.commands.includes(`/确认宝物 ${confirmationRef}`));
-  assert.equal(requests[1].idempotencyKey, requests[0].idempotencyKey, '复用已缓存的原读取回执');
-  assert.notEqual(requests[2].idempotencyKey, requests[0].idempotencyKey);
-  assert.deepEqual(state(), { xianYun: 5000, treasureMaps: 0, settled: 0, conflicts: 0, ledger: 2 });
+  assert.ok(!view.commands.some(command => command.startsWith('/确认宝物')));
+  assert.equal(requests.length, 2);
+  assert.notEqual(requests[1].idempotencyKey, requests[0].idempotencyKey);
+  assert.deepEqual(state(), { xianYun: 4970, treasureMaps: 3, settled: 1, conflicts: 0, ledger: 2 });
 });
 
 test('同一幂等键更换同业务参数仍返回409，不放宽重复请求保护', async t => {
@@ -364,7 +376,7 @@ test('同一幂等键更换同业务参数仍返回409，不放宽重复请求�
   assert.equal(state().settled, 0);
 });
 
-for (const [command, kind] of [['/宝物 升级 401', 'upgrade'], ['/上古遗珍 免费探索', 'explore']] as const) {
+for (const [command, kind] of [['/宝物 升级 401', 'upgrade']] as const) {
   test(`其他宝物预览保留原事件幂等键：${kind}`, async t => {
     const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, { ...preview, kind, summary: ['按本次预览确认操作。'] }));
     const event = app.events.privateMessage({ text: command, platform: 'qq-bot' });

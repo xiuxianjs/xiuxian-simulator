@@ -247,8 +247,8 @@ for (const privateChat of [false, true]) {
       else {
         assert.match(view.text, /> 灵晶 30,000 · 道晶 108 · 藏宝图 9张/);
         assert.ok(view.commands.includes('/上古遗珍 免费探索'));
-        assert.ok(view.commands.includes('/上古遗珍 十连探索 道晶'));
-        assert.ok(view.commands.includes('/上古遗珍 探索 道晶'));
+        assert.ok(view.commands.includes('/上古遗珍 十连探索 道晶 费用 60'));
+        assert.ok(view.commands.includes('/上古遗珍 探索 道晶 费用 12'));
       }
     }
     assert.equal(requests.length, 3);
@@ -303,7 +303,7 @@ for (const [used, pendingSelections] of [[false, 1], [true, 0], [true, 2]] as co
       assert.ok(block?.type === 'MD.blockquote' && Array.isArray(block.value));
       assert.ok(!JSON.stringify(block.value).includes(`${name}探索`));
       for (const [command, label, cost] of [['探索', '单次探索', single], ['十连探索', '十连探索', ten]] as const) {
-        const index = block.value.findIndex(node => node.type === 'MD.button' && node.options?.data === `/上古遗珍 ${command} ${name}`);
+        const index = block.value.findIndex(node => node.type === 'MD.button' && node.options?.data === `/上古遗珍 ${command} ${name} 费用 ${cost}`);
         assert.ok(index >= 0);
         const button = block.value[index];
         assert.ok(button.type === 'MD.button');
@@ -377,8 +377,8 @@ test('分解说明准确告知满品一键包含重复本体与碎片', async t 
 
 for (const [command, kind, input] of [
   ['/上古遗珍 免费探索', 'explore', { source: 'free', count: 1 }],
-  ['/上古遗珍 探索 道晶', 'explore', { source: 'dao_crystal', count: 1 }],
-  ['/上古遗珍 十连探索 道晶', 'explore', { source: 'dao_crystal', count: 10 }],
+  ['/上古遗珍 探索 道晶 费用 12', 'explore', { source: 'dao_crystal', count: 1, quotedExploreCost: 12 }],
+  ['/上古遗珍 十连探索 道晶 费用 108', 'explore', { source: 'dao_crystal', count: 10, quotedExploreCost: 108 }],
   ['/上古遗珍 探索 藏宝图', 'explore', { source: 'treasure_map', count: 1 }],
   ['/上古遗珍 十连探索 灵晶', 'explore', { source: 'spirit_crystal', count: 10 }],
   ['/宝物 升级 504', 'upgrade', { treasureId: 504 }],
@@ -390,25 +390,45 @@ for (const [command, kind, input] of [
   ['/上古遗珍 自选 604', 'select-mythic', { treasureId: 604 }],
   ['/灵脉租契 领取', 'claimLease', {}]
 ] as const) {
-  test(`真实按钮预览到确认与重复回执 ${command}`, async t => {
+  test(`${kind === 'explore' ? '探索一次发送并按原操作重放' : '真实按钮预览到确认与重复回执'} ${command}`, async t => {
     const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, r.path.endsWith('/treasures.preview') ? preview(kind, input) : receipt(kind,input)));
     await mount(app);
-    const initial = facts(await app.dispatch(app.events.privateMessage({ text: command, platform: 'qq-bot' })));
+    const event = app.events.privateMessage({ text: command, platform: 'qq-bot' });
+    if (kind === 'explore') {
+      for (let i = 0; i < 2; i++) {
+        const result = await completeExploration(app, app.runHandler(handler, event));
+        const done = facts(result, 2);
+        assert.match(done.text, /上古遗珍探索完成/);
+        assert.match(done.text, /乾坤鼎/);
+        assert.doesNotMatch(done.text, /上古遗珍探索确认/);
+        assert.ok(!done.commands.some(item => item.startsWith('/确认宝物 ')));
+        if (command.includes('十连探索 道晶')) {
+          previews.set('十连探索叙事消息（先发送）', inspectMessage(result.messages[0].nodes));
+          previews.set('十连探索成功回执（3秒后发送）', done);
+        }
+      }
+      assert.equal(requests.length, 4);
+      for (const index of [0, 2]) {
+        const [plan, settle] = requests.slice(index, index + 2);
+        assert.ok(plan.path.endsWith('/treasures.preview'));
+        assert.ok(settle.path.endsWith('/treasures.confirm'));
+        assert.deepEqual(plan.body.arguments, { kind, ...input });
+        assert.deepEqual(settle.body.arguments, { confirmationRef });
+        assert.ok(plan.idempotencyKey);
+        assert.ok(settle.idempotencyKey);
+        assert.notEqual(plan.idempotencyKey, settle.idempotencyKey);
+      }
+      assert.equal(requests[0].idempotencyKey, requests[2].idempotencyKey);
+      assert.equal(requests[1].idempotencyKey, requests[3].idempotencyKey);
+      return;
+    }
+    const initial = facts(await app.dispatch(event));
     const confirm = initial.commands.find(c => c.startsWith('/确认宝物 '));
     assert.equal(confirm, `/确认宝物 ${confirmationRef}`);
     previews.set(`${command}（确认预览）`, initial);
     if (command === '/宝物 一键分解') assert.match(initial.text, /12份（每份1碎片）× 22仙蕴＝264仙蕴/);
-    if (kind === 'explore') {
-      assert.match(initial.text, /^上古遗珍探索确认\n/);
-      assert.ok(initial.text.includes(preview(kind, input).summary[0]));
-      assert.match(initial.text, /有效期：至 2026-10-28 10:00:00\+08:00/);
-      assert.doesNotMatch(initial.text, /重复确认只返回|20／50／120|每300次探索/);
-      const body = initial.text.split('\n').filter(line => line.startsWith('>'));
-      assert.equal(body.length, 2);
-    } else {
-      assert.match(initial.text, /24小时有效/);
-      assert.match(initial.text, /有效至/);
-    }
+    assert.match(initial.text, /24小时有效/);
+    assert.match(initial.text, /有效至/);
     if (kind === 'select-mythic') {
       assert.match(initial.text, /^神话自选确认/);
       assert.ok(initial.commands.includes('/上古遗珍 自选'));
@@ -420,15 +440,8 @@ for (const [command, kind, input] of [
     if (command.startsWith('/宝物')) assert.ok(!initial.commands.includes('/充值 灵脉租契'));
     assert.deepEqual(requests[0].body.arguments, { kind, ...input });
     for (let i = 0; i < 2; i++) {
-      const execution = app.dispatch(app.events.privateMessage({ text: confirm!, platform: 'qq-bot' }));
-      const result = await (kind === 'explore' ? completeExploration(app, execution) : execution);
-      const done = facts(result, kind === 'explore' ? 2 : 1);
-      if (command === '/上古遗珍 十连探索 道晶') {
-        previews.set('十连探索叙事消息（先发送）', inspectMessage(result.messages[0].nodes));
-        previews.set('十连探索成功回执（3秒后发送）', done);
-      }
-      assert.match(done.text, kind === 'explore' ? /上古遗珍探索完成/ : /原操作已结算/);
-      if (kind === 'explore') assert.match(done.text, /乾坤鼎/);
+      const done = facts(await app.dispatch(app.events.privateMessage({ text: confirm!, platform: 'qq-bot' })));
+      assert.match(done.text, /原操作已结算/);
       if (kind === 'select-mythic') assert.match(done.text, /^神话自选领取完成/);
     }
     assert.equal(requests.length, 3);
@@ -439,6 +452,23 @@ for (const [command, kind, input] of [
     }
   });
 }
+test('一次发送后结算响应不明时使用原探索引用恢复', async t => {
+  const input = { source: 'dao_crystal', count: 1, quotedExploreCost: 12 };
+  let fail = true;
+  const { app, requests } = await gameFixture(t, request => {
+    if (request.path.endsWith('/treasures.preview')) return businessEnvelope(request.bid, preview('explore', input));
+    if (fail) throw new Error('simulate committed but lost response');
+    return businessEnvelope(request.bid, receipt('explore', input));
+  });
+  await mount(app);
+  const first = facts(await app.dispatch(app.events.privateMessage({ text: '/上古遗珍 探索 道晶 费用 12', platform: 'qq-bot' })));
+  assert.match(first.text, /操作结果尚未获完整确认/);
+  assert.ok(first.commands.includes(`/确认宝物 ${confirmationRef}`));
+  fail = false;
+  const result = await completeExploration(app, app.dispatch(app.events.privateMessage({ text: `/确认宝物 ${confirmationRef}`, platform: 'qq-bot' })));
+  assert.match(facts(result, 2).text, /上古遗珍探索完成/);
+  assert.deepEqual(requests.map(r => r.body.arguments), [{ kind: 'explore', ...input }, { confirmationRef }, { confirmationRef }]);
+});
 test('未知结算结果用同一服务端短引用核对重试', async t => {
   let fail = true;
   const { app, requests } = await gameFixture(t, r => {
@@ -594,6 +624,27 @@ test('碎片9+2自动合成1余1并激活，回执不冒充直接完整出货',a
  const result=receipt('explore',{source:'free',count:1});result.result.rewards=[{treasureId:603,name:'乾坤鼎',rarity:6,kind:'fragment',quantity:2,newlyOwned:true,pullIndex:1,autoSynthesized:1,fragmentsRemaining:1} as typeof result.result.rewards[number]];
  const {app}=await gameFixture(t,r=>businessEnvelope(r.bid,result));const view=facts(await completeExploration(app,app.runHandler(handler,app.events.privateMessage({text:`/确认宝物 ${confirmationRef}`,platform:'qq-bot'}))),2);
  assert.match(view.text,/乾坤鼎 · 碎片 ×2 · 已激活/);assert.match(view.text,/自动合成1本体，余片1/);assert.doesNotMatch(view.text,/直接完整本体/);previews.set('碎片自动合成与首次激活',view);
+});
+test('一次探索结算展示历史库存合成的全部本体', async t => {
+  const input = { source: 'free', count: 1 };
+  const result = receipt('explore', input);
+  result.result.rewards = [{
+    treasureId: 603,
+    name: '乾坤鼎',
+    rarity: 6,
+    kind: 'fragment',
+    quantity: 2,
+    newlyOwned: true,
+    pullIndex: 1,
+    autoSynthesized: 2,
+    fragmentsRemaining: 1
+  } as typeof result.result.rewards[number]];
+  const { app } = await gameFixture(t, r => businessEnvelope(r.bid, r.path.endsWith('/treasures.preview') ? preview('explore', input) : result));
+  const event = app.events.privateMessage({ text: '/上古遗珍 免费探索', platform: 'qq-bot' });
+  const view = facts(await completeExploration(app, app.runHandler(handler, event)), 2);
+
+  assert.match(view.text, /乾坤鼎 · 碎片 ×2 · 已激活/);
+  assert.match(view.text, /自动合成2本体，余片1/);
 });
 test('租契未来额度含预留不足30日时隐藏新购买，但已产生收益仍可领',async t=>{
  const {app}=await gameFixture(t,r=>businessEnvelope(r.bid,{...lease,canPurchase:false,remainingDays:170,futureDays:169,reservedDays:0,purchaseUnavailableReason:'未来收益日剩余额度不足30日'}));

@@ -49,7 +49,7 @@ export function invalidIndependentResults(): Array<[string, Result]> {
     ['碎片数量超过三', single(value => { value.rewards = [{ ...independentReward(1, 1, 'fragment'), quantity: 4 }]; })],
     ['碎片数量为零', single(value => { value.rewards = [{ ...independentReward(1, 1, 'fragment'), quantity: 0 }]; })],
     ['完整本体伪装自动合成', single(value => { value.rewards[0].autoSynthesized = 1; })],
-    ['单轮碎片合成超过一本体', single(value => { value.rewards = [{ ...independentReward(1, 1, 'fragment'), autoSynthesized: 2 }]; })],
+    ['单轮碎片合成数量为负', single(value => { value.rewards = [{ ...independentReward(1, 1, 'fragment'), autoSynthesized: -1 }]; })],
     ['自动合成余片越界', single(value => { value.rewards = [{ ...independentReward(1, 1, 'fragment'), autoSynthesized: 1, fragmentsRemaining: 10 }]; })],
     ['经验按奖励条数误增', single(value => { value.experienceGranted = 300; })],
     ['单抽伪称十连形态保证', single(value => { value.rewards.forEach(reward => { reward.forcedComplete = true; }); })],

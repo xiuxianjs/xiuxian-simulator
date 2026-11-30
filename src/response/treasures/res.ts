@@ -6,7 +6,7 @@ import {
   parseTreasureOverview,
   parseTreasureCatalog,
   parseTreasureMerchant,
-  treasureMerchantSkus,
+  parseTreasureMerchantExchange,
   parseTreasureReceipt,
   parseTreasureDailyPacks,
   parseDailyPackFreePreview,
@@ -142,6 +142,7 @@ export default onResponse(selects, async event => {
   let operation: RobotBusinessOperation | undefined;
   let originalRef: string | undefined;
   let mutationConfirmed = false;
+  let merchantSettled = false;
   let explorationSettled = false;
   let originalFreeRef: string | undefined;
   let dailyClaimConfirmed = false;
@@ -159,6 +160,19 @@ export default onResponse(selects, async event => {
     if (!receipts.length || receipts.some(receipt => receipt.code !== ResultCode.Ok)) {
       throw new Error('消息未确认送达');
     }
+  };
+  const showMerchantReceipt = async (data: ReturnType<typeof parseTreasureMerchantExchange>) => {
+    merchantSettled = true;
+    title = '秘宝商人兑换完成';
+    quote([
+      data.message,
+      ...mergeExplorationRewards(data.rewards).map(
+        reward => `获得${reward.name}碎片 ×${number(reward.quantity)}${reward.autoSynthesized ? ` · 自动合成 ×${number(reward.autoSynthesized)}` : ''}`
+      ),
+      ...data.items.map(item => `获得${item.name} ×${number(item.quantity)}`),
+      `操作编号 ${data.operationId}`
+    ]);
+    requireSent(await send(treasureMerchantNavigation, ''));
   };
   const call = async <T>(name: RobotBusinessOperation, input: Record<string, unknown>, decode: (value: unknown) => T, request?: BackendRequestContext) => {
     operation = name;
@@ -185,7 +199,11 @@ export default onResponse(selects, async event => {
 
     return response.handled ? undefined : response.data;
   };
-  const preview = async (kind: TreasurePreviewKind, input: Record<string, unknown> = {}, view?: TreasureDecompositionView) => {
+  const preview = async (
+    kind: Exclude<TreasurePreviewKind, 'explore' | 'merchant-exchange'>,
+    input: Record<string, unknown> = {},
+    view?: TreasureDecompositionView
+  ) => {
     const selectedRarity = typeof input.decomposeRarity === 'number' ? input.decomposeRarity : undefined;
 
     switch (kind) {
@@ -200,19 +218,11 @@ export default onResponse(selects, async event => {
       case 'decompose':
         backCommand = view ? decompositionReturn(view) : selectedRarity === undefined ? '/宝物 分解' : decompositionReturn({ rarity: selectedRarity, page: 1 });
         break;
-      case 'merchant-exchange':
-        backCommand = '/上古遗珍 秘宝商人';
-        break;
       case 'select-mythic':
         backCommand = '/上古遗珍 自选';
         break;
     }
-    const data = await call(
-      'treasures.preview',
-      { kind, ...input, ...(view ? { decompositionView: view } : {}) },
-      parseTreasureConfirmation,
-      kind === 'merchant-exchange' ? createBackendRequestContext(event, 'treasures.preview') : undefined
-    );
+    const data = await call('treasures.preview', { kind, ...input, ...(view ? { decompositionView: view } : {}) }, parseTreasureConfirmation);
 
     if (!data) {
       return;
@@ -266,10 +276,9 @@ export default onResponse(selects, async event => {
     }
     originalRef = data.confirmationRef;
     const confirmation = buildTreasureConfirmationView(kind, data, backCommand);
-    const relicsConfirmation = kind === 'explore' || kind === 'select-mythic' || kind === 'merchant-exchange';
+    const relicsConfirmation = kind === 'select-mythic';
 
-    title =
-      kind === 'merchant-exchange' ? '秘宝商人兑换确认' : kind === 'explore' ? '上古遗珍探索确认' : kind === 'select-mythic' ? '神话自选确认' : '宝物操作确认';
+    title = relicsConfirmation ? '神话自选确认' : '宝物操作确认';
     content = confirmation.content;
     if (relicsConfirmation || command === '宝物') {
       await send(confirmation.actions, '');
@@ -280,6 +289,88 @@ export default onResponse(selects, async event => {
   };
   const showItem = (item: OwnedTreasure, data: TreasureOverview) => {
     content = buildTreasureDetailPage(item, data);
+  };
+
+  const sendExplorationResult = async (data: ReturnType<typeof parseTreasureReceipt>) => {
+    if (data.kind !== 'explore' || !data.result.rewards) {
+      throw new Error('原探索回执不完整');
+    }
+    backCommand = '/上古遗珍';
+    explorationSettled = true;
+    const highestRarity = Math.max(1, ...data.result.rewards.filter(reward => reward.kind === 'body').map(reward => reward.rarity));
+
+    requireSent(
+      await message.send(
+        FormatGui({
+          bid: event.UserId,
+          isPrivate: isPrivateEvent(event),
+          mention: false,
+          title: '上古遗珍',
+          content: Format.createMarkdown().addText(explorationStory(highestRarity))
+        })
+      )
+    );
+    await new Promise<void>(resolve => scheduleTimeout(resolve, 3000));
+    title = '上古遗珍探索完成';
+    const unit = data.result.source ? sourceNames[data.result.source] : '';
+    const linkedTreasureIds = new Set<number>();
+
+    quote([`探索 ${data.result.count}次 · 消耗 ${data.result.paidAmount}${unit} · 宝物经验 +${data.result.experienceGranted}`]);
+    for (const r of mergeExplorationRewards(data.result.rewards)) {
+      const showDetails = !linkedTreasureIds.has(r.treasureId);
+
+      content.addText(
+        `${r.kind === 'body' ? '⭐ ' : ''}${r.name} · ${r.kind === 'body' ? '本体' : '碎片'} ×${r.quantity}${r.newlyOwned ? ' · 已激活' : ''}${showDetails ? ' ' : ''}`
+      );
+      if (showDetails) {
+        content.addButton(markdownButtonLabel('查看'), { data: commandText(`宝物 详情 ${r.treasureId}`), autoEnter: false });
+        linkedTreasureIds.add(r.treasureId);
+      }
+      content.addNewline();
+      if (r.autoSynthesized) {
+        content.addText(`➥ 自动合成${r.autoSynthesized}本体，余片${r.fragmentsRemaining ?? 0}`).addNewline();
+      }
+      content.addNewline();
+    }
+    quote([`操作编号 ${data.operationId}`]);
+    requireSent(await send(relicsFooter));
+  };
+  const explore = async (source: string, count: 1 | 10, quotedExploreCost?: number) => {
+    // Distinct event keys preserve the original quote and receipt on redelivery.
+    const plan = await call(
+      'treasures.preview',
+      { kind: 'explore', source, count, ...(quotedExploreCost === undefined ? {} : { quotedExploreCost }) },
+      parseTreasureConfirmation,
+      createBackendRequestContext(event, 'treasures.preview')
+    );
+
+    if (!plan) {
+      return;
+    }
+    if (plan.kind !== 'explore' || !plan.summary.length) {
+      throw new Error('原探索报价不完整');
+    }
+    originalRef = plan.confirmationRef;
+
+    const data = await call(
+      'treasures.confirm',
+      { confirmationRef: plan.confirmationRef },
+      parseTreasureReceipt,
+      createBackendRequestContext(event, 'treasures.confirm')
+    );
+
+    if (!data) {
+      return;
+    }
+    if (
+      data.kind !== 'explore' || data.operationId !== plan.operationId ||
+      data.result.source !== source || data.result.count !== count ||
+      (quotedExploreCost !== undefined && data.result.paidAmount !== quotedExploreCost)
+    ) {
+      throw new Error('探索回执与原操作不一致');
+    }
+    mutationConfirmed = true;
+    await sendExplorationResult(data);
   };
 
   try {
@@ -370,52 +461,12 @@ export default onResponse(selects, async event => {
         return;
       }
       if (data.kind === 'merchant-exchange') {
-        title = '秘宝商人兑换完成';
-        quote([data.result.message, `操作编号 ${data.operationId}`]);
-        requireSent(await send(treasureMerchantNavigation, ''));
+        await showMerchantReceipt(data.merchantExchange ?? { ...data.result, rewards: [], items: [] });
 
         return;
       }
-      if (data.kind === 'explore' && data.result.rewards) {
-        backCommand = '/上古遗珍';
-        explorationSettled = true;
-        const highestRarity = Math.max(1, ...data.result.rewards.filter(reward => reward.kind === 'body').map(reward => reward.rarity));
-
-        requireSent(
-          await message.send(
-            FormatGui({
-              bid: event.UserId,
-              isPrivate: isPrivateEvent(event),
-              mention: false,
-              title: '上古遗珍',
-              content: Format.createMarkdown().addText(explorationStory(highestRarity))
-            })
-          )
-        );
-        await new Promise<void>(resolve => scheduleTimeout(resolve, 3000));
-        title = '上古遗珍探索完成';
-        const unit = data.result.source ? sourceNames[data.result.source] : '';
-        const linkedTreasureIds = new Set<number>();
-
-        quote([`探索 ${data.result.count}次 · 消耗 ${data.result.paidAmount}${unit} · 宝物经验 +${data.result.experienceGranted}`]);
-        for (const r of mergeExplorationRewards(data.result.rewards)) {
-          const showDetails = !linkedTreasureIds.has(r.treasureId);
-
-          content.addText(
-            `${r.kind === 'body' ? '⭐ ' : ''}${r.name} · ${r.kind === 'body' ? '本体' : '碎片'} ×${r.quantity}${r.newlyOwned ? ' · 已激活' : ''}${showDetails ? ' ' : ''}`
-          );
-          if (showDetails) {
-            content.addButton(markdownButtonLabel('查看'), { data: commandText(`宝物 详情 ${r.treasureId}`), autoEnter: false });
-            linkedTreasureIds.add(r.treasureId);
-          }
-          content.addNewline();
-          if (r.autoSynthesized) {
-            content.addText(`➥ 自动合成${r.autoSynthesized}本体，余片${r.fragmentsRemaining ?? 0}`).addNewline();
-          }
-          content.addNewline();
-        }
-        quote([`操作编号 ${data.operationId}`]);
-        requireSent(await send(relicsFooter));
+      if (data.kind === 'explore') {
+        await sendExplorationResult(data);
 
         return;
       }
@@ -437,9 +488,14 @@ export default onResponse(selects, async event => {
           `总消耗：宝物经验 ${data.result.experienceCost} · 重复本体 ${data.result.duplicatesCost} · 仙蕴 ${data.result.xianYunCost}`
         ]);
         for (const item of data.result.items) {
+          const advancement =
+            data.kind === 'batch-upgrade'
+              ? `Lv.${item.fromLevel} → Lv.${item.toLevel}`
+              : `${item.fromGradeName ?? `第${item.fromGrade}品`} → ${item.toGradeName ?? `第${item.toGrade}品`}`;
+
           quote(
             [
-              `${item.name} · ${data.kind === 'batch-upgrade' ? `Lv.${item.fromLevel} → Lv.${item.toLevel}` : `${item.fromGradeName ?? `第${item.fromGrade}品`} → ${item.toGradeName ?? `第${item.toGrade}品`}`}`,
+              `${item.name} · ${advancement}`,
               `消耗：宝物经验 ${item.experienceCost} · 重复本体 ${item.duplicatesCost} · 仙蕴 ${item.xianYunCost}`
             ],
             [{ label: '详情与培养', command: `/宝物 详情 ${item.treasureId}` }]
@@ -715,33 +771,38 @@ export default onResponse(selects, async event => {
         return;
       }
       if (args[0] === '兑换') {
-        const sku = treasureMerchantSkus.find(sku => sku === args[1]);
-        const quantity = Number(args[2]);
+        const productName = args[1];
+        const priceMatch = args.length === 4 ? /^每份([1-9]\d*)仙蕴$/.exec(args[2]) : null;
+        const expectedUnitPrice = priceMatch ? Number(priceMatch[1]) : undefined;
+        const quantityText = args.at(-1) ?? '';
+        const quantity = Number(quantityText);
 
-        if (args.length !== 3 || !sku || !/^\d+$/.test(args[2] ?? '') || !Number.isSafeInteger(quantity) || quantity < 1) {
+        backCommand = '/上古遗珍 秘宝商人';
+
+        if (
+          (args.length !== 3 && (!priceMatch || !Number.isSafeInteger(expectedUnitPrice))) ||
+          !/^\p{Script=Han}+$/u.test(productName ?? '') ||
+          !/^\d+$/.test(quantityText) ||
+          !Number.isSafeInteger(quantity) ||
+          quantity < 1 ||
+          quantity > 1000
+        ) {
           quote(['参数错误，请从秘宝商人的兑换按钮选择商品，并填写正整数数量。'], [{ label: '秘宝商人', command: '/上古遗珍 秘宝商人' }]);
           await send();
 
           return;
         }
-        const merchant = await call('treasures.merchant', {}, parseTreasureMerchant);
+        const action = 'treasures.merchant-exchange';
+        const receipt = await call(
+          action,
+          { productName, quantity, expectedUnitPrice },
+          parseTreasureMerchantExchange,
+          createBackendRequestContext(event, action)
+        );
 
-        if (!merchant) {
-          return;
+        if (receipt) {
+          await showMerchantReceipt(receipt);
         }
-        const product = merchant.products.find(product => product.sku === sku);
-
-        if (!product || !product.available || quantity > product.maxQuantity) {
-          title = '秘宝商人';
-          const reason = product?.unavailableReason;
-
-          quote([reason === undefined || reason.length === 0 ? '本次数量超过当前商品可兑换份数，请核对剩余限购。' : reason]);
-          content.absorb(buildTreasureMerchantPage(merchant));
-          await send(treasureMerchantNavigation, '');
-
-          return;
-        }
-        await preview('merchant-exchange', { sku, quantity, expectedUnitPrice: product.unitPrice, expectedPeriodKey: product.periodKey });
 
         return;
       }
@@ -808,12 +869,20 @@ export default onResponse(selects, async event => {
         return;
       }
       if (args[0] === '免费探索' && args.length === 1) {
-        await preview('explore', { source: 'free', count: 1 });
+        await explore('free', 1);
 
         return;
       }
-      if (['探索', '十连探索'].includes(args[0]) && args.length === 2 && sources[args[1]]) {
-        await preview('explore', { source: sources[args[1]], count: args[0] === '探索' ? 1 : 10 });
+      if (['探索', '十连探索'].includes(args[0]) && Object.hasOwn(sources, args[1])) {
+        const cost = Number(args[3]);
+
+        if (args.length !== 2 && (args.length !== 4 || args[2] !== '费用' || !/^\d+$/.test(args[3]) || !Number.isSafeInteger(cost) || cost < 1)) {
+          quote(['探索费用格式错误，请从上古遗珍面板选择次数和资源。']);
+          await send();
+
+          return;
+        }
+        await explore(sources[args[1]], args[0] === '探索' ? 1 : 10, args.length === 4 ? cost : undefined);
 
         return;
       }
@@ -1031,7 +1100,10 @@ export default onResponse(selects, async event => {
               block.addText(group.unavailableReason ?? '十连报价暂未取得，请刷新后再试。');
               continue;
             }
-            block.addButton(markdownButtonLabel(option.label), { data: commandText(`上古遗珍 ${option.command} ${group.name}`), autoEnter: false });
+            block.addButton(markdownButtonLabel(option.label), {
+              data: commandText(`上古遗珍 ${option.command} ${group.name} 费用 ${option.cost}`),
+              autoEnter: false
+            });
             block.addText(` 消耗${option.cost}${group.name}`);
           }
           content.addBlockquote(block).addNewline();
@@ -1094,6 +1166,12 @@ export default onResponse(selects, async event => {
       ...(error instanceof SDKError ? { code: error.code, status: error.status, requestId: error.requestId } : {})
     });
     content = Format.createMarkdown();
+    if (merchantSettled || operation === 'treasures.merchant-exchange') {
+      quote([merchantSettled ? '兑换已结算，消息未确认送达。请刷新商店并核对储物袋。' : '本次兑换结果暂未核对，请刷新商店并核对储物袋。']);
+      await send(treasureMerchantNavigation, '');
+
+      return;
+    }
     if (originalFreeRef) {
       quote(
         [dailyClaimConfirmed ? '礼包已领取，消息未确认送达。请重试原确认恢复展示。' : '领取结果尚未确认，请重试原确认，不要重新领取。'],

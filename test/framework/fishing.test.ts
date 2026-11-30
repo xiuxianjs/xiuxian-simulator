@@ -93,15 +93,27 @@ test('垂钓统一首页在相同位置显示配置，续钓和捕灵网直接�
   const start = '/垂钓 开钓';
   const renew = '/垂钓 继续垂钓 ' + sessionId;
   const net = '/垂钓 捕灵网';
+  const market = '/商店 渔市';
+  const probability = '/垂钓 当前概率';
   const action = (label: string, command: string) => ({ label, command });
   const footer = [
-    action('垂钓记录', '/垂钓 记录'), action('渔获', '/储物袋 渔获'), action('渔市', '/渔市'),
+    action('垂钓记录', '/垂钓 记录'), action('渔获', '/储物袋 渔获'), action('渔市', market),
     action('锦鲤赐福', '/垂钓 赐福'), action('沧澜钓仙会', '/垂钓 大赛')
   ];
   let active = false;
   // 统一首页：配置入口贴在同一事实行右侧，各入口在同一个引用块内。
   const asset = (lines: string[], label: string, command: string) => ({ title: '', id: '', suffix: '', quote: true, lines, actions: [action(label, command)] });
   const { app, requests } = await gameFixture(t, request => {
+    if (request.path.endsWith('/shops.list')) {
+      return businessEnvelope(request.bid, {
+        access: { hasCompanion: false, isFoundationRealm: false, canUseReputationShop: false, visibleShopCodes: ['FISHING'], deniedReason: null },
+        currencies: { spiritStone: 500, spiritsCrystal: 0, spiritsMilk: 0, signInCoin: 0, towerScore: 0, reputation: 0, tongxin: 0, greenBottle: 0, fishingCoin: 20 },
+        products: [], page: 1, totalPages: 1, total: 0
+      });
+    }
+    if ((request.body.arguments as { view?: string }).view === 'probabilities') {
+      return businessEnvelope(request.bid, base({ view: 'probabilities', title: '垂钓 · 当前概率', sections: [], footer: [] }));
+    }
     if (['/fishing.start-current', '/fishing.renew-current', '/fishing.use-net-current'].some(route => request.path.endsWith(route))) {
       return businessEnvelope(request.bid, base({ view: 'receipt', title: '操作完成', sections: [], footer: [] }));
     }
@@ -112,7 +124,7 @@ test('垂钓统一首页在相同位置显示配置，续钓和捕灵网直接�
         asset(['钓竿：青竹灵竿 · 一阶'], '换竿', '/垂钓 钓具 1'),
         asset(['鱼饵：素灵饵2份'], '换饵', '/垂钓 饵料'),
         asset(['窝料：未打窝'], '打窝', '/垂钓 打窝'),
-        asset(['每竿用时：10分钟', '预计可钓：20分钟（上限12小时）'], '当前概率', '/垂钓 当前概率'),
+        asset(['每竿用时：10分钟', '预计可钓：20分钟（上限12小时）'], '当前概率', probability),
         {
         title: '操作', id: '', suffix: '', quote: true, lines: [],
         actions: [
@@ -129,10 +141,17 @@ test('垂钓统一首页在相同位置显示配置，续钓和捕灵网直接�
   const ready = await send('/垂钓');
   assert.match(ready.text, /状态：👐可开钓👐/);
   assert.match(ready.text, /‹开始垂钓› *‹3小时› *‹6› *‹12›\n> *‹捕灵网›/);
-  // 配置入口贴在各引用块内：升级、换竿、换饵、打窝 先行，操作区一组随后。
-  assert.deepEqual(ready.commands.slice(0, 4), ['/垂钓 升塘', '/垂钓 钓具 1', '/垂钓 饵料', '/垂钓 打窝']);
-  assert.deepEqual(ready.commands.slice(4, 8), [start, `${start} 3`, `${start} 6`, `${start} 12`]);
+  const settings = ['/垂钓 升塘', '/垂钓 钓具 1', '/垂钓 饵料', '/垂钓 打窝', probability];
+  assert.deepEqual(ready.commands.slice(0, 5), settings);
+  assert.deepEqual(ready.commands.slice(5, 9), [start, `${start} 3`, `${start} 6`, `${start} 12`]);
   assert.ok(!ready.commands.includes('/垂钓 收竿'));
+  await send(ready.commands.find(command => command === market)!);
+  assert.ok(requests.at(-1)!.path.endsWith('/shops.list'));
+  assert.deepEqual(requests.at(-1)!.body.arguments, { page: 1, shopCode: 'FISHING' });
+  const probabilities = await send(ready.commands.find(command => command === probability)!);
+  assert.match(probabilities.text, /垂钓 · 当前概率/);
+  assert.ok(requests.at(-1)!.path.endsWith('/fishing.query'));
+  assert.deepEqual(requests.at(-1)!.body.arguments, { view: 'probabilities' });
   await send(ready.commands.find(command => command === `${start} 3`)!);
   assert.ok(requests.at(-1)!.path.endsWith('/fishing.start-current'));
   assert.deepEqual(requests.at(-1)!.body.arguments, { kind: 'start-current', hours: 3 });
@@ -140,11 +159,11 @@ test('垂钓统一首页在相同位置显示配置，续钓和捕灵网直接�
   const fishing = await send('/垂钓');
   assert.match(fishing.text, /状态：🎣垂钓中🎣/);
   assert.match(fishing.text, /‹继续垂钓› *‹3小时› *‹6› *‹12›\n> *‹结束垂钓›/);
-  assert.deepEqual(fishing.commands.slice(4, 8), [renew, `${renew} 3`, `${renew} 6`, `${renew} 12`]);
+  assert.deepEqual(fishing.commands.slice(5, 9), [renew, `${renew} 3`, `${renew} 6`, `${renew} 12`]);
   assert.ok(fishing.commands.includes('/垂钓 收竿'));
   assert.ok(!fishing.commands.includes('/垂钓 开钓'));
-  assert.deepEqual(ready.commands.slice(0, 4), fishing.commands.slice(0, 4));
-  assert.deepEqual(fishing.commands.slice(0, 4), ['/垂钓 升塘', '/垂钓 钓具 1', '/垂钓 饵料', '/垂钓 打窝']);
+  assert.deepEqual(fishing.commands.slice(0, 5), settings);
+  assert.ok(fishing.commands.includes(market));
 
   await send(fishing.commands.find(command => command === renew)!);
   assert.ok(requests.at(-1)!.path.endsWith('/fishing.renew-current'));
@@ -155,7 +174,7 @@ test('垂钓统一首页在相同位置显示配置，续钓和捕灵网直接�
   await send(fishing.commands.find(command => command === net)!);
   assert.ok(requests.at(-1)!.path.endsWith('/fishing.use-net-current'));
   assert.deepEqual(requests.at(-1)!.body.arguments, {});
-  assert.equal(requests.length, 6);
+  assert.equal(requests.length, 8);
 });
 
 test('垂钓首页打开统一记录，三类标签、翻页和单竿战报可手动发送', async t => {
@@ -494,7 +513,7 @@ test('垂钓统一首页的配置入口贴在同一事实行右侧', async t => 
   assert.match(view.text, /> 钓竿：照渊寻珍竿 · 六阶 ‹换竿›/);
   assert.match(view.text, /> 鱼饵：唤王饵 719份 ‹换饵›/);
   assert.match(view.text, /> 窝料：未打窝 ‹打窝›/);
-  assert.match(view.text, /> 每竿用时：10分钟\n> 预计可钓：9小时3分钟（上限12小时）$/m);
+  assert.match(view.text, /> 每竿用时：10分钟 ‹当前概率›\n> 预计可钓：9小时3分钟（上限12小时）$/m);
   assert.match(view.text, /‹继续垂钓› *‹3小时› *‹6› *‹12›\n> *‹结束垂钓›\n> *‹捕灵网›/);
   assert.ok(!/等级：钓技 Lv\.7 ‹换竿›|经验：26646 \/ 50000 ‹换饵›|钓竿：照渊寻珍竿 · 六阶 ‹打窝›/.test(view.text));
 });
@@ -779,14 +798,50 @@ test('本次渔获的查询打开原会话记录并可翻阅单竿战报', async
   ]);
 });
 
-test('渔市鱼饵只接受灵石购买，旧灵鳞钱命令不发送请求',async t=>{
-  const {app,requests}=await gameFixture(t,()=>{throw new Error('forbidden bait pages must not request');});
-  for(const currency of ['灵鳞钱','灵晶','道晶']){
-    const view = delivered(await app.runHandler(handler,app.events.privateMessage({text:`/垂钓 购买 ${currency} bait:plain 1`,platform:'qq-bot'})),`禁售饵·${currency}`);
-    assert.match(view.text, /鱼饵仅支持灵石购买/);
+test('渔市鱼饵的灵鳞钱和灵石报价通过手动蓝链提交原商品', async t => {
+  const coinCommand = '/垂钓 购买 灵鳞钱 bait:steady 1';
+  const stoneCommand = '/垂钓 购买 灵石 bait:steady 1';
+  const { app, requests } = await gameFixture(t, request => {
+    if (request.path.endsWith('/fishing.query')) {
+      return businessEnvelope(request.bid, base({
+        view: 'shop',
+        title: '渔市',
+        sections: [
+          { title: '', id: '', suffix: '', lines: ['余额：200灵鳞钱、1000灵石'], actions: [] },
+          {
+            title: '定鳞饵', id: '', suffix: '',
+            lines: ['10灵鳞钱 · 每日限购100份', '100灵石 · 不限购'],
+            actions: [
+              { label: '用灵鳞钱购买', command: coinCommand },
+              { label: '用灵石购买', command: stoneCommand }
+            ]
+          }
+        ]
+      }));
+    }
+    assert.ok(request.path.endsWith('/fishing.purchase'));
+    return businessEnvelope(request.bid, base({ view: 'shop-purchase-receipt', title: '渔市 · 购买完成' }));
+  });
+  const send = async (command: string) => {
+    const event = app.events.privateMessage({ text: command, platform: 'qq-bot' });
+    return delivered(await app.runHandler(handler, event), command);
+  };
+  const page = await send('/渔市 饵料');
+  assert.match(page.text, /10灵鳞钱 · 每日限购100份/);
+  assert.match(page.text, /100灵石 · 不限购/);
+  assert.equal(requests.length, 1);
+  for (const command of [coinCommand, stoneCommand]) {
+    assert.ok(page.commands.includes(command));
+    await send(command);
   }
-  assert.equal(requests.length,0);
-  assert.deepEqual(parseFishingCommand('/垂钓 购买 灵石 bait:steady 1'),{operation:'fishing.purchase',input:{kind:'purchase',sku:'bait:steady',quantity:1,currency:'stone'}});
+  for (const currency of ['灵晶', '道晶']) {
+    const view = await send(`/垂钓 购买 ${currency} bait:steady 1`);
+    assert.match(view.text, /鱼饵可用灵鳞钱或灵石购买/);
+  }
+  assert.deepEqual(requests.slice(1).map(request => request.body.arguments), [
+    { kind: 'purchase', sku: 'bait:steady', quantity: 1, currency: 'coin' },
+    { kind: 'purchase', sku: 'bait:steady', quantity: 1, currency: 'stone' }
+  ]);
 });
 
 test('当前打窝按原始份数直接执行，同种加时异种替换不经用户确认',async t=>{

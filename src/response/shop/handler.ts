@@ -126,7 +126,7 @@ const getShopHeader = (access: ShopAccessState, selection: ReturnType<typeof par
 
 // ==================== 列表 handler ====================
 
-const formatItem = (item: ShopListProductItem, omitRemaining: boolean) => {
+const formatItem = (item: ShopListProductItem) => {
   const actualPrice = item.discountPriceAmount ?? item.priceAmount;
   let price = `${actualPrice} ${item.priceCurrencyName}`;
 
@@ -138,8 +138,7 @@ const formatItem = (item: ShopListProductItem, omitRemaining: boolean) => {
     price += ` + ${item.secondaryPriceAmount} ${item.secondaryPriceCurrencyName}`;
   }
 
-  const remainingText = omitRemaining ? '' : ` · 剩余${item.remaining}份`;
-  const limitText = item.limit === -1 ? '不限购' : `限${item.limit}份${remainingText}`;
+  const limitText = item.limit === -1 ? '不限购' : `限${item.limit}份 · 剩余${item.remaining}份`;
   const periodText = item.limit > 0 ? `${item.limitPeriodCN}` : '';
   const lockText = item.unlocked ? '' : ` 🔒${item.lockReason ?? '未解锁'}`;
 
@@ -151,37 +150,10 @@ const formatItem = (item: ShopListProductItem, omitRemaining: boolean) => {
   };
 };
 
-// The Go catalog pages these same item packs together before returning their
-// individual SKUs. Never use the display title or the first SKU to buy an offer.
-const groupShopOffers = (products: ShopListProductItem[], groupFishing: boolean) => {
-  const cards: ShopListProductItem[][] = [];
-  const packs = new Map<string, ShopListProductItem[]>();
-
-  for (const item of products) {
-    if (groupFishing && item.shopCode === 'FISHING' && item.category === 'item' && item.itemId && item.itemId > 0) {
-      const key = `${item.itemId}:${item.quantity}`;
-      const offers = packs.get(key);
-
-      if (offers) {
-        offers.push(item);
-        continue;
-      }
-      const pack = [item];
-
-      packs.set(key, pack);
-      cards.push(pack);
-    } else {
-      cards.push([item]);
-    }
-  }
-
-  return cards;
-};
-
-const appendShopOffer = (quote: ReturnType<typeof Format.createMarkdown>, item: ShopListProductItem, compact: boolean, raidBanned = false) => {
+const appendShopOffer = (quote: ReturnType<typeof Format.createMarkdown>, item: ShopListProductItem, raidBanned: boolean) => {
   const soldOut = item.limit > 0 && item.remaining === 0;
-  const { limitText, periodText, lockText, price } = formatItem(item, compact && soldOut);
-  const detailCommand = compact ? undefined : getItemDetailCommand(item);
+  const { limitText, periodText, lockText, price } = formatItem(item);
+  const detailCommand = getItemDetailCommand(item);
   const shopBtns: { label: string; command: string }[] = [];
 
   // A raid ban already explains itself in the page banner and the row lock text;
@@ -195,8 +167,7 @@ const appendShopOffer = (quote: ReturnType<typeof Format.createMarkdown>, item: 
     shopBtns.push({ label: '详情', command: detailCommand });
   }
 
-  const priceLine = compact ? `${price} · ${periodText}${limitText}` : `${price}  ${periodText}${limitText}`;
-  const lines = compact ? [priceLine, lockText.trim()].filter(Boolean) : [...(!item.unlocked ? [lockText] : []), priceLine];
+  const lines = [...(!item.unlocked ? [lockText] : []), `${price}  ${periodText}${limitText}`];
 
   if (soldOut) {
     lines.push(
@@ -213,7 +184,7 @@ const appendShopOffer = (quote: ReturnType<typeof Format.createMarkdown>, item: 
   if (item.shopCode !== 'CHECKIN' && item.category === 'item' && (item.itemId === 38 || item.itemId === 39)) {
     shopBtns.push({ label: '查看签到兑换', command: `/商店 签到 搜索 ${item.itemId === 38 ? '精力丹' : '元力丹'}` });
   }
-  quote.absorb(createQuoteMarkdown(compact ? [lines.join(' · ')] : lines));
+  quote.absorb(createQuoteMarkdown(lines));
   if (shopBtns.length > 0) {
     addOptions(
       quote,
@@ -356,22 +327,12 @@ export const createShopListHandler = (shopCode?: string) => {
         }
 
         // 商品列表
-        groupShopOffers(result.data, activeShopCode === 'FISHING' && !currencyCode).forEach(offers => {
-          const [first] = offers;
-          const grouped = offers.length > 1;
-          const compact = grouped || (first.shopCode === 'FISHING' && (first.itemSubtype === 'fishing_bait' || first.itemSubtype === 'fishing_chum'));
-          const productTag = grouped ? '' : `【${first.productId}】`;
-          const typeTag = first.typeLabel ? `【${first.typeLabel}】` : '';
-          const quote = Format.createMarkdown().addBold(`${productTag}${typeTag}${first.name} ×${first.quantity}`);
-          const detailCommand = compact ? getItemDetailCommand(first) : undefined;
+        result.data.forEach(item => {
+          const typeTag = item.typeLabel ? `【${item.typeLabel}】` : '';
+          const quote = Format.createMarkdown().addBold(`【${item.productId}】${typeTag}${item.name} ×${item.quantity}`);
 
-          if (detailCommand) {
-            addOptions(quote, [{ label: '详情', command: detailCommand, autoEnter: false }], undefined, false);
-          }
           quote.addNewline();
-          offers.forEach(item => {
-            appendShopOffer(quote, item, compact, raidBanned);
-          });
+          appendShopOffer(quote, item, raidBanned);
           contentMd.addBlockquote(quote);
         });
 

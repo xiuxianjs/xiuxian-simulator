@@ -1,6 +1,7 @@
 import {
   fishingBaits,
   fishingChums,
+  isFishingBaitCurrency,
   validFishingDate,
   validFishingReference,
   validFishingEventID,
@@ -589,8 +590,8 @@ export function parseFishingCommand(message: string): FishingCommand | undefined
       return error('/垂钓 渔市（窝料已取消等级，请重新选择）');
     }
 
-    if (sku?.startsWith('bait:') && currency !== 'stone') {
-      return { error: '鱼饵仅支持灵石购买，请从渔市选择鱼饵。' };
+    if (sku?.startsWith('bait:') && !isFishingBaitCurrency(currency)) {
+      return { error: '鱼饵可用灵鳞钱或灵石购买，请从渔市选择鱼饵。' };
     }
 
     return (values.length === 2 || (hasCurrency && currency)) && id(sku) && quantity

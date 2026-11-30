@@ -262,7 +262,7 @@ function validateIndependentRewards(rewards: ReturnType<typeof reward>[], count:
     if (group.length === 1 && group[0].kind === 'fragment') {
       const item = group[0];
 
-      if (item.quantity < 1 || item.quantity > 3 || item.autoSynthesized > 1 || item.forcedComplete) {
+      if (item.quantity < 1 || item.quantity > 3 || item.forcedComplete) {
         return invalid();
       }
       continue;
@@ -452,6 +452,64 @@ export function parseTreasureMerchant(value: unknown) {
   };
 }
 export type TreasureMerchantOverview = ReturnType<typeof parseTreasureMerchant>;
+
+export function parseTreasureMerchantExchange(value: unknown) {
+  const data = row(value);
+  const operationId = text(data.operationId);
+  const message = text(data.message);
+  const sku = data.sku as TreasureMerchantSku;
+  const quantity = integer(data.quantity);
+  const price = integer(data.unitPrice);
+  const cost = integer(data.cost);
+  const rewards = array(data.rewards, reward);
+  const items = array(data.items, value => {
+    const item = row(value);
+
+    return { category: text(item.category), id: integer(item.id), name: text(item.name), quantity: integer(item.quantity) };
+  });
+  const fragmentRarity = ({ rare_fragment: 4, epic_fragment: 5, mythic_fragment: 6 } as Record<string, number>)[sku];
+
+  if (
+    !operationId ||
+    !message ||
+    !treasureMerchantSkus.includes(sku) ||
+    quantity < 1 ||
+    quantity > 1000 ||
+    !price ||
+    cost !== price * quantity ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(text(data.periodKey))
+  ) {
+    return invalid();
+  }
+  if (fragmentRarity) {
+    if (
+      items.length ||
+      rewards.length !== quantity ||
+      rewards.some(
+        item => item.kind !== 'fragment' ||
+          item.rarity !== fragmentRarity ||
+          item.quantity !== 1 ||
+          !item.name ||
+          item.treasureId < fragmentRarity * 100 + 1 ||
+          item.treasureId > fragmentRarity * 100 + 6
+      )
+    ) {
+      return invalid();
+    }
+  } else if (
+    rewards.length ||
+    items.length !== 1 ||
+    items[0].category !== (sku === 'treasure_map' ? 'item' : 'lootbox') ||
+    !items[0].id ||
+    !items[0].name ||
+    items[0].quantity !== quantity
+  ) {
+    return invalid();
+  }
+
+  return { operationId, message, rewards, items };
+}
+
 export function validTreasureConfirmationRef(value: string): boolean {
   return /^r1_[0-9a-z]{1,13}_b_[0-9a-z]{1,13}_[0-9a-f]{24}$/.test(value) && [...`/确认宝物 ${value}`].length <= 80;
 }
@@ -650,6 +708,7 @@ export function parseTreasureReceipt(value: unknown) {
   return {
     kind: item.kind as TreasurePreviewKind,
     operationId: text(item.operationId),
+    merchantExchange: item.kind === 'merchant-exchange' && result.sku !== undefined ? parseTreasureMerchantExchange(result) : undefined,
     decomposition: scopedDecomposition(item, result, 'xianYun'),
     decompositionView: treasureDecompositionView(item),
     result: {

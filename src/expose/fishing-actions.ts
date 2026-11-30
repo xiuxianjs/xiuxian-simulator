@@ -6,6 +6,7 @@ import {
   fishingShopCategories,
   fishingBaits,
   fishingChums,
+  isFishingBaitCurrency,
   parseFishingView,
   validFishingReference,
   validFishingEventID,
@@ -167,10 +168,12 @@ export const fishingActions = {
       if (input.kind === 'purchase' && (!input.sku || !input.quantity)) {
         throw new ExposeError('INVALID_INPUT', '购买需要原商品编号和整包份数');
       }
-      if (input.kind === 'use-chum' && (!input.quantity || !Object.values(fishingChums).includes(input.chumType as 'basic'))) { throw new ExposeError('INVALID_INPUT', '请选择六种窝料之一及正整数份数'); }
+      if (input.kind === 'use-chum' && (!input.quantity || !Object.values(fishingChums).includes(input.chumType as 'basic'))) {
+        throw new ExposeError('INVALID_INPUT', '请选择窝料及正整数份数');
+      }
       if (input.kind === 'purchase' && /^chum:[^:]+:\d+$/.test(input.sku ?? '')) { throw new ExposeError('INVALID_INPUT', '窝料已取消等级，请重新选择商品'); }
-      if (input.kind === 'purchase' && input.sku?.startsWith('bait:') && input.currency !== 'stone') {
-        throw new ExposeError('INVALID_INPUT', '鱼饵仅支持灵石购买');
+      if (input.kind === 'purchase' && input.sku?.startsWith('bait:') && !isFishingBaitCurrency(input.currency)) {
+        throw new ExposeError('INVALID_INPUT', '鱼饵可用灵鳞钱或灵石购买');
       }
       if (input.kind === 'cashout' && (!input.quantity || !['crystal', 'stone'].includes(input.currency ?? ''))) {
         throw new ExposeError('INVALID_INPUT', '仅允许灵鳞钱兑出灵晶或灵石');

@@ -87,9 +87,9 @@ export function fishingBubble(data: FishingView, event: GameEvent, confirmationC
       target.addButton(markdownButtonLabel(action.label, selected), { data: action.command, autoEnter: false });
     });
   };
-  // 统一首页：配置入口贴到所属事实行右侧（升级→水域、换竿→钓竿、换饵→鱼饵、打窝→窝料）。
+  // 统一首页的入口放在对应事实行右侧。
   const assetRows = (section: FishingSection) => {
-    const anchors: Record<string, string> = { 升级: '水域：', 换竿: '钓竿：', 换饵: '鱼饵：', 打窝: '窝料：' };
+    const anchors: Record<string, string> = { 升级: '水域：', 换竿: '钓竿：', 换饵: '鱼饵：', 打窝: '窝料：', 当前概率: '每竿用时：' };
     const used = new Set<number>();
     const rows = new Map<number, FishingAction[]>();
 
@@ -222,7 +222,6 @@ export function fishingBubble(data: FishingView, event: GameEvent, confirmationC
   }
 
   if (data.view === 'overview' && data.status === 'home-unified') {
-    // 统一首页：每个引用块左侧事实行，升级/换竿/换饵/打窝 各自贴在同一行右侧。
     sections.filter(section => section.title !== '操作').forEach(section => block(section, { quote: true, inline: true, rowActions: assetRows(section) }));
     sections
       .filter(section => section.title === '操作')

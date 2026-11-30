@@ -34,7 +34,7 @@ export function invalidPriorityResults(): Array<[string, Result]> {
     ['碎片数量超过三', single(value => { value.rewards = [{ ...independentReward(1, 1, 'fragment'), quantity: 4 }]; })],
     ['碎片数量为零', single(value => { value.rewards = [{ ...independentReward(1, 1, 'fragment'), quantity: 0 }]; })],
     ['本体错误自动合成', single(value => { value.rewards[0].autoSynthesized = 1; })],
-    ['单次碎片自动合成两本体', single(value => { value.rewards = [{ ...independentReward(1, 1, 'fragment'), autoSynthesized: 2 }]; })],
+    ['单次碎片自动合成数量为负', single(value => { value.rewards = [{ ...independentReward(1, 1, 'fragment'), autoSynthesized: -1 }]; })],
     ['自动合成余片越界', single(value => { value.rewards = [{ ...independentReward(1, 1, 'fragment'), autoSynthesized: 1, fragmentsRemaining: 10 }]; })],
     ['经验与探索次数不符', single(value => { value.experienceGranted = 300; })],
     ['单次伪称十连保证', single(value => { value.rewards[0].forcedComplete = true; })],

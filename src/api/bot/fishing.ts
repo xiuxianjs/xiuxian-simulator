@@ -58,12 +58,19 @@ export const fishingKinds = [
 ] as const;
 export const fishingCurrencies = ['coin', 'stone', 'crystal', 'dao'] as const;
 export const fishingShopCategories = ['all', 'fish', 'bait', 'chum', 'rod', 'net', 'material', 'exchange'] as const;
+
+// Keep old commands parseable while the server provides the current choices.
 export const fishingBaits = { 素灵饵: 'plain', 定鳞饵: 'steady', 聚灵饵: 'realm', 引珍饵: 'rare', 唤王饵: 'king' } as const;
 export const fishingChums = { 聚鳞散: 'basic', 催鳞散: 'advanced', 引珍散: 'attract', 唤王散: 'king', 引灵散: 'realm', 升灵散: 'deep_realm' } as const;
 
 export type FishingViewKind = (typeof fishingViews)[number];
 export type FishingPreviewKind = (typeof fishingKinds)[number];
 export type FishingCurrency = (typeof fishingCurrencies)[number];
+
+export function isFishingBaitCurrency(currency: FishingCurrency | undefined): boolean {
+  return currency === 'coin' || currency === 'stone';
+}
+
 export type FishingSettingsInput = {
   primaryBaitType?: string;
   pushRareFish?: boolean;

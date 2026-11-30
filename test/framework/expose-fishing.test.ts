@@ -58,6 +58,7 @@ test('赐福显式凡物0与礼包第四操作完整传服务端，原订单不�
     {kind:'settings',settings:{pushRareFish:false,pushFishKing:true}},
     {kind:'start',waterLevel:2,hours:6,rodId:'R1',baitType:'plain',baitCount:40,chumType:'basic',chumTier:0,chumCount:0},
     {kind:'start',waterLevel:2,hours:6,rodId:'R1',baitType:'plain',baitCount:40,chumType:'none',chumCount:0},
+    {kind:'purchase',currency:'coin',sku:'bait:steady',quantity:1},
     {kind:'settings',settings:{autoBaitSwitch:false,baitOrder:[]}}
   ]){
     const result=await call('preview_fishing_action',input);
@@ -79,7 +80,7 @@ for (const [name, input] of [
   ['preview_fishing_action', { kind: 'stop-current' }],
   ['preview_fishing_action', { kind: 'start', waterLevel: 2, hours: 24, rodId: 'R1', baitType: 'plain', baitCount: 288 }],
   ['preview_fishing_action', { kind: 'cashout', currency: 'dao', quantity: 1 }],
-  ['preview_fishing_action', { kind: 'purchase', currency: 'coin', sku: 'bait:plain', quantity: 1 }],
+  ['preview_fishing_action', { kind: 'purchase', currency: 'crystal', sku: 'bait:steady', quantity: 1 }],
   ['preview_fishing_action', { kind:'settings',settings:{} }],
   ['preview_fishing_action', { kind:'settings',settings:{baitOrder:['plain','plain']} }],
   ['preview_fishing_action', { kind:'settings',settings:{autoChum:true,uid:2} }],
