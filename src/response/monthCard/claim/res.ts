@@ -32,7 +32,7 @@ export default onResponse(selects, async e => {
         bid,
         title: '月卡奖励',
         content: Format.createMarkdown().addBlockquote(createQuoteMarkdown([text], [{ label: '查看月卡', command: '/我的权益 月卡' }])),
-        header: [{ label: '返回权益', command: '/我的权益' }]
+        footer: [{ label: '返回权益', command: '/我的权益', autoEnter: false }]
       })
     );
   };
@@ -49,10 +49,10 @@ export default onResponse(selects, async e => {
     md.addBlockquote(
       createQuoteMarkdown(
         [
-          `已领取 ${days} 天奖励`,
-          `灵晶 ×${rewards.spiritCrystal}`,
+          `结果：已领取 ${days} 天奖励`,
+          `奖励：灵晶 ×${rewards.spiritCrystal}`,
           `精力丹 ×${rewards.huanHunDan} · 元力丹 ×${rewards.yangShenDan}`,
-          `累计已发 ${status.claimedCount} 天 · 后续待发 ${status.upcomingCount} 天`,
+          `进度：累计已发 ${status.claimedCount} 天 · 后续待发 ${status.upcomingCount} 天`,
           ...(status.prepaidCount > 0 ? [`未解锁的 ${status.prepaidCount} 天奖励已历史发放，不会重复领取`] : [])
         ],
         [{ label: '奖励日历', command: '/我的权益 月卡日历' }]
@@ -64,7 +64,7 @@ export default onResponse(selects, async e => {
         isPrivate,
         bid,
         title: '月卡奖励',
-        header: [{ label: '返回权益', command: '/我的权益' }],
+        footer: [{ label: '返回权益', command: '/我的权益', autoEnter: false }],
         content: md
       })
     );

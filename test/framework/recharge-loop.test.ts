@@ -28,8 +28,10 @@ for (const isPrivate of [false, true]) for (const active of [false, true]) {
     assert.equal(result.messages.length, 1);
     const message = result.messages[0];
     const view = inspectMessage(message.nodes);
-    assert.ok(view.text.includes('累计充值 ¥123.45'));
-    assert.ok(view.text.includes('状态暂未获取'));
+    assert.match(view.text, /等级：VIP 3/);
+    assert.doesNotMatch(view.text, /累计充值|下一等级进度/);
+    assert.equal(view.commands.filter(command => command === '/充值').length, 1);
+    assert.ok(view.text.includes('灵脉租契暂未获取'));
     assert.equal(view.commands.includes('/一键领取月卡'), true);
     for (const command of ['/我的权益 月卡', '/我的权益 金手指', '/我的特权', '/充值', '/新人返利', '/周周返利', '/里程碑', '/我的订单']) assert.ok(view.commands.includes(command), command);
     assert.equal(requests.length, 4);
@@ -58,7 +60,7 @@ for (const section of ['', '道晶套餐', '月卡', '金手指', '优惠礼包'
     const view = inspectMessage(result.messages[0].nodes);
     assert.ok(view.commands.includes('/我的权益'));
     if (!section) {
-      assert.deepEqual(view.commands.filter(c => c.startsWith('/充值购买 ')), ['/充值购买 2', '/充值购买 3', '/充值购买 4']);
+      assert.deepEqual(view.commands.filter(c => c.startsWith('/充值购买 ')), []);
       for (const category of ['道晶套餐', '月卡', '金手指']) assert.ok(view.commands.includes(`/充值 ${category}`));
     } else {
       const id = ['', '道晶套餐', '月卡', '金手指', '优惠礼包'].indexOf(section);
@@ -97,6 +99,39 @@ for (const status of ['PENDING', 'PAID', 'SUCCESS', 'TIMEOUT']) test(`manual que
   assert.ok(!requests.some(r => /payment-create|payment-timeout/.test(r.path)));
   assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
 });
+test('refund resolution suppresses resume links and checkout even when the legacy order still says pending', async t => {
+  const { app, requests } = await gameFixture(t, request => {
+    if (request.path.endsWith('/membership.rights')) return businessEnvelope(request.bid, rightsData());
+    return { orderNo: 'N-refund', payAmount: 3000, status: 'PENDING', resolutionState: 'refund_pending' };
+  });
+
+  for (const command of ['/查询充值订单 N-refund', '/继续支付 N-refund']) {
+    const result = await app.runHandler(orders, app.events.privateMessage({ text: command, platform: 'qq-bot' }));
+    assert.equal(result.messages.length, 1);
+    const message = result.messages[0];
+    assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
+    const view = inspectMessage(message.nodes);
+    assert.match(view.text, /退款处理中/);
+    assert.ok(!view.commands.includes('/继续支付 N-refund'));
+    assert.ok(view.commands.includes('/查询充值订单 N-refund'));
+  }
+  assert.ok(!requests.some(request => request.path.endsWith('/checkout')));
+});
+
+test('rights overview and month-card detail suppress claims during reconciliation', async t => {
+  const data = rightsData(true, 2);
+  const monthCard = { ...data.monthCard, daily: { ...data.monthCard.daily, reviewRequired: true } };
+  const { app } = await gameFixture(t, request => request.path.endsWith('/membership.rights') ? businessEnvelope(request.bid, { ...data, monthCard }) : {});
+  for (const command of ['/我的权益', '/我的权益 月卡', '/我的权益 月卡日历']) {
+    const result = await app.runHandler(rights, app.events.privateMessage({ text: command, platform: 'qq-bot' }));
+    const message = result.messages[0];
+    assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
+    const view = inspectMessage(message.nodes);
+    assert.match(view.text, /月卡购买记录待核对/);
+    assert.ok(!view.commands.includes('/一键领取月卡'));
+  }
+});
+
 test('orders are private and group requests expose no order reads', async t => {
   const { app, requests } = await gameFixture(t, () => { throw new Error('should not request'); });
   const result = await app.runHandler(orders, app.events.groupMessage({ text: '/我的订单', platform: 'qq-bot' }));
@@ -141,15 +176,15 @@ test('overview summaries use successful backend eligibility and counts', async t
   assert.equal(requests.length, 4);
   assert.equal(requests.filter(request => request.path.endsWith('/spirit-vein.overview')).length, 1);
   assert.ok(view.text.includes('首充'));
-  assert.ok(view.text.includes('1 档可领'));
+  assert.ok(view.text.includes('待领 1 档'));
   assert.ok(!view.text.includes('新人返利：'));
   assert.ok(!view.text.includes('周周返利：'));
   assert.ok(!view.text.includes('充值奖励'));
   assert.ok(!requests.some(r => /newcomer|weekly-rebate/.test(r.path)));
-  assert.ok(view.text.includes('全服 100 人'));
+  assert.ok(view.text.includes('待领取：世界里程碑 1 档'));
   assert.ok(view.commands.includes('/里程碑 领取'));
   assert.ok(!view.commands.includes('/一键领取月卡'));
-  assert.ok(!view.text.includes('状态暂未获取'));
+  assert.ok(!view.text.includes('灵脉租契暂未获取'));
   assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
 });
 

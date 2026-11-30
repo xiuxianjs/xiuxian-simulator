@@ -9,7 +9,8 @@ import { getBackendFirstRechargeInfo } from '@src/api/bot/first-recharge-queries
 import { getBackendWorldMilestoneView } from '@src/api/bot/world-milestone-queries';
 import { selects } from '@src/response/config';
 import { getCommandBusinessErrorMessage } from '@src/utils/commandError';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
+import { section } from '@src/response/presentation/sections';
+import { addOptions, FormatGui } from '@src/utils/messageHelper';
 import { formatGameTime, formatGameDate } from '@src/utils/gameTime';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
 
@@ -37,7 +38,7 @@ export default onResponse(selects, async e => {
   try {
     const md = Format.createMarkdown();
     const block = (lines: string[], buttons: RightsButton[] = []) => {
-      md.addBlockquote(createQuoteMarkdown(lines.filter(Boolean), manual(buttons)));
+      md.addBlockquote(section({ lines: lines.filter(Boolean), actions: manual(buttons) }));
     };
 
     if (/^灵脉租契(?:日历|\s+日历)(?:\s|$)/.test(rawDetail)) {
@@ -76,9 +77,9 @@ export default onResponse(selects, async e => {
           content: md,
           nav: { current: calendar.page, total: calendar.totalPages, command: '/我的权益 灵脉租契日历 {page}', autoEnter: false },
           footer: manual([
-            ...(calendar.items.some(day => day.state === 'claimable' && day.spiritCrystal > 0) ? [{ label: '领取', command: '/灵脉租契 领取' }] : []),
+            ...(calendar.items.some(day => day.state === 'claimable' && day.spiritCrystal > 0) ? [{ label: '预览领取', command: '/灵脉租契 领取' }] : []),
             { label: '权益详情', command: '/我的权益 灵脉租契' },
-            { label: '续订', command: '/充值 灵脉租契' },
+            { label: '查看续订', command: '/充值 灵脉租契' },
             { label: '我的订单', command: '/我的订单' }
           ])
         })
@@ -106,15 +107,15 @@ export default onResponse(selects, async e => {
         ...(lease.totalDays === undefined ? [] : [`已购权益共 ${lease.totalDays} 个收益日`]),
         leaseClaimable(lease) ? `可领取灵晶 ${lease.claimableCrystal}（到期后仍可补领）` : '暂无可领取收益',
         ...(lease.rightsNote ? [lease.rightsNote] : []),
-        '收益按北京时间逐日解锁，续订顺延收益日期，同日不叠发；未到日期不能提前领取。',
+        '说明：按北京时间逐日解锁。续订顺延收益日，同日发放量保持一致。',
         ...(!lease.canPurchase && lease.purchaseUnavailableReason ? [`续订提示：${lease.purchaseUnavailableReason}`] : [])
       ]);
       block(
         [],
         [
-          ...(leaseClaimable(lease) ? [{ label: '领取', command: '/灵脉租契 领取' }] : []),
+          ...(leaseClaimable(lease) ? [{ label: '预览领取', command: '/灵脉租契 领取' }] : []),
           { label: '收益日历', command: '/我的权益 灵脉租契日历' },
-          { label: '续订', command: '/充值 灵脉租契' },
+          { label: '查看续订', command: '/充值 灵脉租契' },
           { label: '我的订单', command: '/我的订单' }
         ]
       );
@@ -148,7 +149,7 @@ export default onResponse(selects, async e => {
           ...(mc.daily.reviewRequired ? ['月卡购买记录待核对，暂不可领取，请联系管理员'] : [])
         ],
         [
-          ...(mc.daily.claimableCount > 0 ? [{ label: '领取', command: '/一键领取月卡' }] : []),
+          ...(!mc.daily.reviewRequired && mc.daily.claimableCount > 0 ? [{ label: '领取月卡', command: '/一键领取月卡' }] : []),
           { label: detail === '月卡日历' ? '月卡详情' : '奖励日历', command: detail === '月卡日历' ? '/我的权益 月卡' : '/我的权益 月卡日历' }
         ]
       );
@@ -178,13 +179,13 @@ export default onResponse(selects, async e => {
         return;
       }
       if (data.monthCardInstantRewards.length) {
-        block(['开通即得', ...data.monthCardInstantRewards]);
+        block(['奖励：开通即得', ...data.monthCardInstantRewards]);
       }
       block(
-        ['月卡奖励与特权'],
+        [],
         [
-          { label: '查看商品说明', command: '/充值 月卡' },
-          { label: '查看月卡特权', command: '/我的特权 月卡' }
+          { label: mc.active ? '查看续期' : '查看开通商品', command: '/充值 月卡' },
+          { label: '月卡特权', command: '/我的特权 月卡' }
         ]
       );
       await send('月卡详情', md);
@@ -207,74 +208,63 @@ export default onResponse(selects, async e => {
       requestRobotBusiness(e, 'spirit-vein.overview', {}, parseSpiritVein, createBackendRequestContext(e, 'spirit-vein.overview')).then(result => result.success && result.branch === 'business' && result.middleware.identity.account.playerId === rightsUid ? result.data : undefined
       )
     ]);
-    const countText = (count: number) => (count > 0 ? `${count} 档可领` : '暂无可领');
-
-    block([`VIP ${data.vipLevel} · 累计充值 ¥${(data.totalRechargeAmount / 100).toFixed(2)}`, data.progressText], [{ label: '特权', command: '/我的特权' }]);
-    block(
-      [
-        `月卡 · ${status(mc.active, mc.expireTime)}${mc.package ? ` · ¥${mc.package.priceAmount / 100}` : ''}`,
-        expiry(mc.active, mc.expireTime),
-        mc.daily.reviewRequired ? '月卡购买记录待核对，暂不可领取' : mc.daily.claimableCount > 0 ? `可领 ${mc.daily.claimableCount} 天（可补领）` : '暂无可领',
-        ...((mc.daily.prepaidCount ?? 0) > 0 ? [`未解锁的 ${mc.daily.prepaidCount} 天奖励已历史发放，不会重复领取`] : [])
-      ],
-      [
-        { label: '详情', command: '/我的权益 月卡' },
-        ...(mc.package ? [{ label: mc.active ? '续期' : '开通', command: '/充值 月卡' }] : []),
-        ...(mc.daily.claimableCount > 0 ? [{ label: '领取', command: '/一键领取月卡' }] : [])
-      ]
-    );
-    block(
-      [`金手指 · ${status(sp.active, sp.expireTime)}${sp.package ? ` · ¥${sp.package.priceAmount / 100}` : ''}`, expiry(sp.active, sp.expireTime)],
-      [{ label: '详情', command: '/我的权益 金手指' }, ...(sp.package ? [{ label: sp.active ? '续期' : '开通', command: '/充值 金手指' }] : [])]
-    );
     const lease = leaseLoaded.status === 'fulfilled' ? leaseLoaded.value : undefined;
+    const firstCount = first.status === 'fulfilled' ? first.value.tiers.filter(tier => tier.status === 'claimable').length : 0;
+    const milestoneCount = world.status === 'fulfilled' && world.value.code === 'VIEW' ? world.value.unclaimedCount : 0;
+    const milestoneBlockReason = world.status === 'rejected' ? getCommandBusinessErrorMessage(world.reason) : undefined;
+    const monthClaimable = !mc.daily.reviewRequired && mc.daily.claimableCount > 0;
+    const leaseCanClaim = lease && leaseClaimable(lease);
+    const overview = Format.createMarkdown();
+    const addSummary = (line: string, action: RightsButton) => {
+      overview.addText(line);
+      addOptions(overview, manual([action]));
+    };
 
-    block(
-      lease
-        ? [
-            `灵脉租契 · ${leaseStatus(lease)}`,
-            ...(lease.endDate ? [`权益截止：${lease.endDate.slice(0, 10)}`] : []),
-            `剩余 ${lease.remainingDays} 个收益日`,
-            leaseClaimable(lease) ? `可领 ${lease.claimableDays} 天 · 灵晶 ${lease.claimableCrystal}（可补领）` : '暂无可领取收益'
-          ]
-        : ['灵脉租契 · 状态暂未获取'],
-      [
-        { label: '详情', command: '/我的权益 灵脉租契' },
-        { label: '续订', command: '/充值 灵脉租契' },
-        ...(lease && leaseClaimable(lease) ? [{ label: '领取', command: '/灵脉租契 领取' }] : [])
-      ]
+    addSummary('等级：VIP ' + data.vipLevel, { label: '我的特权', command: '/我的特权' });
+    if (monthClaimable) {
+      addSummary('待领取：月卡 ' + mc.daily.claimableCount + ' 天', { label: '领月卡', command: '/一键领取月卡' });
+    }
+    if (leaseCanClaim) {
+      addSummary('待领取：灵脉租契 ' + lease.claimableDays + ' 天', { label: '预览租契领取', command: '/灵脉租契 领取' });
+    }
+    if (milestoneCount > 0) {
+      addSummary('待领取：世界里程碑 ' + milestoneCount + ' 档', { label: '领取里程碑', command: '/里程碑 领取' });
+    }
+    if (monthClaimable || leaseCanClaim || milestoneCount > 0) {
+      overview.addNewline();
+    }
+    addSummary(
+      mc.daily.reviewRequired
+        ? '状态：月卡购买记录待核对'
+        : mc.active
+          ? '有效期：月卡剩 ' + mc.remainingDays + ' 天'
+          : '状态：月卡' + status(mc.active, mc.expireTime),
+      { label: '月卡详情', command: '/我的权益 月卡' }
     );
-    block(
-      ['首充', first.status === 'fulfilled' ? countText(first.value.tiers.filter(t => t.status === 'claimable').length) : '状态暂未获取'],
-      [{ label: '充值', command: '/充值' }]
-    );
-    block(
-      [
-        '世界里程碑',
-        world.status === 'fulfilled'
-          ? world.value.code === 'VIEW'
-            ? `全服 ${world.value.worldCountText} 人 · ${countText(world.value.unclaimedCount)}`
-            : '暂无里程碑配置'
-          : // 境界门槛是后端明确返回的业务原因，可以展示；其它错误仍不猜原因。
-            (getCommandBusinessErrorMessage(world.reason) ?? '状态暂未获取')
-      ],
-      [
-        { label: '详情', command: '/里程碑' },
-        ...(world.status === 'fulfilled' && world.value.code === 'VIEW' && world.value.unclaimedCount > 0 ? [{ label: '领取', command: '/里程碑 领取' }] : [])
-      ]
-    );
+    addSummary('状态：金手指' + status(sp.active, sp.expireTime), { label: '金手指详情', command: '/我的权益 金手指' });
+    addSummary(lease ? '状态：灵脉租契' + leaseStatus(lease) : '状态：灵脉租契暂未获取', { label: '租契详情', command: '/我的权益 灵脉租契' });
+    if (milestoneBlockReason) {
+      overview.addText('状态：世界里程碑暂未解锁').addNewline().addText(milestoneBlockReason).addNewline();
+    }
     await message.send(
       FormatGui({
         isPrivate,
         bid,
         title: '我的权益',
-        header: manual([{ label: '我的订单', command: '/我的订单' }]),
-        content: md,
-        footer: manual([
-          { label: '充值', command: '/充值' },
-          { label: '新人返利', command: '/新人返利' },
-          { label: '周周返利', command: '/周周返利' }
-        ])
+        content: Format.createMarkdown().addBlockquote(overview),
+        footer: [
+          manual([
+            { label: firstCount > 0 ? '首充奖励 · 待领 ' + firstCount + ' 档' : '首充奖励', command: '/礼包奖励' },
+            { label: '新人返利', command: '/新人返利' },
+            { label: '周周返利', command: '/周周返利' }
+          ]),
+          manual([
+            { label: '世界里程碑', command: '/里程碑' },
+            { label: '充值', command: '/充值' },
+            { label: '我的订单', command: '/我的订单' }
+          ])
+        ],
+        bar: false
       })
     );
   } catch (error) {
@@ -284,7 +274,7 @@ export default onResponse(selects, async e => {
         isPrivate,
         bid,
         title: '我的权益',
-        content: Format.createMarkdown().addText(detail.startsWith('灵脉租契') ? '灵脉租契权益暂未获取，请稍后重试。' : '权益暂未获取。'),
+        content: Format.createMarkdown().addText(detail.startsWith('灵脉租契') ? '灵脉租契权益暂未获取，请稍后重试。' : '状态：权益暂未获取'),
         footer: manual([
           { label: '刷新', command: refreshCommand },
           { label: '我的订单', command: '/我的订单' }

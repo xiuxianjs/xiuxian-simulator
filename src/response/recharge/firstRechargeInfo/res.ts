@@ -1,75 +1,70 @@
 import { useMessage } from '@src/utils/useMessage';
+import { isPrivateEvent } from '@src/utils/privateEvent';
 import { parseBackendFirstRechargeInfo } from '@src/api/bot/first-recharge-queries';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { displayCurrencyText } from '@src/constants/currency';
 import { selects } from '@src/response/config';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
+import { section } from '@src/response/presentation/sections';
+import { FormatGui } from '@src/utils/messageHelper';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
 
-/**
- * 礼包奖励信息指令
- * 查看礼包奖励档位状态和领取进度
- * 指令格式：/礼包奖励
- */
-export default onResponse(selects, async e => {
+export async function showFirstRecharge(e: Parameters<typeof runRobotBusiness>[0]) {
   const [message] = useMessage();
-  const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
-  const [, parentNext] = useEvent();
+  const [, next] = useEvent();
+  const entry = /^(?:[/#＃!！])?充值/.test(e.MessageText.trim()) ? '/充值 首充礼包' : '/礼包奖励';
+  const common = {
+    isPrivate: isPrivateEvent(e),
+    bid: e.UserId,
+    title: '首充奖励',
+    footer: [
+      { label: '返回权益', command: '/我的权益', autoEnter: false },
+      { label: '返回充值', command: '/充值', autoEnter: false }
+    ]
+  };
 
   try {
-    const response = await runRobotBusiness(e, 'recharge.first-info', {}, parseBackendFirstRechargeInfo, parentNext, async reply => {
-      await message.send(
-        FormatGui({
-          header: [{ label: '返回充值', command: '/充值' }],
-          isPrivate,
-          bid,
-          title: '首充礼包',
-          content: Format.createMarkdown().addText(reply.text)
-        })
-      );
+    const response = await runRobotBusiness(e, 'recharge.first-info', {}, parseBackendFirstRechargeInfo, next, async reply => {
+      await message.send(FormatGui({ ...common, content: Format.createMarkdown().addText(reply.text) }));
     });
 
     if (response.handled) {
-      return;
+      return false;
     }
-    const data = response.data;
-    const result = { tiers: data.tiers.map(tier => ({ ...tier, rewardText: displayCurrencyText(tier.rewardText) })) };
 
-    const md = Format.createMarkdown();
-
-    md.addText('按首次充值金额解锁').addNewline();
+    const { tiers } = response.data;
+    const content = Format.createMarkdown().addText('条件：按首次充值金额解锁').addNewline();
     const requestedPage = Number(e.MessageText.trim().match(/\s+(\d+)$/)?.[1] ?? 1);
-    const totalPages = Math.max(1, Math.ceil(result.tiers.length / 5));
-    const page = Math.max(1, Math.min(totalPages, requestedPage));
+    const total = Math.max(1, Math.ceil(tiers.length / 5));
+    const current = Math.max(1, Math.min(total, requestedPage));
+    const statusText = { claimable: '可领取', claimed: '已领取', locked: '未解锁' };
 
-    for (const tier of result.tiers.slice((page - 1) * 5, page * 5)) {
-      const status = tier.status === 'claimable' ? '可领取' : tier.status === 'claimed' ? '已领取' : '未解锁';
-
-      const quote = createQuoteMarkdown(
-        [`${tier.tierAmountYuan}元档 · ${status}`, tier.rewardText],
-        tier.status === 'claimable' ? [{ label: '领取', command: `/领取礼包奖励 ${tier.tierAmountYuan}` }] : []
-      );
-
-      md.addBlockquote(quote);
+    if (!tiers.length) {
+      content.addText('状态：暂无首充奖励');
     }
+    for (const tier of tiers.slice((current - 1) * 5, current * 5)) {
+      content.addBlockquote(
+        section({
+          title: `${tier.tierAmountYuan}元档`,
+          lines: [`状态：${statusText[tier.status]}`, `奖励：${displayCurrencyText(tier.rewardText)}`],
+          actions: tier.status === 'claimable' ? [{ label: '领取本档', command: `/领取礼包奖励 ${tier.tierAmountYuan}`, autoEnter: false }] : []
+        })
+      );
+    }
+    await message.send(FormatGui({ ...common, content, nav: { current, total, command: `${entry} {page}`, autoEnter: false } }));
+
+    return true;
+  } catch (error) {
+    logger.error('查询首充奖励失败:', error);
     await message.send(
       FormatGui({
-        header: [{ label: '返回充值', command: '/充值' }],
-        isPrivate,
-        bid,
-        title: '首充礼包',
-        nav: { current: page, total: totalPages, command: '/礼包奖励 {page}' },
-        content: md
+        ...common,
+        content: Format.createMarkdown().addText('状态：首充奖励暂未获取'),
+        keyboard: [{ label: '刷新', command: entry, autoEnter: false }]
       })
     );
-  } catch (error) {
-    logger.error('查询礼包奖励信息失败:', error);
 
-    const md = Format.createMarkdown();
-
-    md.addText('查询失败，请稍后再试。');
-
-    await message.send(FormatGui({ header: [{ label: '返回充值', command: '/充值' }], isPrivate, bid, title: '首充礼包', content: md }));
+    return false;
   }
-});
+}
+
+export default onResponse(selects, showFirstRecharge);

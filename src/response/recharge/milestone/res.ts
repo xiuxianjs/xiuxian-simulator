@@ -76,28 +76,27 @@ export default onResponse(selects, async e => {
       case 'VIEW': {
         const md = Format.createMarkdown();
 
-        md.addBold('🌍 全服充值进度');
+        md.addBold('全服充值进度');
 
         md.addButton(markdownButtonLabel('充值'), { data: commandText('充值') });
 
         md.addNewline();
-        md.addBlockquote(Format.createMarkdown().addText(`当前充值人数：${result.worldCountText} `));
+        md.addBlockquote(Format.createMarkdown().addText(`人数：全服 ${result.worldCountText} 人`));
 
         if (result.nextMilestoneCount !== null) {
-          md.addBlockquote(Format.createMarkdown().addText(`下一档：${result.nextMilestoneCount} 人，还差 ${result.nextMilestoneGapText} 人`));
+          md.addBlockquote(Format.createMarkdown().addText(`目标：下一档 ${result.nextMilestoneCount} 人 · 还差 ${result.nextMilestoneGapText} 人`));
         } else {
           md.addBlockquote(Format.createMarkdown().addText('当前已解锁全部里程碑奖励'));
         }
 
         if (result.unclaimedCount > 0) {
-          md.addBlockquote(Format.createMarkdown().addText(`待领取奖励：${result.unclaimedCount} 档`));
+          md.addBlockquote(Format.createMarkdown().addText(`待领取：${result.unclaimedCount} 档`));
         }
 
         md.addNewline();
-        md.addBold('🎁 里程碑奖励');
 
         if (result.unclaimedCount > 0) {
-          md.addButton(markdownButtonLabel('领取全部'), { data: commandText('里程碑 领取') });
+          md.addButton(markdownButtonLabel('领取全部'), { data: commandText('里程碑 领取'), autoEnter: false });
         } else {
           md.addText(' · 当前无可领取奖励');
         }

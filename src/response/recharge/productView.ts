@@ -113,7 +113,7 @@ export function buildSpiritVeinProductBlock(lease: ReturnType<typeof parseSpirit
       `续订延长收益日，每日金额不叠加；最多预存 ${lease.maxDays}日。`,
       lease.purchaseUnavailableReason ?? ''
     ],
-    buttons: lease.packageId !== null && lease.canPurchase ? [{ label: '购买', command: `/充值购买 ${lease.packageId}` }] : []
+    buttons: lease.packageId !== null && lease.canPurchase ? [{ label: '查看支付', command: `/充值购买 ${lease.packageId}` }] : []
   });
 }
 
@@ -156,15 +156,19 @@ export function buildDailyPackProductPage(data: ReturnType<typeof parseTreasureD
   if (freeRemainderAllowed && selected === 'all' && product.priceAmount === 0 && product.canClaimFree) {
     buttons.push({ label: '领取剩余权益', command: '/上古遗珍 领取全包' });
   } else if (!data.unresolvedOrderNo && product.available && product.priceAmount > 0 && product.packageId !== null) {
-    buttons.push({ label: '购买', command: `/充值购买 ${product.packageId}` });
+    buttons.push({ label: '查看支付', command: `/充值购买 ${product.packageId}` });
   }
   content.absorb(
     buildRechargeProductCard({
       heading: `${name} · ¥${(product.priceAmount / 100).toFixed(2)} · 每日限购${product.remaining}/${product.limit}`,
-      intro: '简介：每日限购礼包，档位可自选',
       emphasis: product.label ? `${product.label.replace(/！+$/u, '')}！！！` : undefined,
       metadata:
-        selected === 'all' ? [`原价 ¥${(product.basePriceAmount / 100).toFixed(2)} · 已计入单购金额 ¥${(product.creditedAmount / 100).toFixed(2)}`] : [],
+        selected === 'all'
+          ? [
+              `原价 ¥${(product.basePriceAmount / 100).toFixed(2)} · 已计入单购金额 ¥${(product.creditedAmount / 100).toFixed(2)}`,
+              `支付：本次实付 ¥${(product.priceAmount / 100).toFixed(2)}`
+            ]
+          : [],
       lines: [
         ...product.rewardParts.map(
           reward => `${reward.name} ×${reward.quantity}${reward.independentRolls ? `（独立${reward.independentRolls}次，每次${reward.perRoll}片）` : ''}`

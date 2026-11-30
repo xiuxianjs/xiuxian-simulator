@@ -68,11 +68,15 @@ export function buildPeriodicPackProductPage(data: ReturnType<typeof parseRechar
   content.absorb(
     buildRechargeProductCard({
       heading: `${tierLabel(selected)}${selected.isBundle || data.period === 'monthly' ? '' : '礼包'} · ¥${(selected.priceAmount / 100).toFixed(2)} · ${cycle}限购${selected.remaining}/${selected.limit}`,
-      intro: `简介：${cycle}限购礼包，含奖励与返利`,
       emphasis: selected.label || undefined,
       metadata: [
         `${data.period === 'weekly' ? '本周' : '本月'}自 ${data.periodStart} 起，统一在 ${data.periodEnd} 00:00 刷新（北京时间，周期结束）`,
-        ...(selected.isBundle ? [`原价 ¥${(selected.basePriceAmount / 100).toFixed(2)} · 已计入单购金额 ¥${(selected.creditedAmount / 100).toFixed(2)}`] : [])
+        ...(selected.isBundle
+          ? [
+              `原价 ¥${(selected.basePriceAmount / 100).toFixed(2)} · 已计入单购金额 ¥${(selected.creditedAmount / 100).toFixed(2)}`,
+              `支付：本次实付 ¥${(selected.priceAmount / 100).toFixed(2)}`
+            ]
+          : [])
       ],
       lines: [
         ...selected.rewardParts.map(reward => `${reward.name} ×${reward.quantity}`),
@@ -84,7 +88,7 @@ export function buildPeriodicPackProductPage(data: ReturnType<typeof parseRechar
       preserveEmptyLines: true,
       buttons:
         !data.unresolvedOrderNo && selected.available && selected.packageId !== null && selected.promotionTexts.length
-          ? [{ label: '购买', command: `/充值购买 ${selected.packageId}`, autoEnter: false }]
+          ? [{ label: '查看支付', command: `/充值购买 ${selected.packageId}`, autoEnter: false }]
           : []
     })
   );

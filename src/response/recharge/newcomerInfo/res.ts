@@ -38,15 +38,17 @@ export default onResponse(selects, async e => {
 
     const md = Format.createMarkdown();
 
-    md.addText(`第${result.currentDay}/${result.contentDays}天`);
+    md.addText(`进度：第${result.currentDay}/${result.contentDays}天`);
     md.addNewline();
-    md.addText(`今日充值：${result.todayRechargedYuan.toFixed(2)}元/${result.thresholdYuan}元`);
+    md.addText(`今日充值：合资格实付 ${result.todayRechargedYuan.toFixed(2)}元 / 门槛 ${result.thresholdYuan}元`);
     md.addNewline();
 
     for (const day of result.dayRewards) {
       const title = day.canClaim ? `第${day.day}天 · 可领取` : `第${day.day}天 · ${day.statusTag}`;
 
-      md.addBlockquote(createQuoteMarkdown([title, day.rewardText], day.canClaim ? [{ label: '领取', command: `/新人返利领取 ${day.day}` }] : []));
+      md.addBlockquote(
+        createQuoteMarkdown([title, `奖励：${day.rewardText}`], day.canClaim ? [{ label: '领取', command: `/新人返利领取 ${day.day}`, autoEnter: false }] : [])
+      );
     }
 
     md.addNewline();

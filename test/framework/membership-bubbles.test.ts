@@ -26,7 +26,7 @@ const claim = { beforeTotal: 30, claim: { days: 2, rewards: { spiritCrystal: 100
     dailyRewards: { spiritCrystal: 50, mentalPillItemId: 1, mentalPillQuantity: 2, qiPillItemId: 2, qiPillQuantity: 3 } } };
 
 for (const privateChat of [false, true]) {
-  test(`权益首页保留真实进度，未来奖励不写已领完，辅助查询失败不猜原因（${privateChat ? '私聊' : '群聊'}）`, async t => {
+  test(`权益首页显示可用摘要，未来奖励不写已领完，辅助查询失败不猜原因（${privateChat ? '私聊' : '群聊'}）`, async t => {
     const data = rights();
     const { app, requests } = await gameFixture(t, r => r.path.includes('/membership.rights') ? businessEnvelope(r.bid, data) : {});
     const event = privateChat ? app.events.privateMessage({ text: '/我的权益', platform: 'qq-bot' }) : app.events.groupMessage({ text: '/我的权益', platform: 'qq-bot' });
@@ -36,12 +36,11 @@ for (const privateChat of [false, true]) {
     const message = result.messages[0];
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
     const view = inspectMessage(message.nodes);
-    assert.match(view.text, /VIP 2.*累计充值 ¥30.00/);
-    assert.match(view.text, /距 VIP 3 还需 ¥30.00/);
-    assert.match(view.text, /月卡 · 生效中/);
-    assert.match(view.text, /暂无可领/);
-    assert.match(view.text, /金手指 · 未开通/);
-    assert.match(view.text, /状态暂未获取/);
+    assert.match(view.text, /等级：VIP 2/);
+    assert.match(view.text, /有效期：月卡剩 10 天/);
+    assert.match(view.text, /状态：金手指未开通/);
+    assert.match(view.text, /灵脉租契暂未获取/);
+    assert.doesNotMatch(view.text, /待领取：月卡|累计充值|距 VIP 3/);
     assert.doesNotMatch(view.text, /当前已领完|尚未开通|按规则|筑基初期后访问/);
     assert.ok(!view.commands.includes('/一键领取月卡'));
     assert.ok(view.commands.includes('/我的权益 月卡'));
@@ -134,7 +133,8 @@ for (const vipLevel of [6, 7, 8, 9]) {
     if (vipLevel >= 7) {
       const firstQuote = message.nodes.flatMap(node => node.type === 'Markdown' ? node.value : []).find(node => node.type === 'MD.blockquote');
       assert.ok(firstQuote && Array.isArray(firstQuote.value));
-      const rendered = createMarkdownText([firstQuote], 'c2c');
+      const rendered = createMarkdownText([firstQuote], 'c2c')
+        .replace(/(text|show)="([^"]*)"/g, (_, attribute, value) => attribute + '="' + decodeURIComponent(value) + '"');
       const monthly = '**每月可重置月礼包1次** <qqbot-cmd-input text="/充值 月礼包 重置" show="‹重置本月›" />';
       const weekly = '**每周可重置周礼包1次** <qqbot-cmd-input text="/充值 周礼包 重置" show="‹重置本周›" />';
       assert.deepEqual(rendered.trim().split('\n'), vipLevel >= 8 ? [`> ${weekly}`, `> ${monthly}`] : [`> ${monthly}`]);
@@ -257,7 +257,7 @@ test('特权每页五项，翻页保留分类且不重复显示其他页', async
   assert.equal(requests.length, 2);
 });
 
-test('权益首页订单在顶部，返利在底部，过期月卡可补领且保留全局导航', async t => {
+test('权益首页先显示待领取，过期月卡可补领且订单在底部', async t => {
   const data = rights();
   data.progressText = '升级进度：30/128元 → VIP3';
   data.monthCard.active = false;
@@ -270,27 +270,19 @@ test('权益首页订单在顶部，返利在底部，过期月卡可补领且�
   const message = result.messages[0];
   assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
   const view = inspectMessage(message.nodes);
-  assert.deepEqual(view.commands.filter(command => !['/我', '/属性面板', '/查看主线', '/我的活动', '/商店'].includes(command)), [
-    '/我的订单', '/我的特权', '/我的权益 月卡', '/一键领取月卡', '/我的权益 金手指', '/我的权益 灵脉租契', '/充值 灵脉租契', '/充值', '/里程碑',
-    '/充值', '/新人返利', '/周周返利'
+  assert.deepEqual(view.commands, [
+    '/我的特权', '/一键领取月卡', '/我的权益 月卡', '/我的权益 金手指', '/我的权益 灵脉租契',
+    '/礼包奖励', '/新人返利', '/周周返利', '/里程碑', '/充值', '/我的订单'
   ]);
   const nodes = message.nodes.flatMap(n => n.type === 'Markdown' ? n.value : []);
   const quotes = nodes.filter(n => n.type === 'MD.blockquote');
-  assert.equal(quotes.length, 6);
-  assert.ok(nodes.findIndex(n => n.type === 'MD.button' && n.options?.data === '/我的订单') < nodes.findIndex(n => n.type === 'MD.blockquote'));
-  const quoteView = (index: number) => {
-    const quote = quotes[index];
-    if (!Array.isArray(quote.value)) throw new Error('Expected quote');
-    return inspectMessage([{ type: 'Markdown', value: quote.value }]);
-  };
-  assert.match(quoteView(0).text, /升级进度：30\/128元 → VIP3/);
-  assert.match(quoteView(1).text, /月卡 · 已过期/);
-  assert.match(quoteView(1).text, /已到期：2026-05-11 01:24/);
-  assert.match(quoteView(1).text, /可领 21 天（可补领）/);
-  assert.deepEqual(quoteView(1).commands, ['/我的权益 月卡', '/一键领取月卡']);
-  assert.match(quoteView(2).text, /金手指 · 未开通/);
-  assert.deepEqual(quoteView(3).commands, ['/我的权益 灵脉租契', '/充值 灵脉租契']);
-  assert.deepEqual(quoteView(4).commands, ['/充值']);
+  assert.equal(quotes.length, 1);
+  assert.ok(nodes.findIndex(n => n.type === 'MD.button' && n.options?.data === '/我的订单') > nodes.findIndex(n => n.type === 'MD.blockquote'));
+  assert.match(view.text, /待领取：月卡 21 天/);
+  assert.match(view.text, /状态：月卡已过期/);
+  assert.ok(view.text.indexOf('待领取：月卡') < view.text.indexOf('状态：月卡已过期'));
+  assert.match(view.text, /状态：金手指未开通/);
+  assert.doesNotMatch(view.text, /升级进度|已到期：2026-05-11 01:24/);
   assert.equal(requests.length, 4);
   assert.equal(requests.filter(request => request.path.endsWith('/spirit-vein.overview')).length, 1);
 });
@@ -318,7 +310,7 @@ test('VIP过滤主题权益后再分页，空双倍日配置仍可读取', async
 });
 
 
-test('权益中的月卡与金手指按配置展示价格和开通续期入口', async t => {
+test('权益首页将商品价格和开通续期入口放入对应详情', async t => {
   const data = { ...rights(), monthCard: { ...rights().monthCard, package: { id: 2, priceAmount: 3000, grantSpiritStone: 0, grantSpiritCrystal: 20, grantSpiritMilk: 0, items: [], skills: [] } },
     seclusionPass: { ...rights().seclusionPass, package: { id: 3, priceAmount: 990, grantSpiritStone: 0, grantSpiritCrystal: 0, grantSpiritMilk: 0, items: [], skills: [] } } };
   const { app } = await gameFixture(t, r => r.path.endsWith('/membership.rights') ? businessEnvelope(r.bid, data) : {});
@@ -327,12 +319,14 @@ test('权益中的月卡与金手指按配置展示价格和开通续期入口',
   assert.equal(result.messages.length, 1);
   assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   const view = inspectMessage(result.messages[0].nodes);
-  assert.match(view.text, /月卡 · 生效中 · ¥30/);
-  assert.match(view.text, /金手指 · 未开通 · ¥9.9/);
-  assert.ok(view.commands.includes('/充值 月卡'));
-  assert.ok(view.commands.includes('/充值 金手指'));
-  assert.doesNotMatch(view.text, /充值奖励|新人返利：|周周返利：/);
-  assert.ok(!view.commands.includes('/礼包奖励'));
+  assert.doesNotMatch(view.text, /¥|累计充值/);
+  assert.ok(view.commands.includes('/礼包奖励'));
+  for (const category of ['月卡', '金手指']) {
+    const command = '/充值 ' + category;
+    assert.ok(!view.commands.includes(command));
+    const detail = await app.runHandler(rightsHandler, app.events.privateMessage({ text: '/我的权益 ' + category, platform: 'qq-bot' }));
+    assert.ok(inspectMessage(detail.messages[0].nodes).commands.includes(command));
+  }
 });
 
 

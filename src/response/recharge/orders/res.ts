@@ -21,22 +21,24 @@ const statusText = (status: string) => ({
     FAILED: '支付失败',
     CANCELLED: '已取消',
     REFUND: '已退款'
-  })[status] ?? `状态：${status}`;
+  })[status] ?? status;
 
 const paymentEntryExpired = (order: { status: string; createdAt?: string }) => order.status === 'PENDING' &&
   typeof order.createdAt === 'string' &&
   Number.isFinite(Date.parse(order.createdAt)) &&
   Date.now() - Date.parse(order.createdAt) >= 5 * 60 * 1000;
-const orderStatusText = (order: { status: string; createdAt?: string; resolutionState?: string }) => {
-  const resolutionText: Record<string, string> = {
-    awaiting_payment: '已结束，额度已释放，可重新购买',
-    closed: '已结束，额度已释放，可重新购买',
-    refund_pending: '退款处理中，将原路退回，不再发奖',
-    refunded: '已原路退款'
-  };
+const resolutionText: Record<string, string> = {
+  awaiting_payment: '已结束，额度已释放，可重新购买',
+  closed: '已结束，额度已释放，可重新购买',
+  refund_pending: '退款处理中，将原路退回，不再发奖',
+  refunded: '已原路退款'
+};
+const hasFinalResolution = (order: { resolutionState?: string }) => Boolean(order.resolutionState && Object.hasOwn(resolutionText, order.resolutionState));
+const canResumeOrder = (order: { status: string; createdAt?: string; resolutionState?: string }) => order.status === 'PENDING' && !paymentEntryExpired(order) && !hasFinalResolution(order);
 
-  if (order.resolutionState && resolutionText[order.resolutionState]) {
-    return `状态：${resolutionText[order.resolutionState]}`;
+const orderStatusText = (order: { status: string; createdAt?: string; resolutionState?: string }) => {
+  if (order.resolutionState && Object.hasOwn(resolutionText, order.resolutionState)) {
+    return resolutionText[order.resolutionState];
   }
 
   return paymentEntryExpired(order) ? '支付入口已过期，关单及预留释放待确认' : statusText(order.status);
@@ -84,10 +86,10 @@ export default onResponse(selects, async e => {
       const order = await getPaymentOrder(bid, uid, orderNo);
       const md = Format.createMarkdown().addBlockquote(
         createQuoteMarkdown(
-          [`订单号：${order.orderNo}`, `金额：¥${(order.payAmount / 100).toFixed(2)}`, orderStatusText(order)],
+          [`订单号：${order.orderNo}`, `支付：¥${(order.payAmount / 100).toFixed(2)}`, `状态：${orderStatusText(order)}`],
           [
             { label: '刷新结果', command: `/查询充值订单 ${orderNo}`, autoEnter: false },
-            ...(order.status === 'PENDING' && !paymentEntryExpired(order) ? [{ label: '继续支付', command: `/继续支付 ${orderNo}`, autoEnter: false }] : [])
+            ...(canResumeOrder(order) ? [{ label: '继续支付', command: `/继续支付 ${orderNo}`, autoEnter: false }] : [])
           ]
         )
       );
@@ -99,10 +101,10 @@ export default onResponse(selects, async e => {
           md.addNewline().addText('订单已完成，到账明细暂未获取，请查看权益与储物袋，或保留订单号联系运营。');
         }
       }
-      if (match[1] !== '继续支付' || order.status !== 'PENDING' || !paymentEntryExpired(order)) {
+      if (match[1] !== '继续支付' || order.status !== 'PENDING' || hasFinalResolution(order) || !paymentEntryExpired(order)) {
         await message.send(FormatGui({ isPrivate, bid, title: '订单详情', content: md, footer }));
       }
-      if (match[1] === '继续支付' && order.status === 'PENDING') {
+      if (match[1] === '继续支付' && order.status === 'PENDING' && !hasFinalResolution(order)) {
         const checkout = parseBackendNormalCheckout(
           await requestBackend(bid, 'get_players_id_payments_orders_orderNo_checkout', { path: { id: uid, orderNo } })
         );
@@ -111,7 +113,11 @@ export default onResponse(selects, async e => {
           throw new Error('原订单收银台回执不一致');
         }
         const checkoutContent = Format.createMarkdown()
-          .addText(`商品：${checkout.packageName} · 原订单：${orderNo}`)
+          .addText(`商品：${checkout.packageName}`)
+          .addNewline()
+          .addText(`支付：¥${(checkout.order.payAmount / 100).toFixed(2)}`)
+          .addNewline()
+          .addText(`订单号：${orderNo}`)
           .addNewline()
           .addText('说明：请使用下方支付二维码。');
 
@@ -126,7 +132,7 @@ export default onResponse(selects, async e => {
             title: '继续支付',
             content: checkoutContent,
             // 请勿使用 QQ 扫码或在 QQ 内打开链接。继续支付只补发原订单二维码。
-            footer
+            footer: [{ label: '查询订单', command: `/查询充值订单 ${orderNo}`, autoEnter: false }, ...footer]
           })
         );
         try {
@@ -160,15 +166,15 @@ export default onResponse(selects, async e => {
     const md = Format.createMarkdown();
 
     if (!data.items.length) {
-      md.addText(data.total ? '本页没有订单，请返回上一页。' : '暂无订单，可从权益页选择需要的商品。');
+      md.addText(data.total ? '本页没有订单，请返回上一页。' : '状态：暂无订单');
     }
     for (const order of data.items) {
       md.addBlockquote(
         createQuoteMarkdown(
-          [order.orderNo, `¥${(order.payAmount / 100).toFixed(2)} · ${orderStatusText(order)}`],
+          [`订单号：${order.orderNo}`, `支付：¥${(order.payAmount / 100).toFixed(2)}`, `状态：${orderStatusText(order)}`],
           [
-            { label: '查看结果', command: `/查询充值订单 ${order.orderNo}` },
-            ...(order.status === 'PENDING' && !paymentEntryExpired(order) ? [{ label: '继续支付', command: `/继续支付 ${order.orderNo}` }] : [])
+            { label: '查看结果', command: `/查询充值订单 ${order.orderNo}`, autoEnter: false },
+            ...(canResumeOrder(order) ? [{ label: '继续支付', command: `/继续支付 ${order.orderNo}`, autoEnter: false }] : [])
           ]
         )
       );
@@ -179,8 +185,13 @@ export default onResponse(selects, async e => {
         bid,
         title: '我的订单',
         content: md,
-        nav: { current: page, total: totalPages, count: data.total, command: '/我的订单 {page}' },
-        footer
+        nav: { current: page, total: totalPages, count: data.total, command: '/我的订单 {page}', autoEnter: false },
+        footer: data.total
+          ? footer
+          : [
+              { label: '查看充值商品', command: '/充值', autoEnter: false },
+              { label: '返回权益', command: '/我的权益', autoEnter: false }
+            ]
       })
     );
     success = true;

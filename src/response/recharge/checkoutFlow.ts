@@ -51,13 +51,13 @@ export async function presentPaymentCheckout(
         createQuoteMarkdown(
           [
             `商品：${packageName}`,
-            `金额：¥${yuan}`,
+            `支付：¥${yuan}`,
             `订单号：${orderNo}`,
             '说明：请使用下方支付二维码。',
             ...(checkout.promotionTexts ? ['本订单返利参与说明', ...checkout.promotionTexts] : [])
           ],
           [
-            { label: '查询支付结果', command: `/查询充值订单 ${orderNo}`, autoEnter: false },
+            { label: '查询订单', command: `/查询充值订单 ${orderNo}`, autoEnter: false },
             { label: '恢复支付二维码', command: `/继续支付 ${orderNo}`, autoEnter: false }
           ]
         )

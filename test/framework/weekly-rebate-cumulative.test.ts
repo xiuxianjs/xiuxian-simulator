@@ -100,8 +100,13 @@ test('未满15天与未配置档位不提供领取蓝链，已领状态独立保
   assert.match(blockedView.text, /账号需满15天.*当前14天/); assert.equal(blockedView.commands.some(command => command.startsWith('/周周返利领取 ')), false);
   data.eligible = true; data.daysSinceRegistration = 15; data.claimedAmounts = [3000]; data.rewards[0].claimed = true; data.rewards[0].canClaim = false;
   data.rewards[1].configured = false;
-  const fresh = await app.runHandler(info, app.events.privateMessage({ text: '/周周返利', platform: 'qq-bot' }));
+  const summary = await app.runHandler(info, app.events.privateMessage({ text: '/周周返利', platform: 'qq-bot' }));
+  const view = inspectMessage(summary.messages[0].nodes);
+  assert.ok(view.commands.includes('/周周返利 全部'));
+  assert.doesNotMatch(view.text, /状态：已领取|奖励待配置/);
+  const fresh = await app.runHandler(info, app.events.privateMessage({ text: '/周周返利 全部', platform: 'qq-bot' }));
   const cards = quoteCards(fresh.messages[0].nodes);
+  assert.ok(inspectMessage(fresh.messages[0].nodes).commands.includes('/周周返利'));
   assert.match(cards[0].view.text, /状态：已领取/); assert.deepEqual(cards[0].view.commands, []);
   assert.match(cards[1].view.text, /奖励待配置/); assert.deepEqual(cards[1].view.commands, []);
 });
@@ -110,7 +115,7 @@ for (const [cents, claimed, total] of [[64800, 0, 0], [65799, 0, 0], [65800, 0, 
   const { app } = await gameFixture(t, request => businessEnvelope(request.bid, cumulativeData(cents, claimed)));
   const result = await app.runHandler(info, app.events.privateMessage({ text: '/周周返利', platform: 'qq-bot' }));
   const loop = quoteCards(result.messages[0].nodes).at(-1);
-  assert.ok(loop); assert.match(loop.view.text, new RegExp(`累计可得：${total}次；已领：${claimed}次；当前可领：${total - claimed}次`));
+  assert.ok(loop); assert.match(loop.view.text, new RegExp(`累计可得：${total}次 · 已领：${claimed}次 · 当前可领：${total - claimed}次`));
   assert.deepEqual(loop.view.commands, total > claimed ? [`/周周返利领取 循环 ${week} ${total}`] : []);
   const text = inspectMessage(result.messages[0].nodes).text;
   assert.match(text, /不足10元部分不跨周结转/); assert.match(text, /未领取的达标奖励将通过个人邮件发放（含循环返利）/);
@@ -157,7 +162,7 @@ test('退款后循环已领次数大于当前可得总数仍能展示，未领�
   const result = await app.runHandler(info, app.events.privateMessage({ text: '/周周返利', platform: 'qq-bot' }));
   assert.deepEqual(result.errors, []); assert.equal(result.messages.length, 1);
   const loop = quoteCards(result.messages[0].nodes).at(-1);
-  assert.ok(loop); assert.match(loop.view.text, /累计可得：1次；已领：2次；当前可领：0次/);
+  assert.ok(loop); assert.match(loop.view.text, /累计可得：1次 · 已领：2次 · 当前可领：0次/);
   assert.deepEqual(loop.view.commands, []);
 });
 

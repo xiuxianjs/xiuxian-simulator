@@ -21,8 +21,8 @@ export default onResponse(selects, async e => {
   const bid = e.UserId;
   const isPrivate = isPrivateEvent(e);
   const footer = [
-    { label: '返回权益', command: '/我的权益' },
-    { label: '充值购买', command: '/充值' }
+    { label: '返回权益', command: '/我的权益', autoEnter: false },
+    { label: '查看充值', command: '/充值', autoEnter: false }
   ];
   const send = async (content: ReturnType<typeof Format.createMarkdown>) => {
     await message.send(FormatGui({ isPrivate, bid, title: '我的特权', content, footer }));
@@ -43,16 +43,24 @@ export default onResponse(selects, async e => {
     if (mode !== 'month') {
       md.addText(`VIP：${data.vipLevel} · 累计充值：¥${(data.totalRechargeAmount / 100).toFixed(2)}`).addNewline();
     }
+    const nextVip = data.levelEligibility[data.vipLevel + 1];
+
+    if (mode === 'active' && nextVip && !nextVip.unlocked && nextVip.needAmount > 0) {
+      md.addText(`进度：距 VIP ${nextVip.minLevel} 还差 ¥${(nextVip.needAmount / 100).toFixed(2)}`).addNewline();
+    }
     const rows = (
       mode === 'month'
         ? data.monthCardPrivileges
         : data.vipPrivileges.filter(row => (mode === 'locked' ? !row.unlocked : row.unlocked && (row.minLevel === undefined || row.minLevel === data.vipLevel)))
     ).filter(row => !mentionsRetiredFeature(row.text) && !mentionsRetiredFeature(row.needText ?? ''));
-    const resetRows = mode === 'active' ? packResetOptions.flatMap(option => {
-      const row = rows.find(privilege => privilege.code === option.code);
+    const resetRows =
+      mode === 'active'
+        ? packResetOptions.flatMap(option => {
+            const row = rows.find(privilege => privilege.code === option.code);
 
-      return row ? [{ ...option, row }] : [];
-    }) : [];
+            return row ? [{ ...option, row }] : [];
+          })
+        : [];
     const pagedRows = rows.filter(row => !resetRows.some(reset => reset.row === row));
 
     md.addText(
@@ -107,13 +115,13 @@ export default onResponse(selects, async e => {
         bid,
         title: '我的特权',
         content: md,
-        nav: totalPage > 1 ? { current: page, total: totalPage, count: pagedRows.length, command: pageCommand } : undefined,
+        nav: totalPage > 1 ? { current: page, total: totalPage, count: pagedRows.length, command: pageCommand, autoEnter: false } : undefined,
         header: [
-          { label: '已生效', selected: mode === 'active', command: '/我的特权' },
-          { label: '未解锁', selected: mode === 'locked', command: '/我的特权 未解锁' },
-          { label: '月卡', selected: mode === 'month', command: '/我的特权 月卡' }
+          { label: '已生效', selected: mode === 'active', command: '/我的特权', autoEnter: false },
+          { label: '未解锁', selected: mode === 'locked', command: '/我的特权 未解锁', autoEnter: false },
+          { label: '月卡', selected: mode === 'month', command: '/我的特权 月卡', autoEnter: false }
         ],
-        footer: [{ label: '月卡奖励', command: '/我的权益 月卡' }, ...footer]
+        footer: [{ label: '月卡奖励', command: '/我的权益 月卡', autoEnter: false }, ...footer]
       })
     );
   } catch (error) {

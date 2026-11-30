@@ -50,7 +50,7 @@ test('catalog preserves full original packages, benefit descriptions and permiss
     const indexView = inspectMessage(actual.flat());
     assert.ok(indexView.commands.includes('/我的权益'));
     assert.ok(indexView.commands.includes('/充值 月卡'));
-    assert.deepEqual(indexView.commands.filter(c => c.startsWith('/充值购买 ')), row.result.data.catalog.packages.filter(p => ['month_card','seclusion_pass'].includes(p.packageType)).sort((a,b) => ['month_card','seclusion_pass'].indexOf(a.packageType)-['month_card','seclusion_pass'].indexOf(b.packageType)).map(p => `/充值购买 ${p.id}`));
+    assert.deepEqual(indexView.commands.filter(c => c.startsWith('/充值购买 ')), []);
     for (const [category, type, benefit] of [['道晶套餐', 'normal', []], ['月卡', 'month_card', row.result.data.catalog.benefitView.monthCardPrivilegeLines], ['金手指', 'seclusion_pass', row.result.data.catalog.benefitView.seclusionPassPrivilegeLines], ['优惠礼包', 'first_charge', []]]) {
       const detail = await run('current', row, `/充值 ${category}`);
       assert.equal(state.calls.length, 1); assert.equal(state.legacy.length, 0);
@@ -75,6 +75,6 @@ test('catalog only middleware advances next; damaged DTO and transport errors ke
  const ready=rows.find(r=>r.state==='ready'&&r.private);
  for(const transport of [false,true]){
   const row={...ready,transport,v1:{data:{}},result:{...ready.result,data:{}}};
-  const actual=await run('current',row);assert.equal(state.calls.length,1);assert.equal(state.legacy.length,0);assert.equal(state.next,0);assert.deepEqual(rechargeBubbleSemantics(actual,['/充值', '/礼包奖励', '/新人返利', '/周周返利', '/我的资料', '/储物袋', '/我的权益', '/我的订单']),rechargeBubbleSemantics(await run('old',row),['/充值', '/礼包奖励', '/新人返利', '/周周返利', '/我的资料', '/储物袋', '/我的权益', '/我的订单']));
+  const actual=await run('current',row);assert.equal(state.calls.length,1);assert.equal(state.legacy.length,0);assert.equal(state.next,0);const view=inspectMessage(actual.flat());assert.match(view.text,/读取充值信息失败/);assert.ok(view.commands.includes('/我的权益'));assert.ok(view.commands.includes('/充值'));
  }
 });

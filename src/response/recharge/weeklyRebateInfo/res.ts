@@ -3,7 +3,7 @@ import { parseBackendWeeklyRebate } from '@src/api/bot/weekly-rebate-queries';
 import { WEEKLY_CUMULATIVE_MODE, type CumulativeWeeklyRebateQueryData } from '@src/api/schemas/weekly-rebate-query';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
-import { addOptions, createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
+import { addOptions, createQuoteMarkdown, FormatGui, type GuiFooter } from '@src/utils/messageHelper';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
 
 const packNavigation = [
@@ -12,7 +12,7 @@ const packNavigation = [
   { label: '月礼包', command: '/充值 月礼包', autoEnter: false }
 ];
 
-function cumulativeView(data: CumulativeWeeklyRebateQueryData) {
+function cumulativeView(data: CumulativeWeeklyRebateQueryData, showAll: boolean) {
   const md = Format.createMarkdown();
 
   md.addText(`本周截止：${data.deadlineText}`).addNewline();
@@ -20,8 +20,15 @@ function cumulativeView(data: CumulativeWeeklyRebateQueryData) {
   if (!data.eligible) {
     md.addText(`账号需满${data.minAccountDays}天才能参与周周返利（当前${data.daysSinceRegistration}天）`).addNewline();
   }
-  for (const tier of data.rewards) {
-    const claimable = data.eligible && tier.configured && !tier.claimed && tier.canClaim;
+  const claimableTiers = data.rewards.filter(tier => data.eligible && tier.configured && !tier.claimed && tier.canClaim);
+  const nextTier = data.rewards.find(tier => tier.configured && !tier.claimed && tier.remainingAmount > 0);
+  const visibleTiers = showAll ? data.rewards : data.rewards.filter(tier => claimableTiers.includes(tier) || tier === nextTier);
+
+  if (claimableTiers.length) {
+    md.addText(`待领取：${claimableTiers.map(tier => tier.label).join('、')}`).addNewline();
+  }
+  for (const tier of visibleTiers) {
+    const claimable = claimableTiers.includes(tier);
     const status = tier.claimed ? '已领取' : !tier.configured ? '奖励待配置' : claimable ? '可领取' : tier.statusTag;
     const card = Format.createMarkdown().addBold(tier.label).addNewline().addText(`状态：${status}`).addNewline();
 
@@ -38,7 +45,7 @@ function cumulativeView(data: CumulativeWeeklyRebateQueryData) {
   const loopCard = Format.createMarkdown().addBold('循环返利').addNewline();
 
   loopCard.addText(`状态：${loop.statusTag}`).addNewline();
-  loopCard.addText(`累计可得：${loop.totalCount}次；已领：${loop.claimedCount}次；当前可领：${loop.claimableCount}次`).addNewline();
+  loopCard.addText(`累计可得：${loop.totalCount}次 · 已领：${loop.claimedCount}次 · 当前可领：${loop.claimableCount}次`).addNewline();
   loopCard.addText(`奖励：${loop.configured ? loop.rewardText : '奖励待配置'}`);
   if (data.eligible && loop.configured && loop.canClaim && loop.claimableCount > 0) {
     addOptions(loopCard, [{ label: '领取全部', command: `/周周返利领取 循环 ${data.weekStart} ${loop.expectedLoopCount}`, autoEnter: false }]);
@@ -60,7 +67,7 @@ export default onResponse(selects, async e => {
     title: string,
     md: ReturnType<typeof Format.createMarkdown>,
     options?: {
-      footer?: Array<{ label: string; command: string; autoEnter?: boolean }>;
+      footer?: GuiFooter;
     }
   ) => {
     await message.send(
@@ -87,7 +94,11 @@ export default onResponse(selects, async e => {
     const data = response.data;
 
     if (data.mode === WEEKLY_CUMULATIVE_MODE) {
-      await send('周周返利', cumulativeView(data), { footer: packNavigation });
+      const showAll = /\s全部$/.test(e.MessageText.trim());
+
+      await send('周周返利', cumulativeView(data, showAll), {
+        footer: [[{ label: showAll ? '待领与下一档' : '查看全部档位', command: showAll ? '/周周返利' : '/周周返利 全部', autoEnter: false }], packNavigation]
+      });
 
       return;
     }

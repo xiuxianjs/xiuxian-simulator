@@ -8,13 +8,16 @@ import { Format, logger, onResponse, useEvent } from 'alemonjs';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
+  const footer = [
+    { label: '返回首充奖励', command: '/礼包奖励', autoEnter: false },
+    { label: '返回权益', command: '/我的权益', autoEnter: false },
+    { label: '返回充值', command: '/充值', autoEnter: false }
+  ];
   const [, parentNext] = useEvent();
   const bid = e.UserId;
   const isPrivate = e.isPrivate ?? false;
   const feedback = async (text: string) => {
-    await message.send(
-      FormatGui({ header: [{ label: '返回充值', command: '/充值' }], isPrivate, bid, title: '首充礼包', content: Format.createMarkdown().addText(text) })
-    );
+    await message.send(FormatGui({ footer, isPrivate, bid, title: '首充奖励', content: Format.createMarkdown().addText(text) }));
   };
   let data: ReturnType<typeof parseRobotFirstRechargeClaim>;
 
@@ -36,11 +39,11 @@ export default onResponse(selects, async e => {
 
   await message.send(
     FormatGui({
-      header: [{ label: '返回充值', command: '/充值' }],
+      footer,
       isPrivate,
       bid,
-      title: '首充礼包',
-      content: Format.createMarkdown().addBlockquote(createQuoteMarkdown([`${data.tierYuan}元档 · 已领取`, `获得：${rewardText}`]))
+      title: '首充奖励',
+      content: Format.createMarkdown().addBlockquote(createQuoteMarkdown([`结果：已领取 ${data.tierYuan} 元档`, `奖励：${rewardText}`]))
     })
   );
 });

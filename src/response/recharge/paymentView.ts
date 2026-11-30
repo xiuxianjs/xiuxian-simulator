@@ -59,9 +59,15 @@ export const buildRechargeSuccessContent = (payResult?: Awaited<ReturnType<typeo
 
   if (fishingPack) {
     successMd.addBold(fishingPack.name).addNewline();
-    for (const rodId of fishingPack.rodIds) { successMd.addText(`原竿：${rodId}`).addNewline(); }
-    if (fishingPack.coinGrant > 0) { successMd.addText(`灵鳞钱 +${fishingPack.coinGrant}`).addNewline(); }
-    for (const item of fishingPack.items) { successMd.addBold(item.name).addText(` ×${item.quantity}`).addNewline(); }
+    for (const rodId of fishingPack.rodIds) {
+      successMd.addText(`原竿：${rodId}`).addNewline();
+    }
+    if (fishingPack.coinGrant > 0) {
+      successMd.addText(`灵鳞钱 +${fishingPack.coinGrant}`).addNewline();
+    }
+    for (const item of fishingPack.items) {
+      successMd.addBold(item.name).addText(` ×${item.quantity}`).addNewline();
+    }
     successMd.addButton(markdownButtonLabel('查看钓具'), { data: '/垂钓 钓具 1', autoEnter: false }).addNewline();
   }
 
@@ -86,8 +92,8 @@ export const buildRechargeSuccessContent = (payResult?: Awaited<ReturnType<typeo
   }
 
   if (payResult.monthCardExtended) {
-    successMd.addText('月卡已激活/续期');
-    successMd.addNewline();
+    successMd.addText('月卡已激活/续期').addNewline();
+    successMd.addButton(markdownButtonLabel('月卡详情'), { data: commandText('我的权益 月卡'), autoEnter: false }).addNewline();
   }
   if (payResult.spiritVein) {
     successMd.addText(`本订单原始权益：延长 ${payResult.spiritVein.days}收益日，每日 ${payResult.spiritVein.dailyCrystal}灵晶`);
@@ -95,7 +101,7 @@ export const buildRechargeSuccessContent = (payResult?: Awaited<ReturnType<typeo
     successMd.addText(`本订单权益期间：${payResult.spiritVein.startDate} 至 ${payResult.spiritVein.endDate}`);
     successMd.addNewline();
     successMd.addText('当前新旧租契尚未领取的收益统一按每日3000灵晶结算；已领取历史保持原记录。').addNewline();
-    successMd.addButton(markdownButtonLabel('领取灵脉租契'), { data: commandText('我的权益 灵脉租契'), autoEnter: false });
+    successMd.addButton(markdownButtonLabel('租契详情'), { data: commandText('我的权益 灵脉租契'), autoEnter: false });
     successMd.addNewline();
   }
   if (payResult.dailyTreasurePack) {
@@ -127,8 +133,8 @@ export const buildRechargeSuccessContent = (payResult?: Awaited<ReturnType<typeo
   }
 
   if (payResult.seclusionPassActivated) {
-    successMd.addText('金手指已激活/续期');
-    successMd.addNewline();
+    successMd.addText('金手指已激活/续期').addNewline();
+    successMd.addButton(markdownButtonLabel('金手指详情'), { data: commandText('我的权益 金手指'), autoEnter: false }).addNewline();
   }
 
   if (payResult.packageRewards) {
