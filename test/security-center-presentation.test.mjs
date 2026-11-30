@@ -2,7 +2,6 @@ import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {readFileSync} from 'node:fs';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {build} from 'esbuild';
@@ -12,44 +11,61 @@ const state=globalThis.__securityCenter={};
 const framework = createPresentationHarness(state);
 const output=goTestFixture(['test','./internal/httpapi','-run','^TestRobotBusinessSecurityCenter','-v','-count=1'], {cwd:fileURLToPath(new URL('../../xiuxian-game-server/',import.meta.url)),encoding:'utf8',maxBuffer:64*1024*1024});
 const rows=[...output.matchAll(/ROBOT_SECURITY_CENTER=(.+)/g)].map(m=>JSON.parse(m[1]));assert.equal(rows.length,18);
-const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`export {default as current} from './src/response/emailSecurity/securityCenter.ts';export {default as old} from 'old-catalog';`},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'catalog',setup(b){
+const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`export {default as current} from './src/response/emailSecurity/securityCenter.ts';`},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'catalog',setup(b){
  b.onResolve({filter:/^alemonjs$/},()=>({path:pathToFileURL(resolve('node_modules/alemonjs/lib/index.js')).href,external:true}));
- b.onResolve({filter:/^old-catalog$/},()=>({path:'old',namespace:'legacy'}));
- b.onLoad({filter:/.*/,namespace:'legacy'},()=>({loader:'ts',contents:readFileSync(new URL('./fixtures/security-center-before-v2.ts.txt',import.meta.url),'utf8'),resolveDir:resolve('src/response/emailSecurity')}));
  b.onResolve({filter:/^@src\/(utils\/useMessage|response\/(config|robotBusiness))$/},a=>({path:a.path,namespace:'seam'}));
- b.onResolve({filter:/^@src\/api$/},()=>({path:'api',namespace:'barrel'}));
- b.onLoad({filter:/.*/,namespace:'barrel'},()=>({resolveDir:process.cwd(),contents:`export {getBackendSecurityProfile} from ${JSON.stringify(resolve('src/api/bot/account.ts'))};`}));
- b.onResolve({filter:/^\.\/useMessage$/},()=>({path:'message',namespace:'seam'}));
- b.onResolve({filter:/^\.\/client$/},()=>({path:'client',namespace:'seam'}));
  b.onLoad({filter:/.*/,namespace:'seam'},()=>({contents:`
  export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];
  export class BackendAPIError extends Error {};
  export const writeContext=()=>({});
  export { useMessage } from 'alemonjs';
- export const requestBackend=async(bid,operation,args)=>{const s=globalThis.__securityCenter;s.legacy.push({operation,args});if(s.mode==='current')throw new Error('supplementary API');if(s.row.transport||s.row.status!==200)throw new Error('query failed');return operation==='get_robot_realm_access'?s.row.access:s.row.v1.data};
  export const runRobotBusiness=async(e,operation,args,decode,next,feedback)=>{const s=globalThis.__securityCenter;s.calls.push({operation,args});if(s.row.transport)throw new Error('query failed');const r=s.row.result;if(r.success&&r.branch==='middleware'){e.__res=r;next();return{handled:true}}if(!r.success){await feedback(r.middleware.replies.at(-1));return{handled:true}}return{handled:false,data:decode(r.data,1)}};
  `}));
 }}]});
 const handlers=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
-async function run(mode,row){
- Object.assign(state,{mode,row,sent:[],calls:[],legacy:[],next:0});
+async function run(row){
+ Object.assign(state,{row,sent:[],calls:[],next:0});
  const e={name:row.private?'private.message.create':'message.create',UserId:'player',uid:1,MessageId:'catalog',MessageText:'/安全中心',isPrivate:row.private};
- await framework.run(handlers[mode], e, ()=>state.next++);await new Promise(resolve=>setImmediate(resolve));return state.sent;
+ await framework.run(handlers.current, e, ()=>state.next++);await new Promise(resolve=>setImmediate(resolve));return state.sent;
 }
-test('security center preserves its complete profile, public refusal and missing-profile navigation with one request',async()=>{
- for(const row of rows.filter(r=>r.state!=='muted')){
-  const actual=await run('current',row);assert.deepEqual(state.calls,[{operation:'account.security-center',args:row.arguments}]);assert.equal(state.legacy.length,0);assert.equal(state.next,0);
-  assert.deepEqual(actual,await run('old',row),row.state+' '+row.private);
-  assert.equal(state.legacy.length,row.private?1:0);
+test('security center only presents password and temporary login actions', async () => {
+ for (const row of rows.filter(row => row.state !== 'muted')) {
+  await run(row);
+  const result = framework.result;
+  assert.deepEqual(state.calls, [{operation: 'account.security-center', args: row.arguments}]);
+  assert.equal(state.next, 0);
+  assert.equal(result.messages.length, 1);
+  const message = result.messages[0];
+  assert.equal(result.actions[message.actionIndex].results[0].data.id, 'receipt-1');
+  assert.doesNotMatch(message.text, /邮箱|验证码|更换账号/);
+  assert.ok(message.commands.every(command => !/邮箱|更换账号|验证/.test(command)));
+  if (!row.private) {
+   assert.match(message.text, /仅限私聊/);
+  } else {
+   assert.ok(message.commands.includes('/登录'));
+   assert.ok(message.commands.some(command => command.trim() === '/设置密码'));
+   if (row.result.success) {
+    assert.match(message.text, /固定密码|临时密码/);
+   }
+  }
  }
 });
-test('security center failures retain the original bubble and only middleware advances next',async()=>{
- for(const row of rows.filter(r=>r.state==='muted')){await run('current',row);assert.equal(state.calls.length,1);assert.equal(state.sent.length,0);assert.equal(state.next,1);}
- for(const row of rows.filter(r=>r.private&&r.status!==200&&r.state!=='muted')){await run('current',row);assert.equal(state.calls.length,1);assert.equal(state.sent.length,1);assert.equal(state.next,0);}
- const ready=rows.find(r=>r.state==='bound'&&r.private);
- for(const transport of [false,true]){
-  const row={...ready,transport,v1:{data:{}},result:{...ready.result,data:{}}};
-  await run('current',row);assert.equal(state.calls.length,1);assert.equal(state.legacy.length,0);assert.equal(state.next,0);assert.equal(state.sent.length,1);
-  assert.deepEqual(state.sent,await run('old',row));
+
+test('security center still handles invalid data, transport errors and middleware', async () => {
+ for (const row of rows.filter(row => row.state === 'muted')) {
+  await run(row);
+  assert.equal(state.calls.length, 1);
+  assert.equal(state.sent.length, 0);
+  assert.equal(state.next, 1);
+ }
+ const ready = rows.find(row => row.state === 'bound' && row.private);
+ for (const transport of [false, true]) {
+  await run({...ready, transport, result: {...ready.result, data: {}}});
+  assert.equal(state.calls.length, 1);
+  assert.equal(state.sent.length, 1);
+  assert.equal(state.next, 0);
+  const message = framework.result.messages[0];
+  assert.match(message.text, /用户信息未找到/);
+  assert.ok(message.commands.includes('/更多'));
  }
 });

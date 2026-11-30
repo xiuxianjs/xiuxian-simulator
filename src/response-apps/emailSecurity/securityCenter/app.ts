@@ -10,7 +10,6 @@ type SecurityCenterResult =
       code: 'OK';
       name: string;
       id: number;
-      email: string | null;
       hasPassword: boolean;
     };
 
@@ -30,7 +29,6 @@ export async function getSecurityCenterData(uid: number, bid?: string): Promise<
       code: 'OK',
       name: String(profile.name ?? ''),
       id,
-      email: profile.email ? String(profile.email) : null,
       hasPassword: profile.hasPassword === true
     };
   } catch (error) {

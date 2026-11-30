@@ -28,25 +28,20 @@ test('group /登录 never issues a credential; private replies retain leading ze
 });
 
 
-test('login reply uses a native temporary and email link buttons and contains no Markdown command button', () => {
-  const reply = createLoginReply({ code: 'OK', data: {
-    playerId: 1000129, email: 'bound+game@example.com', temporaryPassword: '08372641', expiresAt: '2026-10-01T15:00:00Z', expiresIn: 1800
-  } }, true, 'sender');
-  const data = reply.format.value;
+test('channel login uses a native link, keeps the credential in the fragment, and preserves navigation', t => {
+  mockBackendConfig(t, { api_url: 'https://login.test', robot_auth_token: 'test-token', channel_mode: true });
+  const result = { code: 'OK', data: {
+    playerId: 1000129, temporaryPassword: 'MDEyMzQ1Njc4OWFiY2RlZg',
+    expiresAt: '2026-10-01T15:00:00Z', expiresIn: 1800
+  } } as const;
+  const data = createLoginReply(result, true, 'sender').format.value;
   const buttons = data.flatMap(item => item.type === 'BT.group' ? item.value.flatMap(row => row.value) : []);
-  const open = buttons.find(button => button.value === '临时进入');
-  assert.ok(open);
-  assert.equal(open.options?.type, 'link');
-  assert.equal(open.options?.data, 'https://tatian-online.alemonjs.com/login?temporaryPassword=08372641&UID=1000129');
-  const email = buttons.find(button => button.value === '邮箱进入');
-  assert.equal(email?.options?.type, 'link');
-  assert.equal(email?.options?.data, 'https://tatian-online.alemonjs.com/login?UID=1000129&loginMethod=email&email=bound%2Bgame%40example.com');
-  assert.ok(buttons.some(button => button.options?.data === '/我'), 'original navigation stays available');
-  assert.equal(JSON.stringify(data).includes('MD.button'), false);
-  const errorReply = createLoginReply({ code: 'ERROR', message: '请私聊机器人发送 /登录' }, false, 'sender');
-  assert.equal(JSON.stringify(errorReply.format.value).includes('temporaryPassword='), false);
+  const open = buttons.find(button => button.value === '打开登录页');
+  assert.equal(open?.options?.type, 'link');
+  assert.equal(open?.options?.data, 'https://tatian-online.alemonjs.com/login?server=channel#UID=1000129&temporaryPassword=MDEyMzQ1Njc4OWFiY2RlZg');
+  assert.ok(buttons.some(button => button.options?.data === '/我'));
+  assert.equal(JSON.stringify(createLoginReply(result, false, 'sender').format.value).includes(result.data.temporaryPassword), false);
 });
-
 
 test('missing fixed password returns a setup prompt with a native command button', async t => {
   mockBackendConfig(t, { api_url: 'https://login.test', robot_auth_token: 'test-token' });

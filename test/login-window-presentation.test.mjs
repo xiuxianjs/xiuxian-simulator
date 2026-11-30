@@ -13,6 +13,8 @@ const framework = createPresentationHarness(state);
 globalThis.__loginWindowError=class BackendAPIError extends Error {constructor(message,code,status){super(message);this.code=code;this.status=status}};
 const output=goTestFixture(['test','./internal/httpapi','-run','^TestRobotBusinessLoginWindow','-v','-count=1'], {cwd:fileURLToPath(new URL('../../xiuxian-game-server/',import.meta.url)),encoding:'utf8',maxBuffer:64*1024*1024});
 const rows=[...output.matchAll(/ROBOT_LOGIN_WINDOW=(.+)/g)].map(m=>JSON.parse(m[1]));assert.equal(rows.length,16);
+const standaloneRows = [...output.matchAll(/ROBOT_STANDALONE_LOGIN_WINDOW=(.+)/g)].map(match => JSON.parse(match[1]));
+assert.equal(standaloneRows.length, 2);
 const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`export {default as current} from './src/response/emailSecurity/login.ts';export {default as old} from 'old-catalog';`},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'catalog',setup(b){
  b.onResolve({filter:/^alemonjs$/},()=>({path:pathToFileURL(resolve('node_modules/alemonjs/lib/index.js')).href,external:true}));
  b.onResolve({filter:/^old-catalog$/},()=>({path:'old',namespace:'legacy'}));
@@ -37,11 +39,36 @@ async function run(mode,row){
  const e={name:row.private?'private.message.create':'message.create',UserId:'player',uid:1,MessageId:'catalog',MessageText:'/登录',isPrivate:row.private};
  await framework.run(handlers[mode], e, ()=>state.next++);await new Promise(resolve=>setImmediate(resolve));return state.sent;
 }
-test('login window retains full credential quote, links, password button and public refusal with one request',async()=>{
- for(const row of rows.filter(r=>r.state!=='muted')){
-  const actual=await run('current',row);assert.deepEqual(state.calls,[{operation:'account.login',args:row.arguments}]);assert.equal(state.legacy.length,0);assert.equal(state.next,0);
-  assert.deepEqual(actual,await run('old',row),row.state+' '+row.private);
-  assert.equal(state.legacy.length,row.private?1:0);
+test('private login delivers a single native link with fragment credentials and group login delivers none', async () => {
+ for (const row of standaloneRows) {
+  const actual = await run('current', row);
+  assert.deepEqual(state.calls, [{ operation: 'account.login', args: row.arguments }]);
+  assert.equal(state.legacy.length, 0);
+  assert.equal(state.next, 0);
+  const result = framework.result;
+  assert.equal(result.messages.length, 1);
+  assert.equal(actual.length, 1);
+  const message = result.messages[0];
+  const delivery = result.actions[message.actionIndex];
+  assert.equal(delivery.error, undefined);
+  assert.equal(delivery.results[0].data.id, 'receipt-1');
+  const buttons = message.nodes.flatMap(node => node.type === 'BT.group' ? node.value.flatMap(group => group.value) : []);
+  const links = buttons.filter(button => button.options?.type === 'link' && button.value === '打开登录页');
+  if (!row.private) {
+   assert.equal(links.length, 0);
+   assert.doesNotMatch(JSON.stringify(actual), /temporaryPassword/);
+   continue;
+  }
+  assert.equal(links.length, 1);
+  const url = new URL(links[0].options.data);
+  assert.equal(url.origin, 'https://tatian-online.alemonjs.com');
+  assert.equal(url.pathname, '/login');
+  assert.equal(url.search, '?server=official');
+  const {playerId, temporaryPassword} = row.result.data;
+  assert.deepEqual(Object.fromEntries(new URLSearchParams(url.hash.slice(1))), {UID: String(playerId), temporaryPassword});
+  assert.doesNotMatch(message.text, new RegExp(temporaryPassword));
+  assert.match(JSON.stringify(actual), /30 分钟/);
+  assert.ok(buttons.some(button => button.options?.data === '/我'));
  }
 });
 test('login errors retain original replies without supplemental requests; only middleware advances next',async()=>{

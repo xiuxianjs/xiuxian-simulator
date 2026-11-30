@@ -139,7 +139,7 @@ test('writes and permanent query errors send once, and a cancelled query skips r
     }
   });
   await Promise.all([
-    assert.rejects(client.request('post_auth_login', { requestId: 'write', body: { uid: 1, email: 'player@example.test', password: 'example' } }), { status: 502 }),
+    assert.rejects(client.request('post_auth_login', { requestId: 'write', body: { uid: 1, password: 'example' } }), { status: 502 }),
     assert.rejects(client.request('getRobotIdentity', { requestId: 'auth-error' }), { status: 401 }),
     assert.rejects(client.request('getRobotIdentity', { requestId: 'cancel', signal: controller.signal }), { code: 'SDK_ABORTED' })
   ]);

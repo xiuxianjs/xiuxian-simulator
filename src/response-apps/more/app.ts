@@ -112,7 +112,7 @@ export const MORE_CATEGORIES: MoreCategory[] = [
     entries: [
       // { label: '我的设置', command: '/我的设置', description: '通知、组队与外观设置' }, // 主题切换下架
       { label: '我的设置', command: '/我的设置', description: '通知与组队设置' },
-      { label: '安全中心', command: '/安全中心', description: '密码、邮箱与账号管理' },
+      { label: '安全中心', command: '/安全中心', description: '登录与密码管理' },
       { label: '道友小传', command: '/更多 个人资料', description: '称号、回忆与角色故事', subcategory: '个人资料' },
       { label: '藏经阁', command: '/更多 游戏资料', description: '图鉴、天书、术语', subcategory: '游戏资料' },
       { label: '反馈', command: '/我的反馈', description: '查看或提交反馈' }

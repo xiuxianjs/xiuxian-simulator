@@ -10,14 +10,7 @@ export function requireAccountResponse(valid: boolean, request?: BackendRequestC
 
 export function validProfile(data: unknown): boolean {
   return (
-    isRecord(data) &&
-    Number.isInteger(data.playerId) &&
-    Number(data.playerId) > 0 &&
-    typeof data.name === 'string' &&
-    typeof data.email === 'string' &&
-    typeof data.hasPassword === 'boolean' &&
-    Number.isInteger(data.emailChangeCount) &&
-    (data.previousEmail === null || typeof data.previousEmail === 'string')
+    isRecord(data) && Number.isInteger(data.playerId) && Number(data.playerId) > 0 && typeof data.name === 'string' && typeof data.hasPassword === 'boolean'
   );
 }
 
@@ -32,32 +25,6 @@ export function validPasswordResult(data: unknown): boolean {
     Number.isInteger(data.minLength) &&
     Number(data.minLength) > 0
   );
-}
-
-export function validEmailBegin(data: unknown, type: string): boolean {
-  return (
-    isRecord(data) &&
-    data.type === type &&
-    Number.isInteger(data.expiresIn) &&
-    Number.isInteger(data.remainingToday) &&
-    (data.targetName === undefined || typeof data.targetName === 'string')
-  );
-}
-
-export function validEmailConfirm(data: unknown, type: string): boolean {
-  if (!isRecord(data) || data.type !== type || data.verified !== true) {
-    return false;
-  }
-  switch (type) {
-    case 'bind':
-      return typeof data.email === 'string';
-    case 'changeEmail':
-      return typeof data.oldEmail === 'string' && typeof data.newEmail === 'string';
-    case 'change':
-      return typeof data.fromName === 'string' && typeof data.toName === 'string';
-    default:
-      return false;
-  }
 }
 
 export function validRoleSwitch(data: unknown): boolean {

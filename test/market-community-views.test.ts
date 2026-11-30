@@ -8,10 +8,8 @@ import Credibility from '../src/response-apps/market/credibility/app';
 import Records from '../src/response-apps/robberyRecord/app';
 import { fetchPriceRange } from '../src/response-apps/market/sell/app';
 import { glossaryView } from '../src/api/bot/market-community-views';
-import { initiateChangeEmail } from '../src/response-apps/emailSecurity/changeEmail/app';
-import { initiateChangeAccount } from '../src/response-apps/emailSecurity/changeAccount/app';
 const request = { requestId: 'workflow-test', idempotencyKey: 'workflow-key' };
-test('market, glossary, security and robbery workflows retain one request per business response', async t => {
+test('market, glossary and robbery workflows retain one request per business response', async t => {
   mockBackendConfig(t, { api_url: 'https://views.test', robot_auth_token: 'test-only-token' });
   let response: unknown;
   const calls: Array<{url: string; data?: unknown}> = [];
@@ -50,10 +48,4 @@ test('market, glossary, security and robbery workflows retain one request per bu
   const view = await one({ policy, exact: null, page: { items: [], total: 0, page: 1, pageSize: 5 } },
     () => glossaryView('one', 'browse'));
   assert.equal(view.page?.currentPage, 1);
-  assert.equal((await one({ type: 'changeEmail', expiresIn: 300, remainingToday: 2, currentEmail: 'old@example.com' },
-    () => initiateChangeEmail({ bid: 'one', messageText: '/更换邮箱 new@example.com', request }))).code, 'OK');
-  const account = await one({ type: 'change', expiresIn: 300, remainingToday: 2, currentEmail: 'old@example.com', targetName: '目标' },
-    () => initiateChangeAccount({ bid: 'one', messageText: '/更换账号 2', request }));
-  assert.equal(account.code, 'OK');
-  if (account.code === 'OK') { assert.equal(account.data.currentUserEmail, 'old@example.com'); }
 });

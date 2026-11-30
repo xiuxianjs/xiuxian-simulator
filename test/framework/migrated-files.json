@@ -20,10 +20,6 @@
     "mode": "adapter"
   },
   {
-    "file": "bind-email-presentation.test.mjs",
-    "mode": "adapter"
-  },
-  {
     "file": "books-presentation.test.mjs",
     "mode": "adapter"
   },
@@ -161,10 +157,6 @@
   },
   {
     "file": "email-actions-presentation.test.mjs",
-    "mode": "adapter"
-  },
-  {
-    "file": "email-change-presentation.test.mjs",
     "mode": "adapter"
   },
   {
@@ -757,10 +749,6 @@
   },
   {
     "file": "tianjiao-presentation.test.mjs",
-    "mode": "adapter"
-  },
-  {
-    "file": "verify-email-presentation.test.mjs",
     "mode": "adapter"
   },
   {

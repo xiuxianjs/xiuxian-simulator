@@ -583,12 +583,8 @@ export function createGameRouter() {
     xiuxian.use('我的反馈', () => import('@src/response/feedbacks/feedbacksMe/res'));
     xiuxian.use('登录', () => import('@src/response/emailSecurity/login'));
     xiuxian.use('设置密码', () => import('@src/response/emailSecurity/setPassword'));
-    xiuxian.use('绑定邮箱', () => import('@src/response/emailSecurity/bindEmail'));
-    xiuxian.use('更换账号', () => import('@src/response/emailSecurity/changeAccount'));
     // 仅限侧睡环境使用
     // xiuxian.use('切换UID', () => import('@src/response/emailSecurity/switchUid'));
-    xiuxian.use('更换邮箱', () => import('@src/response/emailSecurity/changeEmail'));
-    xiuxian.use('验证', () => import('@src/response/emailSecurity/verify'));
     xiuxian.use(['我的账号', '安全中心', '我的安全中心'], () => import('@src/response/emailSecurity/securityCenter'));
     xiuxian.use('我的邮件', () => import('@src/response/email/MyEmailList/res'));
     xiuxian.use('查看邮件', () => import('@src/response/email/findEmail/res'));

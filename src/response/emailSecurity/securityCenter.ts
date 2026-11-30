@@ -10,6 +10,7 @@ import { Format, logger, onResponse, useEvent } from 'alemonjs';
 
 import type { GuiButton } from '@src/utils/messageHelper';
 import { FormatGui } from '@src/utils/messageHelper';
+import { buildBubble } from '@src/response/presentation';
 
 /**
  * 我的安全中心指令处理器
@@ -23,16 +24,9 @@ export default onResponse(selects, async e => {
 
   const [, parentNext] = useEvent();
 
-  const securityFooter: GuiButton[][] = [
-    [{ label: '临时登录', command: '/登录' }],
-    [
-      { label: '设置密码', command: '/设置密码 ' },
-      { label: '绑定邮箱', command: '/绑定邮箱 你的邮箱' }
-    ],
-    [
-      { label: '更换账号', command: '/更换账号 UID' },
-      { label: '更换邮箱', command: '/更换邮箱 新邮箱' }
-    ]
+  const securityFooter: GuiButton[] = [
+    { label: '临时登录', command: '/登录' },
+    { label: '设置密码', command: '/设置密码 ' }
   ];
 
   const notFound = async () => {
@@ -49,50 +43,41 @@ export default onResponse(selects, async e => {
   };
 
   try {
-    const response = await runRobotBusiness(e, 'account.security-center', { private: isPrivate }, parseRobotSecurityCenter, parentNext, async reply => {
-      if (!isPrivate) {
-        await message.send(FormatGui({ isPrivate, bid, title: '账号安全', content: Format.createMarkdown().addText(reply.text), bar: false }));
-      } else {
-        await notFound();
+    const response = await runRobotBusiness(
+      e,
+      'account.security-center',
+      { private: isPrivate, profileVersion: 2 },
+      parseRobotSecurityCenter,
+      parentNext,
+      async reply => {
+        if (!isPrivate) {
+          await message.send(FormatGui({ isPrivate, bid, title: '账号安全', content: Format.createMarkdown().addText(reply.text), bar: false }));
+        } else {
+          await notFound();
+        }
       }
-    });
+    );
 
     if (response.handled) {
       return;
     }
     const result = response.data;
 
-    const md = Format.createMarkdown();
-
-    md.addText(`${result.name}（${result.id}）`);
-    md.addNewline();
-
-    // 邮箱显示：字符间加空格避免平台识别
-    if (result.email) {
-      const masked = result.email.split('').join(' ');
-
-      md.addText(`邮箱：${masked}`);
-    } else {
-      md.addText('邮箱：未绑定');
-    }
-
-    md.addNewline();
-
-    // 密码状态
-    if (result.hasPassword) {
-      md.addText('固定密码：已设置');
-    } else {
-      md.addText('固定密码：未设置');
-    }
-
-    md.addNewline();
-    md.addDivider();
-    md.addText('服务登录：UID、固定密码、邮箱或临时密码');
-    md.addNewline();
-    md.addText('临时密码：私聊发送 /登录 获取，30 分钟内有效');
-    md.addNewline();
-
-    void message.send(FormatGui({ isPrivate, bid, title: '安全中心', content: md, footer: securityFooter }));
+    await message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '安全中心',
+        sections: [
+          {
+            title: result.name,
+            id: result.id,
+            lines: [`状态：固定密码${result.hasPassword ? '已设置' : '未设置'}`, '说明：可用 UID + 固定密码，或 UID + 临时密码', '有效期：临时登录链接 30 分钟']
+          }
+        ],
+        footer: securityFooter
+      })
+    );
   } catch (error) {
     logger.error('[安全中心] 错误:', error);
     if (!isPrivate) {

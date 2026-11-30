@@ -948,18 +948,6 @@ export const MSG_RECHARGE = {
 // ===================== 邮件消息 =====================
 
 export const MSG_EMAIL = {
-  /** 验证码已过期或不存在 */
-  CAPTCHA_EXPIRED: '验证码已过期或不存在，请重新获取',
-  /** 验证次数已用完 */
-  CAPTCHA_RETRY_LIMIT: '验证次数已用完，请重新获取验证码',
-  /** 验证码已过期 */
-  CAPTCHA_CODE_EXPIRED: '验证码已过期，请重新获取',
-  /** 今日邮件发送次数已达上限 */
-  DAILY_SEND_LIMIT: '今日邮件发送次数已达上限，请明天再试',
-  /** 无进行中的验证流程 */
-  NO_VERIFICATION: '无进行中的验证流程',
-  /** 当前有邮箱操作正在进行中 */
-  OPERATION_IN_PROGRESS: '当前有邮箱操作正在进行中，请稍后再试',
   /** 领取失败，邮件不存在或已领取 */
   MAIL_NOT_FOUND: '领取失败，邮件不存在或已领取',
   /** 所有邮件附件已领取过 */

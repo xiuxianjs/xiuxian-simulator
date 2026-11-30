@@ -12,12 +12,6 @@ export function createAuthApi(client: APIClient) {
     getRobotIdentity: (...args: RequestArguments<'getRobotIdentity'>) => {
       return client.request('getRobotIdentity', ...args);
     },
-    post_auth_email_verifications: (...args: RequestArguments<'post_auth_email_verifications'>) => {
-      return client.request('post_auth_email_verifications', ...args);
-    },
-    post_auth_email_verifications_type_confirm: (...args: RequestArguments<'post_auth_email_verifications_type_confirm'>) => {
-      return client.request('post_auth_email_verifications_type_confirm', ...args);
-    },
     put_auth_password: (...args: RequestArguments<'put_auth_password'>) => {
       return client.request('put_auth_password', ...args);
     },

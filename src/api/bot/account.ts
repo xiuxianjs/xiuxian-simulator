@@ -1,7 +1,7 @@
 import type { BackendRequestContext } from './context';
 import { requestBackend, writeContext } from './client';
 import type { Schemas } from '../schemas';
-import { requireAccountResponse, validProfile, validPasswordResult, validEmailBegin, validEmailConfirm, validRoleSwitch } from './account-validation';
+import { requireAccountResponse, validProfile, validPasswordResult, validRoleSwitch } from './account-validation';
 
 export type BackendProfile = Schemas['AuthProfile'];
 export type BackendPasswordResult = Extract<Schemas['RobotPassword'], { updated: true }>;
@@ -34,40 +34,6 @@ export function parseBackendPasswordResult(value: unknown, request?: BackendRequ
 
   return value as BackendPasswordResult;
 }
-export async function beginBackendEmailVerification(
-  bid: string,
-  type: 'bind' | 'change' | 'changeEmail',
-  value: string,
-  request: BackendRequestContext
-): Promise<Record<string, unknown>> {
-  const data = await requestBackend(bid, 'post_auth_email_verifications', { body: { type, value }, ...writeContext(request) });
-
-  requireAccountResponse(validEmailBegin(data, type), request);
-
-  return data;
-}
-
-export async function confirmBackendEmailVerification(
-  bid: string,
-  type: 'bind' | 'change' | 'changeEmail',
-  code: string,
-  request: BackendRequestContext
-): Promise<Record<string, unknown>> {
-  const data = await requestBackend(bid, 'post_auth_email_verifications_type_confirm', { path: { type }, body: { code }, ...writeContext(request) });
-
-  return parseBackendEmailConfirmation(data, type, request);
-}
-
-export function parseBackendEmailConfirmation(
-  value: unknown,
-  type: 'bind' | 'change' | 'changeEmail',
-  request?: BackendRequestContext
-): Record<string, unknown> {
-  requireAccountResponse(validEmailConfirm(value, type), request);
-
-  return value as Record<string, unknown>;
-}
-
 export async function issueBackendLoginWindow(bid: string, uid: number, request: BackendRequestContext) {
   return parseBackendLoginWindow(
     await requestBackend(bid, 'post_players_id_auth_temporary_password', { path: { id: uid }, requestId: request.requestId }),
@@ -76,18 +42,17 @@ export async function issueBackendLoginWindow(bid: string, uid: number, request:
   );
 }
 
-export type BackendLoginWindow = { playerId: number; email?: string; temporaryPassword: string; expiresAt: string; expiresIn: number };
+export type BackendLoginWindow = { playerId: number; temporaryPassword: string; expiresAt: string; expiresIn: number };
 
-export function parseBackendLoginWindow(value: unknown, uid: number, request?: BackendRequestContext): BackendLoginWindow {
+export function parseBackendLoginWindow(value: unknown, uid: number, request?: BackendRequestContext, standalone = false): BackendLoginWindow {
   const data = value as BackendLoginWindow;
 
   requireAccountResponse(
     data !== null &&
       typeof data === 'object' &&
       data.playerId === uid &&
-      (data.email === undefined || typeof data.email === 'string') &&
       typeof data.temporaryPassword === 'string' &&
-      /^\d{8}$/.test(data.temporaryPassword) &&
+      (standalone ? /^[A-Za-z0-9_-]{22}$/ : /^\d{8}$/).test(data.temporaryPassword) &&
       Number.isInteger(data.expiresIn) &&
       data.expiresIn > 0 &&
       typeof data.expiresAt === 'string' &&

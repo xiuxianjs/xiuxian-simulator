@@ -37,20 +37,6 @@ export interface AuthOperations {
     response: RobotCommandEntryResult;
   };
   getRobotIdentity: { path: never; query: never; headers: { 'X-Request-ID'?: string }; body: never; response: Schemas['RobotIdentityView'] };
-  post_auth_email_verifications: {
-    path: never;
-    query: never;
-    headers: { 'X-Request-ID'?: string };
-    body: { type: 'bind' | 'changeEmail' | 'change'; value: string };
-    response: Schemas['EmailVerificationBegin'];
-  };
-  post_auth_email_verifications_type_confirm: {
-    path: { type: 'bind' | 'changeEmail' | 'change' };
-    query: never;
-    headers: { 'Idempotency-Key'?: string; 'X-Request-ID'?: string };
-    body: { code: string };
-    response: Schemas['EmailVerificationConfirm'];
-  };
   put_auth_password: { path: never; query: never; headers: { 'Idempotency-Key'?: string }; body: { password: string }; response: unknown };
   put_players_id_auth_password: {
     path: { id: number };
@@ -64,7 +50,7 @@ export interface AuthOperations {
     query: never;
     headers: { 'X-Request-ID'?: string };
     body: never;
-    response: { playerId: number; email?: string; temporaryPassword: string; expiresAt: string; expiresIn: number };
+    response: { playerId: number; temporaryPassword: string; expiresAt: string; expiresIn: number };
   };
   get_auth_profile: { path: never; query: never; headers: never; body: never; response: Schemas['AuthProfile'] };
   delete_auth_sessions_sessionId: { path: { sessionId: string }; query: never; headers: { 'Idempotency-Key'?: string }; body: never; response: unknown };
@@ -73,7 +59,7 @@ export interface AuthOperations {
     path: never;
     query: never;
     headers: { 'Idempotency-Key'?: string; 'X-Request-ID'?: string };
-    body: { uid: number; password: string } & ({ email: string; temporaryPassword?: never } | { temporaryPassword: string; email?: never });
+    body: { uid: number } & ({ password: string; temporaryPassword?: never } | { temporaryPassword: string; password?: string });
     response: Schemas['Tokens'];
   };
   post_auth_refresh: {

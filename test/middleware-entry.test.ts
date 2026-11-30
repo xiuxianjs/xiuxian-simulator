@@ -4309,7 +4309,7 @@ test('login window route uses one HTTP for credentials, public refusal and all a
  for(const row of rows)for(const result of [row.result,muted,handled,rejected]){
   answer=result;calls.length=0;const e=event('/登录');e.isPrivate=row.private;
   await dispatchRouterEvent(e,async()=>{throw new Error('login window escaped fallback')});
-  assert.equal(calls.length,1,row.state+' '+row.private);assert.equal(new URL(calls[0].url).pathname,'/api/v2/robot/business/account.login');assert.deepEqual(JSON.parse(calls[0].data!).arguments,row.arguments);assert.equal(e.__res,undefined);assert.equal(e.uid,1);
+  assert.equal(calls.length,1,row.state+' '+row.private);assert.equal(new URL(calls[0].url).pathname,'/api/v2/robot/business/account.login');assert.deepEqual(JSON.parse(calls[0].data!).arguments,{...row.arguments,standalone:true});assert.equal(e.__res,undefined);assert.equal(e.uid,1);
  }
 });
 
@@ -4321,39 +4321,6 @@ test('set password route uses one HTTP for credentials, public refusal and all a
   answer=result;calls.length=0;const e=event(row.arguments.input);e.isPrivate=row.private;
   await dispatchRouterEvent(e,async()=>{throw new Error('set password escaped fallback')});
   assert.equal(calls.length,1,row.state+' '+row.private);assert.equal(new URL(calls[0].url).pathname,'/api/v2/robot/business/account.set-password');assert.deepEqual(JSON.parse(calls[0].data!).arguments,row.arguments);assert.equal(e.__res,undefined);assert.equal(e.uid,1);
- }
-});
-
-test('bind email route uses one HTTP for credentials, public refusal and all admission branches',async t=>{
- const output=execFileSync('go',['test','./internal/httpapi','-run','^TestRobotBusinessBindEmail','-v','-count=1'],{cwd:fileURLToPath(new URL('../../xiuxian-game-server/',import.meta.url)),encoding:'utf8',maxBuffer:64*1024*1024});
- const rows=[...output.matchAll(/ROBOT_BIND_EMAIL=(.+)/g)].map(m=>JSON.parse(m[1]));assert.equal(rows.length,72);
- let answer:unknown;const calls=transport(t,()=>response(answer));
- for(const row of rows)for(const result of [row.result,muted,handled,rejected]){
-  answer=result;calls.length=0;const e=event(row.arguments.input);e.isPrivate=row.private;
-  await dispatchRouterEvent(e,async()=>{throw new Error('bind email escaped fallback')});
-  assert.equal(calls.length,1,row.state+' '+row.private);assert.equal(new URL(calls[0].url).pathname,'/api/v2/robot/business/account.bind-email');assert.deepEqual(JSON.parse(calls[0].data!).arguments,row.arguments);assert.equal(e.__res,undefined);assert.equal(e.uid,1);
- }
-});
-
-test('verify email route uses one HTTP for credentials, public refusal and all admission branches',async t=>{
- const output=execFileSync('go',['test','./internal/httpapi','-run','^TestRobotBusinessVerifyEmail','-v','-count=1'],{cwd:fileURLToPath(new URL('../../xiuxian-game-server/',import.meta.url)),encoding:'utf8',maxBuffer:64*1024*1024});
- const rows=[...output.matchAll(/ROBOT_VERIFY_EMAIL=(.+)/g)].map(m=>JSON.parse(m[1]));assert.equal(rows.length,78);
- let answer:unknown;const calls=transport(t,()=>response(answer));
- for(const row of rows)for(const result of [row.result,muted,handled,rejected]){
-  answer=result;calls.length=0;const e=event(row.arguments.input);e.isPrivate=row.private;
-  await dispatchRouterEvent(e,async()=>{throw new Error('verify email escaped fallback')});
-  assert.equal(calls.length,1,row.state+' '+row.private);assert.equal(new URL(calls[0].url).pathname,'/api/v2/robot/business/account.verify-email');assert.deepEqual(JSON.parse(calls[0].data!).arguments,row.arguments);assert.equal(e.__res,undefined);assert.equal(e.uid,1);
- }
-});
-
-test('email and account changes route uses one HTTP for credentials, public refusal and all admission branches',async t=>{
- const output=execFileSync('go',['test','./internal/httpapi','-run','^TestRobotBusinessEmailChange','-v','-count=1'],{cwd:fileURLToPath(new URL('../../xiuxian-game-server/',import.meta.url)),encoding:'utf8',maxBuffer:64*1024*1024});
- const rows=[...output.matchAll(/ROBOT_EMAIL_CHANGE=(.+)/g)].map(m=>JSON.parse(m[1]));assert.equal(rows.length,264);
- let answer:unknown;const calls=transport(t,()=>response(answer));
- for(const row of rows)for(const result of [row.result,muted,handled,rejected]){
-  answer=result;calls.length=0;const e=event(row.arguments.input);e.isPrivate=row.private;
-  await dispatchRouterEvent(e,async()=>{throw new Error('email and account changes escaped fallback')});
-  assert.equal(calls.length,1,row.state+' '+row.private);assert.equal(new URL(calls[0].url).pathname,'/api/v2/robot/business/'+row.operation);assert.deepEqual(JSON.parse(calls[0].data!).arguments,row.arguments);assert.equal(e.__res,undefined);assert.equal(e.uid,1);
  }
 });
 

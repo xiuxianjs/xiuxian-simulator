@@ -42,7 +42,7 @@ for (const channelMode of [undefined, false, true]) {
       const [message] = useMessage();
       await sendBattleResult(message, { bid: event.UserId, isPrivate: true, bar: false }, [{ id: '战斗 /?#' }]);
       await message.send(createLoginReply({ code: 'OK', data: {
-        playerId: 123, temporaryPassword: '01234567', email: 'a+b@example.com', expiresAt: '2026-10-28T00:00:00Z', expiresIn: 1800
+        playerId: 123, temporaryPassword: 'MDEyMzQ1Njc4OWFiY2RlZg', expiresAt: '2026-10-28T00:00:00Z', expiresIn: 1800
       } }, true, event.UserId));
     }, event);
     const urls: URL[] = [];
@@ -59,20 +59,19 @@ for (const channelMode of [undefined, false, true]) {
         }
       }
     }
-    assert.equal(urls.length, 5);
+    assert.equal(urls.length, 4);
     for (const url of urls) {
       assert.equal(url.origin, 'https://tatian-online.alemonjs.com');
-      assert.deepEqual(url.searchParams.getAll('server'), channelMode ? ['channel'] : []);
+      assert.deepEqual(url.searchParams.getAll('server'), channelMode ? ['channel'] : url.pathname === '/login' ? ['official'] : []);
     }
     assert.equal(urls[0].searchParams.get('category'), '装备');
     assert.equal(urls[0].searchParams.get('subCategory'), '武器');
     assert.equal(urls[1].searchParams.get('entryId'), '123');
     assert.equal(decodeURIComponent(urls[2].pathname), '/components/battle-memory/战斗 /?#');
     assert.equal(urls[2].hash, '');
-    assert.equal(urls[3].searchParams.get('temporaryPassword'), '01234567');
-    assert.equal(urls[3].searchParams.get('UID'), '123');
-    assert.equal(urls[4].searchParams.get('UID'), '123');
-    assert.equal(urls[4].searchParams.get('loginMethod'), 'email');
-    assert.equal(urls[4].searchParams.get('email'), 'a+b@example.com');
+    assert.equal(urls[3].searchParams.has('temporaryPassword'), false);
+    assert.deepEqual(Object.fromEntries(new URLSearchParams(urls[3].hash.slice(1))), {
+      UID: '123', temporaryPassword: 'MDEyMzQ1Njc4OWFiY2RlZg'
+    });
   });
 }
