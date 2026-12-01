@@ -14,7 +14,7 @@ test('图鉴未知或动态子分类留在网页选择，消息和链接不包�
   const app = createTestApp({ config: { 'qq-bot': { app_id: '123456' } } });
   t.after(() => app.dispose());
   app.actions.on('message.send', () => [createResult(ResultCode.Ok, '已送达', { id: 'receipt' })]);
-  for (const category of ['装备', '天工']) {
+  for (const category of ['装备', '天工', '宝物']) {
     const result = await app.runHandler(encyclopedia, app.events.privateMessage({ text: `/图鉴 ${category} 回显占位词`, platform: 'qq-bot' }));
     const message = result.messages[0];
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
@@ -27,6 +27,30 @@ test('图鉴未知或动态子分类留在网页选择，消息和链接不包�
     const url = new URL(String(links[0].options?.data));
     assert.equal(url.searchParams.get('category'), category);
     assert.equal(url.searchParams.has('subCategory'), false);
+  }
+});
+
+test('图鉴新分类、宝物稀有度与模板详情可直达网页', async t => {
+  const app = createTestApp({ config: { 'qq-bot': { app_id: '123456' } } });
+  t.after(() => app.dispose());
+  app.actions.on('message.send', () => [createResult(ResultCode.Ok, '已送达', { id: 'receipt' })]);
+  for (const { category, subCategory, entryId } of [
+    { category: '境界' }, { category: '称号' }, { category: '天赋' }, { category: '宝物', subCategory: '神话' }, { category: '宝物', entryId: '601' }
+  ]) {
+    const text = [entryId ? '/图鉴详情' : '/图鉴', category, subCategory, entryId].filter(Boolean).join(' ');
+    const result = await app.runHandler(entryId ? detail : encyclopedia, app.events.privateMessage({ text, platform: 'qq-bot' }));
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.messages.length, 1);
+    const message = result.messages[0];
+    assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
+    const links = message.nodes.flatMap(node => node.type === 'BT.group' ? node.value.flatMap(row => row.value) : [])
+      .filter(button => button.options?.type === 'link');
+    assert.equal(links.length, 1);
+    const url = new URL(String(links[0].options?.data));
+    assert.equal(url.pathname, '/components/encyclopedia');
+    assert.equal(url.searchParams.get('category'), category);
+    assert.equal(url.searchParams.get('subCategory'), subCategory ?? null);
+    assert.equal(url.searchParams.get('entryId'), entryId ?? null);
   }
 });
 

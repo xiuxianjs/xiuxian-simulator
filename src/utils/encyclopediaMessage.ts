@@ -2,12 +2,13 @@ import { Format } from 'alemonjs';
 import { FormatGui } from './messageHelper';
 import { createOnlineUrl } from './onlineUrl';
 
-const categories = ['道具', '材料', '装备', '天工', '功法', '本命', '秘境', '凶兽', '货币'];
+const categories = ['道具', '材料', '装备', '天工', '功法', '本命', '秘境', '凶兽', '货币', '境界', '称号', '宝物', '天赋'];
 const publicSubCategories: Record<string, readonly string[]> = {
   道具: ['丹药', '丹方', '其它', '礼物'],
   材料: ['草药', '其它'],
   装备: ['武器', '衣服', '鞋', '头饰', '羽翼'],
-  功法: ['战技', '被动技', '神通']
+  功法: ['战技', '被动技', '神通'],
+  宝物: ['普通', '优秀', '精良', '稀有', '史诗', '神话']
 };
 const usage = '用法：/图鉴 [分类] [子分类]；/图鉴详情 <分类> <编号>。';
 
