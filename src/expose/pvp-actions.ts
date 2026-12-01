@@ -73,11 +73,11 @@ export const pvpActions = {
       {
         list: list(object({ ...fields(number, 'rank uid shaQi'), name: text })),
         shaQiInfo: shaQi,
-        ...fields(number, 'robberyRemaining robberyDailyMax streak streakBonusPercent killGodThreshold'),
+        ...fields(number, 'robberyRemaining robberyDailyMax streak streakBonusPercent killGodThreshold myRank'),
         ...fields(text, 'streakText rankingRuleText'),
         ...fields(boolean, 'hasKillGodTitle canClaimTitle')
       },
-      ['shaQiInfo']
+      ['shaQiInfo', 'myRank']
     ),
     () => '/杀神榜',
     parseBackendKillGodRanking

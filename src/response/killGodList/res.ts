@@ -40,7 +40,7 @@ export default onResponse(selects, async e => {
     return;
   }
 
-  const { list, shaQiInfo, robberyRemaining, robberyDailyMax, streakText, canClaimTitle } = result.data;
+  const { list, shaQiInfo, robberyRemaining, robberyDailyMax, streakText, hasKillGodTitle, canClaimTitle, myRank } = result.data;
   const pkNavigation = [
     { label: '可打劫道友', command: '/可打劫道友' },
     { label: '争夺历史', command: '/争夺历史' },
@@ -61,8 +61,16 @@ export default onResponse(selects, async e => {
   for (const entry of list) {
     md.addBlockquote(createQuoteMarkdown([`第${entry.rank}名 ${entry.name} · 煞气${entry.shaQi}`], [{ label: '查看', command: `/查看信息 ${entry.uid}` }]));
   }
-  if (canClaimTitle) {
-    md.addBlockquote(createQuoteMarkdown(['「杀神」称号可领取'], [{ label: '领取', command: '/领取杀神称号' }]));
+  const selfEntry = myRank > 0 ? list.find(entry => entry.rank === myRank) : undefined;
+  const myShaQi = selfEntry?.shaQi ?? shaQiInfo?.shaQi;
+
+  // 三种状态都由服务端字段决定，机器人只排版，不推断名次或差距。
+  if (hasKillGodTitle) {
+    md.addBlockquote(createQuoteMarkdown(['状态：你已持有「杀神」称号 · 可在 /我的称号 佩戴']));
+  } else if (canClaimTitle) {
+    md.addBlockquote(createQuoteMarkdown(['状态：你当前是杀神榜榜一 · 可领取「杀神」称号'], [{ label: '领取', command: '/领取杀神称号' }]));
+  } else if (myRank > 0) {
+    md.addBlockquote(createQuoteMarkdown([`状态：当前第 ${myRank} 名${myShaQi === undefined ? '' : ` · 煞气 ${myShaQi}`} · 仅榜一可领`]));
   }
 
   void message.send(
@@ -72,6 +80,7 @@ export default onResponse(selects, async e => {
       title: '杀神榜',
       header: [{ label: '悬赏榜', command: '/悬赏榜' }, ...pkNavigation],
       footer: [
+        ...(hasKillGodTitle ? [{ label: '我的称号', command: '/我的称号' }] : []),
         { label: '打劫记录', command: '/打劫记录' },
         { label: '仇人', command: '/仇人' },
         { label: '煞气', command: '/煞气' }

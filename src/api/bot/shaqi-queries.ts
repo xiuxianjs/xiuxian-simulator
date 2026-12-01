@@ -66,7 +66,12 @@ export function parseBackendKillGodRanking(value: unknown): KillGodRankingQueryD
     }
   }
 
-  return data as unknown as KillGodRankingQueryData;
+  // myRank 是新增字段：旧服务端不返回时按未上榜 0 处理，返回时必须是有限数字。
+  if (data.myRank !== undefined && !numeric(data.myRank)) {
+    throw new Error('煞气查询接口数据不完整');
+  }
+
+  return { ...data, myRank: numeric(data.myRank) ? data.myRank : 0 } as unknown as KillGodRankingQueryData;
 }
 
 export type KillGodTitleClaimResult = 'OK' | 'TITLE_NOT_FOUND' | 'NOT_RANK1' | 'LIST_TOO_SHORT' | 'ALREADY_CLAIMED';
