@@ -104,7 +104,9 @@ export function rememberRegistrationName(name: string): void {
 }
 
 export function isGuidanceRequest(text: string): boolean {
-  return !/^\s*[/#!！＃]/u.test(text) && (Boolean(guidanceSession()) || /修仙|道号|序章|新手引导|登记角色|注册角色|带我(?:继续|接着)?修行/u.test(text));
+  return (
+    !/^\s*[/#!！＃]/u.test(text) && (Boolean(guidanceSession()) || /修仙|道号|序章|引气入体|新手引导|登记角色|注册角色|带我(?:继续|接着)?修行/u.test(text))
+  );
 }
 
 // Conversation context only. Original provider receipts remain authoritative;

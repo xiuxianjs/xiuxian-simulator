@@ -51,7 +51,8 @@ test('registration retains feedback and guide actions after explicit gender sele
   const text=JSON.stringify(actual);
   if(row.code==='OK') {
    assert.ok(text.includes(row.result.data.data.playerName));
-   assert.ok(text.includes('/继续'));assert.ok(text.includes('/跳过引导'));assert.ok(text.includes('跳过剧情'));
+   assert.match(text, /角色已创建/);assert.match(text, /引气入体/);assert.ok(text.includes('/跳过引导'));
+   assert.doesNotMatch(text, /序章|跳过剧情|\/继续/);
   } else if(row.code==='NEED_NAME') {
    assert.ok(text.includes('请输入你的道号'));
   } else if(row.code==='EXISTING_USER') {

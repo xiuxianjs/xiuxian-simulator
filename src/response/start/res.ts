@@ -2,14 +2,14 @@ import { trackFeatureWithIdentity } from '../mwFeatureTrack';
 import { invalidateEventCommandEntry } from '@src/api/bot/command-entry';
 import { invalidateEventBackendRobotIdentity } from '@src/api/bot/identity';
 import { parseBackendRegistration } from '@src/api/bot/registration';
-import { GUIDE_ACTION_BAR, NEWCOMER_PROLOGUE } from '@src/constants/newcomerGuide';
+import { newcomerArrivalAction, newcomerArrivalLines, newcomerArrivalTitle } from '@src/constants/newcomerGuide';
+import { buildBubble } from '@src/response/presentation';
 import { selects } from '@src/response/config';
 import { sendMiddlewareReply } from '@src/response/middlewareReply';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { FormatGui } from '@src/utils/messageHelper';
 import { useMessage } from '@src/utils/useMessage';
 import { Format, onResponse, useEvent } from 'alemonjs';
-import { guideText } from '../onboarding/aiNarration';
 import { sendRegistrationNamePrompt } from './namePrompt';
 
 export default onResponse(selects, async e => {
@@ -110,23 +110,13 @@ export default onResponse(selects, async e => {
     return;
   }
 
-  const md = Format.createMarkdown();
-
-  md.addBold('序章 · 山径遇险');
-  md.addNewline();
-  md.addText(`道号：${result.data.playerName}`);
-  md.addNewline();
-  md.addText(await guideText(NEWCOMER_PROLOGUE));
-
-  md.addNewline();
-
   await message.send(
-    FormatGui({
+    buildBubble({
       isPrivate,
       bid,
-      title: '',
-      content: Format.createMarkdown().addBlockquote(md),
-      bar: GUIDE_ACTION_BAR
+      title: newcomerArrivalTitle,
+      sections: [{ lines: newcomerArrivalLines(result.data.playerName) }],
+      bar: [newcomerArrivalAction]
     })
   );
 });

@@ -337,7 +337,7 @@ export const FormatGui = (params: {
       if (btn.type && btn.type !== 'command') {
         bt.addButton(markdownButtonLabel(btn.label), btn.command ?? '', { type: btn.type });
       } else {
-        bt.addButton(btn.label, commandText(btn.command ?? ''));
+        bt.addButton(btn.label, commandText(btn.command ?? ''), btn.autoEnter === undefined ? undefined : { autoEnter: btn.autoEnter });
       }
     });
 

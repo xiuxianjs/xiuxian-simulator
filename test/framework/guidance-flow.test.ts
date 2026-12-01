@@ -1,3 +1,4 @@
+import { gameGuidance } from '../../src/agent-play/game-guidance';
 import { guideText } from '../../src/response/onboarding/aiNarration';
 import assert from 'node:assert/strict';
 import { test, after } from 'node:test';
@@ -22,7 +23,7 @@ for (const step of ['unregistered', 4, null] as const) {
         : { step, version: 8, expiresAt: null };
       return { status: 200, headers: {}, data: JSON.stringify({ data }) };
     } }));
-    const event = app.events.privateMessage({ platform: 'qq-bot', userId: 'guide-player', text: step === 4 ? '继续一段序章，不要跳过' : '' });
+    const event = app.events.privateMessage({ platform: 'qq-bot', userId: 'guide-player', text: step === 4 ? '引气入体' : '' });
     for (let i = 0; i < 2; i++) {
       const result = await app.invoke(event, () => Expose.create().call(GAME_EXPOSE_PROTOCOL, 'xiuxian-game', 'get_guidance_state', {}), 'ai-plugin');
       assert.equal(result.value.ok, true, JSON.stringify(result.value));
@@ -32,8 +33,9 @@ for (const step of ['unregistered', 4, null] as const) {
         assert.equal(data.flow, step === 'unregistered' ? 'registration' : step === null ? 'onboarding' : 'prologue');
         assert.equal(data.accountExists, step !== 'unregistered');
         if (step === 4) {
-          assert.ok(!data.actions.some((action: any) => action.capability === 'skip_registration_guide'));
-          assert.ok(data.goal.includes('不要再要求玩家发送'));
+          assert.deepEqual(data.actions, [{ id: 'continue', label: '引气入体', capability: 'continue_registration_guide' }]);
+          assert.deepEqual(data.dialogue.choices, ['引气入体']);
+          assert.doesNotMatch(data.dialogue.text, /序章|剧情/);
         }
       }
     }
@@ -166,7 +168,8 @@ test('conversation contract is plugin-owned static data without identity or prog
     assert.ok(text.includes('branchMenu'));
     assert.ok(text.includes('milestone-handoff'));
     assert.ok(text.includes('放弃也不返还'));
-    assert.ok(text.includes('宋玉'));
+    assert.match(text, /明确选择「引气入体」/);
+    assert.doesNotMatch(text, /宋玉/);
   }
   assert.equal(result.messages.length, 0);
 });
@@ -177,7 +180,7 @@ test('plugin request routing uses actual message without backend access', async 
   await app.mount({ expose: gameExpose }, undefined, 'xiuxian-game');
   t.mock.method(axios, 'create', () => { throw new Error('routing must not contact backend'); });
   for (const [message, active, expected] of [
-    ['修仙怎么玩', false, 'matched'], ['看看炼丹', false, 'matched'],
+    ['修仙怎么玩', false, 'matched'], ['引气入体', false, 'matched'], ['看看炼丹', false, 'matched'],
     ['今天天气怎么样', true, 'unmatched'], ['/我', true, 'unmatched'],
     ['男修', true, 'matched'], ['叶飞雨', true, 'ambiguous'],
     ['继续', true, 'ambiguous'], ['你好', false, 'unmatched']
@@ -186,6 +189,40 @@ test('plugin request routing uses actual message without backend access', async 
     const result = await app.invoke(event, () => Expose.create().call(GAME_EXPOSE_PROTOCOL, 'xiuxian-game', 'route_conversation', { active, flow: 'registration', hasNameDraft: true, choices: [] }), 'ai-plugin');
     assert.equal(result.value.ok, true, JSON.stringify(result.value));
     if (result.value.ok) assert.equal((result.value.data as any).decision, expected, message);
+  }
+});
+
+test('AI 引气只接受玩家的明确确认', async t => {
+  const app = createTestApp();
+  t.after(() => app.dispose());
+  await app.mount({ expose: gameExpose }, undefined, 'xiuxian-game');
+
+  for (const [text, autonomous, allowed] of [
+    ['引气入体', false, true],
+    ['请引气入体', false, true],
+    ['引气入体是什么', false, false],
+    ['我是 青禾 女', false, false],
+    ['引气入体', true, false]
+  ] as const) {
+    const event = app.events.privateMessage({ platform: 'qq-bot', userId: 'guide-player', text });
+    const result = await app.invoke(event, async () => {
+      const guidance = gameGuidance([{
+        name: 'expose_read',
+        execute: args => Expose.create().call(String(args.protocol), String(args.provider), String(args.action), JSON.parse(String(args.argumentsJson)))
+      }], text, () => false);
+      const context = { autonomous: false } as Parameters<typeof guidance.beforeCall>[1];
+      await guidance.prepare(context);
+      return guidance.beforeCall(
+        { protocol: GAME_EXPOSE_PROTOCOL, provider: 'xiuxian-game', action: 'continue_registration_guide' },
+        { ...context, autonomous }
+      );
+    }, 'ai-plugin');
+    assert.deepEqual(result.errors, []);
+    if (allowed) {
+      assert.equal(result.value, undefined);
+    } else {
+      assert.equal(result.value?.error?.code, 'PLAYER_CHOICE_REQUIRED');
+    }
   }
 });
 

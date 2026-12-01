@@ -1,6 +1,6 @@
 import type { RobotBusinessResult, RobotBusinessOperation } from '../api/bot/robot-business';
 import { parseBackendRegistration } from '../api/bot/registration';
-import { GUIDE_ACTION_BAR, NEWCOMER_PROLOGUE, newcomerGreeting, guideActionBar } from '../constants/newcomerGuide';
+import { newcomerArrivalAction, newcomerArrivalLines, newcomerArrivalTitle } from '../constants/newcomerGuide';
 import { parseOnboarding } from '../api/bot/onboarding';
 import { object, text } from './schema';
 
@@ -57,7 +57,7 @@ export function gameGuidePresentation(operation: RobotBusinessOperation, respons
 
     sections.push(p.title, p.heading, p.text);
     if (p.showActionBar) {
-      sections.push(...guideActionBar(guide.action).map(button => `${button.label} · ${button.command}`));
+      sections.push(`[[${newcomerArrivalAction.label}]]`);
     } else {
       sections.push(...p.advice.map(tip => `${tip.description} · ${tip.command}`), '系统会按实际进度安排后续教学，可发送 /继续引导 查看。');
     }
@@ -74,21 +74,9 @@ export function gameGuidePresentation(operation: RobotBusinessOperation, respons
     if (operation === 'account.register') {
       const registration = parseBackendRegistration(response.data);
 
-      sections.push('系统 · 初入仙途');
       if (registration.code === 'OK') {
-        sections.push(newcomerGreeting(registration.data.playerName));
-        const { spiritRoot, talents } = registration.data;
-
-        if (spiritRoot?.granted) {
-          sections.push(`先天灵根：${spiritRoot.title} · 闭关修为+${spiritRoot.bonusPercent}%`);
-        }
-        if (talents?.granted) {
-          sections.push(
-            '先天天赋',
-            ...talents.talents.map(talent => `【${talent.category}】${talent.name}：${talent.description}${talent.enabled ? '' : '（暂未开启）'}`)
-          );
-        }
-        sections.push(NEWCOMER_PROLOGUE, ...GUIDE_ACTION_BAR.map(button => `${button.label} · ${button.command}`));
+        sections.push(newcomerArrivalTitle, ...newcomerArrivalLines(registration.data.playerName));
+        sections.push(`[[${newcomerArrivalAction.label}]]`);
       } else if (registration.code === 'EXISTING_USER') {
         sections.push('已有修仙角色，可发送 /我 查看账号信息，或发送 /继续引导 核对当前进度。');
       } else if (registration.code === 'NEED_NAME') {

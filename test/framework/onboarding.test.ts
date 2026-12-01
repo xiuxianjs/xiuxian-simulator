@@ -1,4 +1,5 @@
 import startHandler from '../../src/response/start/res';
+import guideActionHandler from '../../src/response/guide/action/res';
 import { configureOnboardingCommandMatcher } from '../../src/response/onboarding/policy';
 import { handleOnboardingResponse } from '../../src/response/onboarding/res';
 import { sendOnboardingFollowup } from '../../src/response/onboarding/followup';
@@ -388,18 +389,34 @@ test('分支真实入口一次交给原玩法，不发送交接气泡或教学�
   assert.equal(requests.length, 0);
 });
 
-test('注册成功只发送一个序章气泡，保留道号与继续/跳过入口', async t => {
+test('注册成功只发送角色与引气预览，等待玩家选择', async t => {
   const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, { code: 'OK', data: { playerName: '青禾' } }));
   const run = await app.runHandler(startHandler, app.events.groupMessage({ text: '/我是 青禾 女', platform: 'qq-bot' }));
   assert.equal(run.messages.length, 1);
   assert.equal(run.actions[run.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
-  assert.match(run.messages[0].text, /序章 · 山径遇险/);
+  assert.match(run.messages[0].text, /角色已创建/);
+  assert.match(run.messages[0].text, /当前境界：凡人/);
+  assert.match(run.messages[0].text, /更名卡 ×1、改性卡 ×1、灵晶 ×200/);
   assert.match(run.messages[0].text, /道号：青禾/);
   const nodes = JSON.stringify(run.messages[0].nodes);
-  assert.ok(nodes.includes('/继续'));
-  assert.ok(nodes.includes('/跳过引导'));
-  assert.doesNotMatch(run.messages[0].text, /新手引导|接下来熟悉修行/);
+  assert.match(nodes, /引气入体/);
+  assert.match(nodes, /\/跳过引导/);
+  const buttons = run.messages[0].nodes.flatMap(node =>
+    node.type === 'ButtonGroup' || node.type === 'BT.group' ? node.value.flatMap(row => row.value) : []
+  );
+  assert.equal(buttons.find(button => button.options?.data === '/跳过引导')?.options?.autoEnter, true);
+  assert.doesNotMatch(nodes, /\/继续|跳过剧情/);
+  assert.doesNotMatch(run.messages[0].text, /序章|黑雾/);
   assert.equal(requests.length, 1);
+});
+
+test('引气按钮和旧序章按钮都只请求一次引气结算', async t => {
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, {}));
+  for (const text of ['/跳过引导', '/继续']) {
+    const result = await app.runHandler(guideActionHandler, app.events.groupMessage({ text, platform: 'qq-bot' }));
+    assert.deepEqual(result.errors, []);
+  }
+  assert.deepEqual(requests.map(request => request.path), Array(2).fill('/api/v2/robot/business/guide.skip'));
 });
 
 test('角色已建档但引导待补时发送恢复按钮', async t => {

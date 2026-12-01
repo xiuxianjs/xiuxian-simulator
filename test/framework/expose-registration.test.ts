@@ -16,7 +16,7 @@ assert.equal(rows.length, 3);
 const bid = rows[0][1];
 const envelopes = Object.fromEntries(rows.map(row => [row[2], JSON.parse(row[3])]));
 
-test('注册和剧情引导使用服务端真实回执并保留引导结果', async t => {
+test('注册和引气使用服务端真实回执并保留结算结果', async t => {
   const app = createTestApp({ config: { 'qq-bot': { app_id: '123' }, 'xiuxian-game': { backend: { api_url: 'https://offline.invalid', robot_auth_token: 'offline' } } } });
   t.after(() => app.dispose());
   await app.mount({ expose: gameExpose }, undefined, 'xiuxian-game');
@@ -41,20 +41,22 @@ test('注册和剧情引导使用服务端真实回执并保留引导结果', as
     const value = registration.value.data as any;
     assert.equal(value.result.code, 'OK');
     assert.equal(value.presentation.protocol, 'system-guide.v1');
-    assert.ok(value.presentation.text.includes('系统 · 初入仙途'));
-    assert.ok(value.presentation.text.includes('陨星荒野'));
-    assert.ok(value.presentation.text.includes('/跳过引导'));
+    assert.match(value.presentation.text, /角色已创建/);
+    assert.match(value.presentation.text, /当前境界：凡人/);
+    assert.match(value.presentation.text, /灵晶 ×200/);
+    assert.match(value.presentation.text, /\[\[引气入体\]\]/);
+    assert.doesNotMatch(value.presentation.text, /陨星荒野|跳过剧情/);
   }
   await call('register_player', { name: 'XXx', gender: '男' });
   assert.equal(requests[0].headers['idempotency-key'], requests[1].headers['idempotency-key']);
   const continued = await call('continue_registration_guide');
   assert.equal(continued.value.ok, true, JSON.stringify(continued.value));
   if (continued.value.ok) {
-    assert.equal((continued.value.data as any).guide.action, 'step-3');
+    assert.equal((continued.value.data as any).guide.action, 'skipped');
     assert.equal((continued.value.data as any).presentation.protocol, 'system-guide.v1');
-    assert.ok((continued.value.data as any).presentation.text.includes('宋玉'));
-    assert.ok((continued.value.data as any).presentation.text.includes('寻找破绽 · /继续'));
-    assert.deepEqual((continued.value.data as any).guide.progress.version, envelopes.continue.data.middleware.guide.progress.version);
+    assert.match((continued.value.data as any).presentation.text, /当前境界：炼气一层/);
+    assert.match((continued.value.data as any).presentation.text, /灵晶 ×200/);
+    assert.deepEqual((continued.value.data as any).guide.progress.version, envelopes.skip.data.middleware.guide.progress.version);
   }
   const firstIntentIndex = requests.length;
   assert.equal((await call('continue_registration_guide', { intentId: 'step-1' })).value.ok, true);
@@ -88,7 +90,7 @@ test('注册和剧情引导使用服务端真实回执并保留引导结果', as
 });
 
 
-test('无 AI 的序章实际气泡先呈现场景，阶段按钮沿用原指令', async t => {
+test('QQ 旧序章回执展示引气入口', async t => {
   const app = createTestApp();
   t.after(() => app.dispose());
   const event = app.events.privateMessage({ platform: 'qq-bot', userId: bid });
@@ -96,11 +98,11 @@ test('无 AI 的序章实际气泡先呈现场景，阶段按钮沿用原指令'
   assert.deepEqual(result.errors, []);
   assert.equal(result.messages.length, 1);
   const text = result.messages[0].text;
-  assert.ok(text.includes('序章 · 剑光截雾'));
-  assert.ok(text.includes('先将你挡在身后'));
+  assert.match(text, /角色已创建/);
+  assert.doesNotMatch(text, /剑光截雾|宋玉/);
   const nodes = JSON.stringify(result.messages[0].nodes);
-  assert.ok(nodes.includes('寻找破绽'));
-  assert.ok(nodes.includes('/继续'));
+  assert.ok(nodes.includes('引气入体'));
+  assert.ok(!nodes.includes('/继续'));
   assert.ok(nodes.includes('/跳过引导'));
   assert.ok(result.actions[result.messages[0].actionIndex].results?.every(receipt => receipt.code === 2000));
 });

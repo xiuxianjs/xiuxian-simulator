@@ -102,7 +102,7 @@ export function gameGuidance(tools: AgentTool[], userText = '', stale = captureG
         providerAcceptsMode = meta.inputSchema?.type === 'object' && Boolean(meta.inputSchema.properties?.conversationMode);
         actions.add(action);
         if (/修仙|引导|怎么玩/u.test(userText) || guidanceSession()) {
-          directContract = '\n需要核对注册或剧情时可用的只读契约：' + JSON.stringify({ protocol: provider.protocol, provider: provider.name, action, ...meta });
+          directContract = '\n需要核对注册或引气时可用的只读契约：' + JSON.stringify({ protocol: provider.protocol, provider: provider.name, action, ...meta });
         }
       }
       const presentation = meta.outputSchema.properties?.presentation;
@@ -119,7 +119,7 @@ export function gameGuidance(tools: AgentTool[], userText = '', stale = captureG
         }
         // One precise, already registered contract avoids spending the whole
         // novice turn rediscovering the same continuation capability.
-        if (action === 'continue_registration_guide' && /序章|剧情/u.test(userText) && /继续|接着|推进/u.test(userText)) {
+        if (action === 'continue_registration_guide' && userText.trim() === '引气入体') {
           const contract = JSON.stringify({
             protocol: provider.protocol,
             provider: provider.name,
@@ -256,6 +256,17 @@ export function gameGuidance(tools: AgentTool[], userText = '', stale = captureG
           message: '本轮修仙请求仅为玩法介绍，尚未提交操作；可以继续查询规则，具体操作需要玩家明确提出。'
         }
       };
+    }
+    if (game && ['continue_registration_guide', 'skip_registration_guide'].includes(String(args.action))) {
+      const choice = userText.trim();
+      const confirmed = /^(?:(?:确认|开始|帮我|我要|我想|请|继续)\s*)?引气(?:入体)?[。！!]?$/u.test(choice) || /^跳过(?:剧情|引导|序章)[。！!]?$/u.test(choice);
+
+      if (context?.autonomous || !confirmed) {
+        return {
+          ok: false,
+          error: { code: 'PLAYER_CHOICE_REQUIRED', outcome: 'not_started', message: '引气会结算晋级与起步奖励，等待玩家明确选择「引气入体」。' }
+        };
+      }
     }
     if (game && ['choose_registration_name', 'register_player'].includes(String(args.action)) && actions.has('get_guidance_state')) {
       if (!(await refreshState(context))) {
@@ -437,8 +448,7 @@ export function gameGuidance(tools: AgentTool[], userText = '', stale = captureG
       existingAccount = row.data?.result?.code === 'EXISTING_USER';
       await refreshState(context);
     }
-    // Original progression may finish the prologue and open onboarding.
-    // Refresh choices after success; never leave the preceding scene's inputs.
+    // Refresh choices after settlement so the next input can use the current lesson.
     if (
       row?.ok &&
       (row.data?.guide || (row.data?.success === true && row.data.branch === 'business')) &&
@@ -636,7 +646,7 @@ export function gameGuidance(tools: AgentTool[], userText = '', stale = captureG
 
       return (
         providerContract +
-        '\n按本次请求按需发现和调用能力。准备对话没有读取角色状态，也没有执行剧情、教学或消费；历史状态仅用于理解指代。需要核对注册或剧情时查询 get_guidance_state，需要实际教学时查询 get_onboarding，普通玩法直接查询对应能力。'
+        '\n按本次请求按需发现和调用能力。准备对话没有读取角色状态，也没有执行引气、教学或消费；历史状态仅用于理解指代。需要核对注册或引气时查询 get_guidance_state，需要实际教学时查询 get_onboarding，普通玩法直接查询对应能力。'
       );
     },
     isStale: stale,
@@ -743,14 +753,8 @@ export function gameGuidance(tools: AgentTool[], userText = '', stale = captureG
         reaction = '';
       }
 
-      // A plain continuation already has an authoritative scene. Do not ask
-      // the model to retell it, potentially changing events or repeating lines.
-      if (
-        scenes.length &&
-        !incomplete &&
-        ((/序章|剧情/u.test(userText) && /继续|接着|推进/u.test(userText)) || userText.trim() === '继续') &&
-        !/解释|分析|点评|总结|为什么|感想/u.test(userText)
-      ) {
+      // For a direct confirmation, the authoritative receipt is the response.
+      if (scenes.length && !incomplete && ['引气入体', '继续'].includes(userText.trim())) {
         reaction = '';
       }
 
@@ -765,7 +769,6 @@ export function gameGuidance(tools: AgentTool[], userText = '', stale = captureG
       if (!contentOnly && !stale() && verifiedState && providerState?.flow === 'prologue' && !scenes.length && !incomplete) {
         reaction = [
           providerDialogue?.text,
-          '当前剧情尚未推进，可以按下面的选择继续。',
           ...(providerDialogue?.choices ?? []).filter(label => typeof label === 'string' && !/[/\n\r[\]]/u.test(label)).map(label => `[[${label}]]`)
         ]
           .filter(Boolean)
@@ -814,7 +817,11 @@ export function gameGuidance(tools: AgentTool[], userText = '', stale = captureG
           reaction = conversationalMenuPage(directoryPage, session.narrator);
         }
         if (!stale() && !directoryPage && (!contentOnly || values.length > 0) && (!reaction.includes('[[') || branchDirectory) && labels.length) {
-          const missing = [...new Set(labels)].filter(label => !reaction.includes(`[[${label}]]`));
+          const missing = [...new Set(labels)].filter(label => {
+            const option = `[[${label}]]`;
+
+            return !reaction.includes(option) && !scenes.some(receipt => receipt.text.includes(option));
+          });
 
           if (missing.length) {
             reaction += '\n' + missing.map(label => `[[${label}]]`).join(branchDirectory ? '\n' : ' ');
@@ -823,7 +830,7 @@ export function gameGuidance(tools: AgentTool[], userText = '', stale = captureG
         reaction = reaction.replace(/退出\s*AI(?:\s*(?:游玩|模式|对话))?|退出对话游玩/giu, '暂离');
         reaction = reaction.replace(/我是系统[，,。.!！：:\s]*/gu, '').replace(/^系统(?=[:： ·])/gmu, '{{guide.name}}');
         // In AI mode navigation is expressed by the model's no-prefix options.
-        // Preserve authoritative story/results, but do not append slash commands.
+        // Preserve authoritative receipts, but do not append slash commands.
         for (const receipt of values) {
           receipt.text = receipt.text
             .split('\n')
@@ -862,4 +869,4 @@ export function gameGuidance(tools: AgentTool[], userText = '', stale = captureG
 }
 
 export const guidedFlowInstruction =
-  '玩家询问插件玩法时，读取提供方状态和对话契约。玩法介绍、注册条件、剧情步骤和可选动作由插件决定，不能由宿主自行编排。插件返回overview时只介绍，不调用注册或推进。玩家后续选择由插件重新判断；每轮只执行明确选择的动作。dialogue是提供方的展示内容，goal与actions描述当前业务阶段，均不构成玩家的写入授权。使用Markdown和无前缀选项，引导者名称使用{{guide.name}}；不替换剧情人物。旧插件未提供新字段时只使用其已公开契约，不猜造步骤。';
+  '玩家询问插件玩法时，读取提供方状态和对话契约。玩法介绍、注册条件、引气与可选动作由插件决定，不能由宿主自行编排。插件返回overview时只介绍，不调用注册或引气。玩家后续选择由插件重新判断；每轮只执行明确选择的动作。dialogue是提供方的展示内容，goal与actions描述当前业务阶段，均不构成玩家的写入授权。使用Markdown和无前缀选项，引导者名称使用{{guide.name}}。旧插件未提供新字段时只使用其已公开契约，不猜造步骤。';

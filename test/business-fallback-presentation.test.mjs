@@ -44,14 +44,15 @@ test('mute fallback retains the backend notice quota and the original message', 
   assert.equal((await render({ ...middleware, mute: { ...middleware.mute, claimed: false } })).length, 0);
 });
 
-test('guide fallback keeps advice and continue/skip buttons, and sends each notice once', async () => {
+test('guide fallback keeps advice and the cultivation button, and sends each notice once', async () => {
   const sent = await render({ reason: 'GUIDE', replies: [notice, { ...notice, text: '引导正文' }],
     guide: { action: 'step-3', presentation: { title: '新手指引', heading: '第一步', text: '引导正文',
       showActionBar: true, advice: [{ command: '/我', description: '查看自己' }] } } });
   assert.equal(sent.length, 2);
   assert.match(text(sent[0]), /稍后维护/);
   assert.match(text(sent[1]), /引导正文/);
-  for (const command of ['/我', '/继续', '/跳过引导']) assert.ok(commands(sent[1]).includes(command));
+  for (const command of ['/我', '/跳过引导']) assert.ok(commands(sent[1]).includes(command));
+  assert.ok(!commands(sent[1]).includes('/继续'));
 });
 
 test('unregistered fallback forwards supplied notices and stays silent without notices', async () => {

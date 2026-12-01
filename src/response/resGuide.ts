@@ -3,7 +3,7 @@ import { guideText } from './onboarding/aiNarration';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import type { GameEvent } from '@src/types/event';
 import type { RobotMiddlewareResult } from '@src/api/bot/middleware-entry';
-import { guideActionBar } from '@src/constants/newcomerGuide';
+import { newcomerArrivalAction } from '@src/constants/newcomerGuide';
 import { FormatGui } from '@src/utils/messageHelper';
 import { useMessage } from '@src/utils/useMessage';
 import { Format } from 'alemonjs';
@@ -59,7 +59,7 @@ export default async (event: GameEvent, result: RobotMiddlewareResult): Promise<
       bid: event.UserId,
       title: presentation.title,
       content: Format.createMarkdown().addBlockquote(md),
-      bar: presentation.showActionBar ? guideActionBar(action.action) : false
+      bar: presentation.showActionBar ? [newcomerArrivalAction] : false
     })
   );
 
