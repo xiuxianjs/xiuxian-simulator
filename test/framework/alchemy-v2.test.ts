@@ -115,7 +115,9 @@ test('缺料行直达材料图鉴，保留查看材料', async t => {
   assert.ok(link.type === 'MD.link');
   assert.match(link.value.text, /获取途径/);
   const url = new URL(link.value.url!);
-  assert.equal(url.pathname, '/components/encyclopedia');
+  assert.equal(url.origin, 'https://tatian.alemonjs.com');
+  assert.equal(url.pathname, '/');
+  assert.equal(url.searchParams.get('nav'), 'encyclopedia');
   assert.equal(url.searchParams.get('category'), '材料');
   assert.equal(url.searchParams.get('entryId'), '20');
   assert.ok(!quotes[1].value.some(node => node.type === 'MD.link'));

@@ -10,6 +10,50 @@ import { useMessage } from '../../src/utils/useMessage';
 
 after(() => shutdownLogger());
 
+test('公开图鉴保留分类、编号及旧页码提示', async t => {
+  const app = createTestApp({ config: { 'qq-bot': { app_id: '123456' } } });
+  t.after(() => app.dispose());
+  app.actions.on('message.send', () => [createResult(ResultCode.Ok, '已送达', { id: 'receipt' })]);
+
+  async function render(text: string, isDetail = false, isPrivate = true) {
+    const options = { text, platform: 'qq-bot', userId: 'unregistered' };
+    const event = isPrivate ? app.events.privateMessage(options) : app.events.groupMessage(options);
+    const result = await app.runHandler(isDetail ? detail : encyclopedia, event);
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.messages.length, 1);
+    const message = result.messages[0];
+    assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
+    const links = message.nodes.flatMap(node => node.type === 'BT.group' ? node.value.flatMap(row => row.value) : [])
+      .filter(button => button.options?.type === 'link');
+    assert.equal(links.length, 1);
+    const url = new URL(String(links[0].options?.data));
+    assert.equal(url.origin, 'https://tatian.alemonjs.com');
+    assert.equal(url.pathname, '/');
+    assert.equal(url.searchParams.get('nav'), 'encyclopedia');
+    return { url, text: inspectMessage(message.nodes).text };
+  }
+
+  const home = 'https://tatian.alemonjs.com/?nav=encyclopedia';
+  assert.equal((await render('/图鉴')).url.href, home);
+  for (const category of ['道具', '材料', '装备', '天工', '功法', '本命', '秘境', '凶兽', '货币']) {
+    assert.equal((await render(`#图鉴 ${category}`, false, false)).url.searchParams.get('category'), category);
+  }
+  assert.equal((await render('图鉴 装备 武器')).url.searchParams.get('subCategory'), '武器');
+  assert.equal((await render('/图鉴 本命物')).url.searchParams.get('category'), '本命');
+  const direct = await render('/图鉴详情 装备 0001', true);
+  assert.equal(direct.url.searchParams.get('category'), '装备');
+  assert.equal(direct.url.searchParams.get('entryId'), '1');
+  for (const text of ['/图鉴详情', '/图鉴详情 装备 0', '/图鉴详情 装备 9007199254740992', '/图鉴详情 未知 1', '/图鉴详情 装备 1 2']) {
+    const invalid = await render(text, true);
+    assert.equal(invalid.url.href, home);
+    assert.match(invalid.text, /用法：/);
+  }
+  const legacyPage = await render('/图鉴 道具 丹药 p2');
+  assert.equal(legacyPage.url.searchParams.get('subCategory'), '丹药');
+  assert.equal(legacyPage.url.searchParams.has('page'), false);
+  assert.match(legacyPage.text, /旧页码参数不再使用/);
+});
+
 test('图鉴未知或动态子分类留在网页选择，消息和链接不包含输入', async t => {
   const app = createTestApp({ config: { 'qq-bot': { app_id: '123456' } } });
   t.after(() => app.dispose());
@@ -47,7 +91,9 @@ test('图鉴新分类、宝物稀有度与模板详情可直达网页', async t 
       .filter(button => button.options?.type === 'link');
     assert.equal(links.length, 1);
     const url = new URL(String(links[0].options?.data));
-    assert.equal(url.pathname, '/components/encyclopedia');
+    assert.equal(url.origin, 'https://tatian.alemonjs.com');
+    assert.equal(url.pathname, '/');
+    assert.equal(url.searchParams.get('nav'), 'encyclopedia');
     assert.equal(url.searchParams.get('category'), category);
     assert.equal(url.searchParams.get('subCategory'), subCategory ?? null);
     assert.equal(url.searchParams.get('entryId'), entryId ?? null);
@@ -84,7 +130,13 @@ for (const channelMode of [undefined, false, true]) {
       }
     }
     assert.equal(urls.length, 4);
-    for (const url of urls) {
+    for (const url of urls.slice(0, 2)) {
+      assert.equal(url.origin, 'https://tatian.alemonjs.com');
+      assert.equal(url.pathname, '/');
+      assert.equal(url.searchParams.get('nav'), 'encyclopedia');
+      assert.equal(url.searchParams.has('server'), false);
+    }
+    for (const url of urls.slice(2)) {
       assert.equal(url.origin, 'https://tatian-online.alemonjs.com');
       assert.deepEqual(url.searchParams.getAll('server'), channelMode ? ['channel'] : url.pathname === '/login' ? ['official'] : []);
     }

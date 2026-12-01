@@ -1,6 +1,5 @@
 import { Format } from 'alemonjs';
 import { FormatGui } from './messageHelper';
-import { createOnlineUrl } from './onlineUrl';
 
 const categories = ['道具', '材料', '装备', '天工', '功法', '本命', '秘境', '凶兽', '货币', '境界', '称号', '宝物', '天赋'];
 const publicSubCategories: Record<string, readonly string[]> = {
@@ -15,7 +14,7 @@ const usage = '用法：/图鉴 [分类] [子分类]；/图鉴详情 <分类> <�
 type EncyclopediaTarget = { category?: string; subCategory?: string; entryId?: number; legacyPage?: boolean; chooseSubCategory?: boolean };
 
 export function encyclopediaUrl(target: EncyclopediaTarget = {}): string {
-  const url = createOnlineUrl('/components/encyclopedia');
+  const url = new URL('https://tatian.alemonjs.com/?nav=encyclopedia');
 
   if (target.category) {
     url.searchParams.set('category', target.category);

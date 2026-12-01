@@ -164,10 +164,6 @@
     "mode": "adapter"
   },
   {
-    "file": "encyclopedia-presentation.test.mjs",
-    "mode": "adapter"
-  },
-  {
     "file": "equipment-batch-decompose-presentation.test.mjs",
     "mode": "adapter"
   },

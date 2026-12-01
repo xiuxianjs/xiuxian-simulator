@@ -43,7 +43,7 @@ for (const teaching of [false, true]) {
     assert.deepEqual(matched.errors, []);
     assert.equal(matched.messages.length, 1);
     assert.ok(!matched.messages[0].text.includes('其他插件已执行'));
-    assert.ok(JSON.stringify(matched.messages[0].nodes).includes('/components/encyclopedia'));
+    assert.ok(JSON.stringify(matched.messages[0].nodes).includes('https://tatian.alemonjs.com/?nav=encyclopedia'));
     assert.equal(matched.actions[matched.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   });
 }
@@ -77,6 +77,6 @@ test('禁用消息事件也跳过现有教学 Context 和明确指令，只启�
   const enabled = await app.dispatch(app.events.privateMessage({ text: '/图鉴', platform: 'qq-bot', userId: 'outside-teaching' }));
   assert.deepEqual(enabled.errors, []);
   assert.equal(enabled.messages.length, 1);
-  assert.ok(JSON.stringify(enabled.messages[0].nodes).includes('/components/encyclopedia'));
+  assert.ok(JSON.stringify(enabled.messages[0].nodes).includes('https://tatian.alemonjs.com/?nav=encyclopedia'));
   assert.equal(enabled.actions[enabled.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
 });
