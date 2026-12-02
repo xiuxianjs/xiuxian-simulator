@@ -8,8 +8,8 @@ import { gameExpose, GAME_EXPOSE_PROTOCOL } from '../../src/expose';
 import { Expose } from 'alemonjs';
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import { createResult, Format, ResultCode, Router, useMessage, shutdownLogger } from 'alemonjs';
-import { onboardingContent, showOnboarding, showOnboardingRecovery } from '../../src/response/onboarding/context';
+import { createResult, Format, logger, ResultCode, Router, useMessage, shutdownLogger } from 'alemonjs';
+import { onboardingContent, sendTeachingMessage, showOnboarding, showOnboardingRecovery } from '../../src/response/onboarding/context';
 import type { OnboardingView } from '../../src/api/bot/onboarding';
 import type { GameEvent } from '../../src/types/event';
 import { businessEnvelope, gameFixture } from './fixture';
@@ -75,21 +75,55 @@ test('虚拟时钟推进 30 分钟后，真实教学 Context 过期且不发送�
 test('教学按钮发送失败时降级为文字，不重放业务且保留上下文', async t => {
   const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, nextView));
   await app.mount({ responseContent: onboardingContent });
+  const warn = t.mock.method(logger, 'warn', () => {});
   let attempts = 0;
   app.actions.on('message.send', () => [
-    ++attempts === 1 ? createResult(ResultCode.Fail, '按钮消息未送达', null) : createResult(ResultCode.Ok, '文字送达', { id: `receipt-${attempts}` })
+    ++attempts === 1 ? createResult(ResultCode.Fail, { code: 123, message: '按钮消息未送达', content: '不写入日志' }, null) : createResult(ResultCode.Ok, '文字送达', { id: `receipt-${attempts}` })
   ]);
   const event = app.events.groupMessage({ text: '/继续引导', platform: 'qq-bot' });
   const opened = await app.invoke(event, () => showOnboarding(event as GameEvent, initial));
   assert.equal(opened.messages.length, 2);
   assert.equal(opened.actions[opened.messages[0].actionIndex].results?.[0].code, ResultCode.Fail);
   assert.equal(opened.actions[opened.messages[1].actionIndex].results?.[0].code, ResultCode.Ok);
+  const onboardingWarnings = warn.mock.calls.filter(call => String(call.arguments[0]).startsWith('[onboarding]'));
+  assert.deepEqual(onboardingWarnings.map(call => call.arguments), [['[onboarding] 消息未确认送达', {
+    platform: 'qq-bot',
+    isPrivate: false,
+    format: 'bubble',
+    receiptCount: 1,
+    failedReceipts: [{ code: ResultCode.Fail, error: { code: 123, message: '按钮消息未送达' } }]
+  }]]);
   assert.ok(opened.messages[1].text.includes('同一教学进度的文字版'));
   assert.ok(opened.messages[1].text.includes('/我'));
   assert.equal(requests.length, 0);
   const continued = await app.dispatch(app.events.groupMessage({ text: '/我', platform: 'qq-bot' }));
   assert.equal(continued.context.claimed, true);
   assert.equal(requests.length, 1);
+});
+
+test('教学气泡已送达时，后续处理失败只记日志，不重复发送', async t => {
+  const { app } = await gameFixture(t, request => businessEnvelope(request.bid, nextView));
+  const warn = t.mock.method(logger, 'warn', () => {});
+  const event = app.events.groupMessage({ text: '/继续引导', platform: 'qq-bot' });
+  let calls = 0;
+  const result = await app.invoke(event, () => sendTeachingMessage(
+    event as GameEvent,
+    { format: Format.create().addMarkdown(Format.createMarkdown().addText('引导')) },
+    ['引导'],
+    async () => {
+      calls++;
+      throw new Error('后续检查失败');
+    }
+  ));
+
+  assert.equal(result.messages.length, 1);
+  assert.equal(calls, 1);
+  assert.deepEqual(warn.mock.calls.map(call => call.arguments), [['[onboarding] 消息送达后的处理异常', {
+    platform: 'qq-bot',
+    isPrivate: false,
+    format: 'bubble',
+    error: { code: undefined, message: '后续检查失败' }
+  }]]);
 });
 
  test('私聊教学按钮填入指令且不限制 QQ 客户端用户白名单，发送后沿用真实 Context', async t => {

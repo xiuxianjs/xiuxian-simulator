@@ -150,6 +150,21 @@ type TeachingMessage = Parameters<ReturnType<typeof useMessage>[0]['send']>[0];
 // A fallback only resends presentation, never the already-issued game command.
 type TeachingDelivery = Awaited<ReturnType<ReturnType<typeof useMessage>[0]['send']>>;
 
+function teachingDeliveryError(error: unknown) {
+  if (typeof error === 'string') {
+    return { message: error.slice(0, 300) };
+  }
+  if (!error || typeof error !== 'object') {
+    return {};
+  }
+  const { code, message } = error as { code?: unknown; message?: unknown };
+
+  return {
+    code: typeof code === 'number' || typeof code === 'string' ? code : undefined,
+    message: typeof message === 'string' ? message.slice(0, 300) : undefined
+  };
+}
+
 export async function sendTeachingMessage(
   event: GameEvent,
   bubble: TeachingMessage,
@@ -157,28 +172,46 @@ export async function sendTeachingMessage(
   afterDelivery?: (receipts: TeachingDelivery) => Promise<void>
 ): Promise<void> {
   const [message] = useMessage(event);
-  const delivered = async (payload: TeachingMessage): Promise<boolean> => {
+  const deliveryContext = { platform: event.Platform, isPrivate: isPrivateEvent(event) };
+  const delivered = async (payload: TeachingMessage, format: 'bubble' | 'text'): Promise<boolean> => {
+    let receipts: TeachingDelivery;
+
     try {
-      const receipts = await message.send(payload);
+      receipts = await message.send(payload);
+    } catch (error) {
+      logger.warn('[onboarding] 消息发送异常', { ...deliveryContext, format, error: teachingDeliveryError(error) });
 
-      const ok = receipts.length > 0 && receipts.every(receipt => receipt.code === ResultCode.Ok);
-
-      if (ok && afterDelivery) {
-        await afterDelivery(receipts);
-      }
-
-      return ok;
-    } catch {
       return false;
     }
+    const failed = receipts.filter(receipt => receipt.code !== ResultCode.Ok);
+
+    if (receipts.length === 0 || failed.length > 0) {
+      logger.warn('[onboarding] 消息未确认送达', {
+        ...deliveryContext,
+        format,
+        receiptCount: receipts.length,
+        failedReceipts: failed.map(receipt => ({ code: receipt.code, error: teachingDeliveryError(receipt.message) }))
+      });
+
+      return false;
+    }
+    if (afterDelivery) {
+      try {
+        await afterDelivery(receipts);
+      } catch (error) {
+        logger.warn('[onboarding] 消息送达后的处理异常', { ...deliveryContext, format, error: teachingDeliveryError(error) });
+      }
+    }
+
+    return true;
   };
 
-  if (await delivered(bubble)) {
+  if (await delivered(bubble, 'bubble')) {
     return;
   }
   const text = ['按钮气泡未确认送达，以下为同一教学进度的文字版；可手动发送末尾指令。', ...lines].join('\n');
 
-  if (!(await delivered({ format: Format.create().addText(text) }))) {
+  if (!(await delivered({ format: Format.create().addText(text) }, 'text'))) {
     logger.warn('[onboarding] 按钮与文字消息均未确认送达；保留当前上下文，不重放教学操作。');
   }
 }
