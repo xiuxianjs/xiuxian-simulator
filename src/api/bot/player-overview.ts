@@ -53,12 +53,14 @@ export function validateHomeOverview(data: HomeOverviewData, uid?: number): Home
   }
 
   const guildId = data.guildId;
+  const bodyTrainingRealm = data.bodyTrainingRealm;
   const features = profile.found ? parsePresentationAccess(data.presentationAccess) : undefined;
 
   return {
     profile,
     notifications,
     atmosphere,
+    ...(profile.found && typeof bodyTrainingRealm === 'string' && bodyTrainingRealm.trim() ? { bodyTrainingRealm } : {}),
     ...(features ? { presentationAccess: { gateVersion: 1 as const, features } } : {}),
     ...(data.guildName !== undefined ? { guildName: data.guildName } : {}),
     ...(typeof guildId === 'number' && Number.isSafeInteger(guildId) && guildId > 0 ? { guildId } : {})

@@ -193,6 +193,11 @@ export const showPlayerHome = (e: GameEvent) => measureTransportStage(
 
             addOptions(contentMd, [{ label: '升级', command: '/我的境界' }, ...(data.actions.canUseSoulPath ? [{ label: '道途', command: '/元婴道途' }] : [])]);
 
+            if (data.bodyTrainingRealm) {
+              contentMd.addText(`炼体：${data.bodyTrainingRealm} `);
+              addOptions(contentMd, [{ label: '升级', command: '/我的炼体', autoEnter: false }]);
+            }
+
             contentMd.addText(`灵根：${data.stats.spiritRootTitle} `);
             addOptions(contentMd, [{ label: '升品', command: '/我的灵根' }]);
 

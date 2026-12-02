@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import axios from 'axios';
-import { withEventContext } from 'alemonjs';
+import { ResultCode, withEventContext } from 'alemonjs';
+import { inspectMessage } from 'alemonjs/testing';
+import { businessEnvelope, gameFixture } from './framework/fixture';
 import { mockBackendConfig } from './backend-config-helper';
 import { getEventCommandEntry } from '../src/api/bot/command-entry';
 import { getEventAccessFacts, seedEventAccessFacts } from '../src/api/bot/access-facts';
 import MeHomeApp from '../src/response-apps/message/me/app';
 import { validateHomeOverview } from '../src/api/bot/player-overview';
 import { getBackendHomeOverview } from '../src/api/bot/player-overview';
-import { resolveCommandTransportProfile } from '../src/router';
+import { createGameRouter, resolveCommandTransportProfile } from '../src/router';
 import type { GameEvent } from '../src/types/event';
 import type { HomeOverviewData } from '../src/api/schemas/player-overview';
 
@@ -27,6 +29,50 @@ const overview = {
   notifications: [{ type: 'UNREAD_EMAIL', count: 2 }], atmosphere: { text: '原服务端文案', kind: 'ambience' }
 } as HomeOverviewData;
 const receipt = 'a'.repeat(64);
+
+test('首页从筑基起在境界下一行显示炼体升级，群和私聊均只预填', async t => {
+  let qualified = false;
+  const { app } = await gameFixture(t, r => {
+    if (r.path.endsWith('/online-encounter.check')) {
+      const nextAt = new Date(Date.now() + 86400000).toISOString();
+      return businessEnvelope(r.bid, { triggered: false, pending: null, quotaExhausted: false, nextCheckAt: nextAt, nextGameDayAt: nextAt });
+    }
+    return businessEnvelope(r.bid, { ...overview, ...(qualified ? { bodyTrainingRealm: '引脉·感脉' } : {}) });
+  });
+  await app.mount({ responseRouter: app.run(createGameRouter).router });
+  for (const isPrivate of [false, true]) {
+    for (const unlocked of [false, true]) {
+      qualified = unlocked;
+      const input = { platform: 'qq-bot', text: '/我' };
+      const result = await app.dispatch(isPrivate ? app.events.privateMessage(input) : app.events.groupMessage(input));
+      assert.deepEqual(result.errors, []);
+      assert.equal(result.messages.length, 1);
+      const message = result.messages[0];
+      assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
+      const view = inspectMessage(message.nodes);
+      assert.equal(view.commands.includes('/我的炼体'), unlocked);
+      if (unlocked) {
+        assert.match(view.text, /境界：[^\n]+\n炼体：引脉·感脉\s+‹升级›\n灵根：/);
+        const buttons = message.nodes.flatMap(node => node.type === 'Markdown' ? node.value : []);
+        const link = buttons.find(node => node.type === 'MD.button' && node.options?.data === '/我的炼体');
+        assert.ok(link?.type === 'MD.button');
+        assert.equal(link.options?.autoEnter, false);
+        assert.equal(Object.hasOwn(link.options ?? {}, 'show'), false);
+      } else {
+        assert.doesNotMatch(view.text, /炼体：/);
+      }
+    }
+  }
+});
+
+test('主页保留服务端的炼体境界供筑基玩家使用', () => {
+  const unlocked = { ...overview, bodyTrainingRealm: '引脉·感脉' };
+  const validated = validateHomeOverview(unlocked, 1);
+  const model = MeHomeApp(validated);
+  assert.equal(model.code, 'OK');
+  assert.equal(model.data?.bodyTrainingRealm, '引脉·感脉');
+  assert.equal(validateHomeOverview(overview, 1).bodyTrainingRealm, undefined);
+});
 type Call = { url: string; data?: string; headers: Record<string, string> };
 const response = (data: unknown) => ({ status: 200, headers: {}, data: JSON.stringify({ data }) });
 function transport(t: TestContext, origin: string, answer: (call: Call) => object) {

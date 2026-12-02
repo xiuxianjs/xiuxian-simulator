@@ -405,6 +405,11 @@ export function createGameRouter() {
       withAccessFacts(['social'], () => import('@src/response/companion/giftRecords/res'))
     );
     xiuxian.use(['我的洞府', '洞府'], () => import('@src/response/profession/myProfession/res'));
+    xiuxian.use(
+      { path: '百脉淬身', schema: { args: [{ name: '操作', rules: [{ type: 'rest' }] }], usage: '/百脉淬身 [操作]' }, description: '炼体、转化药力、应兆与突破。' },
+      () => import('@src/response/bodyTraining/res')
+    );
+    xiuxian.use(['我的炼体', '炼体'], () => import('@src/response/bodyTraining/res'));
     xiuxian.use(['我的灵田', '灵田'], () => import('@src/response/cavePlot/info/res'));
     xiuxian.use(
       {

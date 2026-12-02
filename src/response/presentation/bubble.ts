@@ -48,7 +48,7 @@ const footerRows = (footer?: GuiFooter): GuiButton[][] => {
 };
 
 /** 收集一条气泡内全部按钮（不含原生键盘）。 */
-const collectActions = (input: BubbleInput): Array<{ label: string; command: string }> => [...(input.header ?? []), ...input.sections.flatMap(item => item.actions ?? []), ...footerRows(input.footer).flat()].flatMap(action => typeof action.command === 'string' ? [{ label: action.label, command: action.command }] : []
+const collectActions = (input: BubbleInput): Array<{ label: string; command: string }> => [...(input.header ?? []), ...input.sections.flatMap(item => [...(item.lineActions ?? []).flat(), ...(item.actions ?? [])]), ...footerRows(input.footer).flat()].flatMap(action => typeof action.command === 'string' ? [{ label: action.label, command: action.command }] : []
   );
 
 /**
@@ -66,8 +66,8 @@ export const bubbleIssues = (input: BubbleInput, limit: number = BUBBLE_LIMITS.t
     issues.push({ code: 'TOO_MANY_HEADER_BUTTONS', message: `头部按钮不能超过 ${BUBBLE_LIMITS.headerButtons} 个` });
   }
   input.sections.forEach(item => {
-    if ((item.actions?.length ?? 0) > BUBBLE_LIMITS.sectionButtons) {
-      issues.push({ code: 'TOO_MANY_SECTION_BUTTONS', message: `引用块按钮不能超过 ${BUBBLE_LIMITS.sectionButtons} 个：${item.title ?? '(无标题)'}` });
+    if ([item.actions ?? [], ...(item.lineActions ?? [])].some(row => row.length > BUBBLE_LIMITS.sectionButtons)) {
+      issues.push({ code: 'TOO_MANY_SECTION_BUTTONS', message: `引用块每行按钮不能超过 ${BUBBLE_LIMITS.sectionButtons} 个：${item.title ?? '(无标题)'}` });
     }
   });
   const rows = footerRows(input.footer);
@@ -106,7 +106,11 @@ export const buildBubble = (input: BubbleInput) => {
     if (index > 0) {
       md.addNewline();
     }
-    md.addBlockquote(section(item));
+    if (item.plain) {
+      md.absorb(section(item));
+    } else {
+      md.addBlockquote(section(item));
+    }
   });
 
   return FormatGui({

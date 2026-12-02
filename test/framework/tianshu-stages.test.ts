@@ -22,6 +22,15 @@ const content: TianshuContent = {
     }))
   }))
 };
+content.featureCatalog?.find(group => group.stageLevel === 2)?.features.push({
+  id: 'body-training',
+  name: '百脉淬身',
+  description: '从个人面板进入。',
+  realm: '筑基初期',
+  realmReached: true,
+  visible: true,
+  conditions: ['在「我」面板的「炼体」一栏点「升级」。']
+});
 for (const isPrivate of [true, false]) {
   test(`天书简版及境界页 private=${isPrivate}`, async t => {
     const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, content));
@@ -40,6 +49,8 @@ for (const isPrivate of [true, false]) {
     assert.ok(summary.commands.includes('/帮助 筑基中期'));
     const foundation = await open('/天书 筑基中期');
     assert.match(foundation.text, /天书 · 筑基.*玩法2-0/s);
+    assert.match(foundation.text, /百脉淬身.*筑基初期.*在「我」面板的「炼体」一栏点「升级」/s);
+    assert.ok(!foundation.commands.some(command => ['/我的炼体', '/炼体', '/百脉淬身'].includes(command)));
     assert.ok(foundation.commands.includes('/帮助 筑基'));
     const first = await open('/天书 练气');
     assert.match(first.text, /炼气.*第1\/2页/s);
