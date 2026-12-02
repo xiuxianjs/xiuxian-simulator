@@ -60,7 +60,7 @@ const toNotificationButton = (notification: HomeNotificationItem, canUseFifthLay
  * - 无角色：静默结束。
  * - 有角色：展示角色概览与快捷操作按钮。
  */
-export default onResponse(selects, (e: GameEvent) => measureTransportStage(
+export const showPlayerHome = (e: GameEvent) => measureTransportStage(
     'home.handler',
     async () => {
       transportCheckpoint('home.route.enter', e);
@@ -145,7 +145,7 @@ export default onResponse(selects, (e: GameEvent) => measureTransportStage(
 
             // QQ 官方 Markdown 不支持 LaTeX 公式，月卡彩色道号会原样显示为 $\color{...}$ 乱码，统一按普通文本展示。
             contentMd.addText(`道号：${data.profile.name} `);
-            addOptions(contentMd, [{ label: '改名', command: `/改名 ${data.actions.renameValue}` }]);
+            addOptions(contentMd, [{ label: '改名', command: '/改名 ', autoEnter: false }]);
 
             contentMd.addText(data.profile.mid ? `MID：${data.profile.mid} ` : `UID：${data.profile.uid} `);
 
@@ -286,5 +286,6 @@ export default onResponse(selects, (e: GameEvent) => measureTransportStage(
       }
     },
     e
-  )
-);
+  );
+
+export default onResponse(selects, showPlayerHome);

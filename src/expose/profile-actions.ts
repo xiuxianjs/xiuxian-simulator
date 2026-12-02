@@ -1,9 +1,16 @@
-import { validateBackendPlayerProfileAction, type PlayerProfileAction } from '../api/bot/player-profile-action';
+import {
+  parsePlayerRenamePreview,
+  parsePlayerRenameReceipt,
+  playerRenameReferencePattern,
+  validateBackendPlayerProfileAction,
+  type PlayerProfileAction
+} from '../api/bot/player-profile-action';
 import { parseBackendPublicPlayerProfile } from '../api/bot/public-player-profile-query';
 import { normalizeRobotBid } from '../api/bot/robot-bid';
 import { ExposeError } from 'alemonjs';
 import { mutation, observation } from './mutation';
 import { boolean, fields, integer, object, text } from './schema';
+import { confirmationReferenceSchema } from './confirmation';
 
 const publicProfile = object(
   {
@@ -28,7 +35,7 @@ const publicProfile = object(
 );
 
 function profileAction(
-  action: PlayerProfileAction,
+  action: Exclude<PlayerProfileAction, 'rename'>,
   command: string,
   description: string,
   schema: { type: 'string'; minLength?: number; maxLength?: number; enum?: string[] }
@@ -40,6 +47,23 @@ function profileAction(
     object({ action: { type: 'string', enum: [action] }, value: text, cleared: boolean }),
     input => `/${command}${input.value ? ` ${input.value}` : ''}`,
     data => validateBackendPlayerProfileAction(data, action)
+  );
+}
+
+function resolveRename(cancel: boolean) {
+  return mutation<{ confirmationRef: string }>(
+    cancel ? '取消本次改名预览，作废原确认引用。' : '玩家明确确认原预览后，使用原确认引用修改道号并消耗更名卡。结果不明时使用同一引用核对。',
+    cancel ? 'profile.rename-cancel' : 'profile.rename-confirm',
+    object({ confirmationRef: confirmationReferenceSchema }),
+    object({ action: { type: 'string', enum: ['rename'] }, outcome: { type: 'string', enum: ['renamed', 'cancelled'] }, value: text, cleared: boolean }),
+    input => `/改名 ${cancel ? '取消' : '确认'} ${input.confirmationRef}`,
+    parsePlayerRenameReceipt,
+    input => input,
+    input => {
+      if (!playerRenameReferencePattern.test(input.confirmationRef)) {
+        throw new ExposeError('INVALID_INPUT', '请提供服务端原预览返回的完整确认引用');
+      }
+    }
   );
 }
 
@@ -77,11 +101,16 @@ export const profileActions = {
       }
     }
   ),
-  rename_player: profileAction('rename', '改名', '修改当前角色道号，会消耗更名卡；服务端校验道号、库存和是否重名。', {
-    type: 'string',
-    minLength: 1,
-    maxLength: 8
-  }),
+  rename_player: mutation<{ value: string }>(
+    '预览角色改名，返回当前道号、新道号、消耗和确认引用。玩家明确确认后才可提交原引用。',
+    'profile.rename-preview',
+    object({ value: { type: 'string', minLength: 1, maxLength: 8 } }),
+    object({ ...fields(text, 'currentName newName cardName expiresAt confirmationRef'), ...fields(integer, 'cardQuantity validForMinutes') }),
+    input => `/改名 ${input.value}`,
+    parsePlayerRenamePreview
+  ),
+  confirm_player_rename: resolveRename(false),
+  cancel_player_rename: resolveRename(true),
   change_player_gender: profileAction('gender', '改性', '修改当前角色性别，会消耗改性卡；服务端校验库存并返回实际结果。', {
     type: 'string',
     enum: ['男', '女']

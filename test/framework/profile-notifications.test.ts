@@ -165,13 +165,13 @@ for (const privateChat of [false, true]) {
       assert.doesNotMatch(nodes, /textcolor|\\\\color\{|\\\\text\{/, nodes);
       assert.match(view.text, /UID：1 /);
       assert.match(view.text, /道号：测试道友/);
-      assert.ok(view.commands.includes('/改名 测试道友'));
+      assert.ok(view.commands.includes('/改名 '));
       assert.equal(requests.filter(r => !r.path.endsWith('/online-encounter.check')).length, 1);
     });
   }
 }
 
-test('道号按普通文本展示，不生成 LaTeX 节点，也不改动改名参数', async t => {
+test('道号按普通文本展示，改名按钮等待输入新道号', async t => {
   const name = 'A$\\{👩‍🚀';
   const { app } = await gameFixture(t, r => businessEnvelope(r.bid, {
     profile: { ...profile, user: { ...profile.user, name }, homeView: { ...profile.homeView, hasMonthCard: true } },
@@ -183,7 +183,69 @@ test('道号按普通文本展示，不生成 LaTeX 节点，也不改动改名�
   const view = inspectMessage(result.messages[0].nodes);
   assert.doesNotMatch(JSON.stringify(result.messages[0].nodes), /\\\\color\{|\\\\text\{/);
   assert.ok(view.text.includes(name));
-  assert.ok(view.commands.includes(`/改名 ${name}`));
+  assert.ok(view.commands.includes('/改名 '));
+  const markdown = result.messages[0].nodes.flatMap(node => node.type === 'Markdown' ? node.value : []);
+  assert.ok(markdown.some(node => node.type === 'MD.button' && node.options?.data === '/改名 ' && node.options.autoEnter === false));
+});
+
+test('改名确认气泡的真实按钮可提交原引用，取消返回我的资料', async t => {
+  const confirmationRef = 'r1_3w5e11264sgsf_rn_1y2p0ij32e8e7_' + 'a'.repeat(24);
+  const newName = '青云一二三四五六';
+  const { app, requests } = await gameFixture(t, r => {
+    if (r.path.endsWith('/profile.rename-preview')) {
+      return businessEnvelope(r.bid, {
+        currentName: '测试道友', newName, cardName: '更名卡', cardQuantity: 1,
+        expiresAt: '2026-12-02T08:05:00Z', validForMinutes: 5, confirmationRef
+      });
+    }
+    if (r.path.endsWith('/profile.rename-confirm')) {
+      return businessEnvelope(r.bid, { action: 'rename', value: newName, cleared: false, outcome: 'renamed' });
+    }
+    if (r.path.endsWith('/profile.rename-cancel')) {
+      return businessEnvelope(r.bid, { action: 'rename', value: '', cleared: false, outcome: 'cancelled' });
+    }
+    if (r.path.endsWith('/home-overview')) {
+      return businessEnvelope(r.bid, { profile, notifications: [], atmosphere: { text: null, kind: 'none' } });
+    }
+    assert.ok(r.path.endsWith('/online-encounter.check'), r.path);
+    return businessEnvelope(r.bid, { encounter: null });
+  });
+  await app.mount({ responseRouter: router });
+  const dispatch = async (text: string) => {
+    const result = await app.dispatch(app.events.groupMessage({ text, platform: 'qq-bot' }));
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.messages.length, 1);
+    const message = result.messages[0];
+    assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
+    return inspectMessage(message.nodes);
+  };
+
+  const preview = await dispatch('/改名 ' + newName);
+  assert.match(preview.text, /改名确认/);
+  assert.match(preview.text, /当前道号：测试道友/);
+  assert.ok(preview.text.includes('新道号：' + newName));
+  assert.match(preview.text, /消耗：更名卡 ×1/);
+  assert.match(preview.text, /有效期：5 分钟/);
+  assert.doesNotMatch(preview.text, /改名成功/);
+  const confirm = preview.commands.find(command => command.startsWith('/改名 确认 '));
+  const cancel = preview.commands.find(command => command.startsWith('/改名 取消 '));
+  assert.ok(confirm && cancel);
+  for (const command of [confirm, cancel]) {
+    assert.ok([...command].length <= 80);
+    assert.ok(Buffer.byteLength(command, 'utf8') <= 100);
+    assert.ok(command.endsWith(confirmationRef));
+    assert.ok(!command.includes(newName));
+  }
+  assert.deepEqual(requests.map(r => r.path), ['/api/v2/robot/business/profile.rename-preview']);
+  assert.match((await dispatch(confirm.slice(0, -1))).text, /确认编号无效/);
+  assert.equal(requests.length, 1, 'truncated button must not request business');
+  assert.match((await dispatch(cancel)).text, /道号：测试道友/);
+  assert.equal(requests[2].path, '/api/v2/robot/home-overview');
+  assert.equal(requests[2].body.messageText, '/我的资料');
+  assert.deepEqual(requests[1].body.arguments, { confirmationRef });
+  await dispatch('/改名 ' + newName);
+  assert.match((await dispatch(confirm)).text, /改名成功/);
+  assert.deepEqual(requests.at(-1)?.body.arguments, { confirmationRef });
 });
 
 test('非QQ平台的月卡用户保留普通道号', async t => {

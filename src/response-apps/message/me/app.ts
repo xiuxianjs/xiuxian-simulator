@@ -38,7 +38,6 @@ export type MeHomeData = {
   };
   actions: {
     socialTargetUid: number;
-    renameValue: string;
     canStoreGreenBottle: boolean;
     isEarlyStarter: boolean;
     canAcceptApprentice: boolean;
@@ -83,7 +82,6 @@ export default function App(overview: HomeOverviewData): MeHomeResult {
 
     const signature = typeof user.signature === 'string' ? user.signature.trim() : '';
     const profileName = typeof user.name === 'string' && user.name.length > 0 ? user.name : '未命名';
-    const renameValue = typeof user.name === 'string' ? user.name : '';
     const bannerImageUrl = parseBanner(facts.title?.theme ?? null);
 
     // ── 通知区域 ────────────────────────
@@ -131,7 +129,6 @@ export default function App(overview: HomeOverviewData): MeHomeResult {
         },
         actions: {
           socialTargetUid: user.id,
-          renameValue,
           canStoreGreenBottle: facts.canStoreGreenBottle,
           isEarlyStarter: facts.homeView.isEarlyStarter,
           canAcceptApprentice: access.canAcceptDisciple,

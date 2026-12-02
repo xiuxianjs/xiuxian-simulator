@@ -16,7 +16,7 @@ import type { FriendTeamApprovalPreference } from '../../schemas/team-preference
 import type { ProfileVisibilityPreference } from '../../schemas/profile-visibility';
 import type { RealmAccessQuery } from '../../schemas/realm-access-query';
 import type { PlayerProfileQueryData } from '../../schemas/player-profile-query';
-import type { PlayerProfileActionResult } from '../../schemas/player-profile-action';
+import type { PlayerProfileActionResult, PlayerRenamePreview, PlayerRenameReceipt } from '../../schemas/player-profile-action';
 import type { CheckInStatusData } from '../../schemas/checkin-status';
 import type { HomeNotificationQueryData } from '../../schemas/home-notification-query';
 import type { NewcomerGuideActionResult, NewcomerGuideProgress } from '../../schemas/newcomer-guide';
@@ -213,8 +213,9 @@ export interface PlayersOperations {
     path: { id: number };
     query: never;
     headers: { 'Idempotency-Key'?: string; 'X-Request-ID'?: string; 'X-Repeat-Command'?: string };
-    body: { action: 'rename' | 'gender' | 'signature'; value: string };
-    response: PlayerProfileActionResult;
+    body:
+      { action: 'rename' | 'rename-preview' | 'gender' | 'signature'; value: string } | { action: 'rename-confirm' | 'rename-cancel'; confirmationRef: string };
+    response: PlayerProfileActionResult | PlayerRenamePreview | PlayerRenameReceipt;
   };
   get_players_id_profile: {
     path: { id: number };

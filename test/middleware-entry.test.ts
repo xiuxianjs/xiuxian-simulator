@@ -133,7 +133,7 @@ import { validateRobotPreference, validateRobotSettingsOverview } from '../src/a
 import { validateBackendThemes } from '../src/api/bot/theme-queries';
 import { validateBackendActivatedTheme, validateBackendDeactivatedTheme } from '../src/api/bot/theme-state';
 import { validateBackendInkMode } from '../src/api/bot/theme-ink-mode';
-import { validateBackendPlayerProfileAction } from '../src/api/bot/player-profile-action';
+import { parsePlayerRenamePreview, parsePlayerRenameReceipt, validateBackendPlayerProfileAction } from '../src/api/bot/player-profile-action';
 import { parseBackendPublicPlayerProfile } from '../src/api/bot/public-player-profile-query';
 import { resolveRobotTarget } from '../src/utils/targetUid';
 import { parseBackendFriends, parseBackendFriendRequests, parseBackendBlocklist } from '../src/api/bot/queries';
@@ -773,20 +773,23 @@ test('profile edits use one API including business refusal feedback without a re
   const feedback = { ...business, success: false, data: undefined, middleware: { ...combinedEntry,
     replies: [{ title: '', heading: '', text: '数量不足', buttons: [], advice: [] }] } };
   let answer: unknown;
-  const calls = transport(t, () => response(answer));
+  const { app, requests } = await gameFixture(t, () => answer);
+  await app.mount({ responseRouter: router });
   for (const row of rows) {
     for (const mode of ['business', 'failure', 'muted', 'handled', 'reject'] as const) {
       if (mode === 'business' && ['', 'a b', 'a\nb', 'invalid', '男 女'].includes(row.value) && row.action !== 'signature') continue;
-      calls.length = 0;
-      answer = mode === 'business' ? { ...business, data: { action: row.action, value: row.value, cleared: row.cleared } } :
+      requests.length = 0;
+      const successData = row.action === 'rename'
+        ? { currentName: '玄明', newName: row.value, cardName: '更名卡', cardQuantity: 1, expiresAt: '2026-12-02T08:05:00Z', validForMinutes: 5, confirmationRef: 'r1_1_rn_abc_' + 'a'.repeat(24) }
+        : { action: row.action, value: row.value, cleared: row.cleared };
+      answer = mode === 'business' ? { ...business, data: successData } :
         mode === 'failure' ? feedback : mode === 'muted' ? muted : mode === 'handled' ? handled : rejected;
-      const e = event(row.text);
-      await dispatchRouterEvent(e, async () => { throw new Error('profile escaped fallback'); });
-      assert.equal(e.__res, undefined);
-      assert.equal(calls.length, 1, row.text + ':' + mode);
-      assert.equal(e.uid, 1);
-      assert.deepEqual(calls.map(call => new URL(call.url).pathname), [`/api/v2/robot/business/profile.${row.action}`]);
-      assert.deepEqual(JSON.parse(calls[0].data!).arguments, { value: row.value });
+      const result = await app.dispatch(app.events.groupMessage({ text: row.text, userId: 'player', platform: 'qq-bot' }));
+      assert.deepEqual(result.errors, []);
+      assert.equal(requests.length, 1, row.text + ':' + mode);
+      assert.equal(requests[0].bid, 'player');
+      assert.deepEqual(requests.map(call => call.path), [`/api/v2/robot/business/profile.${row.action === 'rename' ? 'rename-preview' : row.action}`]);
+      assert.deepEqual(requests[0].body.arguments, { value: row.value });
     }
   }
 });
@@ -799,27 +802,33 @@ test('real Go profile results retain false/business and successful action receip
   let failures = 0;
   for (const match of output.matchAll(/ROBOT_PROFILE_ACTION_RESPONSE=([^|]+)\|(.+)/g)) {
     const raw = JSON.parse(match[2]).data;
-    const action = match[1].slice('profile.'.length) as 'rename' | 'gender' | 'signature';
-    const result = parseRobotBusinessEnvelope(raw, raw.middleware.identity.bid, data => validateBackendPlayerProfileAction(data, action));
+    const action = match[1].slice('profile.'.length);
+    const result = parseRobotBusinessEnvelope<unknown>(raw, raw.middleware.identity.bid, data => {
+      if (action === 'rename' || action === 'rename-preview') return parsePlayerRenamePreview(data);
+      if (action === 'rename-confirm' || action === 'rename-cancel') return parsePlayerRenameReceipt(data);
+      if (action === 'gender' || action === 'signature') return validateBackendPlayerProfileAction(data, action);
+      throw new Error('未知资料操作');
+    });
     if (result.success && result.branch === 'business') seen.add(action);
     if (!result.success && result.branch === 'business') failures++;
   }
-  assert.deepEqual([...seen].sort(), ['gender', 'rename', 'signature']);
+  assert.deepEqual([...seen].sort(), ['gender', 'rename-cancel', 'rename-confirm', 'rename-preview', 'signature']);
   assert.ok(failures >= 8);
   let answer: unknown;
-  const calls = transport(t, () => response(answer));
+  const { app, requests } = await gameFixture(t, () => answer);
+  await app.mount({ responseRouter: router });
   let validationCases = 0;
   for (const match of output.matchAll(/ROBOT_PROFILE_VALIDATION_RESPONSE=([^|]+)\|([^|]+)\|(.+)/g)) {
     answer = JSON.parse(match[3]).data;
     const { value } = JSON.parse(match[2]);
-    const command = match[1] === 'profile.rename' ? '改名' : match[1] === 'profile.gender' ? '改性' : '改签名';
-    calls.length = 0;
-    const e = event('/' + command + (value ? ' ' + value : ''));
-    await dispatchRouterEvent(e, async () => { throw new Error('profile validation must end without next'); });
-    assert.equal(calls.length, 1, e.MessageText);
-    assert.equal(new URL(calls[0].url).pathname, '/api/v2/robot/business/' + match[1]);
-    assert.deepEqual(JSON.parse(calls[0].data!).arguments, { value });
-    assert.equal(e.__res, undefined);
+    const command = match[1] === 'profile.rename-preview' ? '改名' : match[1] === 'profile.gender' ? '改性' : '改签名';
+    requests.length = 0;
+    const text = '/' + command + (value ? ' ' + value : '');
+    const result = await app.dispatch(app.events.groupMessage({ text, userId: 'player', platform: 'qq-bot' }));
+    assert.deepEqual(result.errors, []);
+    assert.equal(requests.length, 1, text);
+    assert.equal(requests[0].path, '/api/v2/robot/business/' + match[1]);
+    assert.deepEqual(requests[0].body.arguments, { value });
     validationCases++;
   }
   assert.equal(validationCases, 9);

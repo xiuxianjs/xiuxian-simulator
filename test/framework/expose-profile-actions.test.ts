@@ -12,12 +12,12 @@ const output = goTestFixture(['test', './internal/httpapi', '-run', '^TestRobotB
 const rows = [...output.matchAll(/ROBOT_PROFILE_ACTION_RESPONSE=([^|]+)\|(.+)/g)].map(row => ({ operation: row[1], envelope: JSON.parse(row[2]) }));
 
 for (const entry of [
-  { action: 'rename_player', op: 'profile.rename', value: '青云', command: '/改名 青云', expected: '青云' },
+  { action: 'rename_player', op: 'profile.rename-preview', value: '青云', command: '/改名 青云', expected: '青云' },
   { action: 'change_player_gender', op: 'profile.gender', value: '女', command: '/改性 女', expected: '女' },
   { action: 'set_player_signature', op: 'profile.signature', value: '*签名*', command: '/改签名 *签名*', expected: '\\*签名\\*' },
   { action: 'set_player_signature', op: 'profile.signature', value: '', command: '/改签名', expected: '' }
 ]) test(`${entry.action}: 服务端回执与同消息重试`, async t => {
-  const fixture = rows.find(row => row.operation === entry.op && row.envelope.data.success && row.envelope.data.data?.value === entry.expected);
+  const fixture = rows.find(row => row.operation === entry.op && row.envelope.data.success && (row.envelope.data.data?.newName ?? row.envelope.data.data?.value) === entry.expected);
   assert.ok(fixture);
   const app = createTestApp({ config: { 'qq-bot': { app_id: '123' }, 'xiuxian-game': { backend: { api_url: 'https://offline.invalid', robot_auth_token: 'offline' } } } });
   t.after(() => app.dispose());
