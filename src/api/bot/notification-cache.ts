@@ -41,12 +41,20 @@ export async function readPlatformPermission(target: NotificationTarget): Promis
   return await post('/permission/read', { target });
 }
 
-export async function acquirePlatformPermissionProbe(target: NotificationTarget): Promise<{ previous: string; acquired: boolean }> {
+export async function acquirePlatformPermissionProbe(
+  target: NotificationTarget
+): Promise<{ previous: string; acquired: boolean; state?: PermissionState | null; botRetryAfterMs?: number }> {
   return await post('/permission/probe', { target });
 }
 
-export async function compareAndSetPlatformPermission(target: NotificationTarget, previous: string, state: PermissionState, ttlSeconds: number): Promise<void> {
-  await post('/permission/cas', { target, previous, state, ttlSeconds });
+export async function compareAndSetPlatformPermission(
+  target: NotificationTarget,
+  previous: string,
+  state: PermissionState,
+  ttlSeconds: number,
+  includeCurrent = false
+): Promise<{ applied: boolean; state?: PermissionState | null; raw?: string } | null> {
+  return await post('/permission/cas', { target, previous, state, ttlSeconds, ...(includeCurrent ? { includeCurrent } : {}) });
 }
 
 export async function recordPlatformPermissionFailure(target: NotificationTarget): Promise<void> {
@@ -87,6 +95,27 @@ export async function readPlatformAvailability(target: NotificationTarget, membe
   return await post('/availability/read', { target, memberId });
 }
 
+export async function readPlatformDestinationState(target: NotificationTarget): Promise<{
+  availability: NotificationAvailability | null;
+  permission?: { state: PermissionState | null; raw: string };
+}> {
+  const data = await post<NotificationAvailability | { availability: NotificationAvailability | null; permission: PermissionState | null; raw: string } | null>(
+    '/availability/read',
+    { target, memberId: '', includePermission: true }
+  );
+
+  if (data && typeof data === 'object' && 'availability' in data) {
+    if (typeof data.raw !== 'string' || data.permission === undefined) {
+      throw new Error('通知目标状态响应不完整');
+    }
+
+    return { availability: data.availability, permission: { state: data.permission, raw: data.raw } };
+  }
+
+  // Older servers return the availability alone, so only the permission still needs a read.
+  return { availability: data };
+}
+
 export const memberAvailabilityBatchSize = 64;
 
 export class NotificationMemberAvailabilityUnavailableError extends Error {}
@@ -124,9 +153,41 @@ export async function recordPlatformAvailability(
   memberId = '',
   observedOnly = false
 ): Promise<void> {
-  const receipt = await post<{ ok: boolean }>('/availability/event', { target, memberId, available, occurredAt, observedOnly });
+  await postAvailabilityEvent(target, available, occurredAt, memberId, observedOnly);
+}
+
+export function recordPlatformAvailabilitySnapshot(
+  target: NotificationTarget,
+  available: boolean,
+  occurredAt: number,
+  memberId: string,
+  observedOnly: boolean
+): Promise<NotificationAvailability | undefined> {
+  return postAvailabilityEvent(target, available, occurredAt, memberId, observedOnly, true);
+}
+
+async function postAvailabilityEvent(
+  target: NotificationTarget,
+  available: boolean,
+  occurredAt: number,
+  memberId: string,
+  observedOnly: boolean,
+  returnState = false
+): Promise<NotificationAvailability | undefined> {
+  const receipt = await post<{ ok: boolean; state?: NotificationAvailability | null }>('/availability/event', {
+    target,
+    memberId,
+    available,
+    occurredAt,
+    observedOnly,
+    ...(returnState ? { returnState: true } : {})
+  });
 
   requireObservationReceipt(receipt);
+
+  const state = receipt.state;
+
+  return state && typeof state.available === 'boolean' && Number.isSafeInteger(state.updatedAt) && state.updatedAt > 0 ? state : undefined;
 }
 
 function requireObservationReceipt(receipt: { ok: boolean }): void {
@@ -311,10 +372,18 @@ export async function claimCommunityNotification(botId: string): Promise<Claimed
     throw error;
   }
 }
-export async function finishCommunityNotification(eventId: string, consumer: string, retry: boolean, deferred: boolean, requestId: string): Promise<void> {
-  const receipt = await post<{ ok: boolean }>('/community/finish', { eventId, consumer, retry, deferred, requestId });
+export async function finishCommunityNotification(
+  eventId: string,
+  consumer: string,
+  retry: boolean,
+  deferred: boolean,
+  requestId: string
+): Promise<boolean | undefined> {
+  const receipt = await post<{ ok: boolean; keepClaiming?: boolean }>('/community/finish', { eventId, consumer, retry, deferred, requestId, queueHint: true });
 
   requireObservationReceipt(receipt);
+
+  return typeof receipt.keepClaiming === 'boolean' ? receipt.keepClaiming : undefined;
 }
 
 export type NotificationGroupSnapshot = {

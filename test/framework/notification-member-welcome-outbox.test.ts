@@ -29,11 +29,13 @@ for (const scenario of ['availability outage', 'queue reply lost', 'member alrea
     const attempts: string[] = [];
     const accepted = new Set<string>();
     let checkedPersistence = false;
+    let availabilityReads = 0;
+    const supportsSnapshot = scenario !== 'availability outage';
     const outage = () => new AxiosError('缓存暂时不可用', 'ERR_BAD_RESPONSE', undefined, undefined, {
       status: 503, data: {}, headers: {}, config: {}
     } as never);
     t.mock.method(axios, 'create', () => ({
-      async post(path: string, body: { occurredAt?: number; memberObservedAt?: number; memberId?: string; itemId?: string }) {
+      async post(path: string, body: { occurredAt?: number; memberObservedAt?: number; memberId?: string; itemId?: string; returnState?: boolean }) {
         let data: unknown = { ok: true };
         if (path.endsWith('/availability/event')) {
           if (!checkedPersistence) {
@@ -48,8 +50,11 @@ for (const scenario of ['availability outage', 'queue reply lost', 'member alrea
           if (unavailable && scenario !== 'queue reply lost') throw outage();
           assert.equal(body.memberId, 'member');
           assert.equal(body.occurredAt, 900);
+          assert.equal(body.returnState, true);
           if (!state || state.updatedAt < body.occurredAt!) state = { available: true, updatedAt: body.occurredAt! };
+          if (supportsSnapshot) data = { ok: true, state };
         } else if (path.endsWith('/availability/read')) {
+          availabilityReads++;
           data = state;
         } else if (path.endsWith('/community/queue')) {
           assert.equal(body.memberObservedAt, 900);
@@ -75,5 +80,6 @@ for (const scenario of ['availability outage', 'queue reply lost', 'member alrea
     assert.equal(state?.updatedAt, scenario === 'member already rejoined' ? 950 : 900);
     assert.equal(accepted.size, scenario === 'member already rejoined' ? 0 : 1);
     assert.equal(attempts.length, scenario === 'queue reply lost' ? 2 : accepted.size);
+    assert.equal(availabilityReads, supportsSnapshot ? 0 : 1);
   });
 }

@@ -11,6 +11,7 @@ import {
   readPlatformAvailability,
   recordCommunityJoinRequest,
   recordPlatformAvailability,
+  recordPlatformAvailabilitySnapshot,
   recordPlatformPermissionEvent,
   rememberPlatformPrivateTarget,
   type CommunityJoinRequest
@@ -105,8 +106,20 @@ export class PlatformObservationOutbox {
     return this.record({ joinRequest: { target, request } });
   }
 
-  recordCommunityFinish(scope: string, eventId: string, consumer: string, retry: boolean, deferred: boolean): Promise<void> {
-    return this.record({ communityFinish: [eventId, consumer, retry, deferred, randomUUID()] }, undefined, this.scopeKey(scope));
+  async recordCommunityFinish(scope: string, eventId: string, consumer: string, retry: boolean, deferred: boolean): Promise<boolean | undefined> {
+    const communityFinish: CommunityFinish = [eventId, consumer, retry, deferred, randomUUID()];
+    const scopeKey = this.scopeKey(scope);
+    let keepClaiming: boolean | undefined;
+
+    await this.record(
+      { communityFinish },
+      async () => {
+        keepClaiming = await this.sendCommunityFinish(communityFinish, scopeKey);
+      },
+      scopeKey
+    );
+
+    return keepClaiming;
   }
 
   private async record(observation: Observation, deliver?: () => Promise<void>, scope = this.scopeKey()): Promise<void> {
@@ -119,7 +132,7 @@ export class PlatformObservationOutbox {
         throw error;
       }
       logger.error('群通知确认无法落盘，继续提交原租约的确认', error);
-      await this.send(observation, scope);
+      await (deliver ? deliver() : this.send(observation, scope));
 
       return;
     }
@@ -148,9 +161,10 @@ export class PlatformObservationOutbox {
   private async sendMemberWelcome(welcome: MemberWelcome, scope: string): Promise<void> {
     const { target, memberId, observedAt, observedOnly } = welcome;
 
-    await recordPlatformAvailability(target, true, observedAt, memberId, observedOnly);
+    const snapshot = await recordPlatformAvailabilitySnapshot(target, true, observedAt, memberId, observedOnly);
+
     this.checkCommunityScope(scope);
-    const state = await readPlatformAvailability(target, memberId);
+    const state = snapshot ?? (await readPlatformAvailability(target, memberId));
 
     this.checkCommunityScope(scope);
     if (state?.available && state.updatedAt <= observedAt) {
@@ -166,7 +180,22 @@ export class PlatformObservationOutbox {
     }
   }
 
-  private send(observation: Observation, scope: string): Promise<void> {
+  private sendCommunityFinish(finish: CommunityFinish, scope: string): Promise<boolean | undefined> {
+    this.checkCommunityScope(scope);
+
+    return finishCommunityNotification(...finish).catch(error => {
+      // A superseded lease cannot be finished by this consumer.
+      const response = error as Error & { status?: number; code?: string };
+
+      if (!(error instanceof Error) || error.name !== 'NotificationRequestError' || response.status !== 409 || response.code !== 'CONFLICT') {
+        throw error;
+      }
+
+      return undefined;
+    });
+  }
+
+  private async send(observation: Observation, scope: string): Promise<void> {
     // Rows written by the availability-only queue are stored as arrays.
     if (Array.isArray(observation)) {
       return recordPlatformAvailability(...observation);
@@ -175,16 +204,9 @@ export class PlatformObservationOutbox {
       return observePlatformPrivateTarget(...observation.privateTarget);
     }
     if ('communityFinish' in observation) {
-      this.checkCommunityScope(scope);
+      await this.sendCommunityFinish(observation.communityFinish, scope);
 
-      return finishCommunityNotification(...observation.communityFinish).catch(error => {
-        // A superseded lease cannot be finished by this consumer.
-        const response = error as Error & { status?: number; code?: string };
-
-        if (!(error instanceof Error) || error.name !== 'NotificationRequestError' || response.status !== 409 || response.code !== 'CONFLICT') {
-          throw error;
-        }
-      });
+      return;
     }
     if ('welcome' in observation) {
       return this.sendMemberWelcome(observation.welcome, scope);

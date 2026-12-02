@@ -17,7 +17,7 @@ import {
 } from '@src/api/bot/notification-cache';
 import { getAppConfig } from '@src/utils/appConfig';
 import { addOptions, FormatGui } from '@src/utils/messageHelper';
-import { notificationChannel, NotificationProbeDeferredError, refreshNotificationPermission } from './channel';
+import { notificationChannel, NotificationProbeDeferredError, readNotificationDestinationPermission } from './channel';
 import { requireCommunityBotAdministrator } from './community';
 import { notificationDeliveryReceipt } from './deliveryReceipt';
 import { platformObservationOutbox } from './platformObservationOutbox';
@@ -107,7 +107,7 @@ export function buildCommunityBatch(batch: CommunityBatch) {
 
 async function availableWelcomeMembers(target: CommunityBatch['target'], ids: string[]): Promise<string[]> {
   const available: string[] = [];
-  let useBatchRead = ids.length > memberAvailabilityConcurrency;
+  let useBatchRead = ids.length > 1;
 
   for (let offset = 0; offset < ids.length;) {
     if (useBatchRead) {
@@ -147,10 +147,7 @@ async function deliverBatch(batch: CommunityBatch, consumer: string) {
   if (getAppConfig()?.close_proactive_message || !enabled || expired()) {
     return false;
   }
-  if ((await readPlatformAvailability(batch.target))?.available === false) {
-    return false;
-  }
-  const permission = await refreshNotificationPermission(batch.target, false, true);
+  const permission = await readNotificationDestinationPermission(batch.target, { deferOnCooldown: true });
 
   // 新接口未确认允许时不猜测主动发送能力；未知状态稍后重试。
   if (permission?.state === 'blocked') {
@@ -261,8 +258,18 @@ export async function dispatchCommunityNotifications(): Promise<void> {
                 logger.warn('群平台通知等待重试', error instanceof Error ? error.message : '未知错误');
               }
             }
-            await platformObservationOutbox.recordCommunityFinish(backend.notificationQueueScope, batch.eventId, consumer, retry, deferred);
+            const keepClaiming = await platformObservationOutbox.recordCommunityFinish(
+              backend.notificationQueueScope,
+              batch.eventId,
+              consumer,
+              retry,
+              deferred
+            );
+
             clearRecovery?.();
+            if (keepClaiming === false) {
+              break;
+            }
             if (processed === 9) {
               pending = true;
             }

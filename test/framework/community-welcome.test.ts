@@ -35,6 +35,11 @@ function fixture(t: TestContext) {
   const availabilityBatches: string[][] = [];
   let batchAvailability = false;
   let malformedBatchAvailability = false;
+  let readDestination: (() => boolean) | undefined;
+  let destinationReads = 0;
+  let standalonePermissionReads = 0;
+  let finishQueueHint = false;
+  let afterFinish: (() => void) | undefined;
   let concurrentMemberReads = 0;
   let peakMemberReads = 0;
   const receipts = new Map<string, unknown>();
@@ -78,6 +83,15 @@ function fixture(t: TestContext) {
       else if (path.endsWith('/community/settings/read')) data = { welcomeEnabled: enabled, requestReminders: false, shopRaidEnabled };
       else if (path.endsWith('/community/settings/write')) { writes.push(body); enabled = body.settings.welcomeEnabled; }
       else if (path.endsWith('/availability/read')) {
+        if (readDestination && body.includePermission === true) {
+          destinationReads++;
+          const available = readDestination();
+          return { data: { data: {
+            availability: { available, updatedAt: destinationReads },
+            permission: available ? { state: 'allowed', source: 'event', updatedAt: 1 } : null,
+            raw: ''
+          } } };
+        }
         if (Array.isArray(body.memberIds)) {
           availabilityBatches.push(body.memberIds);
           if (batchAvailability) {
@@ -99,7 +113,10 @@ function fixture(t: TestContext) {
         data = { available: !absent.has(body.memberId), updatedAt: 1 };
       }
       else if (path.endsWith('/permission/probe')) data = { previous: '', acquired: false };
-      else if (path.endsWith('/permission/read')) data = { state: { state: 'allowed', source: 'event', updatedAt: 1 }, raw: '' };
+      else if (path.endsWith('/permission/read')) {
+        standalonePermissionReads++;
+        data = { state: { state: 'allowed', source: 'event', updatedAt: 1 }, raw: '' };
+      }
       else if (path.endsWith('/permission/cas') || path.endsWith('/permission/failure')) data = null;
       else if (path.endsWith('/receipt/read')) data = receipts.get(body.eventId) ?? null;
       else if (path.endsWith('/receipt/lease/acquire')) {
@@ -112,7 +129,9 @@ function fixture(t: TestContext) {
       }
       else if (path.endsWith('/community/finish')) {
         finished.push({ eventId: body.eventId, retry: body.retry, ...(body.deferred ? { deferred: true } : {}) });
-        data = { ok: true };
+        if (finishQueueHint) assert.equal(body.queueHint, true);
+        data = { ok: true, ...(finishQueueHint ? { keepClaiming: batches.length > 0 } : {}) };
+        afterFinish?.();
       }
       else throw new Error(`Unexpected request: ${path}`);
       return { data: { data } };
@@ -130,19 +149,88 @@ function fixture(t: TestContext) {
     eventId, kind: 'welcome', items,
     target: { platform: 'qq-bot', BotId: 'community-bot', scope: 'group', targetId: 'welcome-group' }
   });
-  const run = (value?: CommunityBatch) => {
-    if (value) batches.push(value);
+  const run = (...values: CommunityBatch[]) => {
+    batches.push(...values);
     return app.runHandler(dispatchCommunityNotifications, app.events.groupMessage({ platform: 'qq-bot', botId: 'community-bot' }));
   };
   return { app, batch, run, absent, finished, finishRequests, finishConsumers, receipts, writes, missingReceipts, unavailable, claimRequests,
     memberReads, unavailableMembers, peakMemberReads: () => peakMemberReads,
     availabilityBatches,
+    enableDestinationReads: (leaveBeforeSend: boolean) => {
+      readDestination = () => !leaveBeforeSend || destinationReads === 1;
+    },
+    getDestinationReads: () => ({ combined: destinationReads, permissionOnly: standalonePermissionReads }),
     enableBatchAvailability: () => { batchAvailability = true; },
+    enableFinishQueueHint: () => { finishQueueHint = true; },
+    wakeAfterNextFinish: (value: CommunityBatch) => {
+      afterFinish = () => {
+        afterFinish = undefined;
+        batches.push(value);
+        void dispatchCommunityNotifications();
+      };
+    },
     setMalformedBatchAvailability: () => { malformedBatchAvailability = true; },
     disable: () => { enabled = false; }, enableShopRaid: () => { shopRaidEnabled = true; },
     loseNextClaimResponse: () => { loseClaimResponse = true; },
     rejectDelivery: (reject: boolean) => { rejectSend = reject; } };
 }
+
+for (const leaveBeforeSend of [false, true]) {
+  test(`群通知预检和发送前复核分别合并读取，离群阻止发送 leaveBeforeSend=${leaveBeforeSend}`, async t => {
+    const { run, batch, enableDestinationReads, getDestinationReads, receipts } = fixture(t);
+    enableDestinationReads(leaveBeforeSend);
+    const value = batch('destination-checked-twice', ['member']);
+    const result = await run(value);
+
+    assert.deepEqual(result.errors, []);
+    assert.deepEqual(getDestinationReads(), { combined: 2, permissionOnly: 0 });
+    assert.equal(result.messages.length, leaveBeforeSend ? 0 : 1);
+    assert.equal(receipts.has(value.eventId), !leaveBeforeSend);
+  });
+}
+
+test('完成回执确认队列为空时省掉最后一次领取，新一轮唤醒仍可投递', async t => {
+  const { run, batch, enableFinishQueueHint, claimRequests, finished } = fixture(t);
+  enableFinishQueueHint();
+  const first = batch('queued-first', ['member-one']);
+  const second = batch('queued-second', ['member-two']);
+  const result = await run(first, second);
+
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.messages.length, 2);
+  assert.equal(claimRequests.length, 2);
+  assert.deepEqual(finished.map(item => item.eventId), [first.eventId, second.eventId]);
+
+  const third = batch('queued-after-drain', ['member-three']);
+  const later = await run(third);
+  assert.deepEqual(later.errors, []);
+  assert.equal(later.messages.length, 1);
+  assert.equal(claimRequests.length, 3);
+  assert.equal(finished.at(-1)?.eventId, third.eventId);
+});
+
+test('旧服务端完成回执没有队列提示时继续领取到空批次', async t => {
+  const { run, batch, claimRequests } = fixture(t);
+  const result = await run(batch('old-server-drain', ['member']));
+
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.messages.length, 1);
+  assert.equal(claimRequests.length, 2);
+});
+
+test('空队列回执在途时到达的唤醒仍处理新批次', async t => {
+  const { run, batch, claimRequests, finished, enableFinishQueueHint, wakeAfterNextFinish } = fixture(t);
+  const first = batch('finish-before-wake', ['first']);
+  const second = batch('arrived-during-finish', ['second']);
+  enableFinishQueueHint();
+  wakeAfterNextFinish(second);
+
+  const result = await run(first);
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.messages.length, 2);
+  assert.equal(claimRequests.length, 2);
+  assert.deepEqual(finished.map(item => item.eventId), [first.eventId, second.eventId]);
+});
 
 test('领取响应丢失后只读取原租约，再继续投递', async t => {
   const { run, batch, loseNextClaimResponse, claimRequests, finished } = fixture(t);
@@ -197,7 +285,9 @@ test('重开领取模块后，只接管已退出进程的原领取回执', async
   const updateOwner = (ownerPID: number) => setOwner.run(JSON.stringify({ ...entry, ownerPID }), scanned!.id as string);
   updateOwner(process.ppid);
 
-  const cacheModule = new URL(artifact ? '../../lib/api/bot/notification-cache.js' : '../../src/api/bot/notification-cache.ts', import.meta.url);
+  const cacheModule = artifact
+    ? new URL('../api/bot/notification-cache.js', pathToFileURL(artifact))
+    : new URL('../../src/api/bot/notification-cache.ts', import.meta.url);
   cacheModule.searchParams.set('fixture', 'reopened');
   const fresh = await import(cacheModule.href) as typeof import('../../src/api/bot/notification-cache');
   const dispatch = () => app.invoke(app.events.groupMessage({ platform: 'qq-bot' }), () => fresh.claimCommunityNotification('123'));
@@ -353,12 +443,15 @@ test('单人欢迎提及真实成员，新老玩家与玩法入口在同一引�
   assert.equal(repeat.messages.length, 0);
 });
 
-test('多人欢迎只提及仍在群内的成员，人数一致且不修改原批次', async t => {
-  const { run, batch, absent } = fixture(t);
+test('小批欢迎合并成员状态请求，只提及仍在群内的成员且不修改原批次', async t => {
+  const { run, batch, absent, availabilityBatches, memberReads, enableBatchAvailability } = fixture(t);
   absent.add('left');
+  enableBatchAvailability();
   const value = batch('welcome-many', ['first', 'left', 'second', 'first']);
   const result = await run(value);
   assert.deepEqual(result.errors, []);
+  assert.deepEqual(availabilityBatches, [['first', 'left', 'second']]);
+  assert.deepEqual(memberReads, []);
   assert.equal(result.messages.length, 1);
   const message = result.messages[0];
   assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);

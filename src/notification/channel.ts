@@ -1,4 +1,5 @@
 import { assertCommandBudget } from '@src/utils/commandPrefix';
+import { getNotificationBackendConfig } from '@src/api/bot/config';
 import { bufferFlyMailSend } from './flymailBuffer';
 import { platformObservationOutbox } from './platformObservationOutbox';
 import { NotificationDeliveryUncertainError } from '@src/types/notification';
@@ -10,6 +11,7 @@ import type { NotificationChannel, NotificationTarget, PermissionState } from '@
 import {
   type NotificationGroupSnapshot,
   readPlatformAvailability,
+  readPlatformDestinationState,
   readNotificationGroupSnapshot,
   refreshNotificationGroupSnapshot,
   acquirePlatformPermissionProbe,
@@ -59,8 +61,10 @@ export function assertNotificationReceipt(results: unknown): void {
 }
 
 export async function readNotificationChannel(target: NotificationTarget): Promise<PermissionState | null> {
-  const { state, raw } = await readPlatformPermission(target);
+  return rememberPermission(await readPlatformPermission(target));
+}
 
+function rememberPermission({ state, raw }: { state: PermissionState | null; raw: string }): PermissionState | null {
   if (state) {
     rawStates.set(state, raw);
   }
@@ -69,14 +73,36 @@ export async function readNotificationChannel(target: NotificationTarget): Promi
 }
 
 // 查询/发送进行期间收到的平台权限事件优先；旧请求不能覆盖新事件。
-async function compareAndSetState(target: NotificationTarget, previous: string | null, value: PermissionState, ttl: number): Promise<void> {
-  await compareAndSetPlatformPermission(target, previous ?? '', value, ttl);
+async function compareAndSetState(target: NotificationTarget, previous: string | null, value: PermissionState, ttl: number, includeCurrent = false) {
+  return await compareAndSetPlatformPermission(target, previous ?? '', value, ttl, includeCurrent);
 }
 
 const groupSnapshots = new Map<string, { data: GuildBotState; updatedAt: number }>();
 
 type ProbeResult = { state: PermissionState | null; acquired: boolean };
 const probes = new Map<string, Promise<ProbeResult>>();
+const botProbeDeadlines = new Map<string, number>();
+const botProbeAcquisitions = new Map<string, ReturnType<typeof acquirePlatformPermissionProbe>>();
+
+async function acquireNotificationPermissionProbe(target: NotificationTarget, botKey: string) {
+  const started = performance.now();
+  const receipt = await acquirePlatformPermissionProbe(target);
+  const { botRetryAfterMs } = receipt;
+
+  // 从发出请求时计时，避免请求耗时延长 Redis 冷却。
+  if (typeof botRetryAfterMs === 'number' && botRetryAfterMs > 0 && botRetryAfterMs <= 60_000 && started + botRetryAfterMs > performance.now()) {
+    if (botProbeDeadlines.size >= 256 && !botProbeDeadlines.has(botKey)) {
+      const oldest = botProbeDeadlines.keys().next().value;
+
+      if (oldest !== undefined) {
+        botProbeDeadlines.delete(oldest);
+      }
+    }
+    botProbeDeadlines.set(botKey, started + botRetryAfterMs);
+  }
+
+  return receipt;
+}
 
 async function queryNotificationPermission(target: NotificationTarget): Promise<PermissionState['state']> {
   const key = notificationTargetKey(target);
@@ -116,31 +142,84 @@ export class NotificationProbeDeferredError extends Error {}
 export async function refreshNotificationPermission(
   target: NotificationTarget,
   afterFailure = false,
-  deferOnCooldown = false
+  deferOnCooldown = false,
+  snapshot?: PermissionState | null
 ): Promise<PermissionState | null> {
+  const read = () => (snapshot === undefined ? readNotificationChannel(target) : Promise.resolve(snapshot));
+
   if (target.platform !== 'qq-bot' || target.scope !== 'group') {
-    return await readNotificationChannel(target);
+    return await read();
   }
   if (!target.BotId?.trim()) {
     throw new Error('QQ 权限查询缺少机器人 BotId');
   }
-  const cached = await readNotificationChannel(target);
+  let cached: PermissionState | null = null;
 
-  if (!afterFailure && cached && cached.state !== 'unknown') {
-    return cached;
+  if (!afterFailure) {
+    cached = await read();
+    if (cached && cached.state !== 'unknown') {
+      return cached;
+    }
   }
-  const key = notificationTargetKey(target);
+  const backend = getNotificationBackendConfig();
+  const botKey = JSON.stringify([backend.notificationQueueScope, backend.scope, target.platform, target.BotId]);
+  const key = JSON.stringify([botKey, notificationTargetKey(target)]);
+  const acquiring = botProbeAcquisitions.get(botKey);
+
+  if (!afterFailure && acquiring && !probes.has(key) && (botProbeDeadlines.get(botKey) ?? 0) <= performance.now()) {
+    // 其他群只等待 Redis 的限流回执。失败或旧回执没有剩余时间时仍可申请。
+    await acquiring.catch(() => undefined);
+  }
+  const deadline = botProbeDeadlines.get(botKey);
+
+  if (deadline !== undefined) {
+    if (deadline <= performance.now()) {
+      botProbeDeadlines.delete(botKey);
+    } else if (!afterFailure) {
+      if (deferOnCooldown) {
+        throw new NotificationProbeDeferredError('机器人权限查询冷却中');
+      }
+
+      return cached;
+    }
+  }
   const probe = async (): Promise<ProbeResult> => {
-    const { previous, acquired } = await acquirePlatformPermissionProbe(target);
+    const acquisition = acquireNotificationPermissionProbe(target, botKey);
+    const tracksAcquisition = !afterFailure && !botProbeAcquisitions.has(botKey);
+
+    if (tracksAcquisition) {
+      botProbeAcquisitions.set(botKey, acquisition);
+    }
+    const {
+      previous,
+      acquired,
+      state: current
+    } = await acquisition.finally(() => {
+      if (tracksAcquisition) {
+        botProbeAcquisitions.delete(botKey);
+      }
+    });
 
     if (!acquired) {
-      return { state: await readNotificationChannel(target), acquired: false };
+      const state = current === undefined ? await readNotificationChannel(target) : rememberPermission({ state: current, raw: previous });
+
+      return { state, acquired: false };
     }
     const state = await queryNotificationPermission(target);
 
-    await compareAndSetState(target, previous, { state, source: 'query', updatedAt: Date.now() }, state === 'unknown' ? 60 : PERMISSION_TTL_SECONDS);
+    const updated = await compareAndSetState(
+      target,
+      previous,
+      { state, source: 'query', updatedAt: Date.now() },
+      state === 'unknown' ? 60 : PERMISSION_TTL_SECONDS,
+      true
+    );
+    const confirmed =
+      updated?.state === undefined || typeof updated.raw !== 'string'
+        ? await readNotificationChannel(target)
+        : rememberPermission({ state: updated.state, raw: updated.raw });
 
-    return { state: await readNotificationChannel(target), acquired: true };
+    return { state: confirmed, acquired: true };
   };
   let pending = probes.get(key);
 
@@ -179,16 +258,26 @@ export async function readNotificationBotRole(target: NotificationTarget): Promi
   return snapshot && Date.now() - snapshot.updatedAt < PERMISSION_TTL_SECONDS * 1000 ? snapshot.data.role : undefined;
 }
 
+export async function readNotificationDestinationPermission(
+  target: NotificationTarget,
+  refresh?: { deferOnCooldown: boolean }
+): Promise<PermissionState | null> {
+  const { availability, permission } = await readPlatformDestinationState(target);
+
+  if (availability?.available === false) {
+    return { state: 'blocked', source: 'event', updatedAt: availability.updatedAt };
+  }
+  const snapshot = permission ? rememberPermission(permission) : undefined;
+
+  if (refresh) {
+    return await refreshNotificationPermission(target, false, refresh.deferOnCooldown, snapshot);
+  }
+
+  return snapshot === undefined ? await readNotificationChannel(target) : snapshot;
+}
+
 export const notificationChannel: NotificationChannel = {
-  async read(target) {
-    const availability = await readPlatformAvailability(target);
-
-    if (availability?.available === false) {
-      return { state: 'blocked', source: 'event', updatedAt: availability.updatedAt };
-    }
-
-    return await readNotificationChannel(target);
-  },
+  read: readNotificationDestinationPermission,
   async refreshAfterFailure(target) {
     const availability = await readPlatformAvailability(target);
 

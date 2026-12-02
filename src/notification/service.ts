@@ -7,7 +7,7 @@ import {
 import { readPlatformAvailability } from '@src/api/bot/notification-cache';
 import type { NotificationTarget, NotificationDelivery } from '@src/types/notification';
 import { deliverNotification, legacyNotificationTarget } from './delivery';
-import { getNotificationPrivateTarget, notificationChannel, refreshNotificationPermission } from './channel';
+import { getNotificationPrivateTarget, notificationChannel, readNotificationDestinationPermission } from './channel';
 import { notificationDeliveryReceipt } from './deliveryReceipt';
 
 const subscriptionTarget = (subscription: NotificationSubscriptionTarget): NotificationTarget => ({
@@ -68,11 +68,11 @@ export async function deliverPlayerNotification(
           if (member?.available === false) {
             return { state: 'blocked', source: 'event', updatedAt: member.updatedAt };
           }
+
+          return await readNotificationDestinationPermission(target, { deferOnCooldown: false });
         }
 
-        const state = await notificationChannel.read(target);
-
-        return isGroup(target) && (!state || state.state === 'unknown') ? await refreshNotificationPermission(target) : state;
+        return await notificationChannel.read(target);
       },
       async refreshAfterFailure(target) {
         if (isGroup(target)) {
