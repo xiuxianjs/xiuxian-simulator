@@ -3,6 +3,7 @@ import {
   parseRelicsOverview,
   parseSpiritVein,
   parseTreasureConfirmation,
+  parseTreasureActionPreview,
   parseTreasureOverview,
   parseTreasureCatalog,
   parseTreasureMerchant,
@@ -34,7 +35,8 @@ import {
   buildTreasureDecompositionPage,
   buildTreasureFortunePage,
   buildTreasureEffectsPage,
-  buildTreasureDetailPage
+  buildTreasureDetailPage,
+  promotionRequirementLine
 } from './treasurePages';
 import { buildBubble, resultBubble, section, type GuiNav } from '../presentation';
 import { buildTreasureConfirmationView } from './confirmationView';
@@ -222,9 +224,62 @@ export default onResponse(selects, async event => {
         backCommand = '/上古遗珍 自选';
         break;
     }
-    const data = await call('treasures.preview', { kind, ...input, ...(view ? { decompositionView: view } : {}) }, parseTreasureConfirmation);
+    const data = await call(
+      'treasures.preview',
+      { kind, ...input, ...(view ? { decompositionView: view } : {}), ...(kind === 'promote' ? { includePromotionBlock: true } : {}) },
+      parseTreasureActionPreview
+    );
 
     if (!data) {
+      return;
+    }
+    if ('promotionBlock' in data) {
+      const block = data.promotionBlock;
+      const gap = block.requirement;
+      const recovery = {
+        relics: { label: '前往上古遗珍', command: '/上古遗珍' },
+        experience: { label: '获取宝物经验', command: '/上古遗珍' },
+        collection: { label: '查看已激活宝物', command: '/宝物' },
+        realm: { label: '查看境界', command: '/我的境界' },
+        upgrade: { label: '去升级', command: `/宝物 升级 ${block.treasureId}` },
+        decomposition: { label: '查看分解', command: '/宝物 分解' }
+      };
+      const states = {
+        level: `${block.treasureName}还差 ${number(gap?.missing ?? 0)} 级`,
+        activated: '激活宝物种数未达标',
+        pureYang: '达到纯阳或以上的宝物种数未达标',
+        duplicates: '需要更多同名重复本体',
+        xianYun: '需要更多仙蕴',
+        experience: '需要更多宝物经验',
+        unowned: '宝物尚未激活'
+      };
+      const lines = gap ? [`状态：${states[gap.type]}`, promotionRequirementLine(gap)] : ['状态：品级已达上限。'];
+
+      if (block.levelCap !== undefined) {
+        lines.push(`原因：当前境界的宝物等级上限为 ${number(block.levelCap)} 级`);
+      }
+      if (block.experience) {
+        lines.push(promotionRequirementLine(block.experience));
+      }
+      requireSent(
+        await message.send(
+          buildBubble({
+            bid: event.UserId,
+            isPrivate: isPrivateEvent(event),
+            title: gap ? '宝物升品 · 需要先准备' : '宝物升品',
+            sections: [
+              {
+                title: block.treasureName,
+                id: block.treasureId,
+                lines,
+                actions: block.recoverPath ? manual([recovery[block.recoverPath]]) : []
+              }
+            ],
+            footer: manual([{ label: '返回详情', command: `/宝物 详情 ${block.treasureId}` }])
+          })
+        )
+      );
+
       return;
     }
     if (!data.summary.length) {
@@ -363,8 +418,10 @@ export default onResponse(selects, async event => {
       return;
     }
     if (
-      data.kind !== 'explore' || data.operationId !== plan.operationId ||
-      data.result.source !== source || data.result.count !== count ||
+      data.kind !== 'explore' ||
+      data.operationId !== plan.operationId ||
+      data.result.source !== source ||
+      data.result.count !== count ||
       (quotedExploreCost !== undefined && data.result.paidAmount !== quotedExploreCost)
     ) {
       throw new Error('探索回执与原操作不一致');
@@ -494,10 +551,7 @@ export default onResponse(selects, async event => {
               : `${item.fromGradeName ?? `第${item.fromGrade}品`} → ${item.toGradeName ?? `第${item.toGrade}品`}`;
 
           quote(
-            [
-              `${item.name} · ${advancement}`,
-              `消耗：宝物经验 ${item.experienceCost} · 重复本体 ${item.duplicatesCost} · 仙蕴 ${item.xianYunCost}`
-            ],
+            [`${item.name} · ${advancement}`, `消耗：宝物经验 ${item.experienceCost} · 重复本体 ${item.duplicatesCost} · 仙蕴 ${item.xianYunCost}`],
             [{ label: '详情与培养', command: `/宝物 详情 ${item.treasureId}` }]
           );
         }

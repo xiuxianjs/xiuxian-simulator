@@ -114,6 +114,26 @@ function promotion(value: unknown) {
 
   return { duplicates: integer(item.duplicates), xianYun: integer(item.xianYun), requirements: array(item.requirements, text) };
 }
+const promotionRequirementTypes = ['level', 'activated', 'pureYang', 'duplicates', 'xianYun', 'experience', 'unowned'] as const;
+const promotionRecoveryPaths = ['relics', 'collection', 'realm', 'upgrade', 'experience', 'decomposition'] as const;
+
+function promotionRequirement(value: unknown) {
+  const item = row(value);
+  const type = promotionRequirementTypes.find(type => type === item.type);
+
+  if (!type) {
+    return invalid();
+  }
+
+  return { type, required: integer(item.required), available: integer(item.available), missing: integer(item.missing) };
+}
+
+function promotionProgress(value: unknown) {
+  const item = row(value);
+
+  return { targetGradeName: text(item.targetGradeName), requirements: array(item.requirements, promotionRequirement) };
+}
+
 function cultivationPreview(value: unknown) {
   const item = row(value);
   const grade = integer(item.grade);
@@ -147,6 +167,7 @@ function ownedTreasure(value: unknown) {
     currentEffect: text(item.currentEffect),
     nextLevelCost: integer(item.nextLevelCost),
     promotion: promotion(item.promotion),
+    promotionProgress: item.promotionProgress === undefined ? undefined : promotionProgress(item.promotionProgress),
     canUpgrade: bool(item.canUpgrade),
     canPromote: bool(item.canPromote),
     ...(item.upgradePreview === undefined ? {} : { upgradePreview: cultivationPreview(item.upgradePreview) }),
@@ -623,6 +644,42 @@ export function parseTreasureConfirmation(value: unknown) {
     operationId: text(item.operationId)
   };
 }
+export function parseTreasureActionPreview(value: unknown) {
+  const item = row(value);
+
+  if (item.kind !== 'promote' || item.promotionBlock === undefined) {
+    return parseTreasureConfirmation(value);
+  }
+  const block = row(item.promotionBlock);
+  const recoverPath = promotionRecoveryPaths.find(path => path === block.recoverPath);
+  const treasureId = integer(block.treasureId);
+
+  if (
+    block.kind !== 'hardGate' ||
+    item.confirmationRef ||
+    treasureId < 101 ||
+    treasureId > 606 ||
+    treasureId % 100 < 1 ||
+    treasureId % 100 > 6 ||
+    (block.recoverPath !== undefined && recoverPath === undefined)
+  ) {
+    return invalid();
+  }
+
+  return {
+    promotionBlock: {
+      treasureId,
+      treasureName: text(block.treasureName),
+      recoverPath,
+      requirement: block.requirement === undefined ? undefined : promotionRequirement(block.requirement),
+      experience: block.experience === undefined ? undefined : promotionRequirement(block.experience),
+      levelCap: block.levelCap === undefined ? undefined : integer(block.levelCap)
+    }
+  };
+}
+
+export type TreasurePromotionRequirement = ReturnType<typeof promotionRequirement>;
+
 export function parseTreasureReceipt(value: unknown) {
   const item = row(value);
 

@@ -53,6 +53,7 @@ export function buildTreasureConfirmationView(kind: TreasurePreviewKind | 'daily
         createQuoteMarkdown([
           ...(data.cultivationChange ? battleChanges(data.cultivationChange) : []),
           ...descriptions,
+          ...(kind === 'promote' ? ['状态：升品完成后无法撤销。'] : []),
           `有效至 ${expiresAt}`,
           '确认后按本次预览结算；重复确认只返回原操作结果。'
         ])
@@ -60,7 +61,11 @@ export function buildTreasureConfirmationView(kind: TreasurePreviewKind | 'daily
   }
   content.addNewline();
   const actions = [
-    { label: '确认', command: `/${kind === 'daily-pack-free' ? '确认礼包' : '确认宝物'} ${data.confirmationRef}`, autoEnter: false },
+    {
+      label: kind === 'promote' ? '确认升品' : '确认',
+      command: `/${kind === 'daily-pack-free' ? '确认礼包' : '确认宝物'} ${data.confirmationRef}`,
+      autoEnter: false
+    },
     {
       label: '取消并返回',
       command:

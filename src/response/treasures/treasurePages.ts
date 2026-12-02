@@ -1,5 +1,5 @@
 import { commandText } from '@src/utils/commandPrefix';
-import { treasureAttributeNames, type OwnedTreasure, type TreasureOverview } from '@src/api/bot/treasures';
+import { treasureAttributeNames, type OwnedTreasure, type TreasureOverview, type TreasurePromotionRequirement } from '@src/api/bot/treasures';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { createQuoteMarkdown } from '@src/utils/messageHelper';
 import { Format, type FormatMarkDown } from 'alemonjs';
@@ -314,30 +314,52 @@ function specialAttribute(item: OwnedTreasure): string {
   return effect;
 }
 
+const promotionRequirementLabels = {
+  level: '宝物等级',
+  activated: '激活宝物',
+  pureYang: '达到纯阳或以上的宝物',
+  duplicates: '同名重复本体',
+  xianYun: '仙蕴',
+  experience: '宝物经验',
+  unowned: '激活本宝物'
+};
+
+const promotionRequirementUnits = {
+  level: ' 级',
+  activated: ' 种',
+  pureYang: ' 种',
+  duplicates: ' 件',
+  xianYun: '',
+  experience: '',
+  unowned: ' 件'
+};
+
+export function promotionRequirementLine({ type, required, available, missing }: TreasurePromotionRequirement) {
+  const unit = promotionRequirementUnits[type];
+
+  return `需要：${promotionRequirementLabels[type]} ${number(required)}${unit} · 现有 ${number(available)}${unit}${missing ? ` · 还差 ${number(missing)}${unit}` : ''}`;
+}
+
 export function buildTreasureDetailPage(item: OwnedTreasure, data: TreasureOverview): FormatMarkDown {
   const content = Format.createMarkdown();
   const d = item.definition;
+  const stats = battleAttributes(item);
+  const progress = item.promotionProgress;
+  const lines = [
+    item.owned ? `等级：${gradeName(item.gradeName)} · ${item.level}/${data.levelCap}` : '状态：尚未拥有',
+    `物品：经验 ${number(data.experience)} · 仙蕴 ${number(data.xianYun)} · 碎片 ${item.fragments}/10${progress ? '' : ` · 多余本体 ${number(item.duplicates)}`}`
+  ];
 
-  content.addBlockquote(createQuoteMarkdown([`当前拥有：经验 ${data.experience} · 仙蕴 ${data.xianYun}`]));
-  content.addText(`【${d.rarityName}】${d.name}`).addNewline();
-  const status = Format.createMarkdown();
-
-  if (item.owned) {
-    status.addBold(`${gradeName(item.gradeName)} · 等级 ${item.level}/${data.levelCap}`);
-  } else {
-    status.addText('尚未拥有');
+  if (progress) {
+    lines.push('', `目标：升至 ${gradeName(progress.targetGradeName)}`, ...progress.requirements.map(promotionRequirementLine));
   }
-  status.addNewline().addText(`碎片 ${item.fragments}/10 · 多余本体 ${item.duplicates}`);
-  content.addBlockquote(status);
+  if (item.owned) {
+    lines.push('', `战斗属性：${stats.length ? stats.join(' · ') : '暂无'}`, `特殊属性：${specialAttribute(item)}`);
+  }
+  content.addBlockquote(section({ title: d.name, id: d.id, suffix: d.rarityName, lines }));
   if (!item.owned) {
     return content;
   }
-  const stats = battleAttributes(item);
-
-  content.addText('战斗属性').addNewline();
-  content.addBlockquote(createQuoteMarkdown(stats.length ? stats : ['暂无战斗属性。']));
-  content.addText('特殊属性').addNewline();
-  content.addBlockquote(createQuoteMarkdown([specialAttribute(item)]));
   const actions: PageButton[] = [];
 
   if (item.grade < d.maxGrade) {

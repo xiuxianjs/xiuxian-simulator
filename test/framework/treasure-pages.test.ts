@@ -305,18 +305,59 @@ for (const [grade, immortalRank, rate] of [[17, 2, '15.3%'], [24, 9, '18%']] as 
   });
 }
 
-test('详情展示当前状态，升级与升品预览从各自按钮打开', async t => {
-  const result = await run(t, overview([shennong()]), '/宝物 详情 504');
+test('详情展示服务端升品条件，属性变化留在确认预览', async t => {
+  const humanPen = {
+    ...shennong(),
+    definition: { ...shennong().definition, id: 502, name: '人皇笔' },
+    grade: 15,
+    gradeName: '纯阳5',
+    level: 58,
+    duplicates: 3,
+    promotionProgress: {
+      targetGradeName: '仙藏1阶',
+      requirements: [
+        { type: 'level', required: 60, available: 58, missing: 2 },
+        { type: 'activated', required: 8, available: 7, missing: 1 },
+        { type: 'duplicates', required: 3, available: 3, missing: 0 },
+        { type: 'xianYun', required: 500, available: 160, missing: 340 }
+      ]
+    }
+  };
+  const result = await run(t, { ...overview([humanPen]), experience: 322, xianYun: 160, levelCap: 60 }, '/宝物 详情 502 品质 5');
 
-  assert.match(result.text, /当前拥有：经验 100 · 仙蕴 5/);
-  assert.match(result.text, /【史诗】神农鼎/);
-  assert.match(result.text, /星尘1 · 等级 1\/10/);
-  assert.match(result.text, /3%概率返还本炉整份实际消耗药材/);
-  assert.match(result.text, /生命 \+600/);
-  assert.doesNotMatch(result.text, /→|升品至|升级至|需要本体|需要经验/);
-  for (const command of ['/宝物 升品 504', '/宝物 升级 504', '/宝物']) {
-    assert.ok(result.nodes.some(node => node.type === 'MD.button' && node.options?.data === command));
+  assert.match(result.text, /人皇笔 #502/);
+  assert.match(result.text, /等级：纯阳5 · 58\/60/);
+  assert.match(result.text, /升至 仙藏1/);
+  assert.match(result.text, /激活宝物 8 种 · 现有 7 种 · 还差 1 种/);
+  assert.match(result.text, /同名重复本体 3 件 · 现有 3 件/);
+  assert.match(result.text, /仙蕴 500 · 现有 160 · 还差 340/);
+  assert.doesNotMatch(result.text, /→/);
+  for (const command of ['/宝物 升品 502', '/宝物 升级 502', '/宝物 品质 5']) {
+    assert.ok(result.commands.includes(command));
   }
+});
+
+test('升品只提示服务端给出的首项缺口，保留准确的获取和返回入口', async t => {
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, {
+    kind: 'promote',
+    promotionBlock: {
+      treasureId: 502,
+      treasureName: '人皇笔',
+      kind: 'hardGate',
+      recoverPath: 'experience',
+      requirement: { type: 'level', required: 60, available: 58, missing: 2 },
+      experience: { type: 'experience', required: 2155, available: 322, missing: 1833 }
+    }
+  }));
+  const result = view(await app.runHandler(handler, app.events.privateMessage({ text: '/宝物 升品 502', platform: 'qq-bot' })));
+
+  assert.equal(requests.length, 1);
+  assert.ok(requests[0].path.endsWith('/treasures.preview'));
+  assert.match(result.text, /人皇笔还差 2 级/);
+  assert.match(result.text, /宝物经验 2,155 · 现有 322 · 还差 1,833/);
+  assert.ok(result.commands.includes('/上古遗珍'));
+  assert.ok(result.commands.includes('/宝物 详情 502'));
+  assert.ok(result.commands.every(command => [...command].length <= 80 && !command.startsWith('/确认宝物')));
 });
 
 test('旧详情缺少预测数据仍可查看预览，满境界等级和满品不提供操作', async t => {
