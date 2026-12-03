@@ -117,10 +117,12 @@ export default onResponse(selects, async e => {
       bid,
       title: '境界排行榜',
       content: md,
-      header: [
-        { label: '全服', selected: true, command: '/境界排行榜' },
-        { label: '本区', command: '/区境界排行榜' }
-      ],
+      header: result.data.region
+        ? [
+            { label: '全服', selected: true, command: '/境界排行榜' },
+            { label: '本区', command: '/区境界排行榜' }
+          ]
+        : undefined,
 
       nav:
         totalPages > 1

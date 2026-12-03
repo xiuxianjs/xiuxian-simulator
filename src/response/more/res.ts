@@ -6,7 +6,7 @@ import { COMMAND_CATALOG } from '@src/response-apps/more/commandCatalog';
 import { selects } from '@src/response/config';
 import { buildBubble, type BubbleSection } from '@src/response/presentation';
 import { runRobotBusiness } from '@src/response/robotBusiness';
-import { getOfficialGroupButton } from '@src/utils/appConfig';
+import { getAppConfig, getOfficialGroupButton } from '@src/utils/appConfig';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { commandText, displayCommandText } from '@src/utils/commandPrefix';
 import { FormatGui, type GuiFooter } from '@src/utils/messageHelper';
@@ -25,6 +25,10 @@ type SearchSnapshot = { scope: string; expires: number; entries: typeof COMMAND_
 // Only public catalog rows are retained. The raw query is never stored or used in buttons.
 const searchesByConfig = new WeakMap<ReturnType<typeof getConfig>, Map<string, SearchSnapshot>>();
 const catalogCategories = [...new Set(COMMAND_CATALOG.map(([category]) => category))];
+
+function visibleCommandCatalog() {
+  return getAppConfig().backend?.channel_mode === true ? COMMAND_CATALOG : COMMAND_CATALOG.filter(([, , , , worldServerOnly]) => !worldServerOnly);
+}
 
 function catalogPage(isPrivate: boolean, bid: string, scope: string | undefined, requestedPage: number) {
   const title = '指令大全';
@@ -56,7 +60,8 @@ function catalogPage(isPrivate: boolean, bid: string, scope: string | undefined,
     });
   }
 
-  const entries = category ? COMMAND_CATALOG.filter(([name]) => name === category) : COMMAND_CATALOG;
+  const catalog = visibleCommandCatalog();
+  const entries = category ? catalog.filter(([name]) => name === category) : catalog;
   const numericPage = Number(scope);
   const page = category ? requestedPage : Number.isSafeInteger(numericPage) && numericPage > 0 ? numericPage : 1;
 
@@ -164,7 +169,7 @@ function searchPage(event: SearchEvent, selection: SearchSelection) {
 
     const terms = keyword.split(/\s+/);
 
-    entries = COMMAND_CATALOG.filter(([category, , , description]) => terms.every(term => category.normalize('NFKC').toLowerCase().includes(term) || description.normalize('NFKC').toLowerCase().includes(term))
+    entries = visibleCommandCatalog().filter(([category, , , description]) => terms.every(term => category.normalize('NFKC').toLowerCase().includes(term) || description.normalize('NFKC').toLowerCase().includes(term))
     );
 
     if (!entries.length) {

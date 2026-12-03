@@ -115,13 +115,15 @@ test('更多和指令大全沿用统一入口和常用指令，兼容旧入口�
   assert.ok(!unknown.text.includes('占位输入'));
   assert.ok(!unknown.buttons.some(button => button?.includes('占位输入')));
 
-  const last = Math.ceil(COMMAND_CATALOG.length / 10);
+  const last = Math.ceil(COMMAND_CATALOG.filter(([, , , , worldServerOnly]) => !worldServerOnly).length / 10);
   assert.deepEqual(await send('/更多 指令大全 2'), await send('/指令大全 2'));
   const final = await send(`/指令大全 ${last + 1}`);
   assert.ok(final.rows?.at(-1)?.includes('`/结束客服`'));
   assert.ok(final.buttons.includes(`/指令大全 ${last - 1}`));
   assert.ok(!final.buttons.includes(`/指令大全 ${last + 1}`));
   assert.ok(table.buttons.includes('/指令搜索'));
+  const worldServerSearch = await send('/指令搜索 按机器人归属');
+  assert.ok(worldServerSearch.text.includes('没有找到匹配的指令'));
   const help = await send('/指令搜索');
   assert.ok(help.text.includes('/指令搜索 关键词'));
 

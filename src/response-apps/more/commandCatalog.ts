@@ -1,4 +1,4 @@
-type CommandCatalogEntry = readonly [category: string, commands: readonly string[], parameters: string | null, description: string];
+type CommandCatalogEntry = readonly [category: string, commands: readonly string[], parameters: string | null, description: string, worldServerOnly?: true];
 
 // 玩家目录按下列顺序展示。同一条目可包含参数相同但用途不同的指令。
 export const COMMAND_CATALOG: readonly CommandCatalogEntry[] = [
@@ -525,7 +525,8 @@ export const COMMAND_CATALOG: readonly CommandCatalogEntry[] = [
   ['成就与排行', ['/战力排行榜'], '页码（可选）', '查看战力排行榜。'],
   ['成就与排行', ['/人气排行榜'], '页码、榜首、附近或我的（可选）', '查看人气排行。'],
   ['成就与排行', ['/境界排行榜'], '页码、榜首、附近或我的（可选）', '查看全服境界排行。'],
-  ['成就与排行', ['/区境界排行榜'], '页码、榜首、附近或我的（可选）', '查看分区境界排行。'],
+  ['成就与排行', ['/区境界排行榜'], '页码、榜首、附近或我的（可选）', '按机器人归属查看世界服本区境界排行。', true],
+  ['成就与排行', ['/区战力排行榜'], '页码、榜首、附近或我的（可选）', '按机器人归属查看世界服本区战力排行。', true],
   ['成就与排行', ['/点赞人气'], 'UID或@道友（必填）、榜单标识（必填）', '给榜单中的玩家点赞。'],
   ['成就与排行', ['/一键领取成就'], null, '一键领取已完成成就的奖励。'],
   ['邀请与兑换', ['/邀请码'], null, '查看自己的邀请码。'],

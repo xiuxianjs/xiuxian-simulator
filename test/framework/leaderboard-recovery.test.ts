@@ -10,6 +10,7 @@ import battle from '../../src/response/battle/leaderboard/res';
 import regionBattle from '../../src/response/battle/leaderboard/regionRes';
 import alchemy from '../../src/response/alchemy/leaderboard/res';
 import storyline from '../../src/response/storyline/leaderboard/res';
+import { createGameRouter } from '../../src/router';
 import { businessEnvelope, gameFixture } from './fixture';
 
 before(() => mock.timers.enable({ apis: ['setTimeout'] }));
@@ -168,3 +169,53 @@ for (const isPrivate of [false, true]) {
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   });
 }
+
+for (const entry of [entries[1], entries[4]]) {
+  test(`${entry.op} shows the regional switch only with a robot region`, async t => {
+    const { app } = await gameFixture(t, request => {
+      const region = String(request.body.messageText).endsWith(' 2') ? '17' : null;
+      const data = entry.handler === realm
+        ? { ...realmEmpty, region }
+        : { access: { ok: true, canUseSpar: false, realmName: '筑基', region }, leaderboard: { page: 1, total: 0, totalPages: 1, time: null, building: false, complete: true, list: [], nearby: [], self: null } };
+      return businessEnvelope(request.bid, data);
+    });
+    for (const hasRegion of [false, true]) {
+      const event = app.events.groupMessage({ text: entry.command + (hasRegion ? ' 2' : ''), platform: 'qq-bot' });
+      const result = await app.runHandler(entry.handler, event);
+      assert.equal(result.messages.length, 1);
+      const command = '/区' + entry.command.slice(1);
+      assert.equal(inspectMessage(result.messages[0].nodes).commands.includes(command), hasRegion);
+    }
+  });
+}
+
+for (const entry of [entries[2], entries[5]]) {
+  test(`${entry.op} directs official players back to the global leaderboard`, async t => {
+    const globalCommand = '/' + entry.command.slice(2);
+    const reason = '本区排行仅在世界服开放。';
+    const { app } = await gameFixture(t, request => businessEnvelope(request.bid, undefined, [
+      { title: entry.command.slice(1), heading: '', text: reason, buttons: [{ label: '查看全服排行', command: globalCommand }], advice: [] }
+    ]));
+    const event = app.events.privateMessage({ text: entry.command, platform: 'qq-bot' });
+    const result = await app.runHandler(entry.handler, event);
+    const view = inspectMessage(result.messages[0].nodes);
+    assert.ok(view.text.includes(reason));
+    assert.ok(view.commands.includes(globalCommand));
+  });
+}
+
+
+test('both regional commands dispatch to their own leaderboard operation', async t => {
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, undefined, [
+    { title: '', heading: '', text: '本区排行仅在世界服开放。', buttons: [], advice: [] }
+  ]));
+  await app.mount({ responseRouter: app.run(createGameRouter).router });
+  for (const [entry, isPrivate] of [[entries[2], true], [entries[5], false]] as const) {
+    const event = isPrivate ? app.events.privateMessage({ text: entry.command, platform: 'qq-bot' }) : app.events.groupMessage({ text: entry.command, platform: 'qq-bot' });
+    const result = await app.dispatch(event);
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.messages.length, 1);
+    assert.ok(requests.at(-1)?.path.endsWith('/' + entry.op));
+    assert.deepEqual(requests.at(-1)?.body.arguments, entry.args);
+  }
+});

@@ -7,7 +7,7 @@ import { useMessage } from '@src/utils/useMessage';
 /**
  * 区境界排行榜
  * 指令：/区境界排行榜 [页码]
- * 在同 region 的玩家中，按境界等级降序、修为降序排名，前50名
+ * 在归属同一世界服机器人的玩家中，按境界等级降序、修为降序排名，前50名
  */
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotRegionalRealmRanking } from '@src/api/bot/realm-ranking-queries';

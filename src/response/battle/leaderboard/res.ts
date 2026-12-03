@@ -92,10 +92,12 @@ export default onResponse(selects, async e => {
       bid,
       title: '战力排行榜',
       content: md,
-      header: [
-        { label: '全服', selected: true, command: '/战力排行榜' },
-        { label: '本区', command: '/区战力排行榜' }
-      ],
+      header: result.data.region
+        ? [
+            { label: '全服', selected: true, command: '/战力排行榜' },
+            { label: '本区', command: '/区战力排行榜' }
+          ]
+        : undefined,
 
       nav: totalPages > 1 ? { current: result.data.page, total: totalPages, count: total, command: '/战力排行榜 {page}' } : undefined
     })

@@ -250,7 +250,7 @@ export const battleActions = {
     parseRobotRealmRanking
   ),
   get_regional_realm_leaderboard: observation(
-    '查询本人归属区的境界排行榜；未解锁或没有归属区时保留服务端拒绝。',
+    '查询世界服本人所属机器人的境界排行榜；未解锁或没有机器人归属时保留服务端拒绝。',
     'leaderboard.realm-region',
     object({}),
     realmRanking,
@@ -276,7 +276,7 @@ export const battleActions = {
     input => ({ page: String(input.page ?? 1), top50: false })
   ),
   get_regional_battle_leaderboard: observation<{ page?: number }>(
-    '分页查询本人归属区的战力排行榜、本人及附近排名；building 或 complete 表示榜单构建状态，资格不足或无归属区时保留服务端拒绝。',
+    '分页查询世界服本人所属机器人的战力排行榜、本人及附近排名；building 或 complete 表示榜单构建状态，资格不足或无归属区时保留服务端拒绝。',
     'leaderboard.battle-region',
     object({ page: { type: 'integer', minimum: 1, maximum: 2147483647 } }, ['page']),
     object(

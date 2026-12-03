@@ -105,5 +105,5 @@ export function parseRobotBattleLeaderboard(value: unknown) {
     throw new Error('战力排行成功响应缺少榜单');
   }
 
-  return { ...result.leaderboard, canUseSpar: result.access.canUseSpar };
+  return { ...result.leaderboard, canUseSpar: result.access.canUseSpar, region: result.access.region };
 }
