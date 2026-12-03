@@ -108,7 +108,17 @@ export default onResponse(selects, async e => {
         ? r.promotionFailed ? '晋级失败' : r.majorPromotion ? '晋级成功' : '突破成功'
         : r.action === 'start' ? '开始淬炼' : r.action === 'convert' ? '转化成功' : '百脉淬身 · 操作回执';
 
-      await send({ title, sections: [{ lines: receiptLines(r) }], footer: [myTraining] });
+      const standaloneAdvance = r.action === 'breakthrough' && !r.promotionFailed;
+      const spent = standaloneAdvance && r.items?.length ? r.items.map(item => `${item.name} ×${item.quantity}`).join('、') : undefined;
+
+      await send({
+        title,
+        sections: [
+          ...(spent ? [{ plain: true, lines: [`消耗 ${spent}`] }] : []),
+          { lines: receiptLines(r, standaloneAdvance) }
+        ],
+        footer: [myTraining]
+      });
     }
   } catch (error) {
     logger.error('百脉淬身收取回执失败', error);

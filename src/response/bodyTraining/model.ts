@@ -1,3 +1,5 @@
+import type { BubbleSection } from '@src/response/presentation';
+
 export type TrainingAction = {
   action: 'convert' | 'start' | 'choose' | 'breakthrough' | 'preset' | 'reserve' | 'read';
   requestKey?: string;
@@ -147,7 +149,7 @@ export function displayAmount(value: string | number, digits = 3): string {
 }
 
 export function displayStat(key: keyof TrainingStats, value: string): string {
-  return key === 'antiCritRate' ? displayAmount(value, 2) + '%' : displayAmount(value, 0);
+  return key === 'antiCritRate' ? displayAmount(value, 2).replace(/^≈/u, '') + '%' : displayAmount(value, 0);
 }
 
 export type TrainingHistory = { entries: { id: number; at: string; receipt: TrainingReceipt }[]; nextBefore?: number };
@@ -176,10 +178,10 @@ export function historySummary(r: TrainingReceipt): string {
 }
 
 export function settlementProgressLine(r: TrainingReceipt): string {
-  return `实得进度 ${displayAmount(r.gain)} · 本阶生效 ${displayAmount(r.applied)} · 待突破结余 ${displayAmount(r.overflow)}`;
+  return `实得进度 ${displayAmount(r.gain)} · 本阶生效 ${displayAmount(r.applied)} · 本轮留存 ${displayAmount(r.overflow)}`;
 }
 
-export function receiptLines(r: TrainingReceipt): string[] {
+export function receiptLines(r: TrainingReceipt, standaloneAdvance = false): BubbleSection['lines'] {
   if (r.action === 'convert') {
     return [
       ...(r.items ?? []).map(item => `已消耗 ${item.name} ×${item.quantity}`),
@@ -187,7 +189,7 @@ export function receiptLines(r: TrainingReceipt): string[] {
       `药力 ${displayAmount(r.before)} → ${displayAmount(r.after)}`
     ];
   }
-  const lines = [r.message];
+  const lines: BubbleSection['lines'] = [r.message];
 
   if (!r.progressUnit && ['start', 'settle', 'finish', 'breakthrough'].includes(r.action)) { lines.push('此笔进度按当时的旧版单位记录。'); }
   if (r.action === 'settle' || r.action === 'finish') {
@@ -205,16 +207,25 @@ export function receiptLines(r: TrainingReceipt): string[] {
     } else {
       lines.push(`结余承接：${displayAmount(r.applied)}`);
     }
+    if (typeof r.overflow === 'string') {
+      const remaining = displayAmount(r.overflow);
+
+      if (!standaloneAdvance || remaining !== '0') { lines.push(`剩余留存：${remaining}`); }
+    }
   } else if (r.action === 'start') {
     if (typeof r.gain === 'string') { lines.push(`本轮扣药力 ${displayAmount(r.cost, 0)} · 基础进度 ${displayAmount(r.gain)}`); }
     lines.push(`药力 ${displayAmount(r.before)} → ${displayAmount(r.after)}`);
   }
   if ((r.action === 'settle' || r.action === 'breakthrough') && r.statsAfter && r.statsBefore) {
     for (const [key, name] of statLabels) {
-      lines.push(`${name} ${displayStat(key, r.statsBefore[key])} → ${displayStat(key, r.statsAfter[key])}`);
+      const change = `${name} ${displayStat(key, r.statsBefore[key])} → ${displayStat(key, r.statsAfter[key])}`;
+
+      lines.push(standaloneAdvance ? { bold: change } : change);
     }
   }
-  for (const item of r.items ?? []) { lines.push(`${item.name} ×${item.quantity}`); }
+  if (!standaloneAdvance) {
+    for (const item of r.items ?? []) { lines.push(`${item.name} ×${item.quantity}`); }
+  }
 
   return lines;
 }
@@ -223,8 +234,10 @@ export function quoteLines(q: TrainingQuote, action: TrainingAction['action']): 
   const lines = [q.message];
 
   if (action === 'start') { lines.push(`本轮扣药力 ${displayAmount(q.cost, 0)} · 基础进度 ${displayAmount(q.gain)} · 1 分钟收功`); }
-  if (action === 'start') { lines.push(`按基础进度预计本阶生效 ${displayAmount(q.applied)} · 待突破结余 ${displayAmount(q.overflow)}`); }
-  if (action === 'breakthrough') { lines.push(`第 ${q.stageId} 阶 → 第 ${q.targetStageId} 阶 · 承接结余 ${displayAmount(q.applied)}`); }
+  if (action === 'start') { lines.push(`按基础进度预计本阶生效 ${displayAmount(q.applied)} · 本轮留存 ${displayAmount(q.overflow)}`); }
+  if (action === 'breakthrough') {
+    lines.push(`第 ${q.stageId} 阶 → 第 ${q.targetStageId} 阶 · 承接结余 ${displayAmount(q.applied)} · 剩余留存 ${displayAmount(q.overflow)}`);
+  }
   if (action === 'convert') { lines.push(`转化所得药力 ${displayAmount(q.gain)}`); }
   if (action === 'start' || action === 'convert') { lines.push(`药力余额 ${displayAmount(q.before)} → ${displayAmount(q.after)}`); }
   for (const item of q.items ?? []) {
@@ -241,5 +254,5 @@ export const statLabels = [
   ['hp', '基础生命'],
   ['physicalDefense', '基础物防'],
   ['magicDefense', '基础法防'],
-  ['antiCritRate', '抗暴']
+  ['antiCritRate', '抗暴率']
 ] as const;

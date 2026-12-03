@@ -6,7 +6,6 @@ import {
   historySummary,
   omenTypes,
   receiptLines,
-  settlementProgressLine,
   statLabels,
   type TrainingView,
   type TrainingHistory
@@ -16,7 +15,7 @@ const root = '/百脉淬身';
 const button = (label: string, tail = '') => ({ label, command: (root + ' ' + tail).trim(), autoEnter: false });
 const back = button('返回身况', '身况');
 const myTraining = { label: '我的炼体', command: '/我的炼体', autoEnter: false };
-const furnaceNames: Readonly<Record<number, string>> = { 1: '正常', 2: '加量', 4: '浓郁', 8: '激烈', 16: '剧烈' };
+const tierNames: Readonly<Record<number, string>> = { 1: '正常', 2: '加量', 4: '浓郁', 8: '激烈', 16: '剧烈' };
 const date = (s: string) => new Date(s).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 
 type Screen = Pick<BubbleInput, 'title' | 'sections' | 'footer' | 'bar' | 'nav'>;
@@ -63,12 +62,14 @@ export function historyScreen(data: TrainingHistory, before: number, requested: 
 function myTrainingScreen(v: TrainingView): Screen {
   if (!v.unlocked) { return { title: '百脉淬身', sections: [{ lines: ['炼体于筑基初期开放。'] }] }; }
 
+  const storedProgress = displayAmount(v.overflow);
   const status: string[] = [];
   const sections: BubbleSection[] = [
     {
       lines: [
         `当前体魄：${v.realmName} · ${v.stageName}`,
         `本阶进度：${displayAmount(v.progress)}/${displayAmount(v.limit)}`,
+        ...(storedProgress === '0' || storedProgress === '—' ? [] : [`留存进度：${storedProgress}`]),
         '当前属性：',
         ...statLabels.map(([key, label]) => ({ bold: `${label} ${displayStat(key, v.attributes[key])}` }))
       ]
@@ -79,9 +80,10 @@ function myTrainingScreen(v: TrainingView): Screen {
 
   if (v.session) {
     status.push(`淬炼中 · ${date(v.session.endsAt)} 收功`);
-    const canChoose = v.session.choices?.length === 2 && v.session.choice === undefined;
-
-    footer.push(button(canChoose ? '应兆消息' : '查看身况', '身况'));
+    if (v.session.omenName && v.session.choices?.length === 2 && v.session.choice === undefined) {
+      status.push('有可选择的显兆选项');
+    }
+    footer.push(button('查看身况', '身况'));
   } else if (v.terminal) {
     status.push('已达本版终境圆满。');
   } else if (v.full) {
@@ -105,18 +107,6 @@ function myTrainingScreen(v: TrainingView): Screen {
     sections.push({ lines: status });
   }
 
-  const recent = v.lastSettlement ?? v.lastReceipt;
-
-  if (recent && (recent.action === 'settle' || recent.action === 'finish')) {
-    sections.push({
-      title: recent.sessionId ? `最近收功 · 第 ${recent.sessionId} 轮` : '最近收功',
-      lines: [
-        ...(recent.progressUnit ? [] : ['此笔进度按当时的旧版单位记录。']),
-        settlementProgressLine(recent)
-      ]
-    });
-  }
-
   return { title: '百脉淬身', sections, footer };
 }
 
@@ -129,12 +119,12 @@ export function trainingScreen(v: TrainingView, pane: Pane, page: number): Scree
     if (v.full || v.session || v.actionsPaused) {
       return { title: '选择淬炼消耗', sections: [{ lines: [v.hint || '当前无法开始淬炼。'] }], footer: [myTraining] };
     }
-    const tiers = (v.tiers ?? []).filter(t => t.allowed).map(t => {
+    const tiers = (v.tiers ?? []).map(t => {
       const ref = v.startRefs?.[t.multiplier];
-      const canSelect = ref && validRef(ref);
+      const canSelect = t.allowed && ref && validRef(ref);
 
       return {
-        line: `${furnaceNames[t.multiplier] ?? t.multiplier + ' 倍'} · 耗药力 ${displayAmount(t.cost, 0)} · 进度 ${displayAmount(t.base)}${canSelect ? '' : ' · 暂不可选'}`,
+        line: `${tierNames[t.multiplier] ?? t.multiplier + ' 倍'} · 耗药力 ${displayAmount(t.cost, 0)} · 进度 ${displayAmount(t.base)}${canSelect ? '' : ' · 暂不可选'}`,
         actions: canSelect ? [button('选择', '确认 ' + ref)] : []
       };
     });
@@ -143,7 +133,8 @@ export function trainingScreen(v: TrainingView, pane: Pane, page: number): Scree
       title: '选择淬炼消耗',
       sections: [
         { plain: true, lines: ['每轮固定1分钟'] },
-        { lines: tiers.map(tier => tier.line), lineActions: tiers.map(tier => tier.actions) }
+        { lines: tiers.map(tier => tier.line), lineActions: tiers.map(tier => tier.actions) },
+        { plain: true, lines: ['超出本阶的进度会存为结余，突破或晋级后按需转入。'] }
       ],
       footer: [myTraining]
     };
@@ -161,7 +152,7 @@ export function trainingScreen(v: TrainingView, pane: Pane, page: number): Scree
     screen.title = '百脉淬身 · 备药';
     screen.footer = [myTraining];
     screen.sections.unshift({
-      lines: [`药力余额 ${displayAmount(v.power)}`]
+      lines: [{ bold: `药力余额 ${displayAmount(v.power)}` }]
     });
 
     return screen;
@@ -217,41 +208,29 @@ export function trainingScreen(v: TrainingView, pane: Pane, page: number): Scree
     ]);
 }
   const s = v.session;
-
-  if (s?.omenName && s.choices?.length === 2) {
-    return { title: '百脉淬身 · 半途显兆', sections: [omenSection(s)], footer: [myTraining] };
-  }
-
-  const sections: BubbleSection[] = [
-    {
-      title: v.realmName + ' · ' + v.stageName,
-      lines: [
-        v.stageAction,
-        `本阶进度 ${displayAmount(v.progress)}/${displayAmount(v.limit)} · 待突破结余 ${displayAmount(v.overflow)}${v.overflowSessionId ? '（来自第 ' + v.overflowSessionId + ' 轮）' : ''}`,
-        `药力余额 ${displayAmount(v.power)} · 单轮药力上限 ${displayAmount(v.capacity, 0)}`
-      ]
-    },
-    { title: '已入账属性', lines: [statLabels.map(([k, n]) => n + ' ' + displayStat(k, v.attributes[k])).join(' · ')] }
+  const storedProgress = displayAmount(v.overflow);
+  const lines: BubbleSection['lines'] = [
+    `${v.realmName} · ${v.stageName}`,
+    `本阶进度 ${displayAmount(v.progress)}/${displayAmount(v.limit)}${storedProgress === '0' || storedProgress === '—' ? '' : ' · 留存进度 ' + storedProgress}`,
+    `药力余额 ${displayAmount(v.power)}`
   ];
 
   if (s) {
-    sections.push({
-      title: '行功中',
-      lines: [
-        `第 ${s.id} 轮 · ${date(s.revealAt)} 显兆 · ${date(s.endsAt)} 收功`,
-        ...(typeof s.cost === 'string' && typeof s.baseProgress === 'string'
-          ? [`已扣药力 ${displayAmount(s.cost, 0)} · 本轮基础进度 ${displayAmount(s.baseProgress)}`]
-          : [])
-      ]
-    });
+    lines.push(`淬炼中 · ${date(s.endsAt)} 收功`);
   } else if (v.actionsPaused) {
-    sections.push({ title: '暂停淬炼', lines: ['暂缓开始淬炼、转化和突破。进行中的淬炼照常收功。'] });
-  } else if (!v.full) {
-    sections.push({ title: '每轮 1 分钟', lines: ['开始淬炼时扣药力，30 秒后可应兆。'], actions: [button('选择淬炼倍率', '开始')] });
-  } else { sections.push({ title: v.terminal ? '本版终境圆满' : '本阶圆满', lines: [v.hint || '最后一轮的结余已保存。'] }); }
-  if (v.lastReceipt?.action === 'settle') { sections.push({ title: '收功回执', lines: receiptLines(v.lastReceipt) }); }
+    lines.push('淬炼暂时关闭。');
+  } else if (v.full) {
+    lines.push(v.terminal ? '终境圆满。' : '本阶圆满。');
+  }
 
-  return { title: '百脉淬身', sections, footer: [myTraining] };
+  const omen = s?.omenName && s.choices?.length === 2 ? omenSection(s) : undefined;
+  const footer = s || v.full || v.actionsPaused ? [myTraining] : [button('开始淬炼', '开始'), myTraining];
+
+  return {
+    title: '百脉淬身',
+    sections: [{ lines: [...lines, ...(omen?.lines ?? [])], actions: omen?.actions }],
+    footer
+  };
 }
 
 function omenSection(s: NonNullable<TrainingView['session']>): BubbleSection {
@@ -261,7 +240,7 @@ function omenSection(s: NonNullable<TrainingView['session']>): BubbleSection {
   return {
     lines: [
       `药力行至半途，体内出现「${s.omenName}」的异象。`,
-      ...(typeof choice === 'number' && choices[choice] ? [`已选：${choices[choice]}`] : [])
+      ...(typeof choice === 'number' && choices[choice] ? [`已选择：${choices[choice]}`] : [])
     ],
     actions: typeof choice === 'number' ? [] : choices.map((name, index) => button(name, `应兆 ${s.id} ${index === 0 ? '左' : '右'}`))
   };
