@@ -260,7 +260,14 @@ test('跨关应兆按封炉实际点数展示，新旧历史各按其原始单�
       { id: 1, at: '2026-12-01T12:00:00Z', receipt: oldest }
     ]
   };
-  const { app } = await gameFixture(t, r => businessEnvelope(r.bid, r.path.endsWith('history') ? history : current));
+  const views = {
+    ongoing: current,
+    settled: { ...fixture, full: true, progress: '15', overflow: '3/2', lastSettlement: newest, lastReceipt: newest },
+    later: { ...fixture, lastSettlement: newest, lastReceipt: { action: 'convert' } },
+    legacy: { ...fixture, lastReceipt: oldest }
+  };
+  let state: keyof typeof views = 'ongoing';
+  const { app } = await gameFixture(t, r => businessEnvelope(r.bid, r.path.endsWith('history') ? history : views[state]));
   await app.mount({ responseRouter: app.run(createGameRouter).router });
   async function send(text: string) {
     const res = await app.dispatch(app.events.groupMessage({ text, platform: 'qq-bot' }));
@@ -274,6 +281,17 @@ test('跨关应兆按封炉实际点数展示，新旧历史各按其原始单�
   const active = await send('/我的炼体');
   assert.match(active.text, /‹应兆消息›/);
   assert.ok(active.commands.includes('/百脉淬身 炉况'));
+  assert.doesNotMatch(active.text, /最近收功/);
+  for (const step of ['settled', 'later'] as const) {
+    state = step;
+    const home = await send('/我的炼体');
+    assert.equal(home.text.match(/最近收功 · 第 8 炉/g)?.length, 1);
+    assert.match(home.text, /实得进度 16.5 · 本阶生效 15 · 待突破结余 1.5/);
+  }
+  state = 'legacy';
+  const legacyHome = await send('/我的炼体');
+  assert.match(legacyHome.text, /最近收功 · 第 7 炉/);
+  assert.match(legacyHome.text, /旧版单位记录/);
   const push = app.run(() => inspectMessage(trainingOmenNotice(current.session) ?? []));
   assert.match(push.text, /半途显兆/);
   assert.doesNotMatch(push.text, /已入账属性|异象额外进度|返药力|40%/);

@@ -175,6 +175,10 @@ export function historySummary(r: TrainingReceipt): string {
   return name;
 }
 
+export function settlementProgressLine(r: TrainingReceipt): string {
+  return `实得进度 ${displayAmount(r.gain)} · 本阶生效 ${displayAmount(r.applied)} · 待突破结余 ${displayAmount(r.overflow)}`;
+}
+
 export function receiptLines(r: TrainingReceipt): string[] {
   if (r.action === 'convert') {
     return [
@@ -192,7 +196,7 @@ export function receiptLines(r: TrainingReceipt): string[] {
       lines.push(`基础进度 ${displayAmount(r.baseProgress)} · 异象额外进度 ${displayAmount(r.bonusProgress)}`);
     }
     lines.push(
-      `实得进度 ${displayAmount(r.gain)} · 本阶生效 ${displayAmount(r.applied)} · 待突破结余 ${displayAmount(r.overflow)}`,
+      settlementProgressLine(r),
       `返还药力 ${displayAmount(r.refund)} · 药力余额 ${displayAmount(r.before)} → ${displayAmount(r.after)}`
     );
   } else if (r.action === 'breakthrough') {

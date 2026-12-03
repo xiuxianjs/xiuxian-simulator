@@ -6,6 +6,7 @@ import {
   historySummary,
   omenTypes,
   receiptLines,
+  settlementProgressLine,
   statLabels,
   type TrainingView,
   type TrainingHistory
@@ -102,6 +103,18 @@ function myTrainingScreen(v: TrainingView): Screen {
 
   if (status.length) {
     sections.push({ lines: status });
+  }
+
+  const recent = v.lastSettlement ?? v.lastReceipt;
+
+  if (recent && (recent.action === 'settle' || recent.action === 'finish')) {
+    sections.push({
+      title: recent.sessionId ? `最近收功 · 第 ${recent.sessionId} 炉` : '最近收功',
+      lines: [
+        ...(recent.progressUnit ? [] : ['此笔进度按当时的旧版单位记录。']),
+        settlementProgressLine(recent)
+      ]
+    });
   }
 
   return { title: '百脉淬身', sections, footer };
