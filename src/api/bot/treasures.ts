@@ -134,6 +134,18 @@ function promotionProgress(value: unknown) {
   return { targetGradeName: text(item.targetGradeName), requirements: array(item.requirements, promotionRequirement) };
 }
 
+function upgradeProgress(value: unknown) {
+  const item = row(value);
+  const targetLevel = integer(item.targetLevel);
+  const experience = promotionRequirement(item.experience);
+
+  if (targetLevel < 2 || targetLevel > 110 || experience.type !== 'experience') {
+    return invalid();
+  }
+
+  return { targetLevel, experience };
+}
+
 function cultivationPreview(value: unknown) {
   const item = row(value);
   const grade = integer(item.grade);
@@ -166,6 +178,7 @@ function ownedTreasure(value: unknown) {
     percentAttributes: attributes(item.percentAttributes),
     currentEffect: text(item.currentEffect),
     nextLevelCost: integer(item.nextLevelCost),
+    upgradeProgress: item.upgradeProgress === undefined ? undefined : upgradeProgress(item.upgradeProgress),
     promotion: promotion(item.promotion),
     promotionProgress: item.promotionProgress === undefined ? undefined : promotionProgress(item.promotionProgress),
     canUpgrade: bool(item.canUpgrade),
@@ -644,9 +657,36 @@ export function parseTreasureConfirmation(value: unknown) {
     operationId: text(item.operationId)
   };
 }
+function parseTreasureUpgradeBlock(item: Record<string, unknown>) {
+  const block = row(item.upgradeBlock);
+  const treasureId = integer(block.treasureId);
+  const currentLevel = integer(block.currentLevel);
+  const levelCap = integer(block.levelCap);
+  const recoverPath = (['relics', 'realm', 'experience'] as const).find(path => path === block.recoverPath);
+  const progress = block.progress === undefined ? undefined : upgradeProgress(block.progress);
+
+  if (
+    item.confirmationRef ||
+    block.kind !== 'hardGate' ||
+    treasureId < 101 ||
+    treasureId > 606 ||
+    treasureId % 100 < 1 ||
+    treasureId % 100 > 6 ||
+    (block.recoverPath !== undefined && recoverPath === undefined) ||
+    (recoverPath === 'experience' ? !progress || progress.experience.missing <= 0 : progress !== undefined)
+  ) {
+    return invalid();
+  }
+
+  return { upgradeBlock: { treasureId, treasureName: text(block.treasureName), currentLevel, levelCap, recoverPath, progress } };
+}
+
 export function parseTreasureActionPreview(value: unknown) {
   const item = row(value);
 
+  if (item.kind === 'upgrade' && item.upgradeBlock !== undefined) {
+    return parseTreasureUpgradeBlock(item);
+  }
   if (item.kind !== 'promote' || item.promotionBlock === undefined) {
     return parseTreasureConfirmation(value);
   }

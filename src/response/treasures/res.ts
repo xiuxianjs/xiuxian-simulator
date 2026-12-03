@@ -226,11 +226,47 @@ export default onResponse(selects, async event => {
     }
     const data = await call(
       'treasures.preview',
-      { kind, ...input, ...(view ? { decompositionView: view } : {}), ...(kind === 'promote' ? { includePromotionBlock: true } : {}) },
+      {
+        kind,
+        ...input,
+        ...(view ? { decompositionView: view } : {}),
+        ...(kind === 'promote' ? { includePromotionBlock: true } : {}),
+        ...(kind === 'upgrade' ? { includeUpgradeBlock: true } : {})
+      },
       parseTreasureActionPreview
     );
 
     if (!data) {
+      return;
+    }
+    if ('upgradeBlock' in data) {
+      const { treasureId, treasureName, currentLevel, levelCap, recoverPath, progress } = data.upgradeBlock;
+      const recovery: Record<NonNullable<typeof recoverPath>, Button> = {
+        relics: { label: '前往上古遗珍', command: '/上古遗珍' },
+        experience: { label: '获取宝物经验', command: '/上古遗珍' },
+        realm: { label: '查看境界', command: '/我的境界' }
+      };
+      const lines = progress
+        ? [
+            `状态：升到 ${progress.targetLevel} 级还差 ${number(progress.experience.missing)} 宝物经验`,
+            `需要：${number(progress.experience.required)} 经验 · 现有：${number(progress.experience.available)} 经验`
+          ]
+        : recoverPath === 'relics'
+          ? ['状态：宝物尚未激活。']
+          : [recoverPath === 'realm' ? '状态：已达当前境界的宝物等级上限。' : '状态：宝物已满级。', `等级：当前 ${currentLevel} 级 · 境界上限 ${levelCap} 级`];
+
+      requireSent(
+        await message.send(
+          buildBubble({
+            bid: event.UserId,
+            isPrivate: isPrivateEvent(event),
+            title: recoverPath ? '宝物升级 · 需要先准备' : '宝物升级',
+            sections: [{ title: treasureName, id: treasureId, lines, actions: recoverPath ? manual([recovery[recoverPath]]) : [] }],
+            footer: manual([{ label: '返回详情', command: `/宝物 详情 ${treasureId}` }])
+          })
+        )
+      );
+
       return;
     }
     if ('promotionBlock' in data) {

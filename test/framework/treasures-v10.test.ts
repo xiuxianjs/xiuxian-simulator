@@ -56,7 +56,7 @@ for (const id of [105, 106, 205, 206, 305, 306, 405, 406, 505, 506, 605, 606]) t
   const result = await app.runHandler(handler, app.events.privateMessage({ text: `/宝物 升级 ${id}`, platform: 'qq-bot' }));
   delivered(result);
   assert.equal(requests.length, 1);
-  assert.deepEqual(requests[0].body.arguments, { kind: 'upgrade', treasureId: id });
+  assert.deepEqual(requests[0].body.arguments, { kind: 'upgrade', treasureId: id, includeUpgradeBlock: true });
 });
 
 function overview(counters = [2, 3, 4]) {

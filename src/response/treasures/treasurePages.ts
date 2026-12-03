@@ -350,6 +350,11 @@ export function buildTreasureDetailPage(item: OwnedTreasure, data: TreasureOverv
     `物品：经验 ${number(data.experience)} · 仙蕴 ${number(data.xianYun)} · 碎片 ${item.fragments}/10${progress ? '' : ` · 多余本体 ${number(item.duplicates)}`}`
   ];
 
+  if (item.upgradeProgress) {
+    const { targetLevel, experience } = item.upgradeProgress;
+
+    lines.push(`需要：升至 ${targetLevel} 级需 ${number(experience.required)} 宝物经验${experience.missing ? ` · 还差 ${number(experience.missing)}` : ''}`);
+  }
   if (progress) {
     lines.push('', `目标：升至 ${gradeName(progress.targetGradeName)}`, ...progress.requirements.map(promotionRequirementLine));
   }

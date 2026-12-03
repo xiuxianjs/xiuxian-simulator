@@ -392,3 +392,48 @@ test('未拥有详情只显示未拥有及当前碎片，修为加成仍按加�
   assert.match(gain.text, /所有修为获取提高（5%）/);
   assert.doesNotMatch(gain.text, /5%概率/);
 });
+
+const upgradeProgress = {
+  targetLevel: 59,
+  experience: { type: 'experience', required: 1040, available: 322, missing: 718 }
+};
+
+test('详情展示升到下一级的经验与精确差额', async t => {
+  const treasure = { ...item(502), grade: 15, gradeName: '纯阳5', level: 58, nextLevelCost: 1040, upgradeProgress };
+
+  const result = await run(t, { ...overview([treasure]), experience: 322, levelCap: 60 }, '/宝物 详情 502');
+
+  assert.match(result.text, /升至 59 级需 1,040 宝物经验 · 还差 718/);
+  assert.ok(result.commands.includes('/宝物 升级 502'));
+});
+
+for (const recovery of ['experience', 'realm'] as const) {
+  test(`升级失败展示具体原因及返回入口 · ${recovery}`, async t => {
+    const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, {
+      kind: 'upgrade',
+      upgradeBlock: {
+        treasureId: 502,
+        treasureName: '人皇笔',
+        kind: 'hardGate',
+        recoverPath: recovery,
+        currentLevel: recovery === 'realm' ? 60 : 58,
+        levelCap: 60,
+        ...(recovery === 'experience' ? { progress: upgradeProgress } : {})
+      }
+    }));
+    const result = view(await app.runHandler(handler, app.events.privateMessage({ text: '/宝物 升级 502', platform: 'qq-bot' })));
+
+    assert.equal(requests.length, 1);
+    assert.deepEqual(requests[0].body.arguments, { kind: 'upgrade', treasureId: 502, includeUpgradeBlock: true });
+    if (recovery === 'experience') {
+      assert.match(result.text, /升到 59 级还差 718 宝物经验/);
+      assert.match(result.text, /需要：1,040 经验 · 现有：322 经验/);
+      assert.ok(result.commands.includes('/上古遗珍'));
+    } else {
+      assert.match(result.text, /当前 60 级 · 境界上限 60 级/);
+      assert.ok(result.commands.includes('/我的境界'));
+    }
+    assert.ok(result.commands.includes('/宝物 详情 502'));
+    assert.ok(result.commands.every(command => [...command].length <= 80 && !command.startsWith('/确认宝物')));
+  });
+}

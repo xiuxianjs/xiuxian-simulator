@@ -438,7 +438,7 @@ for (const [command, kind, input] of [
       assert.ok(initial.commands.includes('/宝物 分解'));
     }
     if (command.startsWith('/宝物')) assert.ok(!initial.commands.includes('/充值 灵脉租契'));
-    assert.deepEqual(requests[0].body.arguments, { kind, ...input, ...(kind === 'promote' ? { includePromotionBlock: true } : {}) });
+    assert.deepEqual(requests[0].body.arguments, { kind, ...input, ...(kind === 'promote' ? { includePromotionBlock: true } : {}), ...(kind === 'upgrade' ? { includeUpgradeBlock: true } : {}) });
     if (kind === 'promote') {
       assert.match(initial.text, /升品完成后无法撤销/);
     }
