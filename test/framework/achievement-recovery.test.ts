@@ -67,7 +67,7 @@ const frames = [
   { handler: all, command: '/所有成就 9', data: page(9, 5), text: '页数超出范围', expected: '/所有成就' },
   { handler: completed, command: '/我的成就', data: guarded(page(1, 5)), text: '本页暂无成就记录', expected: '/我的成就' },
   { handler: all, command: '/所有成就', data: page(1, 5), text: '本页暂无成就记录', expected: '/所有成就' },
-  { handler: combat, command: '/成就 战力', data: guarded({ ...emptyCombat, currentPower: 150, totalCount: 1, nextTarget: { ...card, remainingPower: 50 }, items: [{ ...card, completed: false, claimed: false, reachable: false }] }), text: '还差：50战力', expected: '/我的装备' }
+  { handler: combat, command: '/成就 战力', data: guarded({ ...emptyCombat, currentPower: 401, totalCount: 1, nextTarget: { ...card, threshold: 500, remainingPower: 99 }, items: [{ ...card, threshold: 500, completed: false, claimed: false, reachable: false }] }), text: '还差：99战力', expected: '/我的装备' }
 ];
 for (const entry of frames) for (const isPrivate of [false, true]) {
   test(`current state ${entry.command} ${entry.text} private=${isPrivate}`, async t => {
@@ -77,8 +77,8 @@ for (const entry of frames) for (const isPrivate of [false, true]) {
     const view = inspectMessage(result.messages[0].nodes);
     assert.equal(requests.length, 1);
     assert.ok(view.text.includes(entry.text), view.text);
-    if (entry.text === '还差：50战力') {
-      assert.ok(view.text.includes('战力（成就口径）：150'), view.text);
+    if (entry.text === '还差：99战力') {
+      assert.ok(view.text.includes('战力：401'), view.text);
     }
     assert.ok(view.commands.includes(entry.expected));
     assert.ok(!view.commands.some(command => /^\/(?:一键领取成就|成就 战力 (?:一键)?领取)$/.test(command)));
