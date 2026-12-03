@@ -16,7 +16,7 @@ const button = (label: string, tail = '') => ({ label, command: (root + ' ' + ta
 const back = button('返回炉况', '炉况');
 const myTraining = { label: '我的炼体', command: '/我的炼体', autoEnter: false };
 const furnaceNames: Readonly<Record<number, string>> = { 1: '正常', 2: '加量', 4: '浓郁', 8: '激烈', 16: '剧烈' };
-const date = (s: string) => new Date(s).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+const date = (s: string) => new Date(s).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 
 type Screen = Pick<BubbleInput, 'title' | 'sections' | 'footer' | 'bar' | 'nav'>;
 
@@ -129,7 +129,7 @@ export function trainingScreen(v: TrainingView, pane: Pane, page: number): Scree
     return {
       title: '选择淬炼消耗',
       sections: [
-        { plain: true, lines: ['每轮固定12小时'] },
+        { plain: true, lines: ['每轮固定1分钟'] },
         { lines: tiers.map(tier => tier.line), lineActions: tiers.map(tier => tier.actions) }
       ],
       footer: [myTraining]
@@ -234,7 +234,7 @@ export function trainingScreen(v: TrainingView, pane: Pane, page: number): Scree
   } else if (v.actionsPaused) {
     sections.push({ title: '暂停开炉', lines: ['暂缓开炉、转化和突破。已开炉照常收功。'] });
   } else if (!v.full) {
-    sections.push({ title: '12 小时一炉', lines: ['开炉时扣药力，6 小时后可应兆。'], actions: [button('选开炉倍率', '开炉档位')] });
+    sections.push({ title: '1 分钟一炉', lines: ['开炉时扣药力，30 秒后可应兆。'], actions: [button('选开炉倍率', '开炉档位')] });
   } else { sections.push({ title: v.terminal ? '本版终境圆满' : '本阶圆满', lines: [v.hint || '最后一炉的结余已保存。'] }); }
   if (v.lastReceipt?.action === 'settle') { sections.push({ title: '收功回执', lines: receiptLines(v.lastReceipt) }); }
 

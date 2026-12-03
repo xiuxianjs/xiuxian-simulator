@@ -218,7 +218,7 @@ export function receiptLines(r: TrainingReceipt): string[] {
 export function quoteLines(q: TrainingQuote, action: TrainingAction['action']): string[] {
   const lines = [q.message];
 
-  if (action === 'start') { lines.push(`本炉扣药力 ${displayAmount(q.cost)} · 基础进度 ${displayAmount(q.gain)} · 12 小时收功`); }
+  if (action === 'start') { lines.push(`本炉扣药力 ${displayAmount(q.cost)} · 基础进度 ${displayAmount(q.gain)} · 1 分钟收功`); }
   if (action === 'start') { lines.push(`按基础进度预计本阶生效 ${displayAmount(q.applied)} · 待突破结余 ${displayAmount(q.overflow)}`); }
   if (action === 'breakthrough') { lines.push(`第 ${q.stageId} 阶 → 第 ${q.targetStageId} 阶 · 承接结余 ${displayAmount(q.applied)}`); }
   if (action === 'convert') { lines.push(`转化所得药力 ${displayAmount(q.gain)}`); }

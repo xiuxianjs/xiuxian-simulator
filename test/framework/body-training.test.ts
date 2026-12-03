@@ -143,7 +143,7 @@ for (const isPrivate of [true, false])
     assert.match(overview.text, /感脉/);
     const tiers = await send('/百脉淬身 开炉档位');
     assert.ok(tiers.commands.includes('/百脉淬身 确认 ' + ref));
-    assert.match(tiers.text, /选择淬炼消耗\n+每轮固定12小时\n+> 正常 · 耗药力 15 · 进度 15 ‹选择›/);
+    assert.match(tiers.text, /选择淬炼消耗\n+每轮固定1分钟\n+> 正常 · 耗药力 15 · 进度 15 ‹选择›/);
     assert.doesNotMatch(tiers.text, /加量 ·/);
     const supply = await send('/百脉淬身 药力');
     assert.match(supply.text, /^(@test-user\n)?百脉淬身 · 备药\n/);
