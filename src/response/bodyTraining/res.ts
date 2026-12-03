@@ -8,7 +8,7 @@ import { parseTrainingCommand, validRef } from './commands';
 import { quoteLines, receiptLines, type TrainingQuote, type TrainingView, type TrainingReceipt, type TrainingHistory } from './model';
 import { trainingScreen, historyScreen } from './view';
 
-const back = { label: '返回炉况', command: '/百脉淬身 炉况', autoEnter: false };
+const back = { label: '返回身况', command: '/百脉淬身 身况', autoEnter: false };
 const myTraining = { label: '我的炼体', command: '/我的炼体', autoEnter: false };
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -19,7 +19,7 @@ function view(value: unknown): TrainingView {
     !record(value) ||
     typeof value.unlocked !== 'boolean' ||
     (value.unlocked && (!Number.isSafeInteger(value.stageId) || !record(value.attributes) || !Array.isArray(value.presets)))
-  ) { throw new Error('炉况回执不完整'); }
+  ) { throw new Error('身况回执不完整'); }
 
   return value as TrainingView;
 }
@@ -70,7 +70,7 @@ export default onResponse(selects, async e => {
       return;
     }
     if (cmd.kind === 'view') {
-      const prepare = cmd.pane === '我的炼体' ? 'advance' : cmd.pane === '开炉档位' ? 'start' : undefined;
+      const prepare = cmd.pane === '我的炼体' ? 'advance' : cmd.pane === '开始' ? 'start' : undefined;
       const result = await runRobotBusiness(e, 'bodyTraining.overview', prepare ? { prepare } : {}, view, next);
 
       if (!result.handled) { await send(trainingScreen(result.data, cmd.pane, cmd.page)); }
@@ -112,6 +112,6 @@ export default onResponse(selects, async e => {
     }
   } catch (error) {
     logger.error('百脉淬身收取回执失败', error);
-    await notice('暂时无法收取回执，请查看炉况核对进度。');
+    await notice('暂时无法收取回执，请查看身况核对进度。');
   }
 });

@@ -54,7 +54,7 @@ for (const isPrivate of [true, false])
           data = {
             quoteToken: 'private quote',
             confirmationRef: ref,
-            message: '核对本炉',
+            message: '核对本轮',
             before: '30',
             after: '15',
             cost: '15',
@@ -63,9 +63,15 @@ for (const isPrivate of [true, false])
             overflow: '0'
           };
         const args = r.body.arguments;
-        if (r.path.endsWith('action')) data = args && typeof args === 'object' && 'selectedConversion' in args
-          ? { action: 'convert', message: '原物转化为个人药力。', gain: '6', before: '0', after: '6', items: [{ name: '凝灵草', quantity: 3 }] }
-          : { action: 'start', message: '已开炉', before: '30', after: '15' };
+        if (r.path.endsWith('action')) {
+          if (args && typeof args === 'object' && 'selectedConversion' in args) {
+            data = { action: 'convert', message: '原物转化为个人药力。', gain: '6', before: '0', after: '6', items: [{ name: '凝灵草', quantity: 3 }] };
+          } else if (args && typeof args === 'object' && 'action' in args && args.action === 'choose') {
+            data = { action: 'choose', message: '已记录本次应兆操作。' };
+          } else {
+            data = { action: 'start', message: '已开始淬炼', before: '30', after: '15' };
+          }
+        }
         if (r.path.endsWith('history'))
           data = {
             entries: [{ id: 11, at: '2026-12-02T10:00:00Z', receipt: { action: 'start', message: '十二时回执', cost: '15', before: '30', after: '15' } }],
@@ -84,8 +90,10 @@ for (const isPrivate of [true, false])
       assert.deepEqual(r.errors, []);
       assert.equal(r.messages.length, 1);
       const nodes = r.messages[0].nodes;
+      const bold: unknown[] = [];
       const visit = (node: unknown) => {
         if (!node || typeof node !== 'object') return;
+        if ('type' in node && node.type === 'MD.bold' && 'value' in node) bold.push(node.value);
         if ('type' in node && node.type === 'MD.button' && 'options' in node) {
           const opt = node.options as Record<string, unknown>;
           assert.equal(opt.autoEnter, false);
@@ -94,16 +102,17 @@ for (const isPrivate of [true, false])
         Object.values(node).forEach(visit);
       };
       visit(nodes);
-      return inspectMessage(nodes);
+      return { ...inspectMessage(nodes), bold };
     };
-    liveView = { ...fixture, power: '0' };
+    liveView = { ...fixture, power: '0', attributes: { hp: '397', physicalDefense: '27', magicDefense: '27', antiCritRate: '0.52' } };
     const training = await send('/我的炼体');
     assert.match(training.text, /百脉淬身\n\n> 当前体魄：引脉 · 感脉\n> 本阶进度：0\/15/);
-    assert.match(training.text, /> 当前属性：\n> 基础生命 0\n> 基础物防 0\n> 基础法防 0\n> 抗暴 0%/);
+    assert.match(training.text, /> 当前属性：\n> 基础生命 397\n> 基础物防 27\n> 基础法防 27\n> 抗暴 0\.52%/);
+    assert.deepEqual(training.bold, ['百脉淬身', '基础生命 397', '基础物防 27', '基础法防 27', '抗暴 0.52%']);
     assert.match(training.text, /\n药力余额 0 ‹备药力›\n+> 本轮至少需 15 药力/);
     assert.deepEqual(await send('/炼体'), training);
     assert.deepEqual(await send('/百脉淬身'), training);
-    assert.deepEqual(training.commands, ['/百脉淬身 药力', '/百脉淬身 开炉档位', ...bottomCommands]);
+    assert.deepEqual(training.commands, ['/百脉淬身 药力', '/百脉淬身 开始', ...bottomCommands]);
     liveView = { ...liveView, full: true, progress: '15', nextRealmName: '引脉', canBreak: true, advanceRef: ref };
     const minor = await send('/我的炼体');
     assert.match(minor.text, /突破：需要聚灵草\(4\/1\)/);
@@ -138,10 +147,12 @@ for (const isPrivate of [true, false])
     assert.match(missing.text, /晋级：需要聚灵草\(0\/8\)、筑基丹\(0\/1\)/);
     assert.deepEqual(missing.commands, ['/百脉淬身 药力', ...bottomCommands]);
     liveView = { ...fixture, startRefs: { 1: ref } };
-    const overview = await send('/百脉淬身 炉况');
-    assert.ok(overview.commands.includes('/百脉淬身 开炉档位'));
+    const overview = await send('/百脉淬身 身况');
+    assert.deepEqual(await send('/百脉淬身 炉况'), overview);
+    assert.ok(overview.commands.includes('/百脉淬身 开始'));
     assert.match(overview.text, /感脉/);
-    const tiers = await send('/百脉淬身 开炉档位');
+    const tiers = await send('/百脉淬身 开始');
+    assert.deepEqual(await send('/百脉淬身 开炉档位'), tiers);
     assert.ok(tiers.commands.includes('/百脉淬身 确认 ' + ref));
     assert.match(tiers.text, /选择淬炼消耗\n+每轮固定1分钟\n+> 正常 · 耗药力 15 · 进度 15 ‹选择›/);
     assert.doesNotMatch(tiers.text, /加量 ·/);
@@ -156,15 +167,16 @@ for (const isPrivate of [true, false])
     const converted = await send('/百脉淬身 转化 90 3');
     assert.match(converted.text, /> 已消耗 凝灵草 ×3\n> 获得药力：6\n> 药力 0 → 6/);
     assert.deepEqual(requests.at(-1)?.body.arguments, { selectedConversion: { itemId: 90, quantity: 3 } });
-    const quote = await send('/百脉淬身 开炉 1 1');
+    const quote = await send('/百脉淬身 开始 1 1');
     assert.match(quote.text, /30 → 15/);
-    assert.match(quote.text, /本炉扣药力 15 · 基础进度 15/);
+    assert.match(quote.text, /本轮扣药力 15 · 基础进度 15/);
     assert.deepEqual(requests.at(-1)?.body.arguments, { action: 'start', stageId: 1, multiplier: 1 });
     assert.ok(quote.commands.includes('/百脉淬身 确认 ' + ref));
     const result = await send('/百脉淬身 确认 ' + ref);
-    assert.match(result.text, /已开炉/);
+    assert.match(result.text, /已开始淬炼/);
     assert.deepEqual(requests.at(-1)?.body.arguments, { confirmationRef: ref });
-    await send('/百脉淬身 应兆 91 右');
+    const omenReceipt = await send('/百脉淬身 应兆 91 右');
+    assert.match(omenReceipt.text, /百脉淬身 · 操作回执\n+> 已记录本次应兆操作。\n+‹我的炼体›/);
     const choice = requests.at(-1)!;
     assert.equal(choice.path, '/api/v2/robot/business/bodyTraining.action');
     assert.ok(choice.idempotencyKey);
@@ -186,7 +198,7 @@ test('每个状态卡限制、转化校验与圆满关口', async t => {
   assert.equal(displayAmount('1/3000000000000000000000000000000000'), '<0.001');
   assert.equal(displayStat('antiCritRate', '180/11'), '≈16.36%');
   assert.equal(displayStat('hp', '60001/2'), '30,000');
-  for (const pane of ['炉况', '开炉档位', '药力', '关材', '预设', '淬身谱', '回执'] as const) {
+  for (const pane of ['身况', '开始', '药力', '关材', '预设', '淬身谱', '回执'] as const) {
     assert.deepEqual(
       app.run(() => bubbleIssues(trainingScreen(fixture, pane, 1))),
       []
@@ -195,12 +207,12 @@ test('每个状态卡限制、转化校验与圆满关口', async t => {
   assert.equal(parseTrainingCommand('/百脉淬身 转化 40 2 40 1').kind, 'invalid');
   assert.deepEqual(parseTrainingCommand('/百脉淬身 留药 40 0'), { kind: 'preview', input: { action: 'reserve', items: [{ itemId: 40, quantity: 0 }] } });
   const full = { ...fixture, full: true, progress: '15', overflow: '3/2', canBreak: true };
-  assert.ok(!JSON.stringify(trainingScreen(full, '炉况', 1)).includes('选开炉倍率'));
+  assert.ok(!JSON.stringify(trainingScreen(full, '身况', 1)).includes('选择淬炼倍率'));
   assert.ok(JSON.stringify(trainingScreen(full, '关材', 1)).includes('突破 1'));
   assert.ok(!JSON.stringify(trainingScreen({ ...fixture, unlocked: false }, '药力', 1)).includes('转化'));
 });
 
-test('跨关应兆按封炉实际点数展示，新旧历史各按其原始单位', async t => {
+test('跨关应兆按实际结算点数展示，新旧历史各按其原始单位', async t => {
   const baseOutcome = { baseProgress: '15', bonusProgress: '0', gain: '15', applied: '1', overflow: '14', refund: '3/2' };
   const current = {
     ...fixture,
@@ -229,7 +241,7 @@ test('跨关应兆按封炉实际点数展示，新旧历史各按其原始单�
   };
   const newest = {
     action: 'settle',
-    message: '新炉收功',
+    message: '新一轮收功',
     stageId: 1,
     sessionId: 8,
     progressUnit: 'standard-power',
@@ -244,7 +256,7 @@ test('跨关应兆按封炉实际点数展示，新旧历史各按其原始单�
   };
   const oldest = {
     action: 'settle',
-    message: '旧炉收功',
+    message: '上一轮收功',
     stageId: 1,
     sessionId: 7,
     gain: '440',
@@ -274,23 +286,23 @@ test('跨关应兆按封炉实际点数展示，新旧历史各按其原始单�
     assert.deepEqual(res.errors, []);
     return inspectMessage(res.messages[0].nodes);
   }
-  const screen = await send('/百脉淬身 炉况');
+  const screen = await send('/百脉淬身 身况');
   assert.match(screen.text, /药力行至半途，体内出现「指节轻叩」的异象。/);
   assert.match(screen.text, /‹收锤留药›\s*‹重叩第三声›/);
   assert.doesNotMatch(screen.text, /本阶进度|异象额外进度|返药力|40%/);
   const active = await send('/我的炼体');
   assert.match(active.text, /‹应兆消息›/);
-  assert.ok(active.commands.includes('/百脉淬身 炉况'));
+  assert.ok(active.commands.includes('/百脉淬身 身况'));
   assert.doesNotMatch(active.text, /最近收功/);
   for (const step of ['settled', 'later'] as const) {
     state = step;
     const home = await send('/我的炼体');
-    assert.equal(home.text.match(/最近收功 · 第 8 炉/g)?.length, 1);
+    assert.equal(home.text.match(/最近收功 · 第 8 轮/g)?.length, 1);
     assert.match(home.text, /实得进度 16.5 · 本阶生效 15 · 待突破结余 1.5/);
   }
   state = 'legacy';
   const legacyHome = await send('/我的炼体');
-  assert.match(legacyHome.text, /最近收功 · 第 7 炉/);
+  assert.match(legacyHome.text, /最近收功 · 第 7 轮/);
   assert.match(legacyHome.text, /旧版单位记录/);
   const push = app.run(() => inspectMessage(trainingOmenNotice(current.session) ?? []));
   assert.match(push.text, /半途显兆/);

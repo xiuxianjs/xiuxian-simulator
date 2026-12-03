@@ -1,6 +1,6 @@
 import type { TrainingAction } from './model';
 
-export type Pane = '我的炼体' | '炉况' | '开炉档位' | '药力' | '关材' | '预设' | '淬身谱' | '回执';
+export type Pane = '我的炼体' | '身况' | '开始' | '药力' | '关材' | '预设' | '淬身谱' | '回执';
 export type Command =
   | { kind: 'view'; pane: Pane; page: number }
   | { kind: 'history'; before: number; page: number; id?: number }
@@ -10,7 +10,7 @@ export type Command =
   | { kind: 'invalid'; message: string };
 
 export const validRef = (s: string) => /^r1_[a-z0-9]{1,13}_bt_[a-z0-9]{1,13}_[a-f0-9]{24}$/.test(s);
-const panes: Pane[] = ['炉况', '开炉档位', '药力', '关材', '预设', '淬身谱', '回执'];
+const panes: Pane[] = ['身况', '开始', '药力', '关材', '预设', '淬身谱', '回执'];
 const integer = (s: string | undefined, min = 1) => /^\d+$/.test(s ?? '') && Number.isSafeInteger(Number(s)) && Number(s) >= min;
 const invalid = (message: string): Command => ({ kind: 'invalid', message });
 
@@ -19,20 +19,22 @@ export function parseTrainingCommand(text: string): Command {
   const raw = text.replace(/^\s*[/#＃!！]?百脉淬身(?=\s|$)/u, '').trim();
   const [verb, ...args] = raw.split(/\s+/);
 
-  if (!verb) { return { kind: 'view', pane: '炉况', page: 1 }; }
+  if (!verb) { return { kind: 'view', pane: '身况', page: 1 }; }
   if (verb === '账本' && args.length <= 2 && args.every((s, i) => integer(s, i === 0 ? 0 : 1))) {
     return { kind: 'history', before: Number(args[0] ?? 0), page: Number(args[1] ?? 1) };
   }
   if (verb === '账单' && args.length === 3 && args.every((s, i) => integer(s, i === 0 ? 0 : 1))) {
     return { kind: 'history', before: Number(args[0]), page: Number(args[1]), id: Number(args[2]) };
   }
-  if (panes.includes(verb as Pane) && (!args.length || (args.length === 1 && integer(args[0])))) {
-    return { kind: 'view', pane: verb as Pane, page: Number(args[0] ?? 1) };
-  }
-  if (verb === '确认' && args.length === 1 && validRef(args[0])) { return { kind: 'confirm', confirmationRef: args[0] }; }
-  if (verb === '开炉' && args.length === 2 && integer(args[0]) && ['1', '2', '4', '8', '16'].includes(args[1])) {
+  if ((verb === '开始' || verb === '开炉') && args.length === 2 && integer(args[0]) && ['1', '2', '4', '8', '16'].includes(args[1])) {
     return { kind: 'preview', input: { action: 'start', stageId: Number(args[0]), multiplier: Number(args[1]) } };
   }
+  const pane = (verb === '炉况' ? '身况' : verb === '开炉档位' ? '开始' : verb) as Pane;
+
+  if (panes.includes(pane) && (!args.length || (args.length === 1 && integer(args[0])))) {
+    return { kind: 'view', pane, page: Number(args[0] ?? 1) };
+  }
+  if (verb === '确认' && args.length === 1 && validRef(args[0])) { return { kind: 'confirm', confirmationRef: args[0] }; }
   if (verb === '突破' && args.length === 1 && integer(args[0])) { return { kind: 'preview', input: { action: 'breakthrough', stageId: Number(args[0]) } }; }
   if (verb === '转化' && args.length === 2 && args.every(s => integer(s))) {
     return { kind: 'convert', item: { itemId: Number(args[0]), quantity: Number(args[1]) } };
@@ -59,5 +61,5 @@ export function parseTrainingCommand(text: string): Command {
     return { kind: 'action', input: { action: 'read', realm: Number(args[0]), omenId: Number(args[1]), outcome: Number(args[2]) } };
   }
 
-  return invalid('请从炉况选择操作。转化可连续填写多个「物品编号 数量」，定招填写六个左或右。');
+  return invalid('请从身况选择操作。转化可连续填写多个「物品编号 数量」，定招填写六个左或右。');
 }

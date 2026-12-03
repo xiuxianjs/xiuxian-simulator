@@ -153,7 +153,7 @@ export function displayStat(key: keyof TrainingStats, value: string): string {
 export type TrainingHistory = { entries: { id: number; at: string; receipt: TrainingReceipt }[]; nextBefore?: number };
 const actionNames: Record<string, string> = {
   convert: '转化药力',
-  start: '开炉',
+  start: '开始淬炼',
   choose: '应兆',
   settle: '收功',
   breakthrough: '突破',
@@ -166,7 +166,7 @@ export function historySummary(r: TrainingReceipt): string {
   const name = actionNames[r.action] ?? '行功记录';
   const unit = r.progressUnit === 'standard-power' ? '进度' : '旧版进度';
 
-  if (r.action === 'start') { return `${name} · 扣 ${displayAmount(r.cost)} 药力`; }
+  if (r.action === 'start') { return `${name} · 扣 ${displayAmount(r.cost, 0)} 药力`; }
   if (r.action === 'settle') { return `${name} · 得 ${displayAmount(r.gain)} ${unit} · 返 ${displayAmount(r.refund)} 药力`; }
   if (r.action === 'convert') { return `${name} · 得 ${displayAmount(r.gain)} 药力`; }
   if (r.promotionFailed) { return `晋级失败 · 损失 ${displayAmount(r.progressLost ?? '0')} 进度`; }
@@ -191,7 +191,7 @@ export function receiptLines(r: TrainingReceipt): string[] {
 
   if (!r.progressUnit && ['start', 'settle', 'finish', 'breakthrough'].includes(r.action)) { lines.push('此笔进度按当时的旧版单位记录。'); }
   if (r.action === 'settle' || r.action === 'finish') {
-    lines.push(`第 ${r.stageId} 阶 · 第 ${r.sessionId} 炉`);
+    lines.push(`第 ${r.stageId} 阶 · 第 ${r.sessionId} 轮`);
     if (typeof r.baseProgress === 'string' && typeof r.bonusProgress === 'string') {
       lines.push(`基础进度 ${displayAmount(r.baseProgress)} · 异象额外进度 ${displayAmount(r.bonusProgress)}`);
     }
@@ -206,7 +206,7 @@ export function receiptLines(r: TrainingReceipt): string[] {
       lines.push(`结余承接：${displayAmount(r.applied)}`);
     }
   } else if (r.action === 'start') {
-    if (typeof r.gain === 'string') { lines.push(`本炉扣药力 ${displayAmount(r.cost)} · 基础进度 ${displayAmount(r.gain)}`); }
+    if (typeof r.gain === 'string') { lines.push(`本轮扣药力 ${displayAmount(r.cost, 0)} · 基础进度 ${displayAmount(r.gain)}`); }
     lines.push(`药力 ${displayAmount(r.before)} → ${displayAmount(r.after)}`);
   }
   if ((r.action === 'settle' || r.action === 'breakthrough') && r.statsAfter && r.statsBefore) {
@@ -222,7 +222,7 @@ export function receiptLines(r: TrainingReceipt): string[] {
 export function quoteLines(q: TrainingQuote, action: TrainingAction['action']): string[] {
   const lines = [q.message];
 
-  if (action === 'start') { lines.push(`本炉扣药力 ${displayAmount(q.cost)} · 基础进度 ${displayAmount(q.gain)} · 1 分钟收功`); }
+  if (action === 'start') { lines.push(`本轮扣药力 ${displayAmount(q.cost, 0)} · 基础进度 ${displayAmount(q.gain)} · 1 分钟收功`); }
   if (action === 'start') { lines.push(`按基础进度预计本阶生效 ${displayAmount(q.applied)} · 待突破结余 ${displayAmount(q.overflow)}`); }
   if (action === 'breakthrough') { lines.push(`第 ${q.stageId} 阶 → 第 ${q.targetStageId} 阶 · 承接结余 ${displayAmount(q.applied)}`); }
   if (action === 'convert') { lines.push(`转化所得药力 ${displayAmount(q.gain)}`); }
