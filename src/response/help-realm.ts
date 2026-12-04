@@ -89,7 +89,7 @@ function realmGuide(stage: string, realm: string, layer: number): RealmGuide {
       }
       if (realm.endsWith('中期')) {
         return {
-          step: '可以去交易所选购，也可以入门灵药师或炼丹师。按种植与炼制所需材料安排灵田。',
+          step: '可以去交易所选购，也可以打开灵药师或炼丹师。按种植与炼制所需材料安排灵田。',
           topic: '这炉丹还缺什么',
           entry: { label: '查看灵田', command: '/我的灵田' }
         };
@@ -156,8 +156,8 @@ export function realmHelpBubble(
       lines.push(`还有 ${farm.empty} 块空地，先查看可播种子。`);
       actions.push({ label: '查看可播种子', command: '/播种' });
     } else if (!farm && farmNeedsGuide) {
-      lines.push('先完成灵药师引导。打开我的灵田，空地选种播种，成熟后收获。');
-      actions.push({ label: '灵药师引导', command: '/加入灵药师' });
+      lines.push('首次打开灵药师会开启灵田。选空地播种，成熟后收获。');
+      actions.push({ label: '查看灵药师', command: '/灵药师' });
     }
   }
 

@@ -260,8 +260,8 @@ for (const registered of [false, true]) {
       farm = undefined;
       farmNeedsGuide = true;
       const guide = await open('/帮助 灵田该收还是该种');
-      assert.match(guide.text, /先完成灵药师引导/);
-      assert.ok(guide.commands.includes('/加入灵药师'));
+      assert.match(guide.text, /首次打开灵药师会开启灵田/);
+      assert.ok(guide.commands.includes('/灵药师'));
     }
     if (registered) {
       meditation = { active: true, minutes: 30, experience: 60, trueQi: 2 };
@@ -328,7 +328,7 @@ for (const registered of [false, true]) {
       const garden = await open('/帮助 筑基中期');
       assert.match(garden.text, /先收成熟作物/);
       assert.ok(garden.commands.includes('/我的灵田'));
-      assert.ok(!garden.commands.includes('/加入灵药师'));
+      assert.ok(!garden.commands.includes('/灵药师'));
       farm = { planted: 2, mature: 0, abnormal: 1, empty: 1 };
       const farmOverview = await open('/帮助');
       assert.match(farmOverview.text, /有 1 块灵田异常，可以先处理/);
@@ -344,10 +344,10 @@ for (const registered of [false, true]) {
       farm = undefined;
       const unknown = await open('/帮助 筑基中期');
       assert.ok(unknown.commands.includes('/我的灵田'));
-      assert.ok(!unknown.commands.includes('/加入灵药师'));
+      assert.ok(!unknown.commands.includes('/灵药师'));
       farmNeedsGuide = true;
       const uninitialized = await open('/帮助 筑基中期');
-      assert.ok(uninitialized.commands.includes('/加入灵药师'));
+      assert.ok(uninitialized.commands.includes('/灵药师'));
     }
     if (registered) {
       growth = { ...growth, kind: '突破', experience: 10000, required: 10000, ready: false, materials: [{ itemName: '培元丹', currentQuantity: 1, requiredQuantity: 3 }] };

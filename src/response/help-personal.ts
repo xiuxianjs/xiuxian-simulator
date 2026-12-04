@@ -651,8 +651,8 @@ export function personalHelpBubble(context: { bid?: string; isPrivate: boolean }
   if (topic === 'farm') {
     action = { label: '查看灵田', command };
     if (progress.farmNeedsGuide) {
-      lines.splice(0, 1, '状态：还没有灵田。先完成灵药师引导，之后就能查看地块并播种。');
-      action = { label: '灵药师引导', command: '/加入灵药师' };
+      lines.splice(0, 1, '状态：还没有灵田。首次打开灵药师会开启灵田，之后就能播种。');
+      action = { label: '查看灵药师', command: '/灵药师' };
     } else if (farm) {
       const status = `进度：种植 ${farm.planted} 块 · 成熟 ${farm.mature} 块 · 异常 ${farm.abnormal} 块`;
       const next =
