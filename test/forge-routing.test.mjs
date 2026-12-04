@@ -12,6 +12,7 @@ import { forgeReadEntries, forgeReadRoutes } from '../src/response/profession/fo
 test('forge tool exits use the registered replacement route and real market command grammar', async () => {
   const source = readFileSync(new URL('../src/router.ts', import.meta.url), 'utf8');
   const tree = ts.createSourceFile('router.ts', source, ts.ScriptTarget.Latest, true);
+  assert.match(source, /captchaMatch\.use\(\['加入锻造师', '学习锻造图纸'\], \(\) => import\('@src\/response\/profession\/forge\/res'\)\)/u);
   let paths;
   function visit(node) {
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'use'
@@ -58,7 +59,7 @@ test('installed router matches production forge read declarations without list/d
   for (const config of forgeReadRoutes) group.use(config, loader);
   for (const name of events) for (const prefix of ['/', '#', '＃', '']) {
     for (const [path, args] of [
-      ['我的锻造', []], ['锻造指引', []],
+      ['我的锻造', []],
       ['锻造图纸', ['2']], ['锻造图纸', ['考核', '2']], ['锻造图纸', ['可制作']], ['锻造图纸', ['练习']],
       ['锻造图纸详情', ['4']], ['锻造图纸详情', ['4', '考核', '2']], ['锻造图纸详情', ['4', '练习', '1']],
       ['锻造记录', ['2']], ['锻造记录详情', ['7', '2']],
@@ -72,7 +73,7 @@ test('installed router matches production forge read declarations without list/d
       assert.deepEqual(seen.rawArgs, args);
     }
   }
-  for (const text of ['/锻造委托详情其它 1 1', '/锻造记录详情其它 1 1', '/锻造作品', '/锻造作品详情 1 1']) {
+  for (const text of ['/锻造指引', '/锻造委托详情其它 1 1', '/锻造记录详情其它 1 1', '/锻造作品', '/锻造作品详情 1 1']) {
     assert.equal(app.match({ name: 'message.create', MessageText: text }).matched, false);
   }
 });
