@@ -19,6 +19,7 @@ export type BackendRealmBreakthrough = {
   isNewStage: boolean;
   newStageName: string;
   masterStageMessages: string[];
+  unlockedFeatures: { id: string; name: string; entries: string[] }[];
 };
 
 function record(value: unknown): Record<string, unknown> {
@@ -53,6 +54,11 @@ export function parseRealmBreakthrough(value: unknown): BackendRealmBreakthrough
   const realm = record(data.newRealm);
   const unlockedRecipes = data.unlockedRecipes === undefined ? [] : data.unlockedRecipes;
   const newStageName = data.newStageName === undefined && data.isNewStage === false ? '' : data.newStageName;
+  const unlockedFeatures = Array.isArray(data.unlockedFeatures)
+    ? (data.unlockedFeatures.filter(
+        value => value && typeof value === 'object' && typeof (value).name === 'string'
+      ) as BackendRealmBreakthrough['unlockedFeatures'])
+    : [];
   const numeric = ['level', 'spiritualPower', 'speed', 'magicAttack', 'physicalAttack', 'magicDefense', 'physicalDefense', 'experienceLimit'];
 
   if (
@@ -75,6 +81,7 @@ export function parseRealmBreakthrough(value: unknown): BackendRealmBreakthrough
     unlockedRecipes,
     isNewStage: data.isNewStage,
     newStageName,
-    masterStageMessages: data.masterStageMessages
+    masterStageMessages: data.masterStageMessages,
+    unlockedFeatures
   };
 }

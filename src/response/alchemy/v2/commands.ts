@@ -4,10 +4,6 @@ export const alchemyRoutes = [
   '丹方列表',
   '查看丹方',
   '丹方',
-  '加入炼丹师',
-  '成为炼丹师',
-  '继续炼丹指引',
-  '看向元师叔',
   '一键炼丹',
   '炼制',
   '炼丹师进阶',
@@ -56,9 +52,6 @@ export function normalizeAlchemyCommand(text: string): string {
   }
   if (root === '丹方详情') {
     return `/炼丹 预览${suffix} 1`;
-  }
-  if (['加入炼丹师', '成为炼丹师', '继续炼丹指引', '看向元师叔'].includes(root)) {
-    return '/炼丹 入门';
   }
   if (['炼制', '一键炼丹'].includes(root)) {
     return `/炼丹 炼制${suffix}`;
