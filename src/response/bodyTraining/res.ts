@@ -7,7 +7,7 @@ import { selects } from '@src/response/config';
 import { useMessage } from '@src/utils/useMessage';
 import { parseTrainingCommand, validRef } from './commands';
 import { quoteLines, receiptLines, type TrainingQuote, type TrainingView, type TrainingReceipt, type TrainingHistory } from './model';
-import { trainingScreen, historyScreen, omenSection } from './view';
+import { trainingScreen, historyScreen } from './view';
 
 const back = { label: '返回身况', command: '/百脉淬身 身况', autoEnter: false };
 const myTraining = { label: '我的炼体', command: '/我的炼体', autoEnter: false };
@@ -16,11 +16,7 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 function view(value: unknown): TrainingView {
-  if (
-    !record(value) ||
-    typeof value.unlocked !== 'boolean' ||
-    (value.unlocked && (!Number.isSafeInteger(value.stageId) || !record(value.attributes) || !Array.isArray(value.presets)))
-  ) {
+  if (!record(value) || typeof value.unlocked !== 'boolean' || (value.unlocked && (!Number.isSafeInteger(value.stageId) || !record(value.attributes)))) {
     throw new Error('身况回执不完整');
   }
 
@@ -90,7 +86,7 @@ export default onResponse(selects, async e => {
       return;
     }
     if (cmd.kind === 'view') {
-      const prepare = cmd.pane === '我的炼体' ? 'advance' : cmd.pane === '开始' ? 'start' : undefined;
+      const prepare = cmd.pane === '我的炼体' || cmd.pane === '关材' ? 'advance' : cmd.pane === '开始' ? 'start' : undefined;
       const result = await runRobotBusiness(e, 'bodyTraining.overview', prepare ? { prepare } : {}, view, next);
 
       if (!result.handled) {
@@ -119,17 +115,11 @@ export default onResponse(selects, async e => {
 
       return;
     }
-    const params =
-      cmd.kind === 'confirm'
-        ? { confirmationRef: cmd.confirmationRef }
-        : cmd.kind === 'convert'
-          ? { selectedConversion: cmd.item }
-          : { ...cmd.input, requestKey: ctx.idempotencyKey };
+    const params = cmd.kind === 'confirm' ? { confirmationRef: cmd.confirmationRef } : { selectedConversion: cmd.item };
     const result = await runRobotBusiness(e, 'bodyTraining.action', params, receipt, next, undefined, ctx, handleDailyLimit);
 
     if (!result.handled) {
-      const response = result.data;
-      const r = response.action === 'choose' && response.settlement?.action === 'settle' ? response.settlement : response;
+      const r = result.data;
       const title =
         r.action === 'breakthrough'
           ? r.promotionFailed
@@ -138,7 +128,9 @@ export default onResponse(selects, async e => {
               ? '晋级成功'
               : '突破成功'
           : r.action === 'start'
-            ? '开始淬炼'
+            ? r.settlement?.action === 'settle'
+              ? '淬炼结果'
+              : '开始淬炼'
             : r.action === 'settle'
               ? '淬炼结果'
               : r.action === 'convert'
@@ -147,12 +139,10 @@ export default onResponse(selects, async e => {
 
       const standaloneAdvance = r.action === 'breakthrough' && !r.promotionFailed;
       const spent = standaloneAdvance && r.items?.length ? r.items.map(item => `${item.name} ×${item.quantity}`).join('、') : undefined;
-      const session = r.session;
-      const omen = r.action === 'start' && session?.instant && session.omenName && session.choices?.length === 2 ? omenSection(session) : undefined;
 
       await send({
         title,
-        sections: [...(spent ? [{ plain: true, lines: [`消耗 ${spent}`] }] : []), { lines: receiptLines(r, standaloneAdvance) }, ...(omen ? [omen] : [])],
+        sections: [...(spent ? [{ plain: true, lines: [`消耗 ${spent}`] }] : []), { lines: receiptLines(r, standaloneAdvance) }],
         footer: [myTraining]
       });
     }

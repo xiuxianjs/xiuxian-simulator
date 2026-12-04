@@ -18,7 +18,6 @@ import {
 } from '@src/api/bot/notification-relay';
 import { deliverLegacyNotification, deliverPlayerNotification, deliverNotificationOnce } from '@src/notification/service';
 import { fishingBossNotificationSource, notificationNoticeData, notificationSettingsData, notificationNavigationData } from '@src/notification/presentation';
-import { trainingOmenNotice } from '@src/response/bodyTraining/view';
 import { logger, type DataEnums } from 'alemonjs';
 import { randomUUID } from 'crypto';
 
@@ -30,7 +29,6 @@ type PlayerNotificationPayload = {
   flymail?: unknown;
   fishingCastId?: unknown;
   fishingBossEventId?: unknown;
-  bodyTrainingOmen?: unknown;
   version: 1;
   recipientUserId: number;
   data: DataEnums[];
@@ -197,6 +195,11 @@ async function processPlayerNotification(
     if (payload?.version !== 1 || !Number.isSafeInteger(payload.recipientUserId) || payload.recipientUserId <= 0 || !Array.isArray(payload.data)) {
       throw new Error('玩家通知事件载荷无效');
     }
+    if (payload.source === 'body-training.omen') {
+      await acknowledgeNotificationRelay(row.eventId, consumer, { route: 'history', reason: 'proactive_disabled' });
+
+      return;
+    }
     // 下架期间关闭主动通知，原投递逻辑完整保留，恢复时移除此拦截。
     if (payload.source?.startsWith('black-box.') || payload.source?.startsWith('guild.competition.')) {
       await acknowledgeNotificationRelay(row.eventId, consumer, { route: 'history', reason: 'proactive_disabled' });
@@ -211,9 +214,8 @@ async function processPlayerNotification(
     // 归属必须与服务端下发的一致，订阅查询与私聊地址都按该玩家进行。
     const ownerUserId = resolveNotificationOwner(row, row.recipientBid ?? '', payload.recipientUserId);
     const fishingReference = payload.source === fishingBossNotificationSource ? payload.fishingBossEventId : payload.fishingCastId;
-    const data = payload.source === 'body-training.omen'
-      ? trainingOmenNotice(payload.bodyTrainingOmen) ?? notificationNoticeData(payload.data, payload.source)
-      : payload.source === 'flymail.message.received'
+    const data =
+      payload.source === 'flymail.message.received'
         ? (flyMailNoticeData(payload.flymail, ownerUserId) ?? notificationNoticeData(payload.data, payload.source))
         : notificationNoticeData(payload.data, payload.source, fishingReference);
     const delivery = await deliverNotificationOnce(row.eventId, async () => {

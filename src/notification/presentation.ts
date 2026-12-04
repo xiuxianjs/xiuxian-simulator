@@ -466,7 +466,7 @@ export function notificationNoticeData(data: DataEnums[], source = '', fishingRe
 
 /** 与服务端 notificationCategory 的分类前缀保持一致；未知来源归入 other。 */
 export function notificationSettingsData(data: DataEnums[], source = ''): DataEnums[] {
-  if (source === fishingBossNotificationSource || source === 'body-training.omen') {
+  if (source === fishingBossNotificationSource) {
     return data;
   }
   const categories: Record<string, string> = {

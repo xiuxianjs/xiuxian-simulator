@@ -1,38 +1,18 @@
 import type { BubbleSection } from '@src/response/presentation';
 
 export type TrainingAction = {
-  action: 'convert' | 'start' | 'choose' | 'breakthrough' | 'preset' | 'reserve' | 'read';
-  requestKey?: string;
-  quoteToken?: string;
+  action: 'convert' | 'start' | 'breakthrough' | 'reserve';
   stageId?: number;
-  sessionId?: number;
   multiplier?: number;
-  choice?: number;
   items?: { itemId: number; quantity: number }[];
-  presets?: number[];
-  realm?: number;
-  omenId?: number;
-  outcome?: number;
 };
 
 export type TrainingStats = { hp: string; physicalDefense: string; magicDefense: string; antiCritRate: string };
 type TrainingLine = { itemId: number; name: string; quantity: number; unitPower: string };
-export type TrainingGateEffect = { stageId?: number; minorDiscountPercent?: number; realm?: number; promotionBonus?: number };
-type ProjectedSettlement = {
-  baseProgress: string;
-  bonusProgress: string;
-  gain: string;
-  applied: string;
-  overflow: string;
-  refund: string;
-  gateEffectGrant?: TrainingGateEffect;
-};
 export type TrainingReceipt = {
   majorPromotion?: boolean;
   promotionFailed?: boolean;
   progressLost?: string;
-  gateEffectGrant?: TrainingGateEffect;
-  gateEffectsUsed?: TrainingGateEffect;
   nextPromotionSuccessRate?: number;
   action: string;
   message: string;
@@ -43,7 +23,6 @@ export type TrainingReceipt = {
   progressUnit?: string;
   curveVersion?: string;
   baseProgress?: string;
-  bonusProgress?: string;
   after: string;
   cost: string;
   gain: string;
@@ -53,7 +32,6 @@ export type TrainingReceipt = {
   statsBefore: TrainingStats;
   statsAfter: TrainingStats;
   items?: TrainingLine[];
-  session?: TrainingView['session'];
   settlement?: TrainingReceipt;
 };
 export type TrainingQuote = {
@@ -68,8 +46,9 @@ export type TrainingQuote = {
   overflow: string;
   stageId: number;
   targetStageId?: number;
+  fromStageLabel?: string;
+  toStageLabel?: string;
   promotionSuccessRate?: number;
-  gateEffectsUsed?: TrainingGateEffect;
   items?: TrainingLine[];
 };
 export type TrainingView = {
@@ -78,6 +57,7 @@ export type TrainingView = {
   stageId: number;
   realmName: string;
   stageName: string;
+  stageDetailName?: string;
   stageAction: string;
   revision: number;
   power: string;
@@ -91,7 +71,6 @@ export type TrainingView = {
   canBreak: boolean;
   actionsPaused?: boolean;
   nextStartAt?: string;
-  gateEffects?: TrainingGateEffect;
   nextRealmName?: string;
   nextStageName?: string;
   requiredCultivation?: string;
@@ -100,40 +79,9 @@ export type TrainingView = {
   advanceRef?: string;
   startRefs?: Record<number, string>;
   overflowSessionId?: number;
-  session?: {
-    id: number;
-    instant?: boolean;
-    startsAt: string;
-    revealAt: string;
-    endsAt: string;
-    cost?: string;
-    baseProgress?: string;
-    omenName?: string;
-    story?: string;
-    choices?: string[];
-    outcomes?: string[];
-    chanceA?: number;
-    effects?: { progressPercent: number; refundPercent: number }[][];
-    projections?: ProjectedSettlement[][];
-    choice?: number;
-    preset?: number;
-  };
   tiers: { multiplier: number; cost: string; base: string; allowed: boolean }[];
   materials: { itemId: number; name: string; required: number; available: number }[];
   ingredients: { itemId: number; name: string; available: number; power: string; reserved: number; held?: number }[];
-  journal: {
-    stageId: number;
-    realm: number;
-    omenId: number;
-    outcome: number;
-    name: string;
-    read: boolean;
-    experienced: boolean;
-    canRead: boolean;
-    choice: number;
-    at?: string;
-  }[];
-  presets: number[];
   lastReceipt?: TrainingReceipt;
   lastSettlement?: TrainingReceipt;
 };
@@ -201,12 +149,9 @@ export type TrainingHistory = { entries: { id: number; at: string; receipt: Trai
 const actionNames: Record<string, string> = {
   convert: '转化药力',
   start: '开始淬炼',
-  choose: '应兆',
   settle: '收功',
   breakthrough: '突破',
-  preset: '设置预设',
-  reserve: '预留原料',
-  read: '补读'
+  reserve: '预留原料'
 };
 
 export function historySummary(r: TrainingReceipt): string {
@@ -214,10 +159,14 @@ export function historySummary(r: TrainingReceipt): string {
   const unit = r.progressUnit === 'standard-power' ? '进度' : '旧版进度';
 
   if (r.action === 'start') {
+    if (r.settlement?.action === 'settle') {
+      return `淬炼 · 扣 ${displayAmount(r.cost)} 药力 · 得 ${displayAmount(r.settlement.gain)} 进度`;
+    }
+
     return `${name} · 扣 ${displayAmount(r.cost)} 药力`;
   }
   if (r.action === 'settle') {
-    return `${name} · 得 ${displayAmount(r.gain)} ${unit} · 返 ${displayAmount(r.refund)} 药力`;
+    return `${name} · 得 ${displayAmount(r.gain)} ${unit}`;
   }
   if (r.action === 'convert') {
     return `${name} · 得 ${displayAmount(r.gain)} 药力`;
@@ -232,17 +181,6 @@ export function historySummary(r: TrainingReceipt): string {
   return name;
 }
 
-export function gateEffectLines(effect: TrainingGateEffect | undefined, label: string): string[] {
-  if (!effect) {
-    return [];
-  }
-
-  return [
-    ...(effect.minorDiscountPercent ? [`${label}：本阶突破材料减免 ${effect.minorDiscountPercent}%`] : []),
-    ...(effect.promotionBonus ? [`${label}：本大境晋级成功率 +${effect.promotionBonus} 个百分点`] : [])
-  ];
-}
-
 export function receiptLines(r: TrainingReceipt, standaloneAdvance = false): BubbleSection['lines'] {
   if (r.action === 'convert') {
     return [
@@ -251,17 +189,23 @@ export function receiptLines(r: TrainingReceipt, standaloneAdvance = false): Bub
       `药力 ${displayAmount(r.before)} → ${displayAmount(r.after)}`
     ];
   }
-  const lines: BubbleSection['lines'] = [r.message];
+  if (r.action === 'start' && r.settlement?.action === 'settle') {
+    return [`消耗药力 ${displayAmount(r.cost)}`, `药力余额 ${displayAmount(r.before)} → ${displayAmount(r.settlement.after)}`, ...receiptLines(r.settlement)];
+  }
+  const settled = r.action === 'settle' || r.action === 'finish';
+  const spent = r.promotionFailed && r.items?.length ? r.items.map(item => `${item.name} ×${item.quantity}`).join('、') : undefined;
+  const lines: BubbleSection['lines'] = settled ? [] : [spent ? `已消耗 ${spent}` : r.message];
 
   if (!r.progressUnit && ['start', 'settle', 'finish', 'breakthrough'].includes(r.action)) {
     lines.push('此笔进度按当时的旧版单位记录。');
   }
-  if (r.action === 'settle' || r.action === 'finish') {
-    lines.push(`第 ${r.stageId} 阶 · 第 ${r.sessionId} 轮`);
-    if (typeof r.baseProgress === 'string' && typeof r.bonusProgress === 'string') {
-      lines.push(`基础进度 ${displayAmount(r.baseProgress)} · 异象额外进度 ${displayAmount(r.bonusProgress)}`);
+  if (settled) {
+    lines.push(`实得进度 ${displayAmount(r.gain)}`);
+    const refund = displayAmount(r.refund);
+
+    if (refund !== '0' && refund !== '—') {
+      lines.push(`返还药力 ${refund} · 药力余额 ${displayAmount(r.before)} → ${displayAmount(r.after)}`);
     }
-    lines.push(`实得进度 ${displayAmount(r.gain)}`, `返还药力 ${displayAmount(r.refund)} · 药力余额 ${displayAmount(r.before)} → ${displayAmount(r.after)}`);
   } else if (r.action === 'breakthrough' && r.promotionFailed) {
     lines.push(`损失进度：${displayAmount(r.progressLost ?? '0')}`, `下次成功率：${r.nextPromotionSuccessRate}%`);
   } else if (r.action === 'start') {
@@ -270,7 +214,6 @@ export function receiptLines(r: TrainingReceipt, standaloneAdvance = false): Bub
     }
     lines.push(`药力 ${displayAmount(r.before)} → ${displayAmount(r.after)}`);
   }
-  lines.push(...gateEffectLines(r.gateEffectGrant, '获得奇遇增益'), ...gateEffectLines(r.gateEffectsUsed, '已使用奇遇增益'));
   if ((r.action === 'settle' || r.action === 'breakthrough') && r.statsAfter && r.statsBefore) {
     for (const [key, name] of statLabels) {
       const change = `${name} ${displayStat(key, r.statsBefore[key])} → ${displayStat(key, r.statsAfter[key])}`;
@@ -278,7 +221,7 @@ export function receiptLines(r: TrainingReceipt, standaloneAdvance = false): Bub
       lines.push(standaloneAdvance ? { bold: change } : change);
     }
   }
-  if (!standaloneAdvance) {
+  if (!standaloneAdvance && !spent) {
     for (const item of r.items ?? []) {
       lines.push(`${item.name} ×${item.quantity}`);
     }
@@ -288,17 +231,23 @@ export function receiptLines(r: TrainingReceipt, standaloneAdvance = false): Bub
 }
 
 export function quoteLines(q: TrainingQuote, action: TrainingAction['action']): string[] {
+  if (action === 'breakthrough') {
+    const lines =
+      q.fromStageLabel && q.toStageLabel ? [`${q.fromStageLabel} → ${q.toStageLabel}`] : [q.message, `第 ${q.stageId} 阶 → 第 ${q.targetStageId} 阶`];
+
+    if (q.promotionSuccessRate !== undefined) {
+      lines.push(`当前成功率：${q.promotionSuccessRate}%`);
+    }
+    if (q.items?.length) {
+      lines.push(`消耗 ${q.items.map(item => `${item.name} ×${item.quantity}`).join('、')}`);
+    }
+
+    return lines;
+  }
   const lines = [q.message];
 
   if (action === 'start') {
     lines.push(`本轮扣药力 ${displayAmount(q.cost)} · 基础进度 ${displayAmount(q.gain)}`);
-  }
-  if (action === 'breakthrough') {
-    lines.push(`第 ${q.stageId} 阶 → 第 ${q.targetStageId} 阶`);
-    if (q.promotionSuccessRate) {
-      lines.push(`当前成功率：${q.promotionSuccessRate}%`);
-    }
-    lines.push(...gateEffectLines(q.gateEffectsUsed, '奇遇增益'));
   }
   if (action === 'convert') {
     lines.push(`转化所得药力 ${displayAmount(q.gain)}`);
@@ -313,7 +262,6 @@ export function quoteLines(q: TrainingQuote, action: TrainingAction['action']): 
   return lines;
 }
 
-export const omenTypes = ['回潮', '骨扣', '赤白', '同鸣', '结珠', '逆涌'];
 export const statLabels = [
   ['hp', '基础生命'],
   ['physicalDefense', '基础物防'],
