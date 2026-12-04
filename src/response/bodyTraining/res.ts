@@ -7,7 +7,7 @@ import { selects } from '@src/response/config';
 import { useMessage } from '@src/utils/useMessage';
 import { parseTrainingCommand, validRef } from './commands';
 import { quoteLines, receiptLines, type TrainingQuote, type TrainingView, type TrainingReceipt, type TrainingHistory } from './model';
-import { trainingScreen, historyScreen } from './view';
+import { advanceVerb, trainingScreen, historyScreen } from './view';
 
 const back = { label: '返回身况', command: '/百脉淬身 身况', autoEnter: false };
 const myTraining = { label: '我的炼体', command: '/我的炼体', autoEnter: false };
@@ -86,7 +86,7 @@ export default onResponse(selects, async e => {
       return;
     }
     if (cmd.kind === 'view') {
-      const prepare = cmd.pane === '我的炼体' || cmd.pane === '关材' ? 'advance' : cmd.pane === '开始' ? 'start' : undefined;
+      const prepare = cmd.pane === '开始' ? 'start' : undefined;
       const result = await runRobotBusiness(e, 'bodyTraining.overview', prepare ? { prepare } : {}, view, next);
 
       if (!result.handled) {
@@ -99,10 +99,15 @@ export default onResponse(selects, async e => {
       const result = await runRobotBusiness(e, 'bodyTraining.preview', cmd.input, quote, next, undefined, undefined, handleDailyLimit);
 
       if (!result.handled) {
+        const footer =
+          cmd.input.action === 'breakthrough'
+            ? [myTraining, back]
+            : [{ label: '确认本次操作', command: '/百脉淬身 确认 ' + result.data.confirmationRef, autoEnter: false }, back];
+
         await send({
           title: '百脉淬身 · 核对',
           sections: [{ lines: quoteLines(result.data, cmd.input.action) }],
-          footer: [{ label: '确认本次操作', command: '/百脉淬身 确认 ' + result.data.confirmationRef, autoEnter: false }, back]
+          footer
         });
       }
 
@@ -115,7 +120,40 @@ export default onResponse(selects, async e => {
 
       return;
     }
-    const params = cmd.kind === 'confirm' ? { confirmationRef: cmd.confirmationRef } : { selectedConversion: cmd.item };
+    let params;
+
+    if (cmd.kind === 'advance') {
+      const prepared = await runRobotBusiness(
+        e,
+        'bodyTraining.overview',
+        { prepare: 'advance' },
+        view,
+        next,
+        undefined,
+        createBackendRequestContext(e, 'bodyTraining.prepareAdvance'),
+        undefined,
+        false
+      );
+
+      if (prepared.handled) {
+        return;
+      }
+      const current = prepared.data;
+
+      if (!current.unlocked || !current.full || current.terminal || current.actionsPaused || !current.canBreak || advanceVerb(current) !== cmd.verb) {
+        await send(trainingScreen(current, '我的炼体', 1));
+
+        return;
+      }
+      if (!current.advanceRef || !validRef(current.advanceRef)) {
+        await notice('关口状态已变化，请返回身况重新核对。');
+
+        return;
+      }
+      params = { confirmationRef: current.advanceRef };
+    } else {
+      params = cmd.kind === 'confirm' ? { confirmationRef: cmd.confirmationRef } : { selectedConversion: cmd.item };
+    }
     const result = await runRobotBusiness(e, 'bodyTraining.action', params, receipt, next, undefined, ctx, handleDailyLimit);
 
     if (!result.handled) {

@@ -1,10 +1,12 @@
 import type { TrainingAction } from './model';
 
 export type Pane = '我的炼体' | '身况' | '开始' | '药力' | '关材' | '回执';
+export type AdvanceVerb = '突破' | '晋级';
 export type Command =
   | { kind: 'view'; pane: Pane; page: number }
   | { kind: 'history'; before: number; page: number; id?: number }
   | { kind: 'preview'; input: TrainingAction }
+  | { kind: 'advance'; verb: AdvanceVerb }
   | { kind: 'convert'; item: { itemId: number; quantity: number } }
   | { kind: 'confirm'; confirmationRef: string }
   | { kind: 'invalid'; message: string };
@@ -17,6 +19,11 @@ const invalid = (message: string): Command => ({ kind: 'invalid', message });
 export function parseTrainingCommand(text: string): Command {
   if (/^\s*[/#＃!！]?(?:我的炼体|炼体|百脉淬身)\s*$/u.test(text)) {
     return { kind: 'view', pane: '我的炼体', page: 1 };
+  }
+  const advance = /^\s*[/#＃!！]?(?:百脉淬身|炼体)\s+(突破|晋级)\s*$/u.exec(text)?.[1];
+
+  if (advance === '突破' || advance === '晋级') {
+    return { kind: 'advance', verb: advance };
   }
   const raw = text.replace(/^\s*[/#＃!！]?百脉淬身(?=\s|$)/u, '').trim();
   const [verb, ...args] = raw.split(/\s+/);

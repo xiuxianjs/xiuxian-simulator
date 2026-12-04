@@ -1,5 +1,5 @@
 import type { BubbleInput, BubbleSection } from '@src/response/presentation';
-import { validRef, type Pane } from './commands';
+import { validRef, type AdvanceVerb, type Pane } from './commands';
 import { displayAmount, displayProgress, displayStat, historySummary, receiptLines, statLabels, type TrainingView, type TrainingHistory } from './model';
 
 const root = '/百脉淬身';
@@ -19,6 +19,10 @@ const date = (s: string) => new Date(s).toLocaleString('zh-CN', {
 const dailyLimit = '状态：今日已淬炼，明日可继续。';
 
 type Screen = Pick<BubbleInput, 'title' | 'sections' | 'footer' | 'bar' | 'nav'>;
+
+export const advanceVerb = (v: Pick<TrainingView, 'realmName' | 'nextRealmName'>): AdvanceVerb => v.nextRealmName && v.nextRealmName !== v.realmName ? '晋级' : '突破';
+
+const advanceButton = (verb: AdvanceVerb) => ({ label: verb, command: '/炼体 ' + verb, autoEnter: false });
 
 function paged<T>(values: T[], pane: Pane, requested: number, size: number, render: (v: T) => BubbleSection): Screen {
   const pages = Math.max(1, Math.ceil(values.length / size));
@@ -81,8 +85,8 @@ function myTrainingScreen(v: TrainingView): Screen {
   if (v.terminal) {
     status.push('已达本版终境圆满。');
   } else if (v.full) {
-    const promotion = Boolean(v.nextRealmName && v.nextRealmName !== v.realmName);
-    const action = promotion ? '晋级' : '突破';
+    const action = advanceVerb(v);
+    const promotion = action === '晋级';
     const materials = (v.materials ?? []).map(m => `${m.name}(${m.available}/${m.required})`);
 
     if (materials.length) {
@@ -96,8 +100,8 @@ function myTrainingScreen(v: TrainingView): Screen {
     if (v.realmReached === false && v.requiredCultivation) {
       status.push(`修为要求：${v.requiredCultivation}`);
     }
-    if (v.canBreak && !v.actionsPaused && v.advanceRef && validRef(v.advanceRef)) {
-      footer.push(button(action, '确认 ' + v.advanceRef));
+    if (v.canBreak && !v.actionsPaused) {
+      footer.push(advanceButton(action));
     }
   } else if (v.nextStartAt) {
     status.push(dailyLimit);
@@ -182,11 +186,10 @@ export function trainingScreen(v: TrainingView, pane: Pane, page: number): Scree
     return screen;
   }
   if (pane === '关材') {
-    const promotion = Boolean(v.nextRealmName && v.nextRealmName !== v.realmName);
+    const verb = advanceVerb(v);
+    const promotion = verb === '晋级';
     const materials = v.materials ?? [];
-    const freeBreakthrough = !promotion && materials.length === 0;
     const canAdvance = v.canBreak && v.full && !v.terminal && !v.actionsPaused;
-    const ref = v.advanceRef;
 
     return make([
       {
@@ -208,10 +211,14 @@ export function trainingScreen(v: TrainingView, pane: Pane, page: number): Scree
             ? [{ label: '缺 ' + (m.required - m.available) + ' · 查看来源', command: '/物品详情 道具 ' + m.itemId, autoEnter: false }]
             : []
       })),
-      ...(canAdvance && !freeBreakthrough
-        ? [{ lines: ['核对后扣除本关指定原物。'], actions: [button(promotion ? '核对晋级' : '核对突破', '突破 ' + v.stageId)] }]
-        : []),
-      ...(canAdvance && freeBreakthrough && ref && validRef(ref) ? [{ lines: [], actions: [button('突破', '确认 ' + ref)] }] : [])
+      ...(canAdvance
+        ? [
+            {
+              lines: promotion && typeof v.promotionSuccessRate === 'number' ? [`当前成功率：${v.promotionSuccessRate}%`] : [],
+              actions: [advanceButton(verb)]
+            }
+          ]
+        : [])
     ]);
   }
   if (pane === '回执') {
