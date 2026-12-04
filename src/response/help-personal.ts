@@ -9,12 +9,12 @@ const topics = {
   experience: ['现在去哪攒修为', 'profile', '/任务面板 修炼', '比较当前可推进的主线和修炼入口。'],
   exploration: ['秘境探索怎么开始', 'exploration', '/探索秘境', '先选秘境，再核对各时长的精力消耗和可得资源。已出发时，打开同一入口查看进度和返程条件。'],
   dungeon: ['今天还能打哪些秘境', 'dungeons', '/秘境列表', '先核对境界、今日次数和精力；扫荡另有通关要求。'],
-  resources: ['怎么获取资源', 'checkin', '/任务面板', '先查今天可领的奖励。缺特定材料时，再按已开放的渠道找来源。'],
-  rewards: ['今天有什么奖励能领', 'checkin', '/任务面板', '从任务面板核对活跃、邮件及活动奖励。'],
+  resources: ['怎么获取资源', 'checkin', '/签到', '先查今天可领的奖励。缺特定材料时，再按已开放的渠道找来源。'],
+  rewards: ['今天有什么奖励能领', 'checkin', '/签到', '查看当天签到奖励。活跃、邮件与活动奖励在各自入口查看。'],
   power: ['怎么提升战力', 'equipment', '/我的装备', '先补空装备位。装备齐了就检查已装备的功法，再按当前开放的培养项补材料。'],
   equipment: ['怎么补装备', 'equipment', '/我的装备', '先检查空装备位，再比较储物袋里满足穿戴条件的装备。'],
   skills: ['功法怎么提升', 'skill-books', '/我的功法', '查看已学功法及可培养项，按当前搭配、材料和实际预览决定。'],
-  meditation: ['闭关怎么攒修为', 'profile', '/任务面板 修炼', '先查看当前闭关状态。闭关可积累修为与真气，出关时结算。'],
+  meditation: ['闭关怎么攒修为', 'profile', '/我的境界', '闭关可积累修为与真气，出关时结算。'],
   forge: ['装备缺了怎么锻造', 'forge', '/我的锻造', '从已解锁图纸选目标，按预览核对材料、职业条件与费用。'],
   root: ['灵根怎么提升', 'spirit-root-cultivate', '/我的灵根', '培养和晋品分别检查材料和境界，先看当前缺口。'],
   master: ['师门今天还能做什么', 'master', '/我的师门', '已有师徒关系后，再查看传功、赐福、赐丹及相应次数。'],
@@ -26,7 +26,7 @@ const topics = {
   companion: ['道侣今天还能做什么', 'companion', '/我的道侣', '已有道侣关系后查看双修和任务资格，按任务及奖励选择。'],
   farm: ['灵田该收还是该种', 'herbalist', '/我的灵田', '优先处理成熟作物和异常地块，再按所缺材料选择种子。'],
   alchemy: ['这炉丹还缺什么', 'alchemy', '/炼丹 丹方', '选择目标丹方查看材料、工具与可炼数量，缺料时查对应来源。'],
-  fishing: ['我现在能开塘吗', 'fishing-build', '/垂钓 状态', '开塘需达到炼气九层并准备 10,000 灵石。已有水塘时可查看会话、渔获和钓技进度。'],
+  fishing: ['我现在能开塘吗', 'fishing-build', '/垂钓 状态', '开塘需达到金丹中期并准备 10,000 灵石。已有水塘时可查看会话、渔获和钓技进度。'],
   meridian: ['今天还能冲几次脉', 'meridians', '/经络', '按经络进度核对真气、冲脉次数和额外机会。'],
   tower: ['妖塔接下来打哪层', 'demon-tower', '/妖塔', '查看当前层、扫荡资格和待领奖励，积分可在对应商店兑换。'],
   artifact: ['本命物怎么提升', 'soul-artifact-equip', '/我的本命物', '先看是否已炼化。升级和升品还需金丹期及对应材料。'],
@@ -35,10 +35,10 @@ const topics = {
   boss: ['今天还能挑战凶兽吗', 'world-boss', '/凶兽', '按活动时间、所在大境界及剩余次数查看挑战资格。'],
   treasure: ['宝录怎么继续收录', 'tianshi-baolu', '/天师宝录', '查看已收录进度、下一项条件以及当前持有物。'],
   island: ['仙岛现在开放吗', 'island', '/活动大厅', '仙岛按活动时间开放，先查看当前活动和参与资格。'],
-  ladder: ['我能挑战登天梯吗', 'tianjiao', '/登天梯', '达到当前大境界最高层后，再核对挑战次数和对手资格。'],
-  spar: ['今天还能比试吗', 'pvp', '/比试', '炼气一层开放。可用 UID 或 @道友指定已注册的其他玩家。'],
+  ladder: ['我能挑战登天梯吗', 'tianjiao', '/登天梯', '炼气七层起可挑战炼气榜。筑基及以上需达到当前大境界最高层，剩余次数和对手资格在登天梯查看。'],
+  spar: ['今天还能比试吗', 'pvp', '/比试', '炼气四层开放。可用 UID 或 @道友指定已注册的其他玩家。'],
   bounty: ['悬赏怎么获得奖励', 'bounty', '/悬赏榜', '查看可接受的悬赏和有效期，奖励取决于实际完成情况。'],
-  relics: ['上古遗珍怎么获得', 'items', '/上古遗珍', '查看免费探索、兑换和已持有遗珍，按实际效果与消耗决定。'],
+  relics: ['上古遗珍怎么获得', 'treasures', '/上古遗珍', '查看免费探索、兑换和已持有遗珍，按实际效果与消耗决定。'],
   robbery: ['打劫有什么收益', 'robbery', '/可打劫道友', '实际收益随目标、胜负和结算变化，先查看目标资格和元力消耗。']
 } as const;
 
@@ -507,7 +507,7 @@ export function personalHelpBubble(context: { bid?: string; isPrivate: boolean }
         action = { label: '开始闭关', command: '/闭关' };
         lines.push('说明：可开始闭关，出关后结算修为。');
       } else {
-        action = { label: '修炼面板', command };
+        action = progress.features.includes('task-panel') ? { label: '修炼面板', command } : { label: '查看境界', command: '/我的境界' };
         if (meditation?.startReason === 'daily_qi_limit') {
           lines.push('状态：今日真气已达上限，明日可再闭关。');
         }
@@ -635,16 +635,17 @@ export function personalHelpBubble(context: { bid?: string; isPrivate: boolean }
     // An unavailable data source is different from a completed reward track.
     const checked =
       signed === true && (!has('story') || story?.chests === 0) && progress.activityRewards?.daily === 0 && progress.activityRewards?.weekly === 0;
-    const hint =
-      sections.length || !checked
-        ? '说明：邮件和活动奖励可到任务面板核对。'
-        : '状态：签到已完成，当前没有待领的主线宝箱和活跃奖励。邮件及活动可到任务面板核对。';
+    const hasTaskPanel = progress.features.includes('task-panel');
+    const hint = [
+      !sections.length && checked ? '状态：签到已完成，当前没有待领的主线宝箱和活跃奖励。' : '',
+      hasTaskPanel ? '邮件和活动奖励可到任务面板核对。' : '邮件和活动奖励可在对应入口查看。'
+    ].join('');
 
     return buildBubble({
       ...context,
       title,
       sections: [...sections, { lines: [hint] }],
-      footer: [back, { label: '任务面板', command }]
+      footer: [back, hasTaskPanel ? { label: '任务面板', command: '/任务面板' } : { label: '查看活动', command: '/活动大厅' }]
     });
   }
   if (topic === 'farm') {

@@ -6,6 +6,7 @@ import { inspectMessage } from 'alemonjs/testing';
 import { goTestFixture } from '../helpers/go-fixture.mjs';
 import { businessEnvelope, gameFixture } from './fixture';
 import tianshu from '../../src/response/tianshu/res';
+import { mentionsRetiredFeature } from '../../src/response/retiredFeatures';
 
 
 import { startFeatureVisibility } from '../../src/utils/featureVisibility';
@@ -18,7 +19,7 @@ const output = goTestFixture(['test', './internal/service', '-run', '^TestTiansh
   cwd: fileURLToPath(new URL('../../../xiuxian-game-server', import.meta.url)), encoding: 'utf8', maxBuffer: 32 * 1024 * 1024
 });
 const rows = [...output.matchAll(/TIANSHU_PRESENTATION_BOUNDARY=(.+)/g)].map(match => JSON.parse(match[1]) as { level: number; content: TianshuContent; allowed: string[] });
-assert.equal(rows.length, 11);
+assert.deepEqual(rows.map(row => row.level), Array.from({ length: 20 }, (_, level) => level));
 for (const row of rows) {
   test(`真实Go规则逐指令验证发送过滤 level=${row.level}`, async t => {
     const { app, requests } = await gameFixture(t, request => request.bid ? row.content : rows[0].content);
@@ -35,38 +36,44 @@ for (const row of rows) {
   });
 }
 
-test('真实Go天书完整分页包含所有在运营功能、准确开放状态与实际玩法条件', async t => {
-  const row = rows.find(item => item.level === 2)!;
-  const content = row.content;
-  const stages = content.featureCatalog!.filter(group => group.stageLevel > 0).sort((a, b) => a.stageLevel - b.stageLevel);
+test('真实 Go 天书展示新境界门槛并在实际解锁后放行指令', async t => {
+  const content = rows[6].content;
   const { app } = await gameFixture(t, request => request.path.includes('/business/') ? businessEnvelope(request.bid, content) : content);
   await app.invoke(app.events.privateMessage(), startFeatureVisibility);
-  const pages = stages.length;
-  let combined = '';
-  for (let page = 1; page <= pages; page++) {
-    const result = await app.runHandler(tianshu, app.events.privateMessage({ userId: 'presentation', platform: 'qq-bot', text: `/天书 ${page}` }));
+
+  const viewAt = async (command: string) => {
+    const result = await app.runHandler(tianshu, app.events.privateMessage({ userId: 'presentation', platform: 'qq-bot', text: command }));
     assert.equal(result.messages.length, 1);
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
-    const view = inspectMessage(result.messages[0].nodes);
-    assert.match(view.text, new RegExp(`第${page}/${pages}页`));
-    assert.ok(view.text.includes(stages[page - 1].stageName));
-    for (const feature of stages[page - 1].features.filter(feature => !feature.name.includes('海外仙岛'))) {
-      assert.ok(view.text.includes(`${feature.name} · ${feature.realmReached ? '已开放' : '待开放'} · ${feature.realm}`), feature.id);
+    return inspectMessage(result.messages[0].nodes);
+  };
+
+  for (const stageName of ['炼气', '筑基', '金丹', '元婴', '通用']) {
+    const stage = content.featureCatalog!.find(group => group.stageName === stageName)!;
+    const activeFeatures = stage.features.filter(feature => !mentionsRetiredFeature(feature.name));
+    const total = stageName === '炼气'
+      ? Math.ceil(new Set(activeFeatures.map(feature => feature.realm)).size / 2)
+      : Math.ceil(activeFeatures.length / 6);
+    let combined = '';
+    for (let page = 1; page <= total; page++) {
+      const command = `/天书 ${stageName} ${page}`;
+      const view = await viewAt(command);
+      combined += view.text;
+      if (page < total) assert.ok(view.commands.includes(`/天书 ${stageName} ${page + 1}`));
     }
-    if (page > 1) assert.ok(view.commands.includes(`/天书 ${page - 1}`));
-    if (page < pages) assert.ok(view.commands.includes(`/天书 ${page + 1}`));
-    combined += view.text;
+    for (const feature of activeFeatures) assert.ok(combined.includes(feature.name), feature.id);
+    assert.ok(!combined.includes('海外仙岛'));
   }
-  assert.ok(combined.includes('好友 · 已开放 · 炼气二层'));
-  assert.ok(combined.includes('炼丹师 · 待开放 · 炼气九层'));
-  assert.ok(!combined.includes('开放状态仅表示'));
-  const common = await app.runHandler(tianshu, app.events.privateMessage({ userId: 'presentation', platform: 'qq-bot', text: '/天书 通用' }));
-  assert.equal(common.messages.length, 1);
-  assert.equal(common.actions[common.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
-  const commonText = inspectMessage(common.messages[0].nodes).text;
-  for (const feature of content.featureCatalog!.find(group => group.stageLevel === 0)!.features) assert.ok(commonText.includes(feature.name));
-  assert.ok(!combined.includes('海外仙岛'));
+
+  const refining = await viewAt('/天书 炼气七层');
+  assert.match(refining.text, /炼气七层/);
+  assert.match(refining.text, /登天梯/);
+  const foundation = await viewAt('/天书 筑基');
+  assert.ok(foundation.text.includes('筑基初期'));
+  assert.equal(rows[6].allowed.includes('/登天挑战'), false);
+  assert.equal(rows[7].allowed.includes('/登天挑战'), true);
+  assert.equal(rows[13].allowed.includes('/炼丹'), false);
+  assert.equal(rows[14].allowed.includes('/炼丹'), true);
+  assert.equal(rows[17].allowed.includes('/我的锻造'), false);
+  assert.equal(rows[18].allowed.includes('/我的锻造'), true);
 });
-
-
-

@@ -1,3 +1,4 @@
+import { newcomerArrivalAction } from '@src/constants/newcomerGuide';
 import { buildBubble } from '@src/response/presentation';
 
 const stages = ['凡人', '炼气', '筑基', '金丹', '元婴', '化神', '洞虚', '合体', '大乘', '仙', '金仙', '道祖'];
@@ -23,6 +24,116 @@ export function helpRealmStage(name: string): string {
   return stages.find(stage => name.startsWith(stage)) ?? '仙';
 }
 
+type RealmGuide = {
+  step: string;
+  topic?: string;
+  entry: { label: string; command: string };
+};
+
+const mortalGuide = {
+  step: '跟随新手引导完成引气入体，进入炼气一层后开始修行。',
+  entry: { label: '继续引导', command: '/继续引导' }
+};
+
+const refiningGuide: Record<number, RealmGuide> = {
+  1: {
+    step: '从闭关、主线、签到和商店开始。推进主线后可查看章节奖励。',
+    topic: '主线接下来打哪关',
+    entry: { label: '查看主线', command: '/查看主线' }
+  },
+  2: {
+    step: '先查看可挑战的秘境与凶兽，再检查装备和功法。秘境各有精力和次数要求。',
+    topic: '今天还能打哪些秘境',
+    entry: { label: '查看秘境', command: '/查看秘境' }
+  },
+  3: {
+    step: '可以结为道侣、双修、拜师和组队。拜师时先找境界高于自己的道友。',
+    topic: '师门今天还能做什么',
+    entry: { label: '我的师门', command: '/我的师门' }
+  },
+  4: {
+    step: '开放切磋、打劫、悬赏、追杀和商运。参与前可查看候选道友、元力和次数。',
+    topic: '今天还能比试吗',
+    entry: { label: '查看比试对象', command: '/比试' }
+  },
+  5: {
+    step: '打开通天塔，核对开放状态、次数和消耗。获得声望后可到声望商店兑换。',
+    topic: '通天塔和声望怎么用',
+    entry: { label: '查看通天塔', command: '/查看通天塔' }
+  },
+  6: {
+    step: '先查看宗门列表并申请加入。入宗后可查看宗门日常、挖矿、主线、战备和灵脉攻防战。',
+    topic: '宗门今天还能做什么',
+    entry: { label: '查看宗门列表', command: '/宗门列表' }
+  },
+  7: {
+    step: '可以查看登天梯并发起挑战。打开榜单查看当前排名、可选对手和剩余次数。',
+    topic: '我能挑战登天梯吗',
+    entry: { label: '查看登天梯', command: '/登天梯' }
+  }
+};
+
+function realmGuide(stage: string, realm: string, layer: number): RealmGuide {
+  switch (stage) {
+    case '凡人':
+      return mortalGuide;
+    case '炼气':
+      return layer > 7 ? { ...refiningGuide[7], step: '可以继续主线、宗门和登天梯。下一次玩法开放按天书预告查看。' } : refiningGuide[layer || 1];
+    case '筑基':
+      if (realm.endsWith('后期') || realm.endsWith('圆满')) {
+        return {
+          step: '可以挑战镇妖塔并兑换积分。达到渡劫条件后，可查看渡劫准备和劫云。',
+          topic: '妖塔接下来打哪层',
+          entry: { label: '镇妖塔', command: '/妖塔' }
+        };
+      }
+      if (realm.endsWith('中期')) {
+        return {
+          step: '可以去交易所选购，也可以入门灵药师或炼丹师。按种植与炼制所需材料安排灵田。',
+          topic: '这炉丹还缺什么',
+          entry: { label: '查看灵田', command: '/我的灵田' }
+        };
+      }
+
+      return {
+        step: '打开经络核对真气和剩余次数。可以培养灵根、炼化本命物、保存战斗模板或收徒。',
+        topic: '今天还能冲几次脉',
+        entry: { label: '查看经络', command: '/经络' }
+      };
+    case '金丹':
+      if (realm.endsWith('后期') || realm.endsWith('圆满')) {
+        return {
+          step: '可以入门锻造。查看已开放图纸、制作条件与可接委托。',
+          topic: '装备缺了怎么锻造',
+          entry: { label: '查看锻造', command: '/我的锻造' }
+        };
+      }
+      if (realm.endsWith('中期')) {
+        return {
+          step: '可以开塘垂钓，并协作照料道侣或好友的灵田。',
+          topic: '我现在能开塘吗',
+          entry: { label: '查看垂钓', command: '/垂钓' }
+        };
+      }
+
+      return {
+        step: '查看本命物升级、升品和洗涤条件，也可以收录宝物与称号。满足师门条件后可出师。',
+        topic: '本命物怎么提升',
+        entry: { label: '我的本命物', command: '/我的本命物' }
+      };
+    default: {
+      const tier = stages.indexOf(stage);
+      const artifact = tier >= 8 ? ' 如果已炼化本命物，先看仙器升品所缺材料。' : tier >= 6 ? ' 如果背包已有灵宝，先比较当前本命物和灵宝，再决定是否切换。' : '';
+
+      return {
+        step: '打开元婴神魂，先看温养与补给条件，再决定是否推进道途。' + artifact,
+        topic: '神魂和道途怎么提升',
+        entry: artifact ? { label: '我的本命物', command: '/我的本命物' } : { label: '元婴神魂', command: '/元婴神魂' }
+      };
+    }
+  }
+}
+
 export function realmHelpBubble(
   context: { bid?: string; isPrivate: boolean },
   realm: string,
@@ -31,159 +142,43 @@ export function realmHelpBubble(
   farmNeedsGuide = !next
 ) {
   const stage = helpRealmStage(realm);
-  const tier = stages.indexOf(stage);
   const layer = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'].indexOf(realm.slice(2, -1)) + 1;
-  const unlocked = (minLayer: number) => tier > 1 || (tier === 1 && layer >= minLayer);
-  const earlyStage =
-    tier === 1 && layer === 2
-      ? {
-          command: '我的师门',
-          question: '师门今天还能做什么',
-          step: '打开我的师门。还没拜师时先找境界高于自己的道友，已有师父时查看能用的传功和赐丹。',
-          resource: '先领主线宝箱。单人打不过秘境时，到队伍列表找符合该秘境条件的队伍。'
-        }
-      : tier === 1 && layer === 3
-        ? {
-            command: '交易所',
-            question: '缺的材料哪里能买',
-            step: '先在我的境界核对缺哪种材料、缺几个，再到交易所按物品搜索并比较单价。',
-            resource: '通关主线后先查宝箱。材料也可先查秘境掉落，确定缺口后再买。'
-          }
-        : undefined;
-  const artifactAdvice = tier >= 8 ? '如果已炼化本命物，先看仙器升品所缺材料。' : tier >= 6 ? '如果背包已有灵宝，先比较当前本命物和灵宝，再决定是否切换。' : '';
-  const power =
-    artifactAdvice ||
-    (tier >= 4
-      ? '先查神魂、道途与当前炼化的本命物，按材料缺口推进。主线卡关时仍可检查装备与功法。'
-      : tier === 3
-        ? '查看本命物升级和升品条件，材料不足时可继续培养经络、功法和装备。'
-        : tier === 2
-          ? '先看真气和冲脉次数，有合适的本命物再查看炼化条件。主线与功法仍可继续推进。'
-          : tier === 1
-            ? '主线积累修为，秘境补功法和材料。卡关时先检查突破条件与装备功法。'
-            : '创建角色后按引导走，打开「我的境界」查看进入炼气所需修为。');
-  const resources =
-    earlyStage?.resource ??
-    (tier >= 2
-      ? '先看能领的主线宝箱，再按所缺材料选秘境或灵田。妖塔有可扫荡层数时先扫荡，再按战力选星级；积分可到积分商店兑换。'
-      : unlocked(9)
-        ? '按目标丹方核对材料与工具，缺料时先看灵田、秘境或交易所。'
-        : unlocked(7)
-          ? '检查灵田是否成熟，按当前缺料选种。主线宝箱和秘境材料也可继续获取。'
-          : unlocked(5)
-            ? '查通天塔资格，所得声望可用于兑换装备。主线宝箱和签到奖励仍可领取。'
-            : unlocked(4)
-              ? '加入宗门后可查看日常和贡献兑换，也可继续领取主线宝箱和签到奖励。'
-              : tier === 1
-                ? '优先查看签到、新人目标和主线宝箱，再按秘境资格补材料。'
-                : '注册后可从签到和新人目标获取起步资源。');
-  const materialTopic =
-    tier >= 4
-      ? '神魂和道途怎么提升'
-      : tier === 3
-        ? '本命物怎么提升'
-        : tier === 2
-          ? '今天还能冲几次脉'
-          : unlocked(9)
-            ? '这炉丹还缺什么'
-            : unlocked(7)
-              ? '灵田该收还是该种'
-              : unlocked(5)
-                ? '通天塔和声望怎么用'
-                : unlocked(4)
-                  ? '宗门今天还能做什么'
-                  : tier === 1
-                    ? '主线接下来打哪关'
-                    : '今天有什么奖励能领';
+  const guide = realmGuide(stage, realm, layer);
+  const lines = [guide.step];
+  const actions = [stage === '凡人' && next ? newcomerArrivalAction : guide.entry];
 
-  const prepare =
-    tier >= 4
-      ? '元婴神魂'
-      : tier === 3
-        ? '我的本命物'
-        : tier === 2
-          ? '经络'
-          : unlocked(9)
-            ? '帮助 这炉丹还缺什么'
-            : unlocked(7)
-              ? '我的灵田'
-              : unlocked(5)
-                ? '查看通天塔'
-                : unlocked(4)
-                  ? '宗门列表'
-                  : tier === 1
-                    ? '查看主线'
-                    : '踏入仙途';
-
-  const firstStep =
-    tier >= 4
-      ? '打开元婴神魂，先看温养与补给条件，再决定是否推进道途。'
-      : tier === 3
-        ? '打开我的本命物，先看已炼化的本命物，再查升级或升品缺料。'
-        : tier === 2
-          ? '打开经络，先核对真气和剩余次数，再选当前可冲的经络。'
-          : unlocked(9)
-            ? '未完成炼丹师引导就先入门。已入门则选丹方，按缺料清单准备后再预览炼制。'
-            : unlocked(7)
-              ? farm
-                ? farm.mature > 0
-                  ? '打开我的灵田。先收成熟作物，再按当前缺少的材料选种。'
-                  : farm.abnormal > 0
-                    ? '打开我的灵田，先处理异常地块。'
-                    : farm.empty
-                      ? `还有 ${farm.empty} 块空地，先查看可播种子，按缺料选种。`
-                      : '打开我的灵田，查看作物成熟时间和可用地块。'
-                : farmNeedsGuide
-                  ? '先完成灵药师引导。打开我的灵田，空地选种播种，成熟后收获。'
-                  : '打开我的灵田，查看当前地块和可用操作。'
-              : unlocked(5)
-                ? '打开通天塔，核对开放状态、次数和消耗。拿到声望后到声望商店看可换装备。'
-                : unlocked(4)
-                  ? '先查看宗门列表并申请加入，入宗后从我的宗门查看日常和贡献用途。'
-                  : tier === 1
-                    ? '打开查看主线，先选当前可挑战的关卡。通关后看章节宝箱是否可领。'
-                    : '先用踏入仙途创建角色，按引导完成起步任务。';
+  if (realm === '筑基中期') {
+    if (farm?.mature) {
+      lines.push('先收成熟作物，再按当前缺少的材料选种。');
+    } else if (farm?.abnormal) {
+      lines.push('先处理异常地块。');
+    } else if (farm?.empty) {
+      lines.push(`还有 ${farm.empty} 块空地，先查看可播种子。`);
+      actions.push({ label: '查看可播种子', command: '/播种' });
+    } else if (!farm && farmNeedsGuide) {
+      lines.push('先完成灵药师引导。打开我的灵田，空地选种播种，成熟后收获。');
+      actions.push({ label: '灵药师引导', command: '/加入灵药师' });
+    }
+  }
 
   return buildBubble({
     ...context,
     title: '修仙帮助 · ' + realm,
     bar: false,
     sections: [
-      ...(next ? [{ title: '当前下一步', lines: ['说明：' + next.text], actions: [next.action] }] : []),
-      {
-        title: '本境界怎么玩',
-        lines: ['说明：' + (earlyStage?.step ?? firstStep), '战力：' + power, '奖励：' + resources],
-        actions: [
-          ...(tier === 1 && layer === 1 ? [{ label: '今天还能比试吗', command: '/帮助 今天还能比试吗' }] : []),
-          ...(tier === 1 && unlocked(9)
-            ? [
-                { label: '我现在能开塘吗', command: '/帮助 我现在能开塘吗' },
-                { label: '宗门今天还能做什么', command: '/帮助 宗门今天还能做什么' }
-              ]
-            : []),
-          ...(tier === 2 ? [{ label: '妖塔接下来打哪层', command: '/帮助 妖塔接下来打哪层' }] : []),
-          ...(artifactAdvice ? [{ label: '我的本命物', command: '/我的本命物' }] : []),
-          ...(prepare === '我的灵田' && farmNeedsGuide && !farm ? [{ label: '灵药师引导', command: '/加入灵药师' }] : []),
-          ...(prepare === '我的灵田' && farm?.empty && !farm.mature && !farm.abnormal ? [{ label: '查看可播种子', command: '/播种' }] : []),
-          {
-            label: prepare === '帮助 这炉丹还缺什么' ? '查看炼丹下一步' : (earlyStage?.command ?? prepare).replace(/^查看/u, ''),
-            command: '/' + (earlyStage?.command ?? prepare)
-          }
-        ]
-      }
+      ...(next && stage !== '凡人' ? [{ title: '当前下一步', lines: [next.text], actions: [next.action] }] : []),
+      { title: '本境界怎么玩', lines, actions }
     ],
     footer: [
       [
         { label: '我的进度', command: '/帮助' },
-        { label: '查看天书', command: tier === 0 ? '/天书' : '/天书 ' + (layer > 0 ? realm : stage) },
-        ...(next && tier > 0 ? [{ label: '怎么获取资源', command: '/帮助 怎么获取资源' }] : [])
+        { label: '查看天书', command: stage === '凡人' ? '/天书' : '/天书 ' + (layer > 0 && layer <= 9 ? realm : stage) }
       ],
       [
-        ...(prepare === '帮助 这炉丹还缺什么'
-          ? []
-          : [{ label: earlyStage?.question ?? materialTopic, command: '/帮助 ' + (earlyStage?.question ?? materialTopic) }]),
-        { label: '我离突破还有多远', command: '/帮助 我离突破还有多远' },
-        ...(next ? [{ label: '怎么提升战力', command: '/帮助 怎么提升战力' }] : [])
+        ...(guide.topic ? [{ label: guide.topic, command: '/帮助 ' + guide.topic }] : []),
+        ...(stage !== '凡人' ? [{ label: '我离突破还有多远', command: '/帮助 我离突破还有多远' }] : []),
+        ...(next && stage !== '凡人' ? [{ label: '怎么获取资源', command: '/帮助 怎么获取资源' }] : []),
+        ...(next && stage !== '凡人' && (stage !== '炼气' || layer >= 2) ? [{ label: '怎么提升战力', command: '/帮助 怎么提升战力' }] : [])
       ]
     ]
   });

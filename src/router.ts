@@ -1347,7 +1347,7 @@ export function createGameRouter() {
                     args: [{ name: 'target', rules: [{ type: 'rest' }] }],
                     usage: '/比试 [UID|@道友]'
                   },
-                  description: '炼气一层开放。直接发 /比试 查看同境界候选，群聊优先推荐本群道友。也可用 UID 或 @道友指定对象。'
+                  description: '炼气四层开放。直接发 /比试 查看同境界候选，群聊优先推荐本群道友。也可用 UID 或 @道友指定对象。'
                 },
                 '切磋',
                 '比斗',

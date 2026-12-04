@@ -110,31 +110,25 @@ test('教学使用普通命令键盘，未开放动作不进入气泡', async t 
   assert.match(raw, /"autoEnter":false/);
 });
 
-test('天书当前与下境预告不受普通菜单过滤影响', async t => {
-  const full: TianshuContent = catalog(1);
+test('天书下一境界预告不受普通菜单过滤影响', async t => {
+  const full: TianshuContent = catalog(13);
+  const alchemy = { ...full.featureCatalog![0].features[6], realm: '筑基中期', realmReached: false, visible: false };
   full.featureCatalog = [
-    { stageLevel: 0, stageName: '通用', features: full.featureCatalog![0].features.filter((_, index) => index !== 4 && index !== 6) },
-    { stageLevel: 1, stageName: '炼气', features: [full.featureCatalog![0].features[4]] },
-    { stageLevel: 2, stageName: '筑基', features: [full.featureCatalog![0].features[6]] }
+    { ...full.featureCatalog![0], features: full.featureCatalog![0].features.filter(feature => feature.id !== 'alchemy') },
+    { stageLevel: 2, stageName: '筑基', features: [alchemy] }
   ];
-  full.currentStage = { stageLevel: 1, stageName: '炼气', realmName: '炼气一层', unlocks: [] };
-  full.nextStage = { stageLevel: 2, stageName: '筑基', unlocks: [] };
+  full.currentStage = { stageLevel: 2, stageName: '筑基', realmName: '筑基初期', unlocks: [] };
+  full.upcoming = { realm: '筑基中期', features: ['炼丹师'] };
   const { app } = await gameFixture(t, request => request.path.includes('/business/') ? businessEnvelope(request.bid, full) : full);
   await activate(app);
-  for (const text of ['/天书', '/天书 2']) {
+  for (const text of ['/天书', '/天书 筑基']) {
     const result = await app.runHandler(tianshu, app.events.privateMessage({ userId: 'new', text, platform: 'qq-bot' }));
     assertDelivered(result);
     const view = inspectMessage(result.messages[0].nodes);
-    assert.match(view.text, /炼丹师 · 待开放/);
-    if (text === '/天书') {
-      assert.match(view.text, /当前大境界 · 境界：炼气/);
-      assert.match(view.text, /下一大境界 · 境界：筑基/);
-      assert.ok(view.commands.includes('/天书 1'));
-    } else {
-      assert.match(view.text, /第2\/2页/);
-      assert.ok(view.commands.includes('/天书 1'));
-      assert.ok(view.commands.includes('/天书'));
-    }
+    assert.match(view.text, /筑基中期/);
+    assert.match(view.text, /炼丹师/);
+    assert.ok(!view.commands.includes('/加入炼丹师'));
+    assert.ok(view.commands.includes('/天书 目录'));
   }
 });
 
@@ -194,7 +188,7 @@ test('活动大厅隐藏未解锁玩法，个人页保留成就和半月活动',
   const view = inspectMessage(result.messages[0].nodes);
   assert.ok(view.commands.includes('/成就'));
   assert.ok(view.commands.includes('/半月活动'));
-  assert.match(view.text, /查看开放时间、签到任务和活动商店/);
+  assert.match(view.text, /半月活动/);
   assert.doesNotMatch(view.text, /通天塔|镇妖塔|登塔闯关|逐层镇妖/);
 
   const group = await app.runHandler(activity, app.events.groupMessage({ userId: 'new', text: '/我的活动', platform: 'qq-bot' }));

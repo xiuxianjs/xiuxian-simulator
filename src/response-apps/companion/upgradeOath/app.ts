@@ -36,7 +36,7 @@ export async function checkUpgradeOath(params: {
       : await getBackendSocialAccess(params.bid, params.uid);
 
     if (!access.ok) {
-      return { code: 'FAIL', data: { message: '当前境界不足，需达到炼气五层后开启该功能', access } };
+      return { code: 'FAIL', data: { message: '需达到炼气三层后开放道侣', access } };
     }
 
     const preview = overview ? overview.preview : await getBackendCompanionOathUpgradePreview(params.bid, params.uid);

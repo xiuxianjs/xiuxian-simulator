@@ -50,12 +50,12 @@ export default onResponse(selects, async e => {
       parseRobotFlyMailMute,
       next,
       async reply => {
-        const locked = reply.text.startsWith('炼气二层及以上方可开启该功能');
+        const locked = /^(?:需达到.+后开放|炼气.+及以上方可开启该功能)/.test(reply.text);
         const text =
           reply.text === parsed.usageText || MUTE_FEEDBACK.has(reply.text)
             ? reply.text
             : locked
-              ? '炼气二层及以上方可使用飞信屏蔽设置。'
+              ? reply.text
               : '飞信屏蔽操作未完成。';
 
         await message.send(

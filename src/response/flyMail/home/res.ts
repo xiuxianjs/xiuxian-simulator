@@ -82,9 +82,8 @@ export default onResponse(selects, async e => {
       data => (parsed.scope === 'friend' ? parseRobotFriendInbox(data, parsed.conversationId) : parseRobotFlyMailHome(data, parsed.scope)),
       next,
       async reply => {
-        const requiredRealm = '炼气二层';
-        const locked = reply.text.startsWith(`${requiredRealm}及以上方可开启该功能`);
-        const text = locked ? `${requiredRealm}及以上方可查看该飞信。` : HOME_FEEDBACK.has(reply.text) ? reply.text : '飞信暂不可用，请稍后刷新。';
+        const locked = /^(?:需达到.+后开放|炼气.+及以上方可开启该功能)/.test(reply.text);
+        const text = locked ? reply.text : HOME_FEEDBACK.has(reply.text) ? reply.text : '飞信暂不可用，请稍后刷新。';
 
         await message.send(
           FormatGui({

@@ -35,7 +35,7 @@ for (const registered of [false, true]) {
         ...(registered && (request.body.arguments as { topic?: string }).topic ? {
           progress: {
             realm,
-            features: ['profile', 'storyline', 'dungeons', 'exploration', 'herbalist', 'soul-path', 'checkin', 'tongtian-tower', 'meridians', 'market', 'demon-tower', 'teams', 'equipment', 'skill-books', 'alchemy', 'fishing-build', 'tribulation', 'guilds', 'guild-mining', 'guild-storyline', 'pvp'],
+            features: ['profile', 'storyline', 'dungeons', 'exploration', 'herbalist', 'soul-path', 'checkin', 'tongtian-tower', 'meridians', 'market', 'demon-tower', 'teams', 'equipment', 'skill-books', 'alchemy', 'fishing-build', 'tribulation', 'guilds', 'guild-mining', 'guild-storyline', 'pvp', 'task-panel'],
             growth,
             story,
             farm,
@@ -122,8 +122,8 @@ for (const registered of [false, true]) {
 
     const projected = await open('/帮助 炼气七层');
     assert.match(projected.text, /修仙帮助 · 炼气七层/);
-    assert.match(projected.text, /先完成灵药师引导.*空地选种播种/);
-    assert.ok(projected.commands.includes('/我的灵田'));
+    assert.match(projected.text, /可以查看登天梯并发起挑战/);
+    assert.ok(projected.commands.includes('/登天梯'));
     assert.doesNotMatch(projected.text, /8,200|元婴初期/);
     if (registered) {
       const ownStage = await open('/帮助 元婴');
@@ -143,11 +143,12 @@ for (const registered of [false, true]) {
 
     if (registered) {
       const secondLayer = await open('/帮助 炼气二层');
-      assert.match(secondLayer.text, /先找境界高于自己的道友/);
-      assert.ok(secondLayer.commands.includes('/我的师门'));
+      assert.match(secondLayer.text, /查看可挑战的秘境与凶兽/);
+      assert.ok(secondLayer.commands.includes('/查看秘境'));
+      assert.ok(!secondLayer.commands.includes('/我的师门'));
       const thirdLayer = await open('/帮助 炼气三层');
-      assert.match(thirdLayer.text, /缺哪种材料、缺几个/);
-      assert.ok(thirdLayer.commands.includes('/交易所'));
+      assert.match(thirdLayer.text, /可以结为道侣、双修、拜师和组队/);
+      assert.ok(thirdLayer.commands.includes('/我的师门'));
       const caveVoid = await open('/帮助 洞虚初期');
       assert.match(caveVoid.text, /比较当前本命物和灵宝/);
       assert.ok(caveVoid.commands.includes('/我的本命物'));
@@ -321,10 +322,10 @@ for (const registered of [false, true]) {
       assert.ok(!unavailable.commands.includes('/闭关'));
     }
     if (registered) {
-      realm = '炼气七层';
+      realm = '筑基中期';
       farm = { planted: 2, mature: 1, abnormal: 0 };
       farmNeedsGuide = false;
-      const garden = await open('/帮助 炼气七层');
+      const garden = await open('/帮助 筑基中期');
       assert.match(garden.text, /先收成熟作物/);
       assert.ok(garden.commands.includes('/我的灵田'));
       assert.ok(!garden.commands.includes('/加入灵药师'));
@@ -333,19 +334,19 @@ for (const registered of [false, true]) {
       assert.match(farmOverview.text, /有 1 块灵田异常，可以先处理/);
       assert.ok(farmOverview.commands.includes('/我的灵田'));
       assert.ok(farmOverview.commands.includes('/帮助 灵田该收还是该种'));
-      const abnormal = await open('/帮助 炼气七层');
+      const abnormal = await open('/帮助 筑基中期');
       assert.match(abnormal.text, /先处理异常地块/);
       assert.ok(!abnormal.commands.includes('/播种'));
       farm = { ...farm, abnormal: 0 };
-      const empty = await open('/帮助 炼气七层');
+      const empty = await open('/帮助 筑基中期');
       assert.match(empty.text, /还有 1 块空地/);
       assert.ok(empty.commands.includes('/播种'));
       farm = undefined;
-      const unknown = await open('/帮助 炼气七层');
+      const unknown = await open('/帮助 筑基中期');
       assert.ok(unknown.commands.includes('/我的灵田'));
       assert.ok(!unknown.commands.includes('/加入灵药师'));
       farmNeedsGuide = true;
-      const uninitialized = await open('/帮助 炼气七层');
+      const uninitialized = await open('/帮助 筑基中期');
       assert.ok(uninitialized.commands.includes('/加入灵药师'));
     }
     if (registered) {
@@ -372,8 +373,8 @@ for (const registered of [false, true]) {
       assert.ok(readyTribulation.commands.includes('/我的渡劫'));
     }
     if (registered) {
-      realm = '炼气九层';
-      const alchemyGuide = await open('/帮助 炼气九层');
+      realm = '筑基中期';
+      const alchemyGuide = await open('/帮助 筑基中期');
       const followUp = alchemyGuide.commands.find(command => command === '/帮助 这炉丹还缺什么');
       assert.ok(followUp);
       assert.equal(alchemyGuide.commands.filter(command => command === followUp).length, 1);
@@ -384,7 +385,8 @@ for (const registered of [false, true]) {
       alchemyUnlocked = true;
       const learned = await open(followUp);
       assert.ok(learned.commands.includes('/炼丹 丹方'));
-      const guildQuestion = alchemyGuide.commands.find(command => command === '/帮助 宗门今天还能做什么');
+      const guildGuide = await open('/帮助 炼气六层');
+      const guildQuestion = guildGuide.commands.find(command => command === '/帮助 宗门今天还能做什么');
       assert.ok(guildQuestion);
       const guild = await open(guildQuestion);
       assert.match(guild.text, /先打开宗门列表申请加入/);
@@ -395,7 +397,9 @@ for (const registered of [false, true]) {
       assert.ok(joined.commands.includes('/宗门日常'));
       assert.ok(joined.commands.includes('/宗门主线'));
       assert.ok(!joined.commands.includes('/宗门挖矿'));
-      const fishingQuestion = alchemyGuide.commands.find(command => command === '/帮助 我现在能开塘吗');
+      realm = '金丹中期';
+      const fishingGuide = await open('/帮助 金丹中期');
+      const fishingQuestion = fishingGuide.commands.find(command => command === '/帮助 我现在能开塘吗');
       assert.ok(fishingQuestion);
       const shortage = await open(fishingQuestion);
       assert.match(shortage.text, /还差 2,500/);
@@ -434,7 +438,11 @@ for (const registered of [false, true]) {
     }
     if (registered) {
       realm = '炼气一层';
-      const guide = await open('/帮助 炼气一层');
+      const firstLayer = await open('/帮助 炼气一层');
+      assert.match(firstLayer.text, /闭关、主线、签到和商店/);
+      assert.ok(!firstLayer.commands.includes('/帮助 今天还能比试吗'));
+      realm = '炼气四层';
+      const guide = await open('/帮助 炼气四层');
       const question = guide.commands.find(command => command === '/帮助 今天还能比试吗');
       assert.ok(question);
       const ready = await open(question);
@@ -449,7 +457,7 @@ for (const registered of [false, true]) {
       const exhausted = await open(question);
       assert.match(exhausted.text, /今日比试次数已用完/);
     }
-    assert.equal(requests.length, registered ? 74 : 6);
+    assert.equal(requests.length, registered ? 77 : 6);
     assert.deepEqual(requests[0].body.arguments, { topic: 'overview' });
     if (registered) assert.deepEqual(requests.slice(1, 4).map(request => request.body.arguments), [
       { topic: 'realm' }, { topic: 'soul' }, { topic: 'farm' }
