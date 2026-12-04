@@ -50,7 +50,7 @@ export default onResponse(selects, async e => {
       return;
     }
     case 'SUCCESS': {
-      const { newRealm, unlockedRecipes, isNewStage, newStageName, masterStageMessages } = result.data;
+      const { newRealm, unlockedRecipes, isNewStage, newStageName, masterStageMessages, unlockedFeatures } = result.data;
 
       md.addText(`新境界：${newRealm.name}`);
       md.addNewline();
@@ -74,6 +74,18 @@ export default onResponse(selects, async e => {
         md.addNewline();
         md.addNewline();
         md.addText(`🎉 丹方领悟：${unlockedRecipes.map(n => `「${n}」`).join('、')}`);
+      }
+
+      if (unlockedFeatures.length > 0) {
+        md.addNewline();
+        md.addText('🔓 本次解锁：');
+        unlockedFeatures.forEach(feature => {
+          md.addNewline();
+          md.addText(feature.name);
+          if (feature.entries.length > 0) {
+            md.addText(` · 入口：${feature.entries.join('、')}`);
+          }
+        });
       }
 
       // 大境界里程碑独白（每个大境界只触发一次）

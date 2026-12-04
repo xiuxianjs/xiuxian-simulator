@@ -28,6 +28,7 @@ export type PromotionPerformResult =
         newRealm?: RealmData;
         unlockedRecipes: string[];
         masterStageMessages?: string[];
+        unlockedFeatures: { id: string; name: string; entries: string[] }[];
       };
     }
   | { code: 'FAILED'; data: { message: string; tribulation?: TribulationData; requirementLines: string[] }; uid: number }
@@ -70,7 +71,8 @@ export default async function App(params: {
             : undefined,
         newRealm: result.newRealm,
         unlockedRecipes: result.unlockedRecipes,
-        masterStageMessages: result.masterStageMessages
+        masterStageMessages: result.masterStageMessages,
+        unlockedFeatures: result.unlockedFeatures
       }
     };
   } catch (error) {

@@ -16,6 +16,7 @@ export type BackendPromotion = {
   tribulation?: { name: string; totalLayers: number; passedLayers: number; summary: string };
   unlockedRecipes: string[];
   masterStageMessages: string[];
+  unlockedFeatures: { id: string; name: string; entries: string[] }[];
 };
 
 function record(value: unknown): Record<string, unknown> {
@@ -38,10 +39,23 @@ export function parseBackendRealmPromotion(data: unknown): BackendPromotion {
       throw new Error('晋级接口返回的上限信息不完整');
     }
 
-    return { success: false, message: '', capReached: true, capRealmName: value.capRealmName, unlockedRecipes: [], masterStageMessages: [] };
+    return {
+      success: false,
+      message: '',
+      capReached: true,
+      capRealmName: value.capRealmName,
+      unlockedRecipes: [],
+      masterStageMessages: [],
+      unlockedFeatures: []
+    };
   }
   const unlockedRecipes = value.unlockedRecipes ?? [];
   const masterStageMessages = value.masterStageMessages ?? [];
+  const unlockedFeatures = Array.isArray(value.unlockedFeatures)
+    ? (value.unlockedFeatures.filter(
+        item => item && typeof item === 'object' && typeof (item).name === 'string'
+      ) as BackendPromotion['unlockedFeatures'])
+    : [];
 
   if (typeof value.success !== 'boolean' || typeof value.message !== 'string' || !stringList(unlockedRecipes) || !stringList(masterStageMessages)) {
     throw new Error('晋级接口返回不完整，请更新服务端后重试');
@@ -52,7 +66,8 @@ export function parseBackendRealmPromotion(data: unknown): BackendPromotion {
     capReached: false,
     capRealmName: '',
     unlockedRecipes,
-    masterStageMessages
+    masterStageMessages,
+    unlockedFeatures
   };
 
   if (value.newRealm !== undefined) {

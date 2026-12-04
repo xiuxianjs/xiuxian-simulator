@@ -991,8 +991,7 @@ export function createGameRouter() {
         () => import('@src/response/storage/unlock/res')
       );
 
-      captchaMatch.use(['加入灵药师', '灵药师指引', '继续灵药指引'], () => import('@src/response/profession/joinLingzhi/res'));
-      captchaMatch.use(['加入锻造师', '学习锻造图纸'], () => import('@src/response/profession/forge/res'));
+      captchaMatch.use(['学习锻造图纸'], () => import('@src/response/profession/forge/res'));
       for (const path of ['打造', '确认打造', '锻造进阶', '委托锻造', '确认锻造委托', '接取锻造委托', '取消锻造委托']) {
         captchaMatch.use({ path, schema: { args: [{ name: 'arguments', rules: [{ type: 'rest' }] }] } }, () => import('@src/response/profession/forge/res'));
       }

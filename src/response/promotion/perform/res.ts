@@ -97,6 +97,18 @@ export default onResponse(selects, async e => {
         md.addNewline();
       }
 
+      if (result.data.unlockedFeatures.length > 0) {
+        md.addNewline();
+        md.addText('🔓 本次解锁：');
+        result.data.unlockedFeatures.forEach(feature => {
+          md.addNewline();
+          md.addText(feature.name);
+          if (feature.entries.length > 0) {
+            md.addText(` · 入口：${feature.entries.join('、')}`);
+          }
+        });
+      }
+
       if ((result.data.masterStageMessages?.length ?? 0) > 0) {
         md.addNewline();
         md.addText('师门反馈：');
