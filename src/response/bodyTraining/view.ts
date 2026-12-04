@@ -2,7 +2,9 @@ import { buildBubble, type BubbleInput, type BubbleSection } from '@src/response
 import { validRef, type Pane } from './commands';
 import {
   displayAmount,
+  displayProgress,
   displayStat,
+  gateEffectLines,
   historySummary,
   omenTypes,
   receiptLines,
@@ -16,7 +18,16 @@ const button = (label: string, tail = '') => ({ label, command: (root + ' ' + ta
 const back = button('返回身况', '身况');
 const myTraining = { label: '我的炼体', command: '/我的炼体', autoEnter: false };
 const tierNames: Readonly<Record<number, string>> = { 1: '正常', 2: '加量', 4: '浓郁', 8: '激烈', 16: '剧烈' };
-const date = (s: string) => new Date(s).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+const date = (s: string) => new Date(s).toLocaleString('zh-CN', {
+    timeZone: 'Asia/Shanghai',
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false
+  });
+const dailyLimit = '状态：今日已淬炼，明日可继续。';
 
 type Screen = Pick<BubbleInput, 'title' | 'sections' | 'footer' | 'bar' | 'nav'>;
 
@@ -60,16 +71,16 @@ export function historyScreen(data: TrainingHistory, before: number, requested: 
 }
 
 function myTrainingScreen(v: TrainingView): Screen {
-  if (!v.unlocked) { return { title: '百脉淬身', sections: [{ lines: ['炼体于筑基初期开放。'] }] }; }
+  if (!v.unlocked) {
+    return { title: '百脉淬身', sections: [{ lines: ['炼体于筑基初期开放。'] }] };
+  }
 
-  const storedProgress = displayAmount(v.overflow);
   const status: string[] = [];
   const sections: BubbleSection[] = [
     {
       lines: [
         `当前体魄：${v.realmName} · ${v.stageName}`,
-        `本阶进度：${displayAmount(v.progress)}/${displayAmount(v.limit)}`,
-        ...(storedProgress === '0' || storedProgress === '—' ? [] : [`留存进度：${storedProgress}`]),
+        `本阶进度：${displayProgress(v.progress, v.overflow, v.limit)}`,
         '当前属性：',
         ...statLabels.map(([key, label]) => ({ bold: `${label} ${displayStat(key, v.attributes[key])}` }))
       ]
@@ -79,7 +90,9 @@ function myTrainingScreen(v: TrainingView): Screen {
   const footer: ReturnType<typeof button>[] = [];
 
   if (v.session) {
-    status.push(`淬炼中 · ${date(v.session.endsAt)} 收功`);
+    if (!v.session.instant) {
+      status.push(`淬炼中 · ${date(v.session.endsAt)} 收功`);
+    }
     if (v.session.omenName && v.session.choices?.length === 2 && v.session.choice === undefined) {
       status.push('有可选择的显兆选项');
     }
@@ -91,17 +104,34 @@ function myTrainingScreen(v: TrainingView): Screen {
     const action = promotion ? '晋级' : '突破';
     const materials = (v.materials ?? []).map(m => `${m.name}(${m.available}/${m.required})`);
 
-    if (materials.length) { status.push(`${action}：需要${materials.join('、')}`); }
-    if (promotion && typeof v.promotionSuccessRate === 'number') { status.push(`当前成功率：${v.promotionSuccessRate}%`); }
-    if (v.realmReached === false && v.requiredCultivation) { status.push(`修为要求：${v.requiredCultivation}`); }
-    if (v.canBreak && !v.actionsPaused && v.advanceRef && validRef(v.advanceRef)) { footer.push(button(action, '确认 ' + v.advanceRef)); }
+    if (materials.length) {
+      status.push(`${action}：需要${materials.join('、')}`);
+    }
+    if (promotion && typeof v.promotionSuccessRate === 'number') {
+      status.push(`当前成功率：${v.promotionSuccessRate}%`);
+    }
+    if (v.realmReached === false && v.requiredCultivation) {
+      status.push(`修为要求：${v.requiredCultivation}`);
+    }
+    if (v.canBreak && !v.actionsPaused && v.advanceRef && validRef(v.advanceRef)) {
+      footer.push(button(action, '确认 ' + v.advanceRef));
+    }
+  } else if (v.nextStartAt) {
+    status.push(dailyLimit);
   } else {
     const standard = v.tiers?.find(t => t.multiplier === 1 && t.allowed);
 
-    if (standard) { status.push(`本轮至少需 ${displayAmount(standard.cost, 0)} 药力`); }
-    if (standard && !v.actionsPaused) { footer.push(button('开始淬炼', '开始')); }
+    if (standard) {
+      status.push(`本轮至少需 ${displayAmount(standard.cost)} 药力`);
+    }
+    if (standard && !v.actionsPaused) {
+      footer.push(button('开始淬炼', '开始'));
+    }
   }
-  if (v.actionsPaused) { status.push('淬炼与突破暂时关闭。'); }
+  status.push(...gateEffectLines(v.gateEffects, '奇遇增益'));
+  if (v.actionsPaused) {
+    status.push('淬炼与突破暂时关闭。');
+  }
 
   if (status.length) {
     sections.push({ lines: status });
@@ -111,20 +141,26 @@ function myTrainingScreen(v: TrainingView): Screen {
 }
 
 export function trainingScreen(v: TrainingView, pane: Pane, page: number): Screen {
-  if (pane === '我的炼体') { return myTrainingScreen(v); }
-  if (!v.unlocked) { return { title: '百脉淬身', sections: [{ title: '筑基初期开放', lines: [v.hint || '请先提升修为。'] }] }; }
+  if (pane === '我的炼体') {
+    return myTrainingScreen(v);
+  }
+  if (!v.unlocked) {
+    return { title: '百脉淬身', sections: [{ title: '筑基初期开放', lines: [v.hint || '请先提升修为。'] }] };
+  }
   const make = (sections: BubbleSection[]): Screen => ({ title: '百脉淬身 · ' + pane, sections, footer: [back] });
 
-  if (pane === '开始') {
-    if (v.full || v.session || v.actionsPaused) {
-      return { title: '选择淬炼消耗', sections: [{ lines: [v.hint || '当前无法开始淬炼。'] }], footer: [myTraining] };
+  if (pane === '开始' && !v.session) {
+    if (v.full || v.actionsPaused || v.nextStartAt) {
+      const status = v.full || v.actionsPaused ? v.hint || '当前无法开始淬炼。' : dailyLimit;
+
+      return { title: '选择淬炼消耗', sections: [{ lines: [status] }], footer: [myTraining] };
     }
     const tiers = (v.tiers ?? []).map(t => {
       const ref = v.startRefs?.[t.multiplier];
       const canSelect = t.allowed && ref && validRef(ref);
 
       return {
-        line: `${tierNames[t.multiplier] ?? t.multiplier + ' 倍'} · 耗药力 ${displayAmount(t.cost, 0)} · 进度 ${displayAmount(t.base)}${canSelect ? '' : ' · 暂不可选'}`,
+        line: `${tierNames[t.multiplier] ?? t.multiplier + ' 倍'} · 耗药力 ${displayAmount(t.cost)} · 进度 ${displayAmount(t.base)}${canSelect ? '' : ' · 暂不可选'}`,
         actions: canSelect ? [button('选择', '确认 ' + ref)] : []
       };
     });
@@ -132,22 +168,27 @@ export function trainingScreen(v: TrainingView, pane: Pane, page: number): Scree
     return {
       title: '选择淬炼消耗',
       sections: [
-        { plain: true, lines: ['每轮固定1分钟'] },
-        { lines: tiers.map(tier => tier.line), lineActions: tiers.map(tier => tier.actions) },
-        { plain: true, lines: ['超出本阶的进度会存为结余，突破或晋级后按需转入。'] }
+        { plain: true, lines: ['每日可淬炼一次，北京时间零点刷新。'] },
+        { lines: tiers.map(tier => tier.line), lineActions: tiers.map(tier => tier.actions) }
       ],
       footer: [myTraining]
     };
   }
   if (pane === '药力') {
-    const screen = paged((v.ingredients ?? []).filter(i => (i.held ?? i.available) > 0), pane, page, 5, i => {
-      const held = i.held ?? i.available;
+    const screen = paged(
+      (v.ingredients ?? []).filter(i => (i.held ?? i.available) > 0),
+      pane,
+      page,
+      5,
+      i => {
+        const held = i.held ?? i.available;
 
-      return {
-        lines: [`${i.name} · 单份 ${displayAmount(i.power)} 药力 · 剩余 ${held}${held > i.available ? ' · 可转 ' + i.available : ''}`],
-        lineActions: [i.available > 0 && !v.actionsPaused ? [button('转化', `转化 ${i.itemId} 1`)] : []]
-      };
-    });
+        return {
+          lines: [`${i.name} · 单份 ${displayAmount(i.power)} 药力 · 剩余 ${held}${held > i.available ? ' · 可转 ' + i.available : ''}`],
+          lineActions: [i.available > 0 && !v.actionsPaused ? [button('转化', `转化 ${i.itemId} 1`)] : []]
+        };
+      }
+    );
 
     screen.title = '百脉淬身 · 备药';
     screen.footer = [myTraining];
@@ -158,7 +199,7 @@ export function trainingScreen(v: TrainingView, pane: Pane, page: number): Scree
     return screen;
   }
   if (pane === '关材') {
- return make([
+    return make([
       {
         title: v.realmName + ' · ' + v.stageName,
         lines: [
@@ -180,7 +221,7 @@ export function trainingScreen(v: TrainingView, pane: Pane, page: number): Scree
         ? [{ lines: ['核对后扣除本关指定原物。'], actions: [button('核对突破', '突破 ' + v.stageId)] }]
         : [])
     ]);
-}
+  }
   if (pane === '预设') {
     const word = (v.presets ?? []).map(p => (p ? '右' : '左')).join('');
 
@@ -193,38 +234,41 @@ export function trainingScreen(v: TrainingView, pane: Pane, page: number): Scree
     ]);
   }
   if (pane === '淬身谱') {
- return paged(v.journal ?? [], pane, page, 5, j => ({
+    return paged(v.journal ?? [], pane, page, 5, j => ({
       title: j.name || omenTypes[j.omenId - 1] + ' · ' + (j.outcome === 0 ? '甲' : '乙'),
       lines: [
         `第 ${j.realm} 卷 · ${j.experienced ? `亲历 · 第 ${j.stageId} 阶 · ${j.choice === 0 ? '左' : '右'}招${j.at ? ' · ' + date(j.at) : ''}` : j.read ? '已补读' : '未亲历'}`
       ],
       actions: j.canRead && !j.read && !j.experienced ? [button('补读', `补读 ${j.realm} ${j.omenId} ${j.outcome}`)] : []
     }));
-}
+  }
   if (pane === '回执') {
- return make([
+    return make([
       { title: '最近操作', lines: v.lastReceipt ? receiptLines(v.lastReceipt) : ['暂无回执。'] },
       ...(v.lastSettlement && v.lastReceipt?.action !== 'settle' ? [{ title: '最近收功', lines: receiptLines(v.lastSettlement) }] : [])
     ]);
-}
+  }
   const s = v.session;
-  const storedProgress = displayAmount(v.overflow);
   const lines: BubbleSection['lines'] = [
     `${v.realmName} · ${v.stageName}`,
-    `本阶进度 ${displayAmount(v.progress)}/${displayAmount(v.limit)}${storedProgress === '0' || storedProgress === '—' ? '' : ' · 留存进度 ' + storedProgress}`,
+    `本阶进度 ${displayProgress(v.progress, v.overflow, v.limit)}`,
     `药力余额 ${displayAmount(v.power)}`
   ];
 
   if (s) {
-    lines.push(`淬炼中 · ${date(s.endsAt)} 收功`);
+    if (!s.instant) {
+      lines.push(`淬炼中 · ${date(s.endsAt)} 收功`);
+    }
   } else if (v.actionsPaused) {
     lines.push('淬炼暂时关闭。');
   } else if (v.full) {
     lines.push(v.terminal ? '终境圆满。' : '本阶圆满。');
+  } else if (v.nextStartAt) {
+    lines.push(dailyLimit);
   }
 
   const omen = s?.omenName && s.choices?.length === 2 ? omenSection(s) : undefined;
-  const footer = s || v.full || v.actionsPaused ? [myTraining] : [button('开始淬炼', '开始'), myTraining];
+  const footer = s || v.full || v.actionsPaused || v.nextStartAt ? [myTraining] : [button('开始淬炼', '开始'), myTraining];
 
   return {
     title: '百脉淬身',
@@ -233,16 +277,25 @@ export function trainingScreen(v: TrainingView, pane: Pane, page: number): Scree
   };
 }
 
-function omenSection(s: NonNullable<TrainingView['session']>): BubbleSection {
+export function omenSection(s: NonNullable<TrainingView['session']>): BubbleSection {
   const choices = s.choices ?? [];
   const choice = s.choice;
 
   return {
     lines: [
-      `药力行至半途，体内出现「${s.omenName}」的异象。`,
+      s.story ? `${s.omenName} · ${s.story}` : `${s.instant ? '药力入体' : '药力行至半途'}，体内出现「${s.omenName}」的异象。`,
       ...(typeof choice === 'number' && choices[choice] ? [`已选择：${choices[choice]}`] : [])
     ],
-    actions: typeof choice === 'number' ? [] : choices.map((name, index) => button(name, `应兆 ${s.id} ${index === 0 ? '左' : '右'}`))
+    actions:
+      typeof choice === 'number'
+        ? []
+        : choices.map((name, index) => {
+            const grants = s.projections?.[index]?.map(outcome => outcome.gateEffectGrant) ?? [];
+            const effect = grants.some(grant => grant?.minorDiscountPercent) ? '省关材' : grants.some(grant => grant?.promotionBonus) ? '助晋级' : '';
+            const hint = effect && (grants.every(Boolean) ? effect : '有几率' + effect);
+
+            return button(hint ? `${name} · ${hint}` : name, `应兆 ${s.id} ${index === 0 ? '左' : '右'}`);
+          })
   };
 }
 
@@ -253,9 +306,14 @@ export function trainingOmenNotice(value: unknown) {
   const session = value as Partial<NonNullable<TrainingView['session']>>;
 
   if (
-    typeof session.id !== 'number' || !Number.isSafeInteger(session.id) || session.id <= 0 ||
-    typeof session.endsAt !== 'string' || !Number.isFinite(Date.parse(session.endsAt)) ||
-    typeof session.omenName !== 'string' || !Array.isArray(session.choices) || session.choices.length !== 2 ||
+    typeof session.id !== 'number' ||
+    !Number.isSafeInteger(session.id) ||
+    session.id <= 0 ||
+    typeof session.endsAt !== 'string' ||
+    !Number.isFinite(Date.parse(session.endsAt)) ||
+    typeof session.omenName !== 'string' ||
+    !Array.isArray(session.choices) ||
+    session.choices.length !== 2 ||
     !session.choices.every(name => typeof name === 'string')
   ) {
     return undefined;

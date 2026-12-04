@@ -17,6 +17,7 @@ export type TrainingAction = {
 
 export type TrainingStats = { hp: string; physicalDefense: string; magicDefense: string; antiCritRate: string };
 type TrainingLine = { itemId: number; name: string; quantity: number; unitPower: string };
+export type TrainingGateEffect = { stageId?: number; minorDiscountPercent?: number; realm?: number; promotionBonus?: number };
 type ProjectedSettlement = {
   baseProgress: string;
   bonusProgress: string;
@@ -24,11 +25,14 @@ type ProjectedSettlement = {
   applied: string;
   overflow: string;
   refund: string;
+  gateEffectGrant?: TrainingGateEffect;
 };
 export type TrainingReceipt = {
   majorPromotion?: boolean;
   promotionFailed?: boolean;
   progressLost?: string;
+  gateEffectGrant?: TrainingGateEffect;
+  gateEffectsUsed?: TrainingGateEffect;
   nextPromotionSuccessRate?: number;
   action: string;
   message: string;
@@ -49,6 +53,8 @@ export type TrainingReceipt = {
   statsBefore: TrainingStats;
   statsAfter: TrainingStats;
   items?: TrainingLine[];
+  session?: TrainingView['session'];
+  settlement?: TrainingReceipt;
 };
 export type TrainingQuote = {
   quoteToken: string;
@@ -62,6 +68,8 @@ export type TrainingQuote = {
   overflow: string;
   stageId: number;
   targetStageId?: number;
+  promotionSuccessRate?: number;
+  gateEffectsUsed?: TrainingGateEffect;
   items?: TrainingLine[];
 };
 export type TrainingView = {
@@ -82,6 +90,8 @@ export type TrainingView = {
   terminal: boolean;
   canBreak: boolean;
   actionsPaused?: boolean;
+  nextStartAt?: string;
+  gateEffects?: TrainingGateEffect;
   nextRealmName?: string;
   nextStageName?: string;
   requiredCultivation?: string;
@@ -92,12 +102,14 @@ export type TrainingView = {
   overflowSessionId?: number;
   session?: {
     id: number;
+    instant?: boolean;
     startsAt: string;
     revealAt: string;
     endsAt: string;
     cost?: string;
     baseProgress?: string;
     omenName?: string;
+    story?: string;
     choices?: string[];
     outcomes?: string[];
     chanceA?: number;
@@ -126,30 +138,63 @@ export type TrainingView = {
   lastSettlement?: TrainingReceipt;
 };
 
-/** Format the rational ledger for display. Integer combat bases use the credited floor. */
-export function displayAmount(value: string | number, digits = 3): string {
+function amountParts(value: string | number) {
   const match = /^(\d+)(?:\.(\d+)|\/(\d+))?$/.exec(String(value));
 
-  if (!match) { return '—'; }
+  if (!match) {
+    return undefined;
+  }
   const fractional = match[2] ?? '';
-  const n = BigInt(match[1] + fractional);
-  const d = fractional ? 10n ** BigInt(fractional.length) : BigInt(match[3] || '1');
+  const numerator = BigInt(match[1] + fractional);
+  const denominator = fractional ? 10n ** BigInt(fractional.length) : BigInt(match[3] || '1');
 
-  if (d === 0n) { return '—'; }
-  if (digits === 0) { return (n / d).toLocaleString('zh-CN'); }
-  const scale = 10n ** BigInt(digits);
-  const scaled = n * scale;
+  return denominator > 0n ? { numerator, denominator } : undefined;
+}
 
-  if (n > 0n && scaled < d) { return '<0.' + '0'.repeat(digits - 1) + '1'; }
-  const rounded = (scaled + d / 2n) / d;
-  const fraction = (rounded % scale).toString().padStart(digits, '0').replace(/0+$/, '');
-  const approx = scaled % d ? '≈' : '';
+function roundAmount(numerator: bigint, denominator: bigint): bigint {
+  return (numerator + denominator / 2n) / denominator;
+}
 
-  return approx + (rounded / scale).toLocaleString('zh-CN') + (fraction ? '.' + fraction : '');
+export function displayAmount(value: string | number): string {
+  const parts = amountParts(value);
+
+  return parts ? roundAmount(parts.numerator, parts.denominator).toLocaleString('zh-CN') : '—';
+}
+
+export function displayProgress(progress: string, overflow: string | undefined, limit: number): string {
+  const current = amountParts(progress);
+  const carried = amountParts(overflow ?? '0');
+  const max = displayAmount(limit);
+
+  if (!current || !carried) {
+    return `${displayAmount(progress)}/${max}`;
+  }
+  const numerator = current.numerator * carried.denominator + carried.numerator * current.denominator;
+  const denominator = current.denominator * carried.denominator;
+
+  return `${roundAmount(numerator, denominator).toLocaleString('zh-CN')}/${max}`;
 }
 
 export function displayStat(key: keyof TrainingStats, value: string): string {
-  return key === 'antiCritRate' ? displayAmount(value, 2).replace(/^≈/u, '') + '%' : displayAmount(value, 0);
+  const parts = amountParts(value);
+
+  if (!parts) {
+    return '—';
+  }
+  if (key === 'antiCritRate') {
+    const points = parts.numerator * 100n;
+
+    if (points > 0n && points < parts.denominator) {
+      return '<0.01%';
+    }
+    const hundredths = roundAmount(points, parts.denominator);
+    const whole = (hundredths / 100n).toLocaleString('zh-CN');
+    const fractional = (hundredths % 100n).toString().padStart(2, '0').replace(/0+$/, '');
+
+    return fractional ? `${whole}.${fractional}%` : `${whole}%`;
+  }
+
+  return (parts.numerator / parts.denominator).toLocaleString('zh-CN');
 }
 
 export type TrainingHistory = { entries: { id: number; at: string; receipt: TrainingReceipt }[]; nextBefore?: number };
@@ -168,17 +213,34 @@ export function historySummary(r: TrainingReceipt): string {
   const name = actionNames[r.action] ?? '行功记录';
   const unit = r.progressUnit === 'standard-power' ? '进度' : '旧版进度';
 
-  if (r.action === 'start') { return `${name} · 扣 ${displayAmount(r.cost, 0)} 药力`; }
-  if (r.action === 'settle') { return `${name} · 得 ${displayAmount(r.gain)} ${unit} · 返 ${displayAmount(r.refund)} 药力`; }
-  if (r.action === 'convert') { return `${name} · 得 ${displayAmount(r.gain)} 药力`; }
-  if (r.promotionFailed) { return `晋级失败 · 损失 ${displayAmount(r.progressLost ?? '0')} 进度`; }
-  if (r.action === 'breakthrough') { return `${r.majorPromotion ? '晋级' : name} · 结转 ${displayAmount(r.applied)} ${unit}`; }
+  if (r.action === 'start') {
+    return `${name} · 扣 ${displayAmount(r.cost)} 药力`;
+  }
+  if (r.action === 'settle') {
+    return `${name} · 得 ${displayAmount(r.gain)} ${unit} · 返 ${displayAmount(r.refund)} 药力`;
+  }
+  if (r.action === 'convert') {
+    return `${name} · 得 ${displayAmount(r.gain)} 药力`;
+  }
+  if (r.promotionFailed) {
+    return `晋级失败 · 损失 ${displayAmount(r.progressLost ?? '0')} 进度`;
+  }
+  if (r.action === 'breakthrough' && r.majorPromotion) {
+    return '晋级';
+  }
 
   return name;
 }
 
-export function settlementProgressLine(r: TrainingReceipt): string {
-  return `实得进度 ${displayAmount(r.gain)} · 本阶生效 ${displayAmount(r.applied)} · 本轮留存 ${displayAmount(r.overflow)}`;
+export function gateEffectLines(effect: TrainingGateEffect | undefined, label: string): string[] {
+  if (!effect) {
+    return [];
+  }
+
+  return [
+    ...(effect.minorDiscountPercent ? [`${label}：本阶突破材料减免 ${effect.minorDiscountPercent}%`] : []),
+    ...(effect.promotionBonus ? [`${label}：本大境晋级成功率 +${effect.promotionBonus} 个百分点`] : [])
+  ];
 }
 
 export function receiptLines(r: TrainingReceipt, standaloneAdvance = false): BubbleSection['lines'] {
@@ -191,31 +253,24 @@ export function receiptLines(r: TrainingReceipt, standaloneAdvance = false): Bub
   }
   const lines: BubbleSection['lines'] = [r.message];
 
-  if (!r.progressUnit && ['start', 'settle', 'finish', 'breakthrough'].includes(r.action)) { lines.push('此笔进度按当时的旧版单位记录。'); }
+  if (!r.progressUnit && ['start', 'settle', 'finish', 'breakthrough'].includes(r.action)) {
+    lines.push('此笔进度按当时的旧版单位记录。');
+  }
   if (r.action === 'settle' || r.action === 'finish') {
     lines.push(`第 ${r.stageId} 阶 · 第 ${r.sessionId} 轮`);
     if (typeof r.baseProgress === 'string' && typeof r.bonusProgress === 'string') {
       lines.push(`基础进度 ${displayAmount(r.baseProgress)} · 异象额外进度 ${displayAmount(r.bonusProgress)}`);
     }
-    lines.push(
-      settlementProgressLine(r),
-      `返还药力 ${displayAmount(r.refund)} · 药力余额 ${displayAmount(r.before)} → ${displayAmount(r.after)}`
-    );
-  } else if (r.action === 'breakthrough') {
-    if (r.promotionFailed) {
-      lines.push(`损失进度：${displayAmount(r.progressLost ?? '0')}`, `下次成功率：${r.nextPromotionSuccessRate}%`);
-    } else {
-      lines.push(`结余承接：${displayAmount(r.applied)}`);
-    }
-    if (typeof r.overflow === 'string') {
-      const remaining = displayAmount(r.overflow);
-
-      if (!standaloneAdvance || remaining !== '0') { lines.push(`剩余留存：${remaining}`); }
-    }
+    lines.push(`实得进度 ${displayAmount(r.gain)}`, `返还药力 ${displayAmount(r.refund)} · 药力余额 ${displayAmount(r.before)} → ${displayAmount(r.after)}`);
+  } else if (r.action === 'breakthrough' && r.promotionFailed) {
+    lines.push(`损失进度：${displayAmount(r.progressLost ?? '0')}`, `下次成功率：${r.nextPromotionSuccessRate}%`);
   } else if (r.action === 'start') {
-    if (typeof r.gain === 'string') { lines.push(`本轮扣药力 ${displayAmount(r.cost, 0)} · 基础进度 ${displayAmount(r.gain)}`); }
+    if (typeof r.gain === 'string') {
+      lines.push(`本轮扣药力 ${displayAmount(r.cost)} · 基础进度 ${displayAmount(r.gain)}`);
+    }
     lines.push(`药力 ${displayAmount(r.before)} → ${displayAmount(r.after)}`);
   }
+  lines.push(...gateEffectLines(r.gateEffectGrant, '获得奇遇增益'), ...gateEffectLines(r.gateEffectsUsed, '已使用奇遇增益'));
   if ((r.action === 'settle' || r.action === 'breakthrough') && r.statsAfter && r.statsBefore) {
     for (const [key, name] of statLabels) {
       const change = `${name} ${displayStat(key, r.statsBefore[key])} → ${displayStat(key, r.statsAfter[key])}`;
@@ -224,7 +279,9 @@ export function receiptLines(r: TrainingReceipt, standaloneAdvance = false): Bub
     }
   }
   if (!standaloneAdvance) {
-    for (const item of r.items ?? []) { lines.push(`${item.name} ×${item.quantity}`); }
+    for (const item of r.items ?? []) {
+      lines.push(`${item.name} ×${item.quantity}`);
+    }
   }
 
   return lines;
@@ -233,17 +290,24 @@ export function receiptLines(r: TrainingReceipt, standaloneAdvance = false): Bub
 export function quoteLines(q: TrainingQuote, action: TrainingAction['action']): string[] {
   const lines = [q.message];
 
-  if (action === 'start') { lines.push(`本轮扣药力 ${displayAmount(q.cost, 0)} · 基础进度 ${displayAmount(q.gain)} · 1 分钟收功`); }
-  if (action === 'start') { lines.push(`按基础进度预计本阶生效 ${displayAmount(q.applied)} · 本轮留存 ${displayAmount(q.overflow)}`); }
-  if (action === 'breakthrough') {
-    lines.push(`第 ${q.stageId} 阶 → 第 ${q.targetStageId} 阶 · 承接结余 ${displayAmount(q.applied)} · 剩余留存 ${displayAmount(q.overflow)}`);
+  if (action === 'start') {
+    lines.push(`本轮扣药力 ${displayAmount(q.cost)} · 基础进度 ${displayAmount(q.gain)}`);
   }
-  if (action === 'convert') { lines.push(`转化所得药力 ${displayAmount(q.gain)}`); }
-  if (action === 'start' || action === 'convert') { lines.push(`药力余额 ${displayAmount(q.before)} → ${displayAmount(q.after)}`); }
+  if (action === 'breakthrough') {
+    lines.push(`第 ${q.stageId} 阶 → 第 ${q.targetStageId} 阶`);
+    if (q.promotionSuccessRate) {
+      lines.push(`当前成功率：${q.promotionSuccessRate}%`);
+    }
+    lines.push(...gateEffectLines(q.gateEffectsUsed, '奇遇增益'));
+  }
+  if (action === 'convert') {
+    lines.push(`转化所得药力 ${displayAmount(q.gain)}`);
+  }
+  if (action === 'start' || action === 'convert') {
+    lines.push(`药力余额 ${displayAmount(q.before)} → ${displayAmount(q.after)}`);
+  }
   for (const item of q.items ?? []) {
-    lines.push(
-      `${item.name} ×${item.quantity}${action === 'convert' ? ' · 单价 ' + displayAmount(item.unitPower) + ' 药力' : ''}`
-    );
+    lines.push(`${item.name} ×${item.quantity}${action === 'convert' ? ' · 单价 ' + displayAmount(item.unitPower) + ' 药力' : ''}`);
   }
 
   return lines;
