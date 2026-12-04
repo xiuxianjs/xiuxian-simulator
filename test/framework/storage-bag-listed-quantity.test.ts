@@ -211,3 +211,52 @@ for (const isPrivate of [false, true]) {
     assert.ok(!view.text.includes('上架中'));
   });
 }
+
+test('新道具其他展示与批量锁定都使用同一分类，保留上一页命令', async t => {
+  const sample = item({ id: 85, itemId: 85, name: '重列旗', subtype: 'other', quantity: 2 });
+  const data = { ...page('bag-other', [sample]), pagination: { page: 2, pageSize: 5, total: 6, totalPages: 2 }, capabilities: [{ kind: 'lockAll' }, { kind: 'unlockAll' }, { kind: 'viewProfile' }] };
+  const { requests, view } = await render(t, props, '/储物袋 道具 其他 2', data, false);
+
+  assert.deepEqual(requests[0].body.arguments, { args: ['其他', '2'] });
+  assert.ok(view.text.includes('▸其他'));
+  assert.ok(view.text.includes('重列旗'));
+  for (const command of ['/储物袋 道具 垂钓用品', '/储物袋 道具 洞府阵盘', '/储物袋 道具 其他 1', '/锁定 道具 其他', '/解锁 道具 其他', '/储物袋']) {
+    assert.ok(view.commands.includes(command), command);
+  }
+  assert.ok(!view.commands.includes('/解锁 道具 其它'));
+});
+
+test('新材料标签与页内灵田分组由真实处理器发出', async t => {
+  const data = page('bag-farm', [
+    herb({ id: 232, itemId: 232, subtype: 'other', name: '聚灵草种', bagSection: '种子' }),
+    herb({ id: 231, itemId: 231, subtype: 'other', name: '灵锄', bagSection: '开垦与升级' })
+  ]);
+  const { requests, message, view } = await render(t, materials, '/储物袋 材料 灵田材料', data, true);
+
+  assert.deepEqual(requests[0].body.arguments, { args: ['灵田材料'] });
+  assert.deepEqual(textNodes(message.nodes).filter(text => ['种子', '开垦与升级'].includes(text)), ['种子', '开垦与升级']);
+  assert.ok(view.commands.includes('/储物袋 材料 境界突破'));
+  assert.ok(view.commands.includes('/储物袋 材料 本命物材料'));
+  assert.ok(!view.commands.includes('/储物袋 材料 经验材料'));
+});
+
+test('新阵盘库存显示锁定阵盘，激活按钮只使用服务端允许的模板编号', async t => {
+  const data = page('bag-formation', [
+    item({ id: 110, itemId: 244, name: '隐息阵盘', subtype: 'other', quantity: 1, isLocked: 1, capabilities: [{ kind: 'unlock' }] }),
+    item({ id: 111, itemId: 245, name: '冻结阵盘', subtype: 'other', quantity: 1, capabilities: [{ kind: 'activateFormation' }] })
+  ]);
+  const { view } = await render(t, props, '/储物袋 道具 洞府阵盘', data, true);
+
+  assert.ok(view.commands.includes('/解锁 道具 110'));
+  assert.ok(view.commands.includes('/激活阵盘 245'));
+  assert.ok(!view.commands.includes('/激活阵盘 244'));
+});
+
+test('旧服务端返回默认分类时，新分类不沿用该页的批量操作', async t => {
+  const data = { ...incidentPage, capabilities: [{ kind: 'lockAll' }, { kind: 'unlockAll' }] };
+  const { view } = await render(t, props, '/储物袋 道具 其他', data, true);
+
+  assert.ok(view.text.includes('暂时无法查询此分类'));
+  assert.ok(!view.commands.some(command => /^\/(?:锁定|解锁) /u.test(command)));
+  assert.ok(view.commands.includes('/储物袋'));
+});

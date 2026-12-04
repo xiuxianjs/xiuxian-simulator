@@ -1,4 +1,7 @@
 import type { BackendInventoryPage } from '@src/api';
+import type { FormatMarkDown } from 'alemonjs';
+import { section } from '@src/response/presentation/sections';
+import { inventoryItemActions } from './capabilities';
 
 type InventoryItem = BackendInventoryPage['items'][number];
 
@@ -21,4 +24,27 @@ export function inventoryItemFactLine(item: InventoryItem): string {
   facts.push(`品级：${item.grade?.name ?? '未知'}`, `境界：${item.realm?.name ?? '未知'}`);
 
   return facts.join(' · ');
+}
+
+const BAG_SECTIONS = ['鱼饵', '窝料', '渔网', '种子', '开垦与升级', '功法经验', '词条替换'];
+
+export function renderInventoryItems(md: FormatMarkDown, items: InventoryItem[], exactFormation = false) {
+  let lastSection: string | undefined;
+
+  for (const item of items) {
+    if (item.bagSection && item.bagSection !== lastSection && BAG_SECTIONS.includes(item.bagSection)) {
+      md.addText(item.bagSection).addNewline();
+    }
+    lastSection = item.bagSection;
+    md.addBlockquote(
+      section({
+        title: item.name,
+        id: item.id,
+        suffix: item.isLocked ? '🔒' : '',
+        lines: [inventoryItemFactLine(item)],
+        actions: inventoryItemActions(item, exactFormation)
+      })
+    );
+    md.addNewline();
+  }
 }

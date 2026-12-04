@@ -59,7 +59,7 @@ export default onResponse(selects, async e => {
       { label: '元婴道途', command: '/元婴道途' },
       { label: '万宝楼', command: '/商店 万宝楼' },
       { label: '神奇商店', command: '/商店 神奇' },
-      { label: '材料背包', command: '/储物袋 材料 其它' }
+      { label: '材料背包', command: '/储物袋 材料 道途材料' }
     ])
   );
 });

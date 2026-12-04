@@ -255,7 +255,7 @@ export function withBusinessRecovery(operation: RobotBusinessOperation, reply: R
     tips = [{ label: '前往本命物背包', command: '/储物袋 本命', description: '先选择并炼化本命物，再进行培养' }];
   } else if (operation.startsWith('soul-artifacts.') && /筑灵石不足/.test(text)) {
     tips = [
-      { label: '查看材料', command: '/储物袋 材料 其它', description: '核对筑灵石持有数量，再选择可负担的升级次数' },
+      { label: '查看材料', command: '/储物袋 材料 本命物材料', description: '核对筑灵石持有数量，再选择可负担的升级次数' },
       { label: '前往珍宝楼', command: '/珍宝楼', description: '查询是否有道友出售筑灵石' }
     ];
   } else if (operation.startsWith('soul-artifacts.') && /上架中.*请先下架|上架中的本命物/.test(text)) {
@@ -264,7 +264,7 @@ export function withBusinessRecovery(operation: RobotBusinessOperation, reply: R
     tips = realmGrowthTips();
   } else if (operation.startsWith('skill-books.') && /功法经验道具不足/.test(text)) {
     tips = [
-      { label: '查看经验材料', command: '/储物袋 材料 经验材料', description: '核对可用于功法升级的经验道具' },
+      { label: '查看经验材料', command: '/储物袋 道具 功法养成', description: '核对可用于功法升级的经验道具' },
       { label: '前往珍宝楼', command: '/珍宝楼', description: '查询是否有需要的经验材料出售' }
     ];
   } else if (operation.startsWith('skill-books.') && /所有属性已达到上限|使用中的功法不能重制|没有已学习的功法/.test(text)) {

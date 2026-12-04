@@ -101,7 +101,7 @@ export function soulArtifactBlockedAdvice(
             `核对同名同品、未装备未锁定且排除目标自身的材料实例${'requiredQuantity' in capability && capability.requiredQuantity !== undefined ? `，需要${capability.requiredQuantity}` : ''}${'availableQuantity' in capability && capability.availableQuantity !== undefined ? `、可用${capability.availableQuantity}` : ''}；背包总数不等于可消耗数`
           );
         case 'itemsInsufficient':
-          return result('/储物袋 材料 其它', `先核对${capability.kind === 'wash' ? '洗涤石' : '筑灵石'}及当前可用数量，再决定是否补充；不自动购买或继续消耗`);
+          return result('/储物袋 材料 本命物材料', `先核对${capability.kind === 'wash' ? '洗涤石' : '筑灵石'}及当前可用数量，再决定是否补充；不自动购买或继续消耗`);
         case 'pendingConfirmation':
           return result('/本命物信息', '已有洗涤结果待处理，先回看原预览与当前词条再决定确认或放弃；放弃不返还已用洗涤石，不重复生成新预览');
         case 'serviceUnavailable':

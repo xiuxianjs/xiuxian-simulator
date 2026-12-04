@@ -187,7 +187,7 @@ export function skillInventoryRecoveryTips(operation: string, text: string): Rec
         },
         {
           label: '核对原返还与经验材料',
-          command: '/储物袋 材料 经验材料',
+          command: '/储物袋 道具 功法养成',
           description: '以服务器实际分解数量和返还回执为准，失败提示不证明未删除或未返还，不重复提交补领'
         }
       ];
@@ -273,7 +273,7 @@ export function skillInventoryRecoveryTips(operation: string, text: string): Rec
         command: '/储物袋 功法',
         description: '核对目标是否仍持有及保护状态；分解会删除实例，结果不明时不重复提交或分解其他实例'
       },
-      { label: '核对功法残页', command: '/储物袋 材料 经验材料', description: '先核对原返还回执和当前经验材料，失败提示不证明分解或返还未发生，不重复提交补领' }
+      { label: '核对功法残页', command: '/储物袋 道具 功法养成', description: '先核对原返还回执和当前经验材料，失败提示不证明分解或返还未发生，不重复提交补领' }
     ];
   }
 
@@ -285,7 +285,7 @@ export function skillInventoryRecoveryTips(operation: string, text: string): Rec
     },
     {
       label: '核对升级材料',
-      command: '/储物袋 材料 经验材料',
+      command: '/储物袋 道具 功法养成',
       description: '核对功法经验材料，选择可负担的次数；配置或传输失败不证明缺少材料，持续异常时保留原反馈联系运营'
     },
     { label: '核对灵石', command: '/我的信息', description: '对照实际消耗核对当前资产，结果未确认时不直接继续原数量升级' }

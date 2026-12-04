@@ -1,3 +1,4 @@
+import { inventoryBagGroup } from '@src/constants/inventoryBagGroups';
 import { appendMiddlewareAdvice, appendMiddlewareBlocks } from '@src/response/middlewareReply';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
 import { storageBagRecoveryTips } from '@src/response/storageBagRecovery';
@@ -17,11 +18,10 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotStorageBag } from '@src/api/bot/inventory';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
-import { section } from '@src/response/presentation/sections';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
-import { MATERIAL_SUB_TABS, renderSubTabs } from '../tabs';
-import { inventoryItemActions, inventoryPageActions } from '../capabilities';
-import { inventoryItemFactLine } from '../itemFacts';
+import { renderInventoryTabs } from '../tabs';
+import { inventoryPageActions } from '../capabilities';
+import { renderInventoryItems } from '../itemFacts';
 
 const response = onResponse(selects, async e => {
   const [message] = useMessage();
@@ -34,6 +34,7 @@ const response = onResponse(selects, async e => {
       .trim()
       .split(/\s+/)
       .filter(Boolean);
+    const requestedGroup = inventoryBagGroup('material', args[0]);
     const [, parentNext] = useEvent();
     const response = await runRobotBusiness(
       e,
@@ -71,19 +72,27 @@ const response = onResponse(selects, async e => {
       other: '其它'
     };
 
-    const subcategoryName = subcategoryNameMap[activeSubcategory] || activeSubcategory;
+    const group = inventoryBagGroup('material', activeSubcategory);
+    const subcategoryName = group?.[1] ?? (subcategoryNameMap[activeSubcategory] || '草药');
 
     const md = Format.createMarkdown();
+    const pageFrame = { isPrivate, bid, title: requestedGroup ? '储物袋 · 材料' : '' };
 
     // 二级子类 tabs（内联 markdown）
-    renderSubTabs(md, MATERIAL_SUB_TABS, subcategoryName);
+    renderInventoryTabs(md, 'material', subcategoryName);
+    if (requestedGroup && requestedGroup[0] !== activeSubcategory) {
+      md.addText('暂时无法查询此分类，请稍后重试。');
+      await message.send(FormatGui({ isPrivate, bid, content: md, footer: [{ label: '返回储物袋', command: '/储物袋' }] }));
+
+      return;
+    }
 
     // 如果总数为0，显示暂无物品
     if (result.data.total === EMPTY_TOTAL) {
       md.addText('该分类暂无物品');
       appendMiddlewareAdvice(md, storageBagRecoveryTips('storage.materials', '该分类暂无物品'));
 
-      void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
+      void message.send(FormatGui({ ...pageFrame, content: md, footer: group ? [{ label: '返回储物袋', command: '/储物袋' }] : undefined }));
 
       return;
     }
@@ -97,35 +106,24 @@ const response = onResponse(selects, async e => {
       appendMiddlewareAdvice(md, storageBagRecoveryTips('storage.materials', '当前页无记录'));
     }
 
-    result.data.items.forEach(item => {
-      md.addBlockquote(
-        section({
-          title: `${item.name}`,
-          id: item.id,
-          suffix: item.isLocked ? '🔒' : '',
-          lines: [inventoryItemFactLine(item)],
-          actions: inventoryItemActions(item)
-        })
-      );
-
-      md.addNewline();
-    });
+    renderInventoryItems(md, result.data.items);
 
     // 操作按钮放入 bar
     md.addNewline();
 
     void message.send(
       FormatGui({
-        isPrivate,
-        bid,
-        title: '',
+        ...pageFrame,
         content: md,
         nav: {
           current: result.data.page,
           total: Math.ceil(result.data.total / result.data.pageSize),
           command: `/储物袋 材料 ${subcategoryName} {page}`
         },
-        footer: inventoryPageActions(result.data.capabilities, '材料', subcategoryName)
+        footer: [
+          ...inventoryPageActions(result.data.capabilities, '材料', subcategoryName),
+          ...(group ? [{ label: '返回储物袋', command: '/储物袋' }] : [])
+        ]
       })
     );
   } catch (error) {

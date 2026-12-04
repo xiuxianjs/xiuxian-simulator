@@ -1,3 +1,4 @@
+import { MATERIAL_BAG_GROUPS, PROP_BAG_GROUPS } from '@src/constants/inventoryBagGroups';
 import { commandText } from '@src/utils/commandPrefix';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
 /**
@@ -49,19 +50,23 @@ export function renderSubTabs(md: FormatMarkDown, tabs: Array<{ label: string; c
   md.addNewline();
 }
 
-/** 道具二级 tabs */
-export const PROP_SUB_TABS = [
-  { label: '丹药', command: '/储物袋 道具 丹药' },
-  { label: '礼物', command: '/储物袋 道具 礼物' },
-  { label: '其它', command: '/储物袋 道具 其它' }
-];
+export const PROP_SUB_TABS = ['丹药', '礼物', ...PROP_BAG_GROUPS.map(([, label]) => label)].map(label => ({
+  label,
+  command: `/储物袋 道具 ${label}`
+}));
 
-/** 材料二级 tabs */
-export const MATERIAL_SUB_TABS = [
-  { label: '草药', command: '/储物袋 材料 草药' },
-  { label: '经验材料', command: '/储物袋 材料 经验材料' },
-  { label: '其它', command: '/储物袋 材料 其它' }
-];
+export const MATERIAL_SUB_TABS = ['草药', ...MATERIAL_BAG_GROUPS.map(([, label]) => label)].map(label => ({
+  label,
+  command: `/储物袋 材料 ${label}`
+}));
+
+export function renderInventoryTabs(md: FormatMarkDown, category: 'prop' | 'material', selected: string) {
+  const tabs = category === 'prop' ? PROP_SUB_TABS : MATERIAL_SUB_TABS;
+  const firstRow = category === 'prop' ? 4 : 3;
+
+  renderSubTabs(md, tabs.slice(0, firstRow), selected);
+  renderSubTabs(md, tabs.slice(firstRow), selected);
+}
 
 /** 功法二级 tabs */
 export const SKILL_SUB_TABS = [

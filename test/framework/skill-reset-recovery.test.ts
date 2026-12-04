@@ -75,7 +75,7 @@ for (const current of modes) for (const isPrivate of [false, true]) {
     const view = inspectMessage(result.messages[0].nodes);
     assert.equal(requests.length, 1);
     for (const text of ['原抬头', '原业务拒绝', '原引用', '原引用说明', '原服务建议', '不把预览中的返还当作已到账']) assert.ok(view.text.includes(text), view.text);
-    for (const command of ['/我', '/丹方', '/我的功法', '/我的信息', '/储物袋 材料 经验材料']) assert.ok(view.commands.includes(command));
+    for (const command of ['/我', '/丹方', '/我的功法', '/我的信息', '/储物袋 道具 功法养成']) assert.ok(view.commands.includes(command));
     assert.equal(view.text.split('原业务拒绝').length - 1, 1);
     assert.equal(view.commands.filter(value => value === '/我的功法').length, 1);
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);

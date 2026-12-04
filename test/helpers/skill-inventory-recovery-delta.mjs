@@ -34,7 +34,7 @@ export function inventoryAdvice(operation, text) {
   }
   if (operation === 'batch-query' || operation === 'batch-confirm') {
     if (operation === 'batch-confirm' && /功法状态已变化/.test(text)) return [{ text: '不重复执行旧分解', command: '/储物袋 功法' }];
-    if (operation === 'batch-confirm' && !/没有符合条件|暂无可分解/.test(text)) return [{ text: '结果不明时不重复确认', command: '/储物袋 功法' }, { text: '失败提示不证明未删除或未返还', command: '/储物袋 材料 经验材料' }];
+    if (operation === 'batch-confirm' && !/没有符合条件|暂无可分解/.test(text)) return [{ text: '结果不明时不重复确认', command: '/储物袋 功法' }, { text: '失败提示不证明未删除或未返还', command: '/储物袋 道具 功法养成' }];
     return [{ text: '不自动解锁或换下', command: '/储物袋 功法' }, { text: '新预览仍需你确认', command: '/一键分解功法' }];
   }
   if (/参数错误|ID必须|次数必须|第二个参数/.test(text)) return [{ text: '编号和次数使用完整正整数', command: operation === 'upgrade' ? '/我的功法' : '/储物袋 功法' }];
@@ -46,11 +46,11 @@ export function inventoryAdvice(operation, text) {
   if (operation === 'learn') return /锁定/.test(text)
     ? [{ text: '自行决定是否解锁', command: '/储物袋 功法' }]
     : [{ text: '未找到不等于秘籍被消耗', command: '/储物袋 功法' }, { text: '失败提示不证明替换未执行', command: '/我的功法' }];
-  if (operation === 'decompose') return [{ text: '分解会删除实例', command: '/储物袋 功法' }, { text: '失败提示不证明分解或返还未发生', command: '/储物袋 材料 经验材料' }];
-  if (/功法经验道具不足/.test(text)) return [{ text: '核对可用于功法升级的经验道具', command: '/储物袋 材料 经验材料' }, { text: '查询是否有需要的经验材料出售', command: '/珍宝楼' }];
+  if (operation === 'decompose') return [{ text: '分解会删除实例', command: '/储物袋 功法' }, { text: '失败提示不证明分解或返还未发生', command: '/储物袋 道具 功法养成' }];
+  if (/功法经验道具不足/.test(text)) return [{ text: '核对可用于功法升级的经验道具', command: '/储物袋 道具 功法养成' }, { text: '查询是否有需要的经验材料出售', command: '/珍宝楼' }];
   if (/所有属性已达到上限|没有已学习的功法/.test(text)) return [{ text: '查看当前功法状态', command: '/我的功法' }];
   if (/^(?:❌\s*)?灵石不足/.test(text)) return [{ text: '核对可用灵石', command: '/我的信息' }];
-  return [{ text: '部分成功以服务器实际次数和消耗为准', command: '/我的功法' }, { text: '核对功法经验材料', command: '/储物袋 材料 经验材料' }, { text: '结果未确认时不直接继续原数量升级', command: '/我的信息' }];
+  return [{ text: '部分成功以服务器实际次数和消耗为准', command: '/我的功法' }, { text: '核对功法经验材料', command: '/储物袋 道具 功法养成' }, { text: '结果未确认时不直接继续原数量升级', command: '/我的信息' }];
 }
 
 export function rejectsInventoryInput(operation, args) {

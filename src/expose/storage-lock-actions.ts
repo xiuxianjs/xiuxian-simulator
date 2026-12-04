@@ -1,3 +1,4 @@
+import { BAG_GROUP_LOCK_TOKENS } from '../constants/inventoryBagGroups';
 import { ExposeError } from 'alemonjs';
 import { parseStorageLockResult } from '../api/bot/storage-lock';
 import { intentIdSchema, mutation, validateIntentId } from './mutation';
@@ -47,7 +48,7 @@ function lock(locked: boolean) {
     { intentId: input => input.intentId }
   );
 }
-const bulkCategories = ['材料', '道具', '装备', '天工', '功法', '材料-草药', '材料-经验材料', '材料-经验', '材料-其它', '道具-丹药', '道具-其它'] as const;
+const bulkCategories = ['材料', '道具', '装备', '天工', '功法', '材料-草药', '材料-经验材料', '材料-经验', '材料-其它', '道具-丹药', '道具-其它', ...BAG_GROUP_LOCK_TOKENS] as const;
 
 type BulkInput = { category: (typeof bulkCategories)[number]; intentId?: string };
 

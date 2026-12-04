@@ -1,3 +1,4 @@
+import { inventoryBagGroup } from '@src/constants/inventoryBagGroups';
 import type { BackendInventoryPage, EquipmentBagData } from '@src/api';
 import type { SkillBookBagCapability, SkillBookStoragePageData } from '@src/api';
 
@@ -19,12 +20,14 @@ export function inventoryItemActions(item: InventoryItem, exactFormation = false
 }
 
 export function inventoryPageActions(capabilities: BackendInventoryPage['capabilities'], category: '道具' | '材料', subcategory: string): GuiAction[] {
+  const grouped = Boolean(inventoryBagGroup(category === '道具' ? 'prop' : 'material', subcategory));
+
   return capabilities.map(capability => {
     if (capability.kind === 'lockAll') {
-      return { label: '一键锁定', command: `/锁定 ${category} ${subcategory}` };
+      return { label: grouped ? '锁定本分类' : '一键锁定', command: `/锁定 ${category} ${subcategory}` };
     }
     if (capability.kind === 'unlockAll') {
-      return { label: '一键解锁', command: `/解锁 ${category} ${subcategory}` };
+      return { label: grouped ? '解锁本分类' : '一键解锁', command: `/解锁 ${category} ${subcategory}` };
     }
     if (capability.kind === 'nascentSoulPath') {
       return { label: '元婴道途', command: '/元婴道途' };

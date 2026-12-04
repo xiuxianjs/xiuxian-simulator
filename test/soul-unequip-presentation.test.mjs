@@ -42,7 +42,7 @@ test('soul separation preserves original preview, refund, empty/undefined names 
   if(row.result.success)assert.deepEqual(actual,expected,row.state+' '+row.text);
   else {
    const text=row.result.middleware.replies.at(-1).text;
-   const tips=/请先炼化本命物|当前未装备本命物/.test(text)?[{command:'/储物袋 本命',text:'没有装备时不能据此推断'}]:[{command:'/本命物信息',text:'不直接重放'},{command:'/储物袋 本命',text:'不把结果未知当作材料丢失'},{command:'/储物袋 材料 其它',text:'不重复提交补领'}];
+   const tips=/请先炼化本命物|当前未装备本命物/.test(text)?[{command:'/储物袋 本命',text:'没有装备时不能据此推断'}]:[{command:'/本命物信息',text:'不直接重放'},{command:'/储物袋 本命',text:'不把结果未知当作材料丢失'},{command:'/储物袋 材料 本命物材料',text:'不重复提交补领'}];
    assert.deepEqual(bubbleSemantics(withoutExpectedAdvice(actual,tips)),bubbleSemantics(expected),row.state+' '+row.text);
   }
  }

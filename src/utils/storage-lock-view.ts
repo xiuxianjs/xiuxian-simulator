@@ -1,3 +1,4 @@
+import { inventoryBagGroup } from '@src/constants/inventoryBagGroups';
 import type { StorageLockAsset, StorageLockCategory, StorageLockSelector } from '@src/api/schemas/storage-lock';
 
 export type StorageLockView = { success: boolean; count: number; message: string };
@@ -26,6 +27,17 @@ export function storageLockSelector(input: StorageLockInput): StorageLockSelecto
     throw new Error('参数错误');
   }
   let parsed: { category: StorageLockCategory | 'soulArtifacts'; subtype?: string; typeName?: string } | undefined = categories[input.category];
+
+  const [label, ...parts] = input.category.split('-');
+
+  if (!parsed && (label === '道具' || label === '材料')) {
+    const category = label === '道具' ? 'prop' : 'material';
+    const group = inventoryBagGroup(category, parts.join('-'));
+
+    if (group) {
+      parsed = { category, subtype: group[0] };
+    }
+  }
 
   for (const [prefix, category] of [
     ['装备-', 'equipments'],

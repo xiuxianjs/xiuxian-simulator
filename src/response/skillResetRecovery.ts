@@ -60,7 +60,7 @@ export function skillResetRecoveryTips(text: string): RecoveryTip[] {
     },
     {
       label: '核对返还残页',
-      command: '/储物袋 材料 经验材料',
+      command: '/储物袋 道具 功法养成',
       description: '经验按功法残页返还，先核对当前经验材料；不足最低残页面额的尾差会舍弃，不重复确认来补领'
     }
   ];

@@ -64,7 +64,7 @@ test('soul level upgrade retains facts and only offers another upgrade for a com
       const complete = result.actualLevels >= Number(match[1] ?? 1);
       assert.ok(actual.commands.includes('/本命物信息'), label);
       assert.deepEqual(actual.commands.filter(command => upgradeCommands.includes(command)), complete ? [...upgradeCommands].sort() : [], label);
-      assert.equal(actual.commands.includes('/储物袋 材料 其它'), !complete, label);
+      assert.equal(actual.commands.includes('/储物袋 材料 本命物材料'), !complete, label);
       if (!complete) assert.ok(actual.text.includes('本次未完成全部请求等级'), label);
     }
   }

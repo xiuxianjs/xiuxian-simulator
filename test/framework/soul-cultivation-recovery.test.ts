@@ -60,7 +60,7 @@ for (const levels of [2,5]) {
     const view = inspectMessage(result.messages[0].nodes);
     assert.equal(requests.length, 1); assert.ok(view.text.includes(`已升级 ${levels} 级`)); assert.ok(view.text.includes('物攻 1 → 3'));
     assert.equal(view.commands.includes('/本命物升级 5'), levels === 5);
-    if (levels === 2) { assert.ok(view.text.includes('未完成全部请求等级')); assert.ok(view.commands.includes('/储物袋 材料 其它')); }
+    if (levels === 2) { assert.ok(view.text.includes('未完成全部请求等级')); assert.ok(view.commands.includes('/储物袋 材料 本命物材料')); }
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   });
 }

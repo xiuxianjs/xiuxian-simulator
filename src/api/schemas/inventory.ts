@@ -37,6 +37,7 @@ export interface InventorySchemas {
     grade: Schemas['InventoryGrade'];
     realm: Schemas['InventoryRealm'];
     effect: unknown;
+    bagSection?: string;
     capabilities: Array<Schemas['InventoryCapability']>;
   };
   BotInventoryPage: {

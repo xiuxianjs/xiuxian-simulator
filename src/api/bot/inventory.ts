@@ -59,6 +59,7 @@ export function parseBackendInventory(value: unknown): BackendInventoryPage {
         gradeReference(item.grade) &&
         realmReference(item.realm) &&
         Object.hasOwn(item, 'effect') &&
+        (item.bagSection === undefined || typeof item.bagSection === 'string') &&
         Array.isArray(item.capabilities) &&
         item.capabilities.every(inventoryCapability)
     )

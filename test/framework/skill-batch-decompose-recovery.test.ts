@@ -70,7 +70,7 @@ for (const isPrivate of [false, true]) for (const outcome of ['unknown', 'intern
  const view = inspectMessage(result.messages[0].nodes);
  assert.equal(requests.length, ['cancel', 'timeout', 'hint'].includes(outcome) ? 1 : 2);
  if (requests.length === 2) { assert.ok(requests[1].path.endsWith('/skill-books.batch-decompose')); assert.deepEqual(requests[1].body.arguments, { gradeId: '1' }); assert.ok(requests[1].idempotencyKey); }
- if (['unknown', 'internal', 'false', 'too-many'].includes(outcome)) { assert.ok(view.text.includes('功法分解结果未获完整确认'), view.text); assert.ok(!view.text.includes('private SQL')); assert.ok(!view.text.includes('分解成功')); assert.ok(view.commands.includes('/储物袋 材料 经验材料')); }
+ if (['unknown', 'internal', 'false', 'too-many'].includes(outcome)) { assert.ok(view.text.includes('功法分解结果未获完整确认'), view.text); assert.ok(!view.text.includes('private SQL')); assert.ok(!view.text.includes('分解成功')); assert.ok(view.commands.includes('/储物袋 道具 功法养成')); }
  else if (outcome === 'changed') assert.ok(view.text.includes('不重复执行旧分解'));
  else if (outcome === 'empty') assert.ok(view.text.includes('不自动解锁或换下'));
  else if (outcome === 'success' || outcome === 'remaining') { assert.ok(view.text.includes('分解成功')); assert.ok(view.text.includes(`分解数量：${outcome === 'remaining' ? 300 : 2} 本`)); assert.ok(view.text.includes(`总计折算经验：${outcome === 'remaining' ? 600000 : 4000}`)); assert.ok(view.text.includes(`功法残页 x${outcome === 'remaining' ? 600 : 4}`)); if (outcome === 'remaining') assert.ok(view.text.includes('剩余2本')); assert.ok(view.commands.includes('/一键分解功法 下品')); }

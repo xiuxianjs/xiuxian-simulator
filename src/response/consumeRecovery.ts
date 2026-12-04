@@ -27,7 +27,7 @@ export function consumeRecoveryTips(operation: string, text: string): RecoveryTi
       },
       {
         label: '核对筑灵石返还',
-        command: '/储物袋 材料 其它',
+        command: '/储物袋 材料 本命物材料',
         description: '若发生替换，先核对原对象等级、背包与原返还回执；预览中的返还不是到账证明，不重复提交补领'
       }
     ];

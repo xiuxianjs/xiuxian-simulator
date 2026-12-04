@@ -1,3 +1,4 @@
+import { inventoryBagGroup } from '@src/constants/inventoryBagGroups';
 import { appendMiddlewareAdvice, appendMiddlewareBlocks } from '@src/response/middlewareReply';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
 import { storageBagRecoveryTips } from '@src/response/storageBagRecovery';
@@ -17,11 +18,10 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotStorageBag } from '@src/api/bot/inventory';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
-import { section } from '@src/response/presentation/sections';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
-import { PROP_SUB_TABS, renderSubTabs } from '../tabs';
-import { inventoryItemActions, inventoryPageActions } from '../capabilities';
-import { inventoryItemFactLine } from '../itemFacts';
+import { renderInventoryTabs } from '../tabs';
+import { inventoryPageActions } from '../capabilities';
+import { renderInventoryItems } from '../itemFacts';
 
 const response = onResponse(selects, async e => {
   const [message] = useMessage();
@@ -33,6 +33,7 @@ const response = onResponse(selects, async e => {
     .trim()
     .split(/\s+/)
     .filter(Boolean);
+  const requestedGroup = inventoryBagGroup('prop', args[0]);
   const formationBag = ['其它', 'other'].includes(args[0]) && args[1] === '洞府阵法';
   const formationFooter = formationBag
     ? [
@@ -40,7 +41,7 @@ const response = onResponse(selects, async e => {
         { label: '灵田', command: '/灵田', autoEnter: false }
       ]
     : undefined;
-  const pageFrame = { isPrivate, bid, title: formationBag ? '储物袋 · 可用阵法' : undefined };
+  const pageFrame = { isPrivate, bid, title: formationBag ? '储物袋 · 可用阵法' : requestedGroup ? '储物袋 · 道具' : undefined };
 
   try {
     const [, parentNext] = useEvent();
@@ -73,7 +74,8 @@ const response = onResponse(selects, async e => {
 
     const activeSubcategory = result.data.activeSubcategory;
 
-    const subcategoryDisplayName = SUBCATEGORY_NAMES[activeSubcategory] || activeSubcategory;
+    const group = inventoryBagGroup('prop', activeSubcategory);
+    const subcategoryDisplayName = group?.[1] ?? (SUBCATEGORY_NAMES[activeSubcategory] || '丹药');
     const md = Format.createMarkdown();
 
     if (formationBag && activeSubcategory !== 'formation') {
@@ -83,7 +85,13 @@ const response = onResponse(selects, async e => {
       return;
     }
     if (!formationBag) {
-      renderSubTabs(md, PROP_SUB_TABS, subcategoryDisplayName);
+      renderInventoryTabs(md, 'prop', subcategoryDisplayName);
+    }
+    if (requestedGroup && requestedGroup[0] !== activeSubcategory) {
+      md.addText('暂时无法查询此分类，请稍后重试。');
+      await message.send(FormatGui({ ...pageFrame, content: md, footer: [{ label: '返回储物袋', command: '/储物袋' }] }));
+
+      return;
     }
 
     // 如果总数为0，显示暂无物品
@@ -93,7 +101,7 @@ const response = onResponse(selects, async e => {
         appendMiddlewareAdvice(md, storageBagRecoveryTips('storage.props', '该分类暂无物品'));
       }
 
-      void message.send(FormatGui({ ...pageFrame, content: md, footer: formationFooter }));
+      void message.send(FormatGui({ ...pageFrame, content: md, footer: formationFooter ?? (group ? [{ label: '返回储物袋', command: '/储物袋' }] : undefined) }));
 
       return;
     }
@@ -107,19 +115,7 @@ const response = onResponse(selects, async e => {
       }
     }
 
-    result.data.items.forEach(item => {
-      md.addBlockquote(
-        section({
-          title: `${item.name}`,
-          id: item.id,
-          suffix: item.isLocked ? '🔒' : '',
-          lines: [inventoryItemFactLine(item)],
-          actions: inventoryItemActions(item, formationBag)
-        })
-      );
-
-      md.addNewline();
-    });
+    renderInventoryItems(md, result.data.items, formationBag || group?.[0] === 'bag-formation');
 
     // 操作按钮放入 bar
     md.addNewline();
@@ -131,9 +127,12 @@ const response = onResponse(selects, async e => {
         nav: {
           current: result.data.page,
           total: Math.ceil(result.data.total / result.data.pageSize),
-          command: formationBag ? '/储物袋 道具 其它 洞府阵法 {page}' : `/储物袋 道具 ${activeSubcategory} {page}`
+          command: formationBag ? '/储物袋 道具 其它 洞府阵法 {page}' : `/储物袋 道具 ${group?.[1] ?? (SUBCATEGORY_NAMES[activeSubcategory] ? activeSubcategory : 'pill')} {page}`
         },
-        footer: formationFooter ?? inventoryPageActions(result.data.capabilities, '道具', subcategoryDisplayName)
+        footer: formationFooter ?? [
+          ...inventoryPageActions(result.data.capabilities, '道具', subcategoryDisplayName),
+          ...(group ? [{ label: '返回储物袋', command: '/储物袋' }] : [])
+        ]
       })
     );
   } catch (error) {

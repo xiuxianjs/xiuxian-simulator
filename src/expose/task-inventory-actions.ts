@@ -1,3 +1,4 @@
+import { inventoryBagGroup } from '../constants/inventoryBagGroups';
 import { ExposeError } from 'alemonjs';
 import { parseBackendInventory, parseRobotStorageMenu } from '../api/bot/inventory';
 import { inventorySchema, projectInventory } from './queries';
@@ -29,7 +30,7 @@ function parseTaskInventory(input: Input, category: 'prop' | 'material') {
     category === 'prop' ? ['丹药', '丹方', '礼物', '其它', 'pill', 'danfang', 'gift', 'other'] : ['草药', '经验材料', '其它', 'herb', 'exp', 'other'];
 
   if (args.length) {
-    const subtype = subtypes.includes(args[0]);
+    const subtype = subtypes.includes(args[0]) || inventoryBagGroup(category, args[0]) !== undefined;
     const page = subtype ? args[1] : args[0];
 
     if ((!subtype && args.length > 1) || (page !== undefined && (!/^\d+$/u.test(page) || Number(page) < 1 || Number(page) > 2147483647))) {

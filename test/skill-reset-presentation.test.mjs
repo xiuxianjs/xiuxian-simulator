@@ -48,7 +48,7 @@ test('skill reset preview, confirmation, cancellation and refunds retain origina
     : /当前没有待(?:确认|取消)的功法重制结果|重制结果已作废/.test(text) ? [{command:'/我的功法',text:'不反复确认旧预览'}]
     : /没有可重制的词条或等级/.test(text) ? [{command:'/我的功法',text:'无需为重制先消耗资源升级'}]
     : /参数错误|找不到ID为.+的已学功法/.test(text) ? [{command:'/我的功法',text:'模板编号和未学习秘籍'}]
-    : [{command:'/我的功法',text:'不自动重放'}, {command:'/我的信息',text:'不把预览中的返还当作已到账'}, {command:'/储物袋 材料 经验材料',text:'尾差会舍弃'}];
+    : [{command:'/我的功法',text:'不自动重放'}, {command:'/我的信息',text:'不把预览中的返还当作已到账'}, {command:'/储物袋 道具 功法养成',text:'尾差会舍弃'}];
    reviewed = withoutExpectedAdvice(actual, tips);
   } else if (row.arguments.mode === 'preview') {
    assert.ok(bubbleSemantics(actual).text.includes('预览有效期为60秒；确认后才执行重制，取消只放弃本次预览。'));

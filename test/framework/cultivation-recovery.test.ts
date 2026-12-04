@@ -52,7 +52,7 @@ const cases = [
   { handler: confirm, command: '/确认本命物洗涤', reason: '待确认的本命物已不存在，结果已作废', expected: ['/本命物信息'], text: '已有结算' },
   { handler: cancel, command: '/取消本命物洗涤', reason: '当前没有待取消的本命物洗涤结果', expected: ['/本命物信息'], text: '不反复确认旧结果' },
   { handler: upgrade, command: '/本命物升级 5', reason: '当前等级 10 已达金丹上限 10', expected: ['/查看主线', '/我的境界'], text: '突破条件' },
-  { handler: upgrade, command: '/本命物升级 5', reason: '筑灵石不足', expected: ['/储物袋 材料 其它', '/珍宝楼'], text: '可负担' },
+  { handler: upgrade, command: '/本命物升级 5', reason: '筑灵石不足', expected: ['/储物袋 材料 本命物材料', '/珍宝楼'], text: '可负担' },
   { handler: decompose, command: '/分解功法 2', reason: '该功法已被锁定，无法分解', expected: ['/储物袋 功法'], text: '重新核对确认内容' },
   { handler: decompose, command: '/分解功法 2', reason: '功法状态已变化，请重新确认分解', expected: ['/储物袋 功法'], text: '不重复执行旧分解' },
   { handler: switchSkill, command: '/切换战技 2', reason: '该功法已经在使用中', expected: ['/我的功法'], text: '无需重复切换' },

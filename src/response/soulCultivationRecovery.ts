@@ -27,7 +27,7 @@ export function soulCultivationRecoveryTips(operation: string, text: string): Re
   }
   if (/筑灵石不足/.test(text)) {
     return [
-      { label: '核对筑灵石', command: '/储物袋 材料 其它', description: '核对可用筑灵石，选择可负担的升级次数，不把持有总数当作全部可消耗' },
+      { label: '核对筑灵石', command: '/储物袋 材料 本命物材料', description: '核对可用筑灵石，选择可负担的升级次数，不把持有总数当作全部可消耗' },
       { label: '查询筑灵石', command: '/珍宝楼', description: '查询是否有需要的筑灵石出售，不保证当前有货，先核对数量和价格再决定' }
     ];
   }
@@ -48,7 +48,7 @@ export function soulCultivationRecoveryTips(operation: string, text: string): Re
     },
     {
       label: '核对筑灵石',
-      command: '/储物袋 材料 其它',
+      command: '/储物袋 材料 本命物材料',
       description: '核对当前筑灵石及原消耗/返还回执；分离返还以服务端结算为准，不重复提交补领，持续异常时保留原反馈联系运营'
     }
   ];

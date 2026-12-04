@@ -21,11 +21,11 @@ const cases = [
   { handler: mingwu, command: '/确认明悟丹 1 3', reason: '今日明悟丹剩余2次，无法服用3颗', commands: ['/储物袋 道具 丹药'] },
   { handler: mingwu, command: '/确认明悟丹 1', reason: '未找到该功法，请确认功法已装备', commands: ['/我的功法'] },
   { handler: mingwu, command: '/确认明悟丹 1', reason: '今日明悟丹使用次数已达上限(10/10)', commands: ['/我的功法'] },
-  { handler: soulUpgrade, command: '/本命物升级 5', reason: '筑灵石不足', commands: ['/储物袋 材料 其它', '/珍宝楼'] },
+  { handler: soulUpgrade, command: '/本命物升级 5', reason: '筑灵石不足', commands: ['/储物袋 材料 本命物材料', '/珍宝楼'] },
   { handler: soulUpgrade, command: '/本命物升级', reason: '请先炼化本命物', commands: ['/储物袋 本命'] },
   { handler: soulUpgrade, command: '/本命物升级', reason: '当前等级 10 已达金丹上限 10', commands: ['/我的信息'] },
   { handler: soulGrade, command: '/本命物升品 1', reason: '珍宝楼上架中的本命物无法升品，请先下架', commands: ['/我的上架'] },
-  { handler: skillUpgrade, command: '/升级功法 1 5', reason: '功法经验道具不足', commands: ['/储物袋 材料 经验材料'] },
+  { handler: skillUpgrade, command: '/升级功法 1 5', reason: '功法经验道具不足', commands: ['/储物袋 道具 功法养成'] },
   { handler: skillUpgrade, command: '/升级功法 1', reason: '灵石不足', commands: ['/我的信息'] },
   { handler: promotion, command: '/晋级', reason: '修为不足，无法晋级', commands: ['/闭关', '/查看主线'] },
   { handler: mining, command: '/宗门挖矿', reason: '你还未加入任何宗门', commands: ['/宗门列表'] }
@@ -67,7 +67,7 @@ for (const entry of cases) {
 }
 
 for (const entry of [
-  { count: 0, requested: 5, reason: '功法经验道具不足', commands: ['/储物袋 材料 经验材料'] },
+  { count: 0, requested: 5, reason: '功法经验道具不足', commands: ['/储物袋 道具 功法养成'] },
   { count: 2, requested: 5, reason: '灵石不足', commands: ['/我的信息'] },
   { count: 0, requested: 1, reason: '该功法所有属性已达到上限，无法继续升级', commands: ['/我的功法'] },
   { count: 1, requested: 5, reason: '其他停止原因', commands: ['/我的功法'] },
@@ -131,7 +131,7 @@ for (const actualLevels of [1, 5]) {
     const view = inspectMessage(message.nodes);
     assert.ok(view.text.includes(`本次成功提升${actualLevels}级`));
     assert.equal(view.commands.includes('/本命物升级 5'), actualLevels === 5);
-    if (actualLevels < 5) assert.ok(view.commands.includes('/储物袋 材料 其它'));
+    if (actualLevels < 5) assert.ok(view.commands.includes('/储物袋 材料 本命物材料'));
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
   });
 }
