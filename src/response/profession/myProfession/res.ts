@@ -9,7 +9,6 @@ import { FormatGui } from '@src/utils/messageHelper';
 import { useMessage } from '@src/utils/useMessage';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
 
-const LINGZHI_GUIDE_START_COMMAND = '/加入灵药师';
 
 /**
  * 洞府总览与职业面板共用服务端职业状态和交互。
@@ -90,7 +89,9 @@ export default onResponse(selects, async e => {
       if (allowed('forge')) {
         addRoom('锻造坊', '前往炼器', '/我的锻造');
       }
-      addRoom('灵塘', '前往垂钓', '/垂钓');
+      if (allowed('fishing')) {
+        addRoom('灵塘', '前往垂钓', '/垂钓');
+      }
       if (allowed('cave-formations')) {
         addRoom('护府阵法', '查看阵法', '/洞府阵法');
       }
@@ -121,7 +122,7 @@ export default onResponse(selects, async e => {
               '照料与互动经验有每日上限，收获经验另计。',
               ...(lingzhi.cultivationCostText ? [lingzhi.cultivationCostText] : [])
             ],
-            actions: lingzhi.unlocked ? undefined : [{ label: '开始指引', command: LINGZHI_GUIDE_START_COMMAND }]
+            actions: lingzhi.unlocked ? undefined : [{ label: '查看灵药师', command: '/灵药师' }]
           })
         );
         if (lingzhi.unlocked) {
@@ -136,7 +137,7 @@ export default onResponse(selects, async e => {
           );
         }
         void message.send(
-          FormatGui({ isPrivate, bid, title, header: herbalGardenTabs('guide'), content: md, footer: [{ label: '返回洞府', command: '/我的洞府' }] })
+          FormatGui({ isPrivate, bid, title, header: herbalGardenTabs('profession'), content: md, footer: [{ label: '返回洞府', command: '/我的洞府' }] })
         );
 
         return;
@@ -152,7 +153,7 @@ export default onResponse(selects, async e => {
         section({
           title: lingzhi.unlocked ? professionTitle : '灵药师',
           lines,
-          actions: lingzhi.unlocked ? undefined : [{ label: '开始指引', command: LINGZHI_GUIDE_START_COMMAND }]
+          actions: lingzhi.unlocked ? undefined : [{ label: '查看灵药师', command: '/灵药师' }]
         })
       );
       if (lingzhi.unlocked) {

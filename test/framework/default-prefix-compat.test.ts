@@ -11,11 +11,11 @@ before(() => mock.timers.enable({ apis: ['setTimeout'] }));
 after(async () => { mock.timers.reset(); await shutdownLogger(); });
 
 const dashboard = (level: number) => ({
-  access: { canUseProfessionAndCave: true, canJoinAlchemyGuide: level >= 9,
+  access: { canUseProfessionAndCave: true, canJoinAlchemyGuide: level >= 14,
     features: Object.fromEntries(['cave', 'professions', 'alchemy', 'herbalist', 'forge', 'cave-formations', 'meridians'].map(id =>
-      [id, { realmReached: ['cave', 'professions'].includes(id) || level >= 9, requiredRealm: '测试门槛', lockedReason: '' }])) },
-  alchemy: { unlocked: level >= 9, title: '初阶', level: 1, exp: 0, nextExpRequired: 200, totalCrafts: 0, learnedRecipeCount: 0,
-    canAdvance: false, showSection: level >= 9, primaryAction: level >= 9 ? 'recipes' : 'none', equipments: [],
+      [id, { realmReached: ['cave', 'professions'].includes(id) || level >= 14, requiredRealm: '测试门槛', lockedReason: '' }])) },
+  alchemy: { unlocked: level >= 14, title: '初阶', level: 1, exp: 0, nextExpRequired: 200, totalCrafts: 0, learnedRecipeCount: 0,
+    canAdvance: false, showSection: level >= 14, primaryAction: level >= 14 ? 'recipes' : 'none', equipments: [],
     guide: { active: false, step: null, expiresAt: null, stepLabel: '' } },
   lingzhi: { unlocked: false, title: '', level: 0, exp: 0, nextExpRequired: null, dailyExpGained: 0, dailyExpCap: 50,
     maxPlots: 0, maxFieldGrade: 1, maxFieldGradeLabel: '凡阶', yieldBonus: 0, primaryAction: 'joinGuide' }
@@ -28,7 +28,7 @@ const fishing = { rulesVersion: 'prefix-fixture', view: 'overview', title: '洞�
   sections: [{ title: '', id: '', suffix: '', lines: ['尚未垂钓'], actions: [] }], footer: [{ label: '帮助', command: '/垂钓 帮助' }] };
 const entries = [
   { command: '洞府', state: 'realm0', op: 'profession.dashboard', input: { includeMeditationPreference: true }, data: dashboard(0), text: '修行静室' },
-  { command: '洞府', state: 'realm9', op: 'profession.dashboard', input: { includeMeditationPreference: true }, data: dashboard(9), text: '炼丹室' },
+  { command: '洞府', state: 'foundation-mid', op: 'profession.dashboard', input: { includeMeditationPreference: true }, data: dashboard(14), text: '炼丹房' },
   { command: '我的队伍', state: 'no-team', op: 'teams.overview', input: {}, data: { access: { ok: true, realmName: '炼气九层' }, team: null }, text: '你还没有加入任何队伍' },
   { command: '我的队伍', state: 'joined', op: 'teams.overview', input: {}, data: { access: { ok: true, realmName: '炼气九层' }, team }, text: '清风' },
   { command: '垂钓', state: 'idle', op: 'fishing.query', input: { view: 'overview' }, data: fishing, text: '洞府垂钓' }

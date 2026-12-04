@@ -16,7 +16,7 @@ after(async () => {
 
 function professionData(state: 'joined' | 'guide' | 'unjoined'): ProfessionDashboardQueryData {
   return {
-    access: { canUseProfessionAndCave: true, canJoinAlchemyGuide: true, features: Object.fromEntries(['cave', 'professions', 'alchemy', 'herbalist', 'forge', 'cave-formations', 'meridians'].map(id => [id, { realmReached: true, requiredRealm: '已达境界', lockedReason: '' }])) },
+    access: { canUseProfessionAndCave: true, canJoinAlchemyGuide: true, features: Object.fromEntries(['cave', 'professions', 'alchemy', 'herbalist', 'forge', 'cave-formations', 'meridians', 'fishing'].map(id => [id, { realmReached: true, requiredRealm: '已达境界', lockedReason: '' }])) },
     alchemy: {
       unlocked: state === 'joined', title: '初阶', level: 2, exp: 37, nextExpRequired: 200,
       totalCrafts: 11, learnedRecipeCount: 3, canAdvance: state === 'joined', showSection: true,
@@ -85,7 +85,7 @@ for (const isPrivate of [false, true]) {
   test(`零境界洞府隐藏尚未开放的房间 private=${isPrivate}`, async t => {
     const data = professionData('unjoined');
     data.access.canJoinAlchemyGuide = false;
-    data.access.features = Object.fromEntries(['alchemy', 'herbalist', 'forge', 'cave-formations', 'meridians'].map(id =>
+    data.access.features = Object.fromEntries(['alchemy', 'herbalist', 'forge', 'cave-formations', 'meridians', 'fishing'].map(id =>
       [id, { realmReached: false, requiredRealm: '服务端境界', lockedReason: `服务端锁定：${id}` }]));
     const { app } = await gameFixture(t, request => businessEnvelope(request.bid, data));
     await app.mount({ responseRouter: router });
@@ -94,8 +94,8 @@ for (const isPrivate of [false, true]) {
       : app.events.groupMessage({ text: '/我的洞府', platform: 'qq-bot' }));
     const view = inspectMessage(result.messages[0].nodes);
     assert.ok(view.text.includes('我的洞府'));
-    for (const text of ['炼丹房', '灵药园', '锻造坊', '护府阵法', '服务端锁定']) assert.ok(!view.text.includes(text), text);
-    for (const command of ['/炼丹', '/灵田', '/我的锻造', '/洞府阵法', '/经络']) assert.ok(!view.commands.includes(command));
+    for (const text of ['炼丹房', '灵药园', '锻造坊', '灵塘', '护府阵法', '服务端锁定']) assert.ok(!view.text.includes(text), text);
+    for (const command of ['/炼丹', '/灵田', '/我的锻造', '/垂钓', '/洞府阵法', '/经络']) assert.ok(!view.commands.includes(command));
     assert.ok(view.commands.includes('/打坐'));
     assert.match(view.text, /闭关自动加速：暂不可读取/);
     assert.ok(!view.commands.some(command => command.startsWith('/配置闭关自动加速')));
@@ -293,7 +293,7 @@ test('灵药师在职业页和指引页展示信息并保留手动入口', async
 
   const home = await dispatch('/灵药师');
   assert.match(home.text, /我的洞府 · 灵药园/);
-  assert.match(home.text, /‹▸职业›\s*‹灵田›\s*‹记录›\s*‹指引›/);
+  assert.match(home.text, /‹▸职业›\s*‹灵田›\s*‹记录›/);
   assert.match(home.text, /\n我的职业\n+> 初阶灵药师\n> 等级：3/);
   assert.match(home.text, /经验：19 \/ 300/);
   assert.match(home.text, /\n当前等级效果\n+> 最多开垦：4块\n> 品阶上限：二阶\n> 产量加成：\+1株\n> 照料与互动经验每日上限：7\/50/);
@@ -305,7 +305,7 @@ test('灵药师在职业页和指引页展示信息并保留手动入口', async
   assert.ok(home.commands.includes('/我的洞府'));
 
   const guide = await dispatch('/灵药师 指引');
-  assert.match(guide.text, /‹职业›\s*‹灵田›\s*‹记录›\s*‹▸指引›/);
+  assert.match(guide.text, /‹▸职业›\s*‹灵田›\s*‹记录›/);
   assert.match(guide.text, /成熟后收割/);
   for (const text of ['照料与互动经验有每日上限，收获经验另计。', '可开垦总上限：4块', '已开垦：2块', '当前可开垦：1块', '测试材料']) {
     assert.ok(guide.text.includes(text), text);
@@ -316,7 +316,7 @@ test('灵药师在职业页和指引页展示信息并保留手动入口', async
   assert.ok(!guide.commands.includes('/加入灵药师'));
 
   const records = await dispatch('/灵田记录');
-  assert.match(records.text, /‹职业›\s*‹灵田›\s*‹▸记录›\s*‹指引›/);
+  assert.match(records.text, /‹职业›\s*‹灵田›\s*‹▸记录›/);
   assert.match(records.text, /测试灵田记录/);
   const retired = await app.dispatch(app.events.privateMessage({ text: '/灵药师 详情', platform: 'qq-bot' }));
   assert.deepEqual(retired.errors, []);
@@ -340,7 +340,7 @@ test('满级灵药师加粗称谓并以 -- 代替经验数值', async t => {
   assert.match(inspectMessage(nodes).text, /> 等级：9\n> 经验：--/);
 });
 
-test('未入门灵药师保留开始指引', async t => {
+test('未初始化的灵药师面板可以重试职业入口', async t => {
   const { app } = await gameFixture(t, request => businessEnvelope(request.bid, professionData('unjoined')));
   await app.mount({ responseRouter: router });
   const result = await app.dispatch(app.events.groupMessage({ text: '/灵药师', platform: 'qq-bot' }));
@@ -349,7 +349,8 @@ test('未入门灵药师保留开始指引', async t => {
   const { text, commands } = inspectMessage(result.messages[0].nodes);
 
   assert.match(text, /状态：尚未加入/);
-  assert.ok(commands.includes('/加入灵药师'));
+  assert.ok(commands.includes('/灵药师'));
+  assert.ok(!commands.includes('/加入灵药师'));
   assert.ok(commands.includes('/我的洞府'));
   assert.ok(!commands.includes('/灵药师 详情'));
 });
@@ -390,11 +391,11 @@ test('灵田翻页仍显示职业和当前灵田标签', async t => {
 
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
     assert.ok(markdown);
-    assert.match(view.text, /‹职业›\s*‹▸灵田›\s*‹记录›\s*‹指引›/);
+    assert.match(view.text, /‹职业›\s*‹▸灵田›\s*‹记录›/);
     assert.ok(view.text.includes(`第${page}/2页`));
     assert.ok(view.commands.includes('/我的洞府'));
     assert.ok(view.commands.includes('/我的阵法'));
-    for (const entry of ['/灵药师', '/灵田', '/灵田记录', '/灵药师 指引']) {
+    for (const entry of ['/灵药师', '/灵田', '/灵田记录']) {
       const action = markdown.value.find(node => node.type === 'MD.button' && node.options?.data === entry);
       assert.ok(action);
       assert.equal(action.options?.autoEnter, false);
