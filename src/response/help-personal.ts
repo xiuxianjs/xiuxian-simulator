@@ -1,4 +1,4 @@
-import { helpRealmName, helpRealmStage } from '@src/response/help-realm';
+import { helpRealmName } from '@src/response/help-realm';
 import { parseBackendNavigation } from '@src/api/bot/navigation';
 import { buildBubble, type BubbleAction } from '@src/response/presentation';
 
@@ -311,13 +311,12 @@ export function personalHelpBubble(context: { bid?: string; isPrivate: boolean }
   if (!has(topic)) {
     const required = progress.lockedRealms?.[topics[topic][1]];
     const realm = typeof required === 'string' ? helpRealmName(required) : undefined;
-    const unlockPage = realm && (/^炼气.+层$/u.test(realm) ? realm : helpRealmStage(realm));
 
     return buildBubble({
       ...context,
       title,
       sections: [{ lines: [realm ? '条件：达到' + realm + '后开放。' : '状态：当前境界下此玩法不可用。'] }],
-      footer: [back, unlockPage ? { label: '查看解锁', command: '/天书 ' + unlockPage } : tianshu, { label: '境界目录', command: '/天书 目录' }]
+      footer: [back, realm ? { label: '查看解锁', command: '/天书 ' + realm } : tianshu, { label: '境界目录', command: '/天书 目录' }]
     });
   }
   let action: BubbleAction = { label: '查看详情', command };

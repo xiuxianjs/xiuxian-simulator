@@ -27,7 +27,7 @@ const refiningLimits: Readonly<Record<string, string>> = {
   companion: '双修、任务、赠礼和道侣商店须已有道侣',
   'tongtian-tower': '通天塔受开放日期、次数和消耗限制',
   'reputation-shop': '兑换须有足够声望并满足商品条件',
-  herbalist: '种植须完成引导，并有种子和可用地块',
+  herbalist: '首次打开灵药师会开启灵田，种植需要种子和可用地块',
   'fishing-build': '开塘需 10,000 灵石',
   'guild-mining': '宗门挖矿和宗门主线须先入宗',
   alchemy: '炼丹须完成入门，并有丹方、材料和工具'
@@ -171,8 +171,11 @@ export default onResponse(selects, async e => {
           ]
         }));
     const total = Math.max(1, Math.ceil(entries.length / perPage));
-    const layerIndex = refiningLayer ? entries.findIndex(entry => normalizeRealm(entry.title) === refiningLayer) : -1;
-    const current = numbered ? 1 : layerIndex >= 0 ? Math.floor(layerIndex / perPage) + 1 : Math.min(page, total);
+    const targetRealm = realm && normalizeRealm(realm) !== normalizeRealm(selected.stageName) ? normalizeRealm(realm) : undefined;
+    const targetIndex = refining
+      ? (refiningLayer ? entries.findIndex(entry => normalizeRealm(entry.title) === refiningLayer) : -1)
+      : (targetRealm ? features.findIndex(feature => normalizeRealm(feature.realm) === targetRealm) : -1);
+    const current = numbered ? 1 : targetIndex >= 0 ? Math.floor(targetIndex / perPage) + 1 : Math.min(page, total);
     const sections = entries.slice((current - 1) * perPage, current * perPage);
 
     await message.send(
@@ -184,7 +187,7 @@ export default onResponse(selects, async e => {
         footer: [
           back,
           directory,
-          ...realmHelp(selected.stageName),
+          ...realmHelp(!refining && targetIndex >= 0 && realm ? realm : selected.stageName),
           ...(numbered && page < stages.length ? [{ label: '下个大境界', command: '/天书 ' + (page + 1) }] : [])
         ]
       })
