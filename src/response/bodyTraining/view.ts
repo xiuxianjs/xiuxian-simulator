@@ -71,7 +71,7 @@ function myTrainingScreen(v: TrainingView): Screen {
         `当前体魄：${v.realmName} · ${v.stageName}`,
         `本阶进度：${displayProgress(v.progress, v.overflow, v.limit)}`,
         '当前属性：',
-        ...statLabels.map(([key, label]) => ({ bold: `${label} ${displayStat(key, v.attributes[key])}` }))
+        ...statLabels.map(([key, label]) => ({ bold: `${label} ${displayStat(v.attributes[key])}` }))
       ]
     },
     { plain: true, lines: [`药力余额 ${displayAmount(v.power)}`], lineActions: [[button('备药力', '药力')]] }

@@ -7,7 +7,7 @@ export type TrainingAction = {
   items?: { itemId: number; quantity: number }[];
 };
 
-export type TrainingStats = { hp: string; physicalDefense: string; magicDefense: string; antiCritRate: string };
+export type TrainingStats = { hp: string; physicalDefense: string; magicDefense: string };
 type TrainingLine = { itemId: number; name: string; quantity: number; unitPower: string };
 export type TrainingReceipt = {
   majorPromotion?: boolean;
@@ -123,26 +123,10 @@ export function displayProgress(progress: string, overflow: string | undefined, 
   return `${roundAmount(numerator, denominator).toLocaleString('zh-CN')}/${max}`;
 }
 
-export function displayStat(key: keyof TrainingStats, value: string): string {
+export function displayStat(value: string): string {
   const parts = amountParts(value);
 
-  if (!parts) {
-    return '—';
-  }
-  if (key === 'antiCritRate') {
-    const points = parts.numerator * 100n;
-
-    if (points > 0n && points < parts.denominator) {
-      return '<0.01%';
-    }
-    const hundredths = roundAmount(points, parts.denominator);
-    const whole = (hundredths / 100n).toLocaleString('zh-CN');
-    const fractional = (hundredths % 100n).toString().padStart(2, '0').replace(/0+$/, '');
-
-    return fractional ? `${whole}.${fractional}%` : `${whole}%`;
-  }
-
-  return (parts.numerator / parts.denominator).toLocaleString('zh-CN');
+  return parts ? (parts.numerator / parts.denominator).toLocaleString('zh-CN') : '—';
 }
 
 export type TrainingHistory = { entries: { id: number; at: string; receipt: TrainingReceipt }[]; nextBefore?: number };
@@ -216,7 +200,7 @@ export function receiptLines(r: TrainingReceipt, standaloneAdvance = false): Bub
   }
   if ((r.action === 'settle' || r.action === 'breakthrough') && r.statsAfter && r.statsBefore) {
     for (const [key, name] of statLabels) {
-      const change = `${name} ${displayStat(key, r.statsBefore[key])} → ${displayStat(key, r.statsAfter[key])}`;
+      const change = `${name} ${displayStat(r.statsBefore[key])} → ${displayStat(r.statsAfter[key])}`;
 
       lines.push(standaloneAdvance ? { bold: change } : change);
     }
@@ -265,6 +249,5 @@ export function quoteLines(q: TrainingQuote, action: TrainingAction['action']): 
 export const statLabels = [
   ['hp', '基础生命'],
   ['physicalDefense', '基础物防'],
-  ['magicDefense', '基础法防'],
-  ['antiCritRate', '抗暴率']
+  ['magicDefense', '基础法防']
 ] as const;
