@@ -137,6 +137,7 @@ export function parsePKHiding(value: unknown, uid: number) {
         hiddenQuantity: integer(row.hiddenQuantity),
         heldQuantity: integer(row.heldQuantity),
         maxHiddenQuantity: integer(row.maxHiddenQuantity),
+        settableQuantity: row.settableQuantity === undefined ? undefined : integer(row.settableQuantity),
         protectionText: text(row.protectionText)
       };
     })
@@ -145,5 +146,11 @@ export function parsePKHiding(value: unknown, uid: number) {
 export function parsePKHide(value: unknown, uid: number) {
   const data = record(value);
 
-  return { assetKind: kind(data.assetKind), assetId: integer(data.assetId, 1), quantity: integer(data.quantity), view: parseView(data.view, uid) };
+  return {
+    assetKind: kind(data.assetKind),
+    assetId: integer(data.assetId, 1),
+    assetName: data.assetName === undefined ? undefined : text(data.assetName),
+    quantity: integer(data.quantity),
+    view: parseView(data.view, uid)
+  };
 }

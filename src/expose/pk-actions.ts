@@ -56,12 +56,15 @@ export const pkActions = {
         view,
         nextCursor: integer,
         items: list(
-          object({ ...fields(text, 'assetKind name protectionText'), ...fields(integer, 'assetId quantity hiddenQuantity heldQuantity maxHiddenQuantity') })
+          object(
+            { ...fields(text, 'assetKind name protectionText'), ...fields(integer, 'assetId quantity hiddenQuantity heldQuantity maxHiddenQuantity settableQuantity') },
+            ['settableQuantity']
+          )
         )
       },
       ['nextCursor']
     ),
-    input => `/隐藏物品 ${pkAssetLabels[input.assetKind]} ${input.cursor ?? 0}`,
+    input => `/洞府仓库 ${pkAssetLabels[input.assetKind]} ${input.cursor ?? 0}`,
     (data, input, uid) => {
       const result = parsePKHiding(data, uid);
 
@@ -77,7 +80,7 @@ export const pkActions = {
     '私聊中设置本人资产的绝对隐藏数量，0 表示取消隐藏；服务端校验归属、可用数量、保护规则和容量。',
     'pvp.pk-hide',
     object({ assetKind, assetId: id, quantity: cursor }),
-    object({ assetKind: text, assetId: integer, quantity: integer, view }),
+    object({ assetKind: text, assetId: integer, assetName: text, quantity: integer, view }, ['assetName']),
     input => `/设置隐藏 ${pkAssetLabels[input.assetKind]} ${input.assetId} ${input.quantity}`,
     (data, input, uid) => {
       const result = parsePKHide(data, uid);

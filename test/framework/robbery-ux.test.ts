@@ -6,7 +6,7 @@ import { battleMemoryUrl } from '../../src/utils/battleMemoryMessage';
 import robbery from '../../src/response/robbery/res';
 import counter from '../../src/response/counterAttack/res';
 import targets from '../../src/response/pkTargets/res';
-import hiding from '../../src/response/pkHiding/res';
+import router from '../../src/router';
 import { businessEnvelope, gameFixture } from './fixture';
 
 before(()=>mock.timers.enable({apis:['setTimeout']}));
@@ -107,14 +107,116 @@ test('目标卡片保留服务端概率、收益倍率及同目标次数',async 
  assert.equal(requests.length,1);assert.equal(result.messages.length,1);const m=result.messages[0];assert.equal(result.actions[m.actionIndex].results?.[0].code,ResultCode.Ok);
  const row=cards(m.nodes)[0];assert.match(row.text,/今日剩余：3次/);assert.match(row.text,/灵石收益：×0.6/);assert.match(row.text,/24%（可能落空）/);assert.ok(row.commands.includes('/打劫 2'));
 });
-test('隐藏物品保留库存、保护和可执行动作，移除手写指令教程',async t=>{
- const item={assetKind:'item',assetId:8,name:'草药',quantity:12,hiddenQuantity:2,heldQuantity:3,maxHiddenQuantity:9,protectionText:'暂存物品不可隐藏'};
- const {app}=await gameFixture(t,r=>businessEnvelope(r.bid,{assetKind:'item',view:{capacity:4,used:1,assets:[]},inventory:{items:[item]}}));
- const result=await app.runHandler(hiding,app.events.privateMessage({text:'/隐藏物品',platform:'qq-bot'}));
- assert.equal(result.messages.length,1);const m=result.messages[0];assert.equal(result.actions[m.actionIndex].results?.[0].code,ResultCode.Ok);
- const row=cards(m.nodes)[0];assert.match(row.text,/【8】草药/);assert.match(row.text,/库存12 · 已隐藏2 · 争夺暂存3/);assert.match(row.text,/暂存物品不可隐藏/);
- assert.ok(row.commands.includes('/设置隐藏 物品 8 1'));assert.ok(!row.commands.includes('/设置隐藏 物品 8 10'));
- assert.doesNotMatch(inspectMessage(m.nodes).text,/自定义数量：|绝对数量/);
+test('洞府仓库与旧指令共用隐藏管理，群聊不展示库存', async t => {
+ const item = { assetKind: 'item', assetId: 8, name: '草药', quantity: 12, hiddenQuantity: 2, heldQuantity: 3, maxHiddenQuantity: 9, settableQuantity: 7, protectionText: '暂存物品不可隐藏' };
+ const nextCursor = Number.MAX_SAFE_INTEGER;
+ const { app, requests } = await gameFixture(t, request => {
+  const view = { capacity: 4, used: 1, assets: [] };
+  const data = request.path.endsWith('/pvp.pk-hide')
+   ? { assetKind: 'item', assetId: 8, quantity: 0, view: { ...view, used: 0 } }
+   : { assetKind: 'item', view, inventory: { items: [item], nextCursor } };
+  return businessEnvelope(request.bid, data);
+ });
+ await app.mount({ responseRouter: router });
+
+ for (const command of ['/洞府仓库', '/隐藏物品', `/洞府仓库 物品 ${nextCursor}`]) {
+  const result = await app.dispatch(app.events.privateMessage({ text: command, platform: 'qq-bot' }));
+  assert.equal(requests.at(-1)?.path, '/api/v2/robot/business/pvp.pk-hiding');
+  assert.deepEqual(requests.at(-1)?.body.arguments, { private: true, assetKind: 'item', cursor: command.endsWith(String(nextCursor)) ? nextCursor : 0 });
+  assert.equal(result.messages.length, 1);
+  const message = result.messages[0];
+  assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
+  const row = cards(message.nodes)[0];
+  assert.match(row.text, /草药 #8/);
+  assert.match(row.text, /库存 12 · 已隐藏 2 · 争夺暂存 3/);
+  assert.match(row.text, /暂存物品不可隐藏/);
+  const cursor = command.endsWith(String(nextCursor)) ? nextCursor : 0;
+  assert.ok(row.commands.includes(`/设置隐藏 物品 8 p${cursor} 1`));
+  assert.ok(!row.commands.includes(`/设置隐藏 物品 8 p${cursor} 10`));
+  assert.match(row.text, /可设数量：1～7 份/);
+  const view = inspectMessage(message.nodes);
+  assert.match(view.text, /我的洞府 · 仓库/);
+  assert.doesNotMatch(view.text, /自定义数量：|绝对数量/);
+  for (const entry of ['/洞府仓库 装备', `/洞府仓库 物品 ${nextCursor}`, '/我的洞府']) assert.ok(view.commands.includes(entry), entry);
+  assert.ok(view.commands.every(entry => [...entry].length <= 80));
+ }
+
+ const group = await app.dispatch(app.events.groupMessage({ text: '/洞府仓库', platform: 'qq-bot' }));
+ assert.equal(requests.length, 4);
+ assert.deepEqual(requests.at(-1)?.body.arguments, { private: false, assetKind: 'item', cursor: 0 });
+ assert.equal(group.messages.length, 1);
+ const view = inspectMessage(group.messages[0].nodes);
+ assert.match(view.text, /仅限私聊/);
+ assert.doesNotMatch(view.text, /草药|已用|争夺暂存/);
+
+ const receipt = await app.dispatch(app.events.privateMessage({ text: '/设置隐藏 物品 8 0', platform: 'qq-bot' }));
+ assert.equal(requests.length, 5);
+ assert.equal(requests.at(-1)?.path, '/api/v2/robot/business/pvp.pk-hide');
+ assert.deepEqual(requests.at(-1)?.body.arguments, { private: true, assetKind: 'item', assetId: 8, quantity: 0 });
+ assert.equal(receipt.messages.length, 1);
+ const receiptView = inspectMessage(receipt.messages[0].nodes);
+ assert.match(receiptView.text, /已隐藏 0 份/);
+ assert.ok(receiptView.commands.includes('/洞府仓库 物品 0'));
+});
+
+test('洞府仓库任意数量及失败回位使用原游标', async t => {
+ const cursor = Number.MAX_SAFE_INTEGER - 1;
+ const assetId = Number.MAX_SAFE_INTEGER;
+ const view = { capacity: 4, used: 4, assets: [] };
+ const item = { assetKind: 'item', assetId, name: '青灵草', quantity: 12, hiddenQuantity: 2, heldQuantity: 0,
+  maxHiddenQuantity: 12, settableQuantity: 7, protectionText: '' };
+ const refusal = '原因：未暂存数量限制。\n本次申请：7份 · 当前最多：5份 · 超出：2份';
+ let outcome: 'success' | 'refused' | 'unavailable' = 'success';
+ const { app, requests } = await gameFixture(t, request => {
+  if (request.path.endsWith('/pvp.pk-hiding')) {
+   return businessEnvelope(request.bid, { assetKind: 'item', view, inventory: { items: [item] } });
+  }
+  if (outcome === 'unavailable') return { code: 'UNAVAILABLE', message: 'fixture-private-diagnostic' };
+  if (outcome === 'refused') {
+   return businessEnvelope(request.bid, undefined, [{ title: '操作未完成', heading: '', text: refusal, buttons: [], advice: [] }]);
+  }
+  return businessEnvelope(request.bid, { assetKind: 'item', assetId, quantity: 7, assetName: item.name, view });
+ }, request => request.path.endsWith('/pvp.pk-hide') && outcome === 'unavailable' ? 503 : 200);
+ await app.mount({ responseRouter: router });
+ const dispatch = (text: string) => app.dispatch(app.events.privateMessage({ text, platform: 'qq-bot' }));
+ const warehouse = `/洞府仓库 物品 ${cursor}`;
+ const page = await dispatch(warehouse);
+ const draft = `/设置隐藏 物品 ${assetId} p${cursor} `;
+ const pageView = inspectMessage(page.messages[0].nodes);
+ assert.ok(pageView.commands.includes(draft));
+ assert.ok(!pageView.commands.includes(draft + '10'));
+ const nodes = page.messages[0].nodes.flatMap(node => node.type === 'Markdown'
+  ? node.value.flatMap(child => child.type === 'MD.blockquote' && Array.isArray(child.value) ? child.value : [child]) : []);
+ const input = nodes.find(node => node.type === 'MD.button' && node.options?.data === draft);
+ assert.ok(input?.type === 'MD.button');
+ assert.equal(input.options?.autoEnter, false);
+ assert.ok([...draft, ...String(Number.MAX_SAFE_INTEGER)].length <= 80);
+
+ for (const state of ['success', 'refused', 'unavailable'] as const) {
+  outcome = state;
+  const result = await dispatch(draft + '7');
+  assert.deepEqual(requests.at(-1)?.body.arguments, { private: true, assetKind: 'item', assetId, quantity: 7 });
+  assert.equal(result.messages.length, 1);
+  const reply = inspectMessage(result.messages[0].nodes);
+  assert.ok(reply.commands.includes(warehouse));
+  assert.ok(reply.commands.includes('/我的洞府'));
+  if (state === 'success') {
+   assert.match(reply.text, /青灵草 #.*已隐藏 7 份/s);
+   assert.match(reply.text, /返回原批次/);
+  } else {
+   assert.match(reply.text, state === 'refused' ? /当前最多：5份 · 超出：2份/ : /结果待核对/);
+   assert.match(reply.text, /刷新仓库/);
+   assert.doesNotMatch(reply.text, /fixture-private-diagnostic|已更新/);
+  }
+  await dispatch(warehouse);
+  assert.deepEqual(requests.at(-1)?.body.arguments, { private: true, assetKind: 'item', cursor });
+ }
+
+ outcome = 'refused';
+ await dispatch(draft);
+ assert.deepEqual(requests.at(-1)?.body.arguments, { private: true, assetKind: 'item', assetId, quantity: null });
+ await dispatch(`/设置隐藏 物品 ${assetId} p9007199254740992 7`);
+ assert.deepEqual(requests.at(-1)?.body.arguments, { private: true, assetKind: 'item', assetId, quantity: null });
 });
 
 test('战斗回执无法展示时引导查记录，不把已结算的操作误报成失败',async t=>{

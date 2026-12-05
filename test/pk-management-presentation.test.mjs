@@ -36,9 +36,9 @@ async function render(name, command, raw, isPrivate = true) {
 }
 const view = { capacity: 4, used: 1, assets: [{ assetKind: 'item', assetId: 8, ownerId: 1, hiddenQuantity: 2, heldQuantity: 3, updatedAt: '2026-10-18T22:00:00+08:00' }] };
 const inventory = { assetKind: 'item', view, inventory: { nextCursor: 99, items: [
-  { assetKind: 'item', assetId: 8, name: '普通草药', quantity: 12, hiddenQuantity: 2, heldQuantity: 3, maxHiddenQuantity: 9, protectionText: '' },
-  { assetKind: 'item', assetId: 9, name: '真灵丹', quantity: 4, hiddenQuantity: 0, heldQuantity: 0, maxHiddenQuantity: 0, protectionText: '保护物，无需隐藏' },
-  { assetKind: 'item', assetId: 10, name: '暂存草药', quantity: 1, hiddenQuantity: 0, heldQuantity: 1, maxHiddenQuantity: 0, protectionText: '原物暂存中，不可隐藏' }
+  { assetKind: 'item', assetId: 8, name: '普通草药', quantity: 12, hiddenQuantity: 2, heldQuantity: 3, maxHiddenQuantity: 9, settableQuantity: 9, protectionText: '' },
+  { assetKind: 'item', assetId: 9, name: '真灵丹', quantity: 4, hiddenQuantity: 0, heldQuantity: 0, maxHiddenQuantity: 0, settableQuantity: 0, protectionText: '保护物，无需隐藏' },
+  { assetKind: 'item', assetId: 10, name: '暂存草药', quantity: 1, hiddenQuantity: 0, heldQuantity: 1, maxHiddenQuantity: 0, settableQuantity: 0, protectionText: '原物暂存中，不可隐藏' }
 ] } };
 
 test('target actions use only server permission and keep fixed candidate odds distinct from guaranteed drops', async () => {
@@ -55,15 +55,15 @@ test('target actions use only server permission and keep fixed candidate odds di
 test('hiding keeps actions inside the explanatory quote and never offers held/protected stock', async () => {
   const nodes = await render('hiding', '/隐藏物品 物品', inventory);
   assert.deepEqual(state.calls, [{ op: 'pvp.pk-hiding', args: { private: true, assetKind: 'item', cursor: 0 } }]);
-  assert.ok(text(nodes).includes('库存12 · 已隐藏2 · 争夺暂存3'));
-  assert.ok(commands(nodes).includes('/设置隐藏 物品 8 1'));
-  assert.ok(commands(nodes).includes('/设置隐藏 物品 8 0'));
-  assert.ok(!commands(nodes).includes('/设置隐藏 物品 8 10'));
+  assert.ok(text(nodes).includes('库存 12 · 已隐藏 2 · 争夺暂存 3'));
+  assert.ok(commands(nodes).includes('/设置隐藏 物品 8 p0 1'));
+  assert.ok(commands(nodes).includes('/设置隐藏 物品 8 p0 0'));
+  assert.ok(!commands(nodes).includes('/设置隐藏 物品 8 p0 10'));
   assert.ok(!commands(nodes).some(command => /^\/设置隐藏 物品 (9|10) /.test(command)));
-  assert.ok(commands(nodes).includes('/隐藏物品 物品 99'));
+  assert.ok(commands(nodes).includes('/洞府仓库 物品 99'));
   const walk = nodes => nodes.flatMap(node => [node, ...(Array.isArray(node.value) ? walk(node.value) : [])]);
   const quotes = walk(state.sent[0]).filter(node => node.type === 'MD.blockquote');
-  assert.ok(quotes.some(node => commands(flatten(node.value)).includes('/设置隐藏 物品 8 1') && text(flatten(node.value)).includes('普通草药')));
+  assert.ok(quotes.some(node => commands(flatten(node.value)).includes('/设置隐藏 物品 8 p0 1') && text(flatten(node.value)).includes('普通草药')));
 });
 
 test('group defense never renders hidden names even if an upstream success is misrouted', async () => {
@@ -75,7 +75,7 @@ test('group defense never renders hidden names even if an upstream success is mi
 test('hide writes are absolute, preserve zero and carry invalid command numbers to admission as null', async () => {
   const nodes = await render('hide', '/设置隐藏 物品 8 0', { assetKind: 'item', assetId: 8, quantity: 0, view: { ...view, used: 0, assets: [] } });
   assert.deepEqual(state.calls, [{ op: 'pvp.pk-hide', args: { private: true, assetKind: 'item', assetId: 8, quantity: 0 } }]);
-  assert.ok(text(nodes).includes('已隐藏0份')); assert.ok(commands(nodes).includes('/隐藏物品 物品'));
+  assert.ok(text(nodes).includes('已隐藏 0 份')); assert.ok(commands(nodes).includes('/洞府仓库 物品 0'));
   for (const command of ['/设置隐藏 物品 8 -1', '/设置隐藏 物品 8 1.5', '/设置隐藏 物品 9007199254740992 1']) {
     await render('hide', command, null); assert.equal(state.calls.length, 1);
     assert.ok(state.calls[0].args.quantity === null || state.calls[0].args.assetId === null);
@@ -89,7 +89,7 @@ test('kill-god ranking exposes current discovery actions even when empty', async
   for (const list of [[], [{ rank: 1, uid: 2, name: '道友', shaQi: 30 }]]) {
     const nodes = await render('ranking', '/杀神榜', { ...raw, list });
     assert.ok(commands(nodes).includes('/可打劫道友'));
-    assert.ok(commands(nodes).includes('/隐藏物品'));
+    assert.ok(commands(nodes).includes('/洞府仓库'));
   }
 
 });

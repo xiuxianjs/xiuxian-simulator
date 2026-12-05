@@ -50,6 +50,7 @@ for (const isPrivate of [false, true]) {
         const message = result.messages[0];
         const view = inspectMessage(message.nodes);
         assert.ok(view.text.includes('我的洞府'));
+        assert.equal(view.commands.filter(command => command === '/洞府仓库').length, 1);
         const roomBlocks = message.nodes.flatMap(node => node.type === 'Markdown' ? node.value.filter(child => child.type === 'MD.blockquote') : []);
         assert.equal(roomBlocks.length, 1);
         const rooms = roomBlocks[0];

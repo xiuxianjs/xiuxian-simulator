@@ -96,7 +96,15 @@ export default onResponse(selects, async e => {
         addRoom('护府阵法', '查看阵法', '/洞府阵法');
       }
 
-      void message.send(FormatGui({ isPrivate, bid, title: '我的洞府', content: md.addBlockquote(rooms) }));
+      void message.send(
+        FormatGui({
+          isPrivate,
+          bid,
+          title: '我的洞府',
+          content: md.addBlockquote(rooms),
+          footer: [{ label: '洞府仓库', command: '/洞府仓库', autoEnter: false }]
+        })
+      );
 
       return;
     }

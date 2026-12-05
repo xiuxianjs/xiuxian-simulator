@@ -44,7 +44,7 @@ export default onResponse(selects, async e => {
   const pkNavigation = [
     { label: '可打劫道友', command: '/可打劫道友' },
     { label: '争夺历史', command: '/争夺历史' },
-    { label: '隐藏物品', command: '/隐藏物品' }
+    { label: '洞府仓库', command: '/洞府仓库' }
   ];
   const md = Format.createMarkdown();
 

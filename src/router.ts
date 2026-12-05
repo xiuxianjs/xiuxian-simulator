@@ -1120,7 +1120,7 @@ export function createGameRouter() {
 
           seclusion.use('打劫记录', () => import('@src/response/robberyRecord/res'));
           seclusion.use('可打劫道友', () => import('@src/response/pkTargets/res'));
-          seclusion.use('隐藏物品', () => import('@src/response/pkHiding/res'));
+          seclusion.use(['洞府仓库', '隐藏物品'], () => import('@src/response/pkHiding/res'));
           seclusion.use('设置隐藏', () => import('@src/response/pkHide/res'));
           seclusion.use('争夺历史', () => import('@src/response/pkHistory/res'));
           seclusion.use('争夺战报', () => import('@src/response/pkReport/res'));

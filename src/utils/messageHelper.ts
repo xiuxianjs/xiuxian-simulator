@@ -188,13 +188,14 @@ export const FormatGui = (params: {
   header?: GuiButton[];
   content?: FormatMarkDown | DataEnums[];
   nav?: GuiNav;
+  cursorNav?: { nextCommand: string; autoEnter?: boolean };
   footer?: GuiFooter;
   /** 独立按钮行，显示在底部导航上方。 */
   keyboard?: GuiFooter;
   bar?: GuiButton[] | false;
 }) => {
   const format = Format.create();
-  const { isPrivate, bid, mention = true, title, header, content, nav, footer, keyboard, bar } = params;
+  const { isPrivate, bid, mention = true, title, header, content, nav, cursorNav, footer, keyboard, bar } = params;
   const bottomBar =
     bar === false
       ? []
@@ -294,6 +295,11 @@ export const FormatGui = (params: {
       });
     }
     md.addNewline();
+  } else if (cursorNav) {
+    md.addNewline().addButton(markdownButtonLabel('下一批'), {
+      data: commandText(cursorNav.nextCommand),
+      ...(cursorNav.autoEnter === undefined ? {} : { autoEnter: cursorNav.autoEnter })
+    }).addNewline();
   }
   // footer（返回类按钮已并入首行）
   if (footerRows.length > 0) {
