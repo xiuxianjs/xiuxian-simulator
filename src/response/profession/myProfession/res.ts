@@ -1,24 +1,82 @@
-import { parseProfessionDashboard } from '@src/api/bot/profession-dashboard-query';
+import { parseCaveOverview, parseProfessionDashboard } from '@src/api/bot/profession-dashboard-query';
 import { herbalGardenTabs } from '@src/response/cavePlot/tabs';
 import { selects } from '@src/response/config';
 import { buildBubble, section } from '@src/response/presentation';
+import type { RobotMiddlewareReply } from '@src/api/bot/middleware-entry';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { commandText } from '@src/utils/commandPrefix';
 import { FormatGui } from '@src/utils/messageHelper';
+import { isPrivateEvent } from '@src/utils/privateEvent';
 import { useMessage } from '@src/utils/useMessage';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
 
 
+function renderCaveHome(isPrivate: boolean, bid: string, { features, meditationAutoBoost }: ReturnType<typeof parseCaveOverview>) {
+  const rooms = Format.createMarkdown();
+  const allowed = (id: string) => features[id]?.realmReached === true;
+  const roomTitle = (title: string) => {
+    if (rooms.value.value.length > 0) {
+      rooms.addNewline();
+    }
+    rooms.addBold(title).addNewline();
+  };
+  const addRoom = (title: string, label: string, command: string) => {
+    roomTitle(title);
+    rooms.addButton(markdownButtonLabel(label), { data: commandText(command), autoEnter: false });
+  };
+
+  if (allowed('profile')) {
+    roomTitle('修行静室');
+    rooms.addText(`闭关自动加速：${meditationAutoBoost === undefined ? '暂不可读取' : meditationAutoBoost ? '开启' : '关闭'}`);
+    if (meditationAutoBoost !== undefined) {
+      const nextBoostState = meditationAutoBoost ? '关闭' : '开启';
+
+      rooms.addText('   ').addButton(markdownButtonLabel(nextBoostState), { data: commandText(`/配置闭关自动加速 ${nextBoostState}`), autoEnter: false });
+    }
+    rooms.addNewline().addButton(markdownButtonLabel('前往闭关'), { data: commandText('/打坐'), autoEnter: false });
+  }
+
+  if (allowed('alchemy')) {
+    addRoom('炼丹房', '前往炼丹', '/炼丹');
+  }
+  if (allowed('herbalist')) {
+    addRoom('灵药园', '前往种田', '/灵田');
+  }
+  if (allowed('forge')) {
+    addRoom('锻造坊', '前往炼器', '/我的锻造');
+  }
+  if (allowed('fishing')) {
+    addRoom('灵塘', '前往垂钓', '/垂钓');
+  }
+  if (allowed('cave-formations')) {
+    addRoom('护府阵法', '查看阵法', '/洞府阵法');
+  }
+  if (isPrivate && features.pvp?.realmReached) {
+    addRoom('仓库', '查看仓库', '/洞府仓库');
+  } else if (isPrivate && features.pvp?.requiredRealm) {
+    roomTitle('仓库');
+    rooms.addText(`开放条件：${features.pvp.requiredRealm}`);
+  }
+
+  const md = Format.createMarkdown();
+
+  if (rooms.value.value.length > 0) {
+    md.addBlockquote(rooms);
+  }
+
+  return FormatGui({ isPrivate, bid, title: '我的洞府', content: md });
+}
+
 /**
- * 洞府总览与职业面板共用服务端职业状态和交互。
+ * 洞府总览与灵药师职业面板分别读取各自的准入与状态。
  * 灵田地块经营由 /我的灵田 独立承载。
  */
 export default onResponse(selects, async e => {
   const [message] = useMessage();
   const [, next] = useEvent();
   const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
+  const isPrivate = isPrivateEvent(e);
   const isCaveHome = /^\s*[/#＃]?(?:我的洞府|洞府)(?:\s|$)/.test(e.MessageText ?? '');
   const pane = /^\s*[/#＃]?\s*灵药师(?:\s+(指引))?\s*$/.exec(e.MessageText ?? '');
 
@@ -28,25 +86,30 @@ export default onResponse(selects, async e => {
     return;
   }
 
-  try {
-    const response = await runRobotBusiness(
-      e,
-      'profession.dashboard',
-      isCaveHome ? { includeMeditationPreference: true } : {},
-      parseProfessionDashboard,
-      next,
-      async reply => {
-        await message.send(
-          FormatGui({
-            isPrivate,
-            bid,
-            title: isCaveHome ? '我的洞府' : '我的洞府 · 灵药园',
-            content: Format.createMarkdown().addText(reply.text),
-            footer: reply.buttons.length ? reply.buttons : undefined
-          })
-        );
-      }
+  const sendFeedback = async (reply: RobotMiddlewareReply) => {
+    await message.send(
+      FormatGui({
+        isPrivate,
+        bid,
+        title: isCaveHome ? '我的洞府' : '我的洞府 · 灵药园',
+        content: Format.createMarkdown().addText(reply.text),
+        footer: reply.buttons.length ? reply.buttons : undefined
+      })
     );
+  };
+
+  try {
+    if (isCaveHome) {
+      const response = await runRobotBusiness(e, 'cave.overview', {}, parseCaveOverview, next, sendFeedback);
+
+      if (!response.handled) {
+        await message.send(renderCaveHome(isPrivate, bid, response.data));
+      }
+
+      return;
+    }
+
+    const response = await runRobotBusiness(e, 'profession.dashboard', {}, parseProfessionDashboard, next, sendFeedback);
 
     if (response.handled) {
       return;
@@ -56,58 +119,7 @@ export default onResponse(selects, async e => {
     const gates = result.data.access.features ?? {};
     const allowed = (id: string) => gates[id]?.realmReached === true;
     const locked = (id: string) => gates[id]?.lockedReason || '开放条件暂未提供，请稍后刷新。';
-    const showAlchemy = allowed('alchemy');
     const showHerbalist = allowed('herbalist');
-
-    if (isCaveHome) {
-      const { meditationAutoBoost } = result.data;
-      const nextBoostState = meditationAutoBoost ? '关闭' : '开启';
-      const rooms = Format.createMarkdown()
-        .addBold('修行静室')
-        .addNewline()
-        .addText(`闭关自动加速：${meditationAutoBoost === undefined ? '暂不可读取' : meditationAutoBoost ? '开启' : '关闭'}`);
-
-      if (meditationAutoBoost !== undefined) {
-        rooms.addText('   ').addButton(markdownButtonLabel(nextBoostState), { data: commandText(`/配置闭关自动加速 ${nextBoostState}`), autoEnter: false });
-      }
-      rooms.addNewline().addButton(markdownButtonLabel('前往闭关'), { data: commandText('/打坐'), autoEnter: false });
-
-      const addRoom = (title: string, label: string, command: string) => {
-        rooms
-          .addNewline()
-          .addBold(title)
-          .addNewline()
-          .addButton(markdownButtonLabel(label), { data: commandText(command), autoEnter: false });
-      };
-
-      if (showAlchemy) {
-        addRoom('炼丹房', '前往炼丹', '/炼丹');
-      }
-      if (showHerbalist) {
-        addRoom('灵药园', '前往种田', '/灵田');
-      }
-      if (allowed('forge')) {
-        addRoom('锻造坊', '前往炼器', '/我的锻造');
-      }
-      if (allowed('fishing')) {
-        addRoom('灵塘', '前往垂钓', '/垂钓');
-      }
-      if (allowed('cave-formations')) {
-        addRoom('护府阵法', '查看阵法', '/洞府阵法');
-      }
-
-      void message.send(
-        FormatGui({
-          isPrivate,
-          bid,
-          title: '我的洞府',
-          content: md.addBlockquote(rooms),
-          footer: [{ label: '洞府仓库', command: '/洞府仓库', autoEnter: false }]
-        })
-      );
-
-      return;
-    }
 
     if (pane) {
       const title = '我的洞府 · 灵药园';

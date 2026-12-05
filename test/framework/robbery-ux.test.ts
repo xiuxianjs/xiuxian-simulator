@@ -107,7 +107,7 @@ test('目标卡片保留服务端概率、收益倍率及同目标次数',async 
  assert.equal(requests.length,1);assert.equal(result.messages.length,1);const m=result.messages[0];assert.equal(result.actions[m.actionIndex].results?.[0].code,ResultCode.Ok);
  const row=cards(m.nodes)[0];assert.match(row.text,/今日剩余：3次/);assert.match(row.text,/灵石收益：×0.6/);assert.match(row.text,/24%（可能落空）/);assert.ok(row.commands.includes('/打劫 2'));
 });
-test('洞府仓库与旧指令共用隐藏管理，群聊不展示库存', async t => {
+test('洞府仓库与旧指令共用隐藏管理，群聊静默', async t => {
  const item = { assetKind: 'item', assetId: 8, name: '草药', quantity: 12, hiddenQuantity: 2, heldQuantity: 3, maxHiddenQuantity: 9, settableQuantity: 7, protectionText: '暂存物品不可隐藏' };
  const nextCursor = Number.MAX_SAFE_INTEGER;
  const { app, requests } = await gameFixture(t, request => {
@@ -141,16 +141,14 @@ test('洞府仓库与旧指令共用隐藏管理，群聊不展示库存', async
   assert.ok(view.commands.every(entry => [...entry].length <= 80));
  }
 
- const group = await app.dispatch(app.events.groupMessage({ text: '/洞府仓库', platform: 'qq-bot' }));
- assert.equal(requests.length, 4);
- assert.deepEqual(requests.at(-1)?.body.arguments, { private: false, assetKind: 'item', cursor: 0 });
- assert.equal(group.messages.length, 1);
- const view = inspectMessage(group.messages[0].nodes);
- assert.match(view.text, /仅限私聊/);
- assert.doesNotMatch(view.text, /草药|已用|争夺暂存/);
+ for (const command of ['/洞府仓库', '/隐藏物品', '/设置隐藏 物品 8 0']) {
+  const group = await app.dispatch(app.events.groupMessage({ text: command, platform: 'qq-bot' }));
+  assert.equal(group.messages.length, 0, command);
+  assert.equal(requests.length, 3, command);
+ }
 
  const receipt = await app.dispatch(app.events.privateMessage({ text: '/设置隐藏 物品 8 0', platform: 'qq-bot' }));
- assert.equal(requests.length, 5);
+ assert.equal(requests.length, 4);
  assert.equal(requests.at(-1)?.path, '/api/v2/robot/business/pvp.pk-hide');
  assert.deepEqual(requests.at(-1)?.body.arguments, { private: true, assetKind: 'item', assetId: 8, quantity: 0 });
  assert.equal(receipt.messages.length, 1);

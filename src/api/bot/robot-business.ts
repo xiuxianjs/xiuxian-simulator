@@ -287,6 +287,7 @@ export type RobotBusinessOperation =
   | 'profile.loadout'
   | 'profession.replace-tool'
   | 'profession.dashboard'
+  | 'cave.overview'
   | 'profession.lingzhi-guide'
   | 'cave.logs'
   | 'cave.view'

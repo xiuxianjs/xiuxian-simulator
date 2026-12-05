@@ -16,6 +16,7 @@ const seam=`const s=globalThis.__cavePanelUX;
 export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];export { useMessage } from 'alemonjs';
 export const createBackendRequestContext=()=>({});
 export const parseProfessionDashboard=v=>v;
+export const parseCaveOverview=v=>v;
 export const runRobotBusiness=async(e,op,args,decode,next,feedback)=>{s.calls?.push({op,args});if(s.response)return {handled:false,data:s.response};if(s.feedback){await feedback({text:'需要选择',title:'选择',buttons:[]});return{handled:true}}return {handled:false,data:op==='cave.accelerate'?{mode:'preview',preview:s.preview}:{access:{canUseProfessionAndCave:true},lingzhi:{unlocked:true,title:'初阶',level:1,exp:10,nextExpRequired:100,dailyExpGained:2,dailyExpCap:50,maxPlots:2,maxFieldGradeLabel:'凡阶',yieldBonus:0}}}};
 export const getBackendCaveAccelerationPreview=async()=>s.preview;
 export const executeBackendCaveCommand=async()=>{throw Error('preview wrote gameplay');};

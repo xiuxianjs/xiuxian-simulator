@@ -27,10 +27,13 @@ const handlers = await import('data:text/javascript;base64,' + Buffer.from(bundl
 const flatten = nodes => nodes.flatMap(node => Array.isArray(node.value) ? flatten(node.value) : [node]);
 const commands = nodes => nodes.filter(node => ['MD.button', 'Button'].includes(node.type)).map(node => node.options.data);
 const text = nodes => nodes.map(node => typeof node.value === 'string' ? node.value : '').join('');
-async function render(name, command, raw, isPrivate = true) {
+async function dispatch(name, command, raw, isPrivate) {
   state.raw = raw; state.sent = []; state.calls = [];
   const event = { name: 'message.create', UserId: 'player', MessageText: command, isPrivate, uid: 1 };
   await framework.run(handlers[name], event, () => { throw new Error('unexpected next'); });
+}
+async function render(name, command, raw, isPrivate = true) {
+  await dispatch(name, command, raw, isPrivate);
   assert.equal(state.sent.length, 1);
   return flatten(state.sent[0]);
 }
@@ -66,10 +69,12 @@ test('hiding keeps actions inside the explanatory quote and never offers held/pr
   assert.ok(quotes.some(node => commands(flatten(node.value)).includes('/设置隐藏 物品 8 p0 1') && text(flatten(node.value)).includes('普通草药')));
 });
 
-test('group defense never renders hidden names even if an upstream success is misrouted', async () => {
-  const nodes = await render('hiding', '/隐藏物品', inventory, false);
-  assert.ok(text(nodes).includes('仅限私聊')); assert.ok(!text(nodes).includes('普通草药'));
-  assert.deepEqual(state.calls[0].args.private, false);
+test('group hiding commands stay silent and skip the warehouse API', async () => {
+  for (const [handler, command] of [['hiding', '/洞府仓库'], ['hiding', '/隐藏物品'], ['hide', '/设置隐藏 物品 8 0']]) {
+    await dispatch(handler, command, inventory, false);
+    assert.deepEqual(state.sent, []);
+    assert.deepEqual(state.calls, []);
+  }
 });
 
 test('hide writes are absolute, preserve zero and carry invalid command numbers to admission as null', async () => {
@@ -87,9 +92,11 @@ test('hide writes are absolute, preserve zero and carry invalid command numbers 
 test('kill-god ranking exposes current discovery actions even when empty', async () => {
   const raw = { list: [], shaQiInfo: { shaQi: 0, onKillGodList: false, killGodThreshold: 30, dailyDecayAmount: 1, jinpenReduceAmount: 5 }, robberyRemaining: 10, robberyDailyMax: 10, streak: 0, streakBonusPercent: 0, streakText: '', killGodThreshold: 30, rankingRuleText: '', hasKillGodTitle: false, canClaimTitle: false };
   for (const list of [[], [{ rank: 1, uid: 2, name: '道友', shaQi: 30 }]]) {
-    const nodes = await render('ranking', '/杀神榜', { ...raw, list });
-    assert.ok(commands(nodes).includes('/可打劫道友'));
-    assert.ok(commands(nodes).includes('/洞府仓库'));
+    for (const isPrivate of [false, true]) {
+      const nodes = await render('ranking', '/杀神榜', { ...raw, list }, isPrivate);
+      assert.ok(commands(nodes).includes('/可打劫道友'));
+      assert.equal(commands(nodes).includes('/洞府仓库'), isPrivate);
+    }
   }
 
 });

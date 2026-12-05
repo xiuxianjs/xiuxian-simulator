@@ -38,19 +38,19 @@ function original(row){state.error=false;
  return {code:'LOAD_FAILED'};
 }
 const names={'profession.dashboard':'myProfession'};
-test('profession dashboard preserves original private/group overview, lingzhi view and refusal bubbles',async()=>{
- for(const row of rows.filter(r=>r.result.branch==='business'))for(const isPrivate of [true,false]){
+test('profession dashboard preserves original lingzhi view and refusal bubbles',async()=>{
+ for(const row of rows.filter(r=>r.text==='/灵药师'&&r.result.branch==='business'))for(const isPrivate of [true,false]){
   state.result=row.result;state.app=original(row);const name=names[row.op];const actual=await render(name,row,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.op,row.op);assert.deepEqual(state.args,row.args,row.text);assert.equal(actual.length,row.result.middleware.replies.at(-1)?.blocks?.length?2:1);assert.deepEqual(reviewedSemantics(actual),reviewedSemantics(await render('old_'+name,row,isPrivate)),row.text);
  }
 });
 test('profession dashboard delegates middleware to parent without business bubble or extra game HTTP',async()=>{
  const result=rows.find(r=>r.result.branch==='middleware').result;
- for(const [op,name]of Object.entries(names)){const row=rows.find(r=>r.op===op&&r.result.branch==='business');state.result=result;await render(name,row,false);assert.equal(state.calls,1);assert.equal(state.next,1);assert.equal(state.sent.length,0);}
+ for(const [op,name]of Object.entries(names)){const row=rows.find(r=>r.op===op&&r.text==='/灵药师'&&r.result.branch==='business');state.result=result;await render(name,row,false);assert.equal(state.calls,1);assert.equal(state.next,1);assert.equal(state.sent.length,0);}
 });
 
 test('profession dashboard DTO/transport failures never supplement the single game request',async()=>{
  for(const [op,name] of Object.entries(names))for(const transport of [true,false]){
-  state.transport=transport;state.result={success:true,branch:'business',data:{}};const row=rows.find(r=>r.op===op&&r.result.branch==='business');
+  state.transport=transport;state.result={success:true,branch:'business',data:{}};const row=rows.find(r=>r.op===op&&r.text==='/灵药师'&&r.result.branch==='business');
   await render(name,row,true);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.sent.length,1);
  }state.transport=false;
 });

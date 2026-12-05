@@ -8,9 +8,12 @@ import { isPrivateEvent } from '@src/utils/privateEvent';
 import { useMessage } from '@src/utils/useMessage';
 
 export default onResponse(selects, async e => {
+  if (!isPrivateEvent(e)) {
+    return;
+  }
+
   const [message] = useMessage();
   const [, next] = useEvent();
-  const isPrivate = isPrivateEvent(e);
   const args = e.MessageText.replace(/^(!|！|\/|#|＃)?设置隐藏\s*/, '')
     .trim()
     .split(/\s+/)
@@ -24,9 +27,9 @@ export default onResponse(selects, async e => {
   const warehouse = `/洞府仓库 ${label} ${cursor ?? 0}`;
   const back = { label: '返回洞府', command: '/我的洞府', autoEnter: false };
   const send = async (title: string, lines: string[], warehouseLabel?: string, asset?: { title: string; id: number }) => {
-    const footer = isPrivate && warehouseLabel ? [{ label: warehouseLabel, command: warehouse }, back] : [back];
+    const footer = warehouseLabel ? [{ label: warehouseLabel, command: warehouse }, back] : [back];
 
-    await message.send(buildBubble({ isPrivate, bid: e.UserId, title: `洞府仓库 · ${title}`, sections: [{ ...asset, lines }], footer }));
+    await message.send(buildBubble({ isPrivate: true, bid: e.UserId, title: `洞府仓库 · ${title}`, sections: [{ ...asset, lines }], footer }));
   };
   const refuse = (text: string) => send('数量变更失败', text.split('\n'), '刷新仓库');
 
@@ -34,7 +37,7 @@ export default onResponse(selects, async e => {
     const result = await runRobotBusiness(
       e,
       'pvp.pk-hide',
-      { private: isPrivate, assetKind: assetKind ?? '', assetId, quantity },
+      { private: true, assetKind: assetKind ?? '', assetId, quantity },
       (raw, uid) => {
         const data = parsePKHide(raw, uid);
 
@@ -60,11 +63,6 @@ export default onResponse(selects, async e => {
     );
 
     if (result.handled) {
-      return;
-    }
-    if (!isPrivate) {
-      await send('仅限私聊', ['请私聊机器人发送 /洞府仓库。']);
-
       return;
     }
     const data = result.data;

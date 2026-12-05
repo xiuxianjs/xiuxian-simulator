@@ -6,6 +6,7 @@ import { inspectMessage } from 'alemonjs/testing';
 import { goTestFixture } from '../helpers/go-fixture.mjs';
 import { businessEnvelope, gameFixture } from './fixture';
 import tianshu from '../../src/response/tianshu/res';
+import router from '../../src/router';
 import { mentionsRetiredFeature } from '../../src/response/retiredFeatures';
 
 
@@ -35,6 +36,61 @@ for (const row of rows) {
     assert.equal(requests.length, 2, 'one startup read plus one current-player read');
   });
 }
+
+test('新角色可从资料进入洞府，仓库在炼气四层起仅私聊可进入', async t => {
+  for (const [level, isPrivate] of [[1, true], [4, true], [4, false]] as const) {
+    const content = rows[level].content;
+    const allFeatures = content.featureCatalog!.flatMap(group => group.features);
+    const features = Object.fromEntries(allFeatures.map(feature => [feature.id, {
+      realmReached: feature.realmReached, requiredRealm: feature.realm, lockedReason: ''
+    }]));
+    const { app, requests } = await gameFixture(t, request => {
+      if (request.path.includes('/content/tianshu')) return request.bid ? content : rows[0].content;
+      if (request.path.endsWith('/home-overview')) {
+        const resource = { current: 10, cap: 100, regenIntervalMinutes: 5 };
+        const realmName = level === 1 ? '炼气一层' : '炼气四层';
+        const access = Object.fromEntries(['canUseSecondLayerFeature', 'canUseFifthLayerFeature', 'canUseSpar', 'canUseMeridian', 'canUseProfessionAndCave',
+          'canUseSoulArtifact', 'canUseSoulPath', 'canAdvanceSoulArtifact', 'canJoinAlchemyGuide', 'canUseRobberyLikePvp', 'canJoinMasterAsDisciple', 'canAcceptDisciple']
+          .map(key => [key, false]));
+        return businessEnvelope(request.bid, {
+          profile: {
+            found: true, user: { id: 1, name: '测试道友', gender: 1, signature: '', experience: 10, qiValue: 10, mentalValue: 10, realmId: 1, createdAt: null, lastCheckInTime: null },
+            realm: { id: 1, name: realmName, level, stageLevel: 1, experienceLimit: 100 },
+            title: null, themeConfig: null, foundationPrefix: null, mental: resource, qi: resource, access,
+            homeView: { realmName, experienceText: '10/100', qiRecoverText: '恢复中', mentalRecoverText: '恢复中', isEarlyStarter: true },
+            isNewcomer: true, canStoreGreenBottle: false, absenceDays: null, combatPower: 20
+          },
+          presentationAccess: { gateVersion: content.gateVersion, features: Object.fromEntries(allFeatures.map(feature => [feature.id, feature.realmReached && feature.visible])) },
+          notifications: [], atmosphere: { text: null, kind: 'none' }
+        });
+      }
+      if (request.path.endsWith('/cave.overview')) return businessEnvelope(request.bid, { features, meditationAutoBoost: false });
+      return businessEnvelope(request.bid, { triggered: false, pending: null });
+    });
+    const event = (text: string) => {
+      const args = { text, userId: 'presentation', platform: 'qq-bot' };
+      return isPrivate ? app.events.privateMessage(args) : app.events.groupMessage(args);
+    };
+    await app.mount({ responseRouter: router });
+    await app.invoke(event(''), startFeatureVisibility);
+
+    const profile = await app.dispatch(event('/我的资料'));
+    assert.equal(profile.messages.length, 1);
+    const entry = inspectMessage(profile.messages[0].nodes).commands.find(command => command === '/我的洞府');
+    assert.ok(entry);
+
+    const cave = await app.dispatch(event(entry));
+    assert.equal(cave.messages.length, 1, JSON.stringify({ level, isPrivate, errors: cave.errors, actions: cave.actions,
+      requests: requests.map(request => request.path) }));
+    const view = inspectMessage(cave.messages[0].nodes);
+    assert.match(view.text, /我的洞府/);
+    assert.equal(view.commands.includes('/洞府仓库'), isPrivate && level >= 4);
+    assert.equal(view.text.includes('开放条件：炼气四层'), isPrivate && level < 4);
+    assert.doesNotMatch(view.text, /炼丹房|灵药园|锻造坊|灵塘|护府阵法/);
+    if (!isPrivate) assert.doesNotMatch(view.text, /仓库/);
+    assert.equal(requests.filter(request => request.path.endsWith('/cave.overview')).length, 1);
+  }
+});
 
 test('真实 Go 天书展示新境界门槛并在实际解锁后放行指令', async t => {
   const content = rows[6].content;
@@ -70,6 +126,11 @@ test('真实 Go 天书展示新境界门槛并在实际解锁后放行指令', a
   assert.match(refining.text, /登天梯/);
   const foundation = await viewAt('/天书 筑基');
   assert.ok(foundation.text.includes('筑基初期'));
+  for (const level of [1, 3, 4]) {
+    assert.ok(rows[level].allowed.includes('/我的洞府'));
+    assert.ok(rows[level].allowed.includes('/洞府'));
+    assert.equal(rows[level].allowed.includes('/洞府仓库'), level === 4);
+  }
   assert.equal(rows[6].allowed.includes('/登天挑战'), false);
   assert.equal(rows[7].allowed.includes('/登天挑战'), true);
   assert.equal(rows[13].allowed.includes('/炼丹'), false);

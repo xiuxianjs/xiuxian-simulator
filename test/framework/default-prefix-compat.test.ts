@@ -10,15 +10,9 @@ import { businessEnvelope, gameFixture } from './fixture';
 before(() => mock.timers.enable({ apis: ['setTimeout'] }));
 after(async () => { mock.timers.reset(); await shutdownLogger(); });
 
-const dashboard = (level: number) => ({
-  access: { canUseProfessionAndCave: true, canJoinAlchemyGuide: level >= 14,
-    features: Object.fromEntries(['cave', 'professions', 'alchemy', 'herbalist', 'forge', 'cave-formations', 'meridians'].map(id =>
-      [id, { realmReached: ['cave', 'professions'].includes(id) || level >= 14, requiredRealm: '测试门槛', lockedReason: '' }])) },
-  alchemy: { unlocked: level >= 14, title: '初阶', level: 1, exp: 0, nextExpRequired: 200, totalCrafts: 0, learnedRecipeCount: 0,
-    canAdvance: false, showSection: level >= 14, primaryAction: level >= 14 ? 'recipes' : 'none', equipments: [],
-    guide: { active: false, step: null, expiresAt: null, stepLabel: '' } },
-  lingzhi: { unlocked: false, title: '', level: 0, exp: 0, nextExpRequired: null, dailyExpGained: 0, dailyExpCap: 50,
-    maxPlots: 0, maxFieldGrade: 1, maxFieldGradeLabel: '凡阶', yieldBonus: 0, primaryAction: 'joinGuide' }
+const caveOverview = (level: number) => ({
+  features: Object.fromEntries(['profile', 'alchemy', 'herbalist', 'forge', 'cave-formations', 'pvp'].map(id =>
+    [id, { realmReached: id === 'profile' || level >= 14, requiredRealm: '测试门槛', lockedReason: '' }]))
 });
 const team = { teamId: 8, exists: true, leaderName: '清风', memberCount: 1, maxMembers: 6, minRealmName: null, target: null,
   isMember: true, isLeader: true, ownMembershipLeader: true, members: [{ userId: 1, name: '清风', isLeader: true, position: 1 }],
@@ -27,8 +21,8 @@ const team = { teamId: 8, exists: true, leaderName: '清风', memberCount: 1, ma
 const fishing = { rulesVersion: 'prefix-fixture', view: 'overview', title: '洞府垂钓', status: 'idle',
   sections: [{ title: '', id: '', suffix: '', lines: ['尚未垂钓'], actions: [] }], footer: [{ label: '帮助', command: '/垂钓 帮助' }] };
 const entries = [
-  { command: '洞府', state: 'realm0', op: 'profession.dashboard', input: { includeMeditationPreference: true }, data: dashboard(0), text: '修行静室' },
-  { command: '洞府', state: 'foundation-mid', op: 'profession.dashboard', input: { includeMeditationPreference: true }, data: dashboard(14), text: '炼丹房' },
+  { command: '洞府', state: 'realm0', op: 'cave.overview', input: {}, data: caveOverview(0), text: '修行静室' },
+  { command: '洞府', state: 'foundation-mid', op: 'cave.overview', input: {}, data: caveOverview(14), text: '炼丹房' },
   { command: '我的队伍', state: 'no-team', op: 'teams.overview', input: {}, data: { access: { ok: true, realmName: '炼气九层' }, team: null }, text: '你还没有加入任何队伍' },
   { command: '我的队伍', state: 'joined', op: 'teams.overview', input: {}, data: { access: { ok: true, realmName: '炼气九层' }, team }, text: '清风' },
   { command: '垂钓', state: 'idle', op: 'fishing.query', input: { view: 'overview' }, data: fishing, text: '洞府垂钓' }
@@ -133,7 +127,7 @@ test('裸长别名优先路由，顶层正则入口也兼容且不吞相邻聊�
 });
 
 test('私聊客服入口不把已注册裸游戏指令发送为客服正文', async t => {
-  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, dashboard(9)));
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, caveOverview(9)));
   const config = app.run(getAppConfig);
   app.configure({ processor: { repeated_user_time: 0 }, 'qq-bot': { app_id: '100017' }, 'xiuxian-game': {
     ...config, support_api_origin: config.backend?.api_url, backend: { ...config.backend, channel_mode: true }
@@ -141,5 +135,5 @@ test('私聊客服入口不把已注册裸游戏指令发送为客服正文', as
   await app.mount({ responseRouter: app.run(createGameRouter).router });
   assert.ok(delivered(await app.dispatch(app.events.privateMessage({ text: '洞府', platform: 'qq-bot', botId: '100017' })), '/').text.includes('我的洞府'));
   assert.equal(requests.length, 1);
-  assert.ok(requests[0].path.endsWith('/profession.dashboard'));
+  assert.ok(requests[0].path.endsWith('/cave.overview'));
 });
