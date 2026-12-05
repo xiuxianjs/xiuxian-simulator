@@ -30,7 +30,7 @@ test('QQ 灵宠配装支持空槽直装、移装预览和按槽位解除', async
         }
 
         return businessEnvelope(request.bid, {
-          petId: 15, petName: '赤纹狐', petRealm: '筑基初期', canFight: true, entries: [{ ...battle, active: false }],
+          petId: 15, petName: '赤纹狐', petRealm: '筑基初期', canFight: true, entries: [{ ...battle, active: false }, { ...weapon, slot: 'soul_artifact', slotName: '本命物', name: '旧灵宠本命物' }],
           sets: [{ id: 3, name: '青羽', count: 1, effects: [{ active: false, effect: { pieces: 2, hp: 30 } }] }]
         });
       case 'spirit-pet.loadout-candidates':
@@ -76,6 +76,13 @@ test('QQ 灵宠配装支持空槽直装、移装预览和按槽位解除', async
   assert.ok(entry);
   const panel = await dispatch(entry);
   assert.match(panel.text, /赤纹狐 #15/);
+  assert.doesNotMatch(panel.text, /本命物/);
+  assert.ok(panel.commands.every(command => !/本命物|soul_artifact/.test(command)));
+  const requestsBeforeRetiredCommand = requests.length;
+  const retired = await dispatch('/灵宠选装 本命物');
+  assert.match(retired.text, /选择装备或功法/);
+  assert.ok(retired.commands.includes('/灵宠配装'));
+  assert.equal(requests.length, requestsBeforeRetiredCommand);
   assert.match(panel.text, /战技 · 暂未生效/);
   assert.match(panel.text, /青羽 · 1 件生效/);
   assert.match(panel.text, /2件.*未激活/);

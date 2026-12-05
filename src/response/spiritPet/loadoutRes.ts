@@ -10,9 +10,9 @@ import { useMessage } from '@src/utils/useMessage';
 const overview = { label: '返回灵宠配装', command: '/灵宠配装' };
 const pasture = { label: '返回灵宠山', command: '/灵宠山' };
 const confirmCommand = '/确认灵宠配装';
-const assetKinds = new Map([['装备', 'equipment'], ['本命物', 'soul_artifact'], ['功法', 'skill_book']]);
+const assetKinds = new Map([['装备', 'equipment'], ['功法', 'skill_book']]);
 const referencePattern = /^r1_[a-z0-9]{1,13}_sl_[a-z0-9]{1,13}_[a-f0-9]{24}$/;
-const slotPattern = /^(?:equipment:[1-9]\d{0,15}|battle|passive|divine|soul_artifact)$/;
+const slotPattern = /^(?:equipment:[1-9]\d{0,15}|battle|passive|divine)$/;
 
 function positiveInt(value: string | undefined) {
   return value && /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : 0;
@@ -108,7 +108,7 @@ export default onResponse(selects, async event => {
       return;
     }
     const data = result.data;
-    const rows = Array.isArray(data.entries) ? data.entries.map(loadoutEntry) : [];
+    const rows = Array.isArray(data.entries) ? data.entries.map(loadoutEntry).filter(row => row.slot !== 'soul_artifact') : [];
     const pageSize = 5;
     const total = Math.max(1, Math.ceil(rows.length / pageSize));
     const current = Math.min(requested, total);
@@ -141,7 +141,7 @@ export default onResponse(selects, async event => {
     const page = positiveInt(args[1] ?? '1');
 
     if (!kind || !page || args.length > 2) {
-      return invalid('可从配装页选择装备、本命物或功法。');
+      return invalid('可从配装页选择装备或功法。');
     }
     const result = await runRobotBusiness(event, 'spirit-pet.loadout-candidates', { kind, page }, record, next);
 
@@ -215,7 +215,7 @@ export default onResponse(selects, async event => {
   const assetId = positiveInt(args[1]);
 
   if (args.length !== 2 || !kind || !assetId) {
-    return invalid('使用 /配置灵宠装备 装备|本命物|功法 实例编号。');
+    return invalid('使用 /配置灵宠装备 装备|功法 实例编号。');
   }
   const result = await runRobotBusiness(event, 'spirit-pet.loadout-begin', { kind, assetId }, data => record(record(data).loadout), next);
 
