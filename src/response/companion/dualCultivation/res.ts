@@ -5,6 +5,8 @@ import { appendTreasureEffects } from '@src/response/treasureEffects';
  */
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { sendMiddlewareReply } from '@src/response/middlewareReply';
+import { showVitality } from '@src/response/vitality/res';
+import { internalCommandText } from '@src/utils/commandPrefix';
 import { parseBackendCompanionDualCultivation } from '@src/api/bot/companion-relationship-actions';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
@@ -15,6 +17,34 @@ export default onResponse(selects, async e => {
   const bid = e?.UserId;
   const isPrivate = e.isPrivate ?? false;
   const [, next] = useEvent();
+  const command = internalCommandText(e.MessageText ?? '').trim();
+  const confirm = /^\/?双修\s+确认\s+(r1_[a-z0-9]+_cv_[a-z0-9]+_[0-9a-f]{24})$/u.exec(command);
+
+  if (confirm) {
+    await showVitality(e, { mode: 'confirm', reference: confirm[1] }, next);
+
+    return;
+  }
+  const direct = /^\/?双修\s+(60|120|240)$/u.exec(command);
+
+  if (direct) {
+    await showVitality(e, { mode: 'dual', cost: Number(direct[1]) }, next);
+
+    return;
+  }
+  if (/^\/?双修\s+记录$/u.test(command)) {
+    await showVitality(e, { mode: 'history' }, next);
+
+    return;
+  }
+  if (!/^\/?双修$/u.test(command)) {
+    await sendMiddlewareReply(e, {
+      title: '道侣 · 双修', heading: '', text: '可用档位为 60、120 或 240 气血。',
+      buttons: [{ label: '返回道侣', command: '/我的道侣' }], advice: []
+    }, 'footer');
+
+    return;
+  }
   const response = await runRobotBusiness(e, 'companion.dual-cultivation', {}, parseBackendCompanionDualCultivation, next, async reply => {
     if (reply.blocks?.length) {
       await sendMiddlewareReply(e, reply, 'footer');

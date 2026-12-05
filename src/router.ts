@@ -1202,7 +1202,7 @@ export function createGameRouter() {
           seclusion.use('领取日常活跃奖励', () => import('@src/response/activityPoints/claimDaily/res'));
           seclusion.use(['领取全部日常活跃奖励', '一键领取日常活跃奖励'], () => import('@src/response/activityPoints/claimAll/res'));
           seclusion.use(
-            '双修',
+            { path: '双修', schema: { args: [{ name: '操作', rules: [{ type: 'rest' }] }], usage: '/双修 [60|120|240|确认|记录]' } },
             withAccessFacts(['social'], () => import('@src/response/companion/dualCultivation/res'))
           );
           seclusion.use(['月卡领取', '月卡签到', '一键领取', '一键领取月卡'], () => import('@src/response/monthCard/claim/res'));

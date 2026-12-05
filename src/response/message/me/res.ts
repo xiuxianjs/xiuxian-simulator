@@ -225,7 +225,11 @@ export const showPlayerHome = (e: GameEvent) => measureTransportStage(
               const { balance, cap } = data.cultivationVitality;
 
               contentMd.addText(`气血：${balance.toLocaleString('en-US')}／${cap.toLocaleString('en-US')} `);
-              addOptions(contentMd, [{ label: '怡红院', command: '/怡红院' }]);
+              if (data.cultivationVitality.innAvailable !== false) {
+                addOptions(contentMd, [{ label: '怡红院', command: '/怡红院' }]);
+              } else {
+                contentMd.addNewline();
+              }
             }
 
             const header = [

@@ -1,4 +1,5 @@
-import { onResponse, useEvent } from 'alemonjs';
+import { onResponse, useEvent, type Next } from 'alemonjs';
+import type { GameEvent } from '@src/types/event';
 import type { RobotMiddlewareReply } from '@src/api/bot/middleware-entry';
 import { selects } from '@src/response/config';
 import { sendMiddlewareReply } from '@src/response/middlewareReply';
@@ -57,9 +58,13 @@ export default onResponse(selects, async e => {
 
     return;
   }
+  await showVitality(e, args, next);
+});
+
+export async function showVitality(e: GameEvent, args: Record<string, unknown>, next: Next) {
   const result = await runRobotBusiness(e, 'vitality.command', args, parseReply, next);
 
   if (!result.handled) {
     await sendMiddlewareReply(e, result.data, 'footer');
   }
-});
+}

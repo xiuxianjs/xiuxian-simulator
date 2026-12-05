@@ -4,7 +4,7 @@ import type { PlayerPreferencesQueryData } from './player-preferences-query';
 import type { GroupSubscriptionQueryData } from './group-subscription-query';
 export type HomeOverviewData = {
   bodyTrainingRealm?: string;
-  cultivationVitality?: { balance: number; cap: number; nextPointAt?: string };
+  cultivationVitality?: { balance: number; cap: number; innAvailable?: boolean; nextPointAt?: string };
   presentationAccess?: { gateVersion: 1; features: Record<string, boolean> };
   guildId?: number;
   guildName?: string | null;
