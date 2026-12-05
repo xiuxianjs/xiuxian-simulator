@@ -83,9 +83,9 @@ test('Go 服务真实响应通过机器人构建产物渲染，回放仍为同�
     rendered.push(inspectMessage(output.nodes).text);
   }
   assert.equal(requests.length, samples.length);
-  assert.match(rendered[0], /240／1,680/);
+  assert.match(rendered[0], /1,680／1,680/);
   assert.match(rendered[1], /曲终：85%/);
-  assert.match(rendered[2], /180／1,680/);
+  assert.match(rendered[2], /1,620／1,680/);
   assert.equal(rendered[2], rendered[3]);
 });
 
