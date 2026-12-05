@@ -8,6 +8,8 @@ import { useMessage } from '@src/utils/useMessage';
 
 const pasture = { label: '返回灵宠山', command: '/灵宠山' };
 const history = { label: '灵宠历史', command: '/灵宠历史' };
+const loadout = { label: '灵宠配装', command: '/灵宠配装' };
+const bestiary = { label: '灵宠图鉴', command: '/灵宠图鉴' };
 const collectionCommand = '/我的灵宠';
 const collectionFilters = new Map([
   ['全部', ''],
@@ -76,6 +78,7 @@ function parsePet(input: unknown) {
     canPlay: pet.canPlay === true,
     canName: pet.canName === true,
     canMove: pet.canMove === true,
+    canSelect: pet.canSelect === true,
     canExtendLife: pet.canExtendLife === true,
     growth: pet.growth,
     goal: typeof pet.goal === 'number' ? number(pet.goal) : 0,
@@ -90,7 +93,10 @@ export function pasturePetSections(value: unknown) {
     ? value.map(input => {
         const pet = parsePet(input);
 
-        return { title: pet.name, id: pet.id, lines: [`剩余寿命：${pet.life}`], actions: [petDetailAction(pet.id)] };
+        return {
+          title: pet.name, id: pet.id, lines: [`剩余寿命：${pet.life}`],
+          actions: [petDetailAction(pet.id), ...(pet.canSelect ? [{ label: '设为出战', command: `/灵宠出战 ${pet.id}` }] : [])]
+        };
       })
     : [];
 }
@@ -189,21 +195,19 @@ export default onResponse(selects, async event => {
       title: '我的灵宠',
       header: [...collectionFilters.keys()].filter(name => name !== filter).map(name => ({ label: name, command: name === '全部' ? collectionCommand : `${collectionCommand} ${name}` })),
       sections: [
-        { lines: [`筛选：${filter}`, `出战：${selected ? `灵宠 #${selected}${data.selectedActive === true ? '' : ' · 暂缓出战'}` : '空置'}`] },
+        { lines: [`筛选：${filter}`, `出战：${selected ? `灵宠 #${selected}${data.selectedActive === true ? '' : ' · 暂缓出战'}` : '空置'}`],
+          actions: [{ label: '前往灵宠山', command: '/灵宠山' }, { label: '战宠', command: '/战宠' }, loadout]
+        },
         ...items,
         ...(items.length ? [] : [{ lines: [filter === '全部' ? '状态：暂无持有灵宠' : '状态：当前筛选没有灵宠'] }])
       ],
       nav: { current, total: number(data.pages), count: number(data.total), command: `${collectionCommand}${filter === '全部' ? '' : ` ${filter}`} {page}` },
-      footer: items.length ? [back] : [
-        [back,
+      footer: [
+        [bestiary, history, back],
+        ...(items.length ? [] : [[
           { label: '秘境列表', command: '/秘境列表' },
           { label: '珍宝楼', command: '/珍宝楼' }
-        ],
-        [
-          { label: '灵宠配装', command: '/灵宠配装' },
-          { label: '灵宠图鉴', command: '/灵宠图鉴' },
-          { label: '灵宠历史', command: '/灵宠历史' }
-        ]
+        ]])
       ]
     }));
 
@@ -453,6 +457,8 @@ export default onResponse(selects, async event => {
       ...(pet.canName ? [{ label: '命名', command: `/灵宠命名 ${pet.id} `, autoEnter: false }] : [])
     ], [
       ...(pet.canMove && pet.state === 'pasture' ? [{ label: '设为出战', command: `/灵宠出战 ${pet.id}` }] : []),
+      ...(pet.canMove ? [{ label: '填写售价', command: `/交易上架 灵宠 ${pet.id} `, autoEnter: false }] : []),
+      ...(pet.state === 'listed' ? [{ label: '我的上架', command: '/我的上架' }] : []),
       ...(terminal ? [{ label: '返回灵宠历史', command: historyPage ? `/灵宠历史 ${historyPage}` : history.command }] : []),
       collectionPage ? { label: '返回我的灵宠', command: `${collectionCommand}${collectionFilter === '全部' ? '' : ` ${collectionFilter}`} ${collectionPage}` } : pasture
     ]]

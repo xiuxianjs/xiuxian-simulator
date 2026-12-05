@@ -3,7 +3,7 @@ import { onResponse, useEvent } from 'alemonjs';
 import { number, record, text } from '@src/api/schemas/ranking-values';
 import { selects } from '@src/response/config';
 import { formatSetEffectLine } from '@src/response/equipment/setEffectFormat';
-import { confirmBubble, errorBubble, listBubble, resultBubble } from '@src/response/presentation';
+import { confirmBubble, detailBubble, errorBubble, listBubble, resultBubble } from '@src/response/presentation';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { useMessage } from '@src/utils/useMessage';
 
@@ -61,6 +61,40 @@ export default onResponse(selects, async event => {
   const invalid = async (reason: string) => {
     await message.send(errorBubble({ ...target, title: '灵宠配装', reason, footer: [overview] }));
   };
+
+  if (action === '战宠面板') {
+    if (args.length) {
+      return invalid('使用 /战宠面板。');
+    }
+    const result = await runRobotBusiness(event, 'spirit-pet.loadout-overview', { panel: true }, record, next);
+    if (result.handled) {
+      return;
+    }
+    const data = result.data;
+    const petId = typeof data.petId === 'number' ? data.petId : 0;
+    const block = typeof data.blockReason === 'string' ? data.blockReason : '';
+    const life = typeof data.life === 'number' ? data.life : undefined;
+    const stats = life === undefined ? ['状态：当前服务版本尚未提供实战属性'] : [
+      `生命上限：${life} · 速度 ${number(data.speed)}`,
+      `攻击：物攻 ${number(data.physicalAttack)} · 法攻 ${number(data.magicAttack)}`,
+      `防御：物防 ${number(data.physicalDefense)} · 法防 ${number(data.magicDefense)}`,
+      `战技：${data.battleSkill || '未配置'}`,
+      `神通：${data.divineSkill || '未配置'}`,
+      `被动：${data.passiveSkill || '未配置'}`
+    ];
+    await message.send(detailBubble({
+      ...target,
+      title: '战宠面板',
+      groups: [{
+        ...(petId ? { title: text(data.petName), id: petId } : {}),
+        lines: petId ? [`境界：${text(data.petRealm)}`, ...(block ? [`状态：暂缓出战 · ${block}`] : stats)] : ['状态：未指定出战灵宠'],
+        actions: petId ? [] : [{ label: '选择战宠', command: '/灵宠山' }]
+      }],
+      footer: [{ label: '灵宠配装', command: '/灵宠配装' }, { label: '返回战宠', command: '/战宠' }]
+    }));
+
+    return;
+  }
 
   if (action === '灵宠配装') {
     const requested = positiveInt(args[0] ?? '1');
@@ -131,7 +165,10 @@ export default onResponse(selects, async event => {
 
     await message.send(listBubble({
       ...target, title: `灵宠选装 · ${label}`,
-      items: items.length ? items : [{ lines: ['状态：当前没有候选资产'] }],
+      items: items.length ? items : [{
+        lines: [`状态：当前没有可配置的${label}`, ...(label === '功法' ? ['条件：需为已学习的战技、被动或神通'] : [])],
+        actions: [{ label: `查看我的${label}`, command: `/我的${label}` }]
+      }],
       nav: { current: number(data.page), total: number(data.pages), count: number(data.total), command: `/灵宠选装 ${label} {page}` },
       footer: [overview]
     }));

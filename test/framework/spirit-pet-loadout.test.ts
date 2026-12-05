@@ -12,12 +12,23 @@ test('QQ 灵宠配装支持空槽直装、移装预览和按槽位解除', async
   const weapon = { slot: 'equipment:1', slotName: '武器', kind: 'equipment', assetId: 91, name: '青锋', requiredRealm: '筑基初期', active: true };
   const battle = { slot: 'battle', slotName: '战技', kind: 'skill_book', assetId: 71, name: '裂石斩', requiredRealm: '金丹初期', active: true };
   const preview = { entry: battle, fromPlayer: true, replacesId: 51, replacesName: '原战技', confirmationRef: reference };
+  let selected = false;
   const { app, requests } = await gameFixture(t, request => {
     const operation = request.path.split('/').at(-1);
     switch (operation) {
       case 'spirit-pet.pasture':
-        return businessEnvelope(request.bid, { level: 1, capacity: 4, occupied: 1 });
+        return businessEnvelope(request.bid, {
+          level: 1, capacity: 4, occupied: 1, ...(selected ? { selectedPetId: 15, selectedActive: true } : {}),
+          pets: [{ id: 15, displayName: '赤纹狐', state: 'pasture', remainingSeconds: 600, bloodline: 1, rank: 0, affection: 0, relation: '陌生', canSelect: !selected }]
+        });
       case 'spirit-pet.loadout-overview':
+        if (record(request.body.arguments).panel === true) {
+          return businessEnvelope(request.bid, {
+            petId: 15, petName: '赤纹狐', petRealm: '筑基初期', life: 182, speed: 10,
+            physicalAttack: 20, magicAttack: 30, physicalDefense: 40, magicDefense: 50, battleSkill: '裂石斩'
+          });
+        }
+
         return businessEnvelope(request.bid, {
           petId: 15, petName: '赤纹狐', petRealm: '筑基初期', canFight: true, entries: [{ ...battle, active: false }],
           sets: [{ id: 3, name: '青羽', count: 1, effects: [{ active: false, effect: { pieces: 2, hp: 30 } }] }]
@@ -49,7 +60,18 @@ test('QQ 灵宠配装支持空槽直装、移装预览和按槽位解除', async
     assert.equal(run.actions[reply.actionIndex].results?.[0].code, ResultCode.Ok);
     return reply;
   };
+  const empty = await dispatch('/战宠');
+  assert.match(empty.text, /未指定出战灵宠/);
+  assert.ok(empty.commands.includes('/灵宠配装'));
   const pasture = await dispatch('/灵宠山');
+  assert.ok(pasture.commands.includes('/秘境灵宠事件'));
+  assert.ok(pasture.commands.includes('/灵宠出战 15'));
+  selected = true;
+  const warPet = await dispatch('/战宠');
+  assert.ok(warPet.commands.includes('/战宠面板'));
+  const battlePanel = await dispatch('/战宠面板');
+  assert.match(battlePanel.text, /生命上限：182[\s\S]*物攻 20 · 法攻 30[\s\S]*物防 40 · 法防 50[\s\S]*战技：裂石斩/);
+  assert.ok(battlePanel.commands.includes('/战宠'));
   const entry = pasture.commands.find(command => command === '/灵宠配装');
   assert.ok(entry);
   const panel = await dispatch(entry);

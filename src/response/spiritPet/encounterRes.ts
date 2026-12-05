@@ -116,7 +116,10 @@ export default onResponse(selects, async event => {
       items: items.length ? items : [{ lines: [batchId ? '状态：本批没有灵宠记录' : '状态：当前没有待处理的灵宠'] }],
       nav: { current: number(data.page), total: number(data.pages), count: number(data.total), command: `${scope} {page}` },
       header: items.length > 1 && validReference(claimPageCommand, ref, 'se') ? [{ label: '收取本页', command: `${claimPageCommand} ${ref}` }] : undefined,
-      footer: batchId ? [{ label: '全部待处理', command: listCommand }] : [{ label: '稍后处理', command: '/查看秘境' }]
+      footer: [
+        ...(batchId ? [{ label: '全部待处理', command: listCommand }] : [{ label: '稍后处理', command: '/查看秘境' }]),
+        { label: '返回灵宠山', command: '/灵宠山' }
+      ]
     }));
 
     return;

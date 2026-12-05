@@ -221,7 +221,16 @@ export default onResponse(selects, async event => {
       ...target,
       title: `${text(data.name)} · ${feed ? '喂养材料' : '吞噬材料'}`,
       items: [{ lines: [`修为：${number(data.before)}/${number(data.goal)}`] }, ...items,
-        ...(items.length ? [] : [{ lines: [feed ? '状态：暂无可用的灵药或修为丹' : '状态：当前没有符合条件的材料灵宠'] }])
+        ...(items.length ? [] : [{
+          lines: [feed ? '状态：暂无可用的灵药或修为丹' : '状态：当前没有符合条件的材料灵宠'],
+          actions: feed ? [
+            { label: '前往灵药园', command: '/灵田' },
+            { label: '查看草药', command: '/珍宝楼 筛选 材料 草药' }
+          ] : [
+            { label: '秘境列表', command: '/秘境列表' },
+            { label: '珍宝楼灵宠', command: '/珍宝楼 筛选 灵宠' }
+          ]
+        }])
       ],
       header: [
         { label: feed ? '选吞噬材料' : '选喂养材料', command: `/灵宠培养 ${petId} ${feed ? '吞噬' : '喂养'}` },
