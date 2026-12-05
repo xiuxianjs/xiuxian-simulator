@@ -145,7 +145,10 @@ export const showPlayerHome = (e: GameEvent) => measureTransportStage(
 
             // QQ 官方 Markdown 不支持 LaTeX 公式，月卡彩色道号会原样显示为 $\color{...}$ 乱码，统一按普通文本展示。
             contentMd.addText(`道号：${data.profile.name} `);
-            addOptions(contentMd, [{ label: '改名', command: '/改名 ', autoEnter: false }]);
+            addOptions(contentMd, [
+              { label: '改名', command: '/改名 ', autoEnter: false },
+              { label: '状态', command: '/我的状态' }
+            ]);
 
             contentMd.addText(data.profile.mid ? `MID：${data.profile.mid} ` : `UID：${data.profile.uid} `);
 
