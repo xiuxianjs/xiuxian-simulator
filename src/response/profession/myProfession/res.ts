@@ -92,6 +92,7 @@ export default onResponse(selects, async e => {
       if (allowed('fishing')) {
         addRoom('灵塘', '前往垂钓', '/垂钓');
       }
+      addRoom('牧场', '灵宠师', '/灵宠师');
       if (allowed('cave-formations')) {
         addRoom('护府阵法', '查看阵法', '/洞府阵法');
       }

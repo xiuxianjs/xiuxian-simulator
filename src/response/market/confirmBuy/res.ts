@@ -1,3 +1,4 @@
+import { exitSpiritPetPreview } from '@src/response/spiritPet/previewExitRes';
 import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotMarketPurchase } from '@src/api/bot/market-robot-query';
@@ -6,6 +7,14 @@ import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
 import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
 import { withBusinessRecovery } from '@src/response/businessRecovery';
+import { assertMarketMutationResult } from '@src/api/schemas/market-trade';
+import { record } from '@src/api/schemas/ranking-values';
+import { confirmBubble, resultBubble } from '@src/response/presentation';
+import { marketRemainingTime, marketSpiritPetLines } from '../spiritPetFacts';
+
+const confirmCommand = '/确认选购';
+const petMarket = { label: '返回灵宠分类', command: '/珍宝楼 筛选 灵宠' };
+const marketReference = /^r1_[a-z0-9]{1,13}_m_[a-z0-9]{1,13}_[a-f0-9]{24}$/;
 
 /**
  * 选购指令
@@ -33,6 +42,37 @@ export default onResponse(selects, async e => {
       })
     );
   };
+
+  if (/^(?:[/!！#＃])?确认选购(?:\s|$)/.test(text)) {
+    const reference = /^(?:[/!！#＃])?确认选购\s+(\S+)$/.exec(text)?.[1] ?? '';
+
+    if (!marketReference.test(reference) || [...`${confirmCommand} ${reference}`].length > 80) {
+      await sendFailure('购买确认编号无效，请从原挂单重新预览。');
+
+      return;
+    }
+    const receipt = await runRobotBusiness(e, 'market.purchase', { reference }, raw => {
+      const result = record(raw).result;
+
+      assertMarketMutationResult(result, '选购回执不完整');
+
+      return result;
+    }, next);
+
+    if (!receipt.handled) {
+      const data = receipt.data;
+      const id = data.spiritPetId;
+
+      await message.send(resultBubble({
+        isPrivate, bid, title: id ? '灵宠成交' : '珍宝楼', status: 'done',
+        lines: [`结果：${data.message}`, ...(id ? [`灵宠：${data.itemName ?? '灵宠'} #${id}`, `实付：${data.totalPrice} 灵晶`] : [])],
+        actions: id ? [{ label: '查看灵宠', command: `/灵宠详情 ${id}` }, { label: '送入牧场', command: `/灵宠迁移 ${id} 入住` }] : [],
+        footer: [id ? petMarket : { label: '返回珍宝楼', command: '/珍宝楼' }, { label: '交易记录', command: '/我的交易记录' }]
+      }));
+    }
+
+    return;
+  }
   let loaded;
 
   try {
@@ -61,6 +101,36 @@ export default onResponse(selects, async e => {
 
   if ('preview' in loaded.data) {
     const data = loaded.data.preview;
+
+    if (data.spiritPet) {
+      const ref = loaded.data.reference;
+
+      if (!ref || !marketReference.test(ref) || [...`${confirmCommand} ${ref}`].length > 80) {
+        await sendFailure('购买预览不可确认，请重新打开灵宠挂单。');
+
+        return;
+      }
+      await message.send(confirmBubble({
+        isPrivate, bid,
+        title: '灵宠购买预览',
+        target: [
+          `灵宠：${data.itemName} · 挂单 #${data.listingId}`,
+          ...marketSpiritPetLines(data.spiritPet),
+          ...(data.listingEndsAt ? [`挂单剩余：${marketRemainingTime(data.listingEndsAt)}`] : []),
+          ...(data.petCanFight === false ? [`出战：主角需达到${data.spiritPet.realmName ?? '灵宠当前境界'}`] : [])
+        ],
+        costs: [
+          `实付：${data.totalPrice} ${data.currencyName}`,
+          ...(data.shortPetLife ? ['该灵宠剩余寿命少于 24 小时，成交后继续计时'] : []),
+          ...(data.overpriceWarning ? [data.overpriceWarning] : []),
+          '成交后灵宠本体和培养进度进入储物袋'
+        ],
+        actions: [{ label: '确认购买', command: `${confirmCommand} ${ref}` }],
+        back: exitSpiritPetPreview(ref)
+      }));
+
+      return;
+    }
     const confirmMd = Format.createMarkdown();
 
     if (data.overpriceWarning) {

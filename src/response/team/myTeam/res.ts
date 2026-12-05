@@ -113,6 +113,12 @@ export default onResponse(selects, async e => {
 
     md.addNewline();
     md.addText(memberInfo);
+    if (member.spiritPet) {
+      const { name, position, reason } = member.spiritPet;
+
+      md.addNewline();
+      md.addText(`灵宠：${name ? `${name} · ${position} 号位` : `不出战${reason ? `（${reason}）` : ''}`}`);
+    }
 
     if (teamInfo.actions.canManageMembers) {
       const mtBtns: { label: string; command: string }[] = [];

@@ -63,16 +63,17 @@ for (const isPrivate of [false, true]) {
           '灵药园', '‹前往种田›',
           '锻造坊', '‹前往炼器›',
           '灵塘', '‹前往垂钓›',
+          '牧场', '‹灵宠师›',
           '护府阵法', '‹查看阵法›'
         ]);
         assert.deepEqual(rooms.value.filter(child => child.type === 'MD.bold').map(child => child.value), [
-          '修行静室', '炼丹房', '灵药园', '锻造坊', '灵塘', '护府阵法'
+          '修行静室', '炼丹房', '灵药园', '锻造坊', '灵塘', '牧场', '护府阵法'
         ]);
         assert.deepEqual(roomView.commands, [
-          `/配置闭关自动加速 ${toggle}`, '/打坐', '/炼丹', '/灵田', '/我的锻造', '/垂钓', '/洞府阵法'
+          `/配置闭关自动加速 ${toggle}`, '/打坐', '/炼丹', '/灵田', '/我的锻造', '/垂钓', '/灵宠师', '/洞府阵法'
         ]);
         const buttons = rooms.value.filter(child => child.type === 'MD.button');
-        assert.equal(buttons.length, 7);
+        assert.equal(buttons.length, 8);
         assert.ok(buttons.every(button => button.options?.autoEnter === false && !Object.hasOwn(button.options ?? {}, 'show')));
         for (const entry of ['/我', '/属性面板', '/查看主线', '/我的活动', '/商店']) assert.ok(view.commands.includes(entry), entry);
         for (const entry of ['/我的境界', '/经络', '/天书']) assert.ok(!view.commands.includes(entry), entry);

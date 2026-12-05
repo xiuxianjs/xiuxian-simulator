@@ -67,6 +67,11 @@ function notificationActions(source: string, text: string): Action[] {
   if (source === 'cave.plot.matured') {
     return [{ label: '查看灵田', command: '/灵田' }];
   }
+  if (source === 'spirit-pet.life-low') {
+    const petId = notificationReference(text, /^灵宠：[^\n]+ #(\d+)\s*$/m);
+
+    return petId ? [{ label: '查看灵宠', command: `/灵宠详情 ${petId}` }] : [{ label: '灵宠牧场', command: '/灵宠牧场' }];
+  }
   if (source === 'forge.order.expired') {
     return [{ label: '查看委托', command: '/锻造委托' }];
   }
@@ -273,6 +278,7 @@ const notificationTitles = new Map([
   ['meditation.limit', '闭关收益已达上限'],
   ['exploration.completed', '探索已结束'],
   ['cave.plot.matured', '灵田作物已成熟'],
+  ['spirit-pet.life-low', '灵宠余寿提醒'],
   ['forge.order.expired', '炼器委托已到期'],
   ['market.listing.expired', '珍宝楼挂单已到期'],
   ['bounty.expired.reward', '悬赏赏金已入账'],
@@ -473,6 +479,7 @@ export function notificationSettingsData(data: DataEnums[], source = ''): DataEn
     meditation: '闭关',
     exploration: '秘境探索',
     cave: '洞府灵田',
+    'spirit-pet': '灵宠寿命',
     forge: '锻造委托',
     tribulation: '渡劫',
     pk: '切磋与劫掠',

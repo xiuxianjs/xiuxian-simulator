@@ -13,6 +13,7 @@ import { formatNumber } from '@src/utils/formatHelper';
 import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
 import { useMessage } from '@src/utils/useMessage';
 import { Format, onResponse, useEvent } from 'alemonjs';
+import { marketSpiritPetLines } from '../spiritPetFacts';
 
 const appendMarketCurrencyText = (md: ReturnType<typeof Format.createMarkdown>, spiritsCrystal: number) => {
   md.addText(`灵晶：${formatNumber(spiritsCrystal)}`);
@@ -225,7 +226,9 @@ export default onResponse(selects, async e => {
       mktBtns.push({ label: '查看', command: `/物品详情 ${detailCN} ${it.templateItemId}`, autoEnter: false });
     }
 
-    if (fish) {
+    if (it.spiritPet) {
+      lines.push(...marketSpiritPetLines(it.spiritPet));
+    } else if (fish) {
       if (Number.isSafeInteger(it.weightG) && it.weightG! > 0) {
         const weight = `${Math.trunc(it.weightG! / 1000)}.${String(it.weightG! % 1000).padStart(3, '0')} kg`;
         const realm = ['凡鱼', '炼气', '筑基', '金丹', '元婴', '化神', '洞虚', '合体', '大乘', '仙'][it.fishRealm ?? 0];

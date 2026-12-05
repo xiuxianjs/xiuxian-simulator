@@ -22,6 +22,7 @@ const dungeonDetail = object(
     currencyDrops: list(object({ ...fields(text, 'code name'), amount: integer })),
     skillDrops: list(object({ ...fields(text, 'category name'), ...fields(integer, 'itemId amount probability') })),
     materialDrops: list(object({ ...fields(text, 'category name'), ...fields(integer, 'itemId amount probability') })),
+    spiritPetDrops: list(object({ name: text, realmName: text, dropRateBps: integer })),
     firstClearReward: object({ parts: list(text) }),
     outputMultiplier: number,
     outputAddPct: number

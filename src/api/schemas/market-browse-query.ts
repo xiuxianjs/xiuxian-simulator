@@ -1,8 +1,10 @@
 import type { MyMarketInstance } from './my-market-listings';
+import type { MarketSpiritPet } from './market-spirit-pet';
 
 export type MarketBrowseSort = 'latest' | 'price_asc' | 'price_desc' | 'grade_asc' | 'grade_desc';
 
 export interface MarketBrowseItem {
+  spiritPet?: MarketSpiritPet;
   catchId?: string;
   weightG?: number;
   fishRealm?: number;

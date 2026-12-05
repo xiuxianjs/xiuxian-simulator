@@ -1,5 +1,6 @@
 import { requestBackend } from './client';
 import { assertMarketFish } from '../schemas/market-fish';
+import type { MarketSpiritPet } from '../schemas/market-spirit-pet';
 
 type Row = Record<string, unknown>;
 
@@ -46,6 +47,10 @@ export type BackendMarketPriceRange = {
 };
 
 export type BackendMarketPurchasePreview = {
+  spiritPet?: MarketSpiritPet;
+  listingEndsAt?: string;
+  shortPetLife?: boolean;
+  petCanFight?: boolean;
   listingId: number;
   itemName: string;
   quantity: number;

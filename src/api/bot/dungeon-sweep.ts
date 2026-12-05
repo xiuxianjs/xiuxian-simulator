@@ -14,6 +14,7 @@ export type DungeonSweep = {
   totalSpiritCost: number;
   mentalTalismanSaved?: number;
   totalExp: number;
+  spiritPetBatch?: { batchId: number; count: number };
   currency: DungeonSweepReward[];
   items: DungeonSweepReward[];
 };
@@ -38,6 +39,15 @@ function reward(value: unknown): DungeonSweepReward {
 
   return { category: value.category, name: value.name, amount: value.amount };
 }
+function pendingSpiritPetBatch(value: unknown): DungeonSweep['spiritPetBatch'] {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const pending = value.filter(row => record(row) && row.state === 'pending' && integer(row.batchId) && row.batchId > 0);
+  const batchId = pending[0]?.batchId;
+
+  return integer(batchId) && pending.every(row => row.batchId === batchId) ? { batchId, count: pending.length } : undefined;
+}
 export function parseDungeonSweep(value: unknown): DungeonSweep {
   if (
     !record(value) ||
@@ -56,6 +66,8 @@ export function parseDungeonSweep(value: unknown): DungeonSweep {
   }
   if (value.experienceBonusText !== undefined && typeof value.experienceBonusText !== 'string') { throw new Error('秘境收益说明不完整'); }
 
+  const spiritPetBatch = pendingSpiritPetBatch(value.spiritPetEncounters);
+
   return {
     treasureEffects: parseTreasureEffects(value.treasureEffects),
     normalExperienceGained: parseNormalExperienceGained(value.normalExperienceGained),
@@ -66,6 +78,7 @@ export function parseDungeonSweep(value: unknown): DungeonSweep {
     totalSpiritCost: value.totalSpiritCost,
     ...(integer(value.mentalTalismanSaved) ? { mentalTalismanSaved: value.mentalTalismanSaved } : {}),
     totalExp: value.totalExp,
+    ...(spiritPetBatch ? { spiritPetBatch } : {}),
     currency: value.currency.map(reward),
     items: value.items.map(reward)
   };

@@ -1262,6 +1262,9 @@ export function parseBackendDungeonDetail(value: unknown) {
     currencyDrops: rows(data.currencyDrops).map(x => ({ code: text(x.code), name: text(x.name), amount: integer(x.amount) })),
     skillDrops: parseDrop(data.skillDrops),
     materialDrops: parseDrop(data.materialDrops),
+    spiritPetDrops: data.spiritPetDrops === undefined ? [] : rows(data.spiritPetDrops).map(drop => ({
+      name: text(drop.name), realmName: text(drop.realmName), dropRateBps: integer(drop.dropRateBps)
+    })),
     hasCleared: boolean(data.hasCleared, '秘境接口缺少通关状态'),
     firstClearReward: reward,
     outputMultiplier: data.outputMultiplier === null ? null : number(data.outputMultiplier),

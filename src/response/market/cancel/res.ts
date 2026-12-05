@@ -50,6 +50,7 @@ export default onResponse(selects, async e => {
       title: '珍宝楼',
       content: md,
       footer: [
+        ...(loaded.data.spiritPetId ? [{ label: '查看灵宠', command: `/灵宠详情 ${loaded.data.spiritPetId}` }] : []),
         { label: '我的上架', command: '/我的上架' },
         { label: '珍宝楼', command: '/珍宝楼' }
       ]

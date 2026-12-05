@@ -28,6 +28,7 @@ export type BackendAttributePanel = {
   spiritualPower: number;
   mentalPower: number;
   hp: number;
+  spiritPetLifeBonusBps?: number;
   speed: number;
   critRate: number;
   critDamage: number;
@@ -117,6 +118,7 @@ export function parseAttributePanel(value: unknown, uid: number): BackendAttribu
     spiritualPower: integerField(data, 'spiritualPower'),
     mentalPower: integerField(data, 'mentalPower'),
     hp: integerField(data, 'hp'),
+    ...(data.spiritPetLifeBonusBps === undefined ? {} : { spiritPetLifeBonusBps: integerField(data, 'spiritPetLifeBonusBps') }),
     speed: integerField(data, 'speed'),
     critRate: integerField(data, 'critRate'),
     critDamage: integerField(data, 'critDamage'),

@@ -1,0 +1,204 @@
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import { ResultCode, shutdownLogger } from 'alemonjs';
+import router from '../../src/router';
+import { businessEnvelope, gameFixture } from './fixture';
+
+after(() => shutdownLogger());
+
+test('从 QQ 牧场详情进入返祖预览，完整凭据到达确认接口，499 玩耍一次达羁绊', async t => {
+  const reference = `r1_${'z'.repeat(13)}_sp_${'a'.repeat(13)}_${'f'.repeat(24)}`;
+  const pet = {
+    id: 15, displayName: '赤纹狐', state: 'pasture', realmName: '筑基初期',
+    remainingSeconds: 90000, bloodline: 3, rank: 0, affection: 499, relation: '默契',
+    canPlay: true, canMove: true, growth: 'rebirth'
+  };
+  const { app, requests } = await gameFixture(t, request => {
+    const operation = request.path.split('/').at(-1);
+    switch (operation) {
+      case 'spirit-pet.pasture':
+        return businessEnvelope(request.bid, { level: 1, capacity: 4, occupied: 1, pets: [pet] });
+      case 'spirit-pet.detail':
+        return businessEnvelope(request.bid, pet);
+      case 'spirit-pet.growth-preview':
+        return businessEnvelope(request.bid, {
+          confirmationRef: reference, petId: 15, displayName: '赤纹狐', kind: 'rebirth', bloodline: 3, rank: 0, nextGrade: 4,
+          effect: '喂养及吞噬修为倍率 110% → 115%',
+          cost: { materials: [{ itemId: 31, quantity: 2 }, { itemId: 35, quantity: 2 }], spiritStones: 1200 },
+          materialNames: { 31: '元灵果', 35: '玉髓芝' }
+        });
+      case 'spirit-pet.growth-confirm':
+        return businessEnvelope(request.bid, { pet: { id: 15, bloodline: 4, godRank: 0 } });
+      case 'spirit-pet.play':
+        return businessEnvelope(request.bid, { play: { affection: 500, added: 1, stage: '羁绊' } });
+      default:
+        throw new Error(`unexpected operation ${operation}`);
+    }
+  });
+  await app.mount({ responseRouter: router });
+
+  const dispatch = async (text: string) => {
+    const run = await app.dispatch(app.events.privateMessage({ text, platform: 'qq-bot' }));
+    assert.deepEqual(run.errors, []);
+    assert.equal(run.messages.length, 1);
+    const reply = run.messages[0];
+
+    assert.equal(run.actions[reply.actionIndex].results?.[0].code, ResultCode.Ok);
+    return reply;
+  };
+
+  const pasture = await dispatch('/灵宠牧场');
+  assert.match(pasture.text, /赤纹狐.*#15/);
+  assert.ok(pasture.commands.includes('/灵宠储物袋'));
+  const detailCommand = pasture.commands.find(command => command === '/灵宠详情 15');
+  assert.ok(detailCommand);
+  const detail = await dispatch(detailCommand);
+  assert.match(detail.text, /499\/500.*默契/);
+  assert.match(detail.text, /1 天 1 小时/);
+  const rebirth = detail.commands.find(command => command === '/灵宠返祖 15');
+  const play = detail.commands.find(command => command === '/灵宠玩耍 15');
+  assert.ok(rebirth && play);
+  const preview = await dispatch(rebirth);
+  assert.match(preview.text, /珍 → 奇.*110% → 115%/);
+  assert.match(preview.text, /元灵果 ×2/);
+  assert.match(preview.text, /玉髓芝 ×2/);
+  assert.match(preview.text, /灵石 ×1,200/);
+  const confirm = preview.commands.find(command => command.startsWith('/确认灵宠进阶 '));
+  assert.equal(confirm, `/确认灵宠进阶 ${reference}`);
+  assert.ok(confirm && [...confirm].length <= 80);
+  assert.match((await dispatch(confirm.slice(0, -1))).text, /确认编号无效/);
+  assert.equal(requests.length, 3);
+  assert.match((await dispatch(confirm)).text, /奇血脉/);
+  assert.match((await dispatch(confirm)).text, /奇血脉/);
+  assert.deepEqual(requests[3].body.arguments, { confirmationRef: reference });
+  assert.deepEqual(requests[4].body.arguments, { confirmationRef: reference });
+  assert.match((await dispatch(play)).text, /500\/500（\+1）.*羁绊/);
+  assert.deepEqual(requests[5].body.arguments, { petId: 15 });
+});
+
+test('灵宠储物袋列表可打开详情并把选中的灵宠送入牧场', async t => {
+  const pet = {
+    id: 19, displayName: '赤纹狐', state: 'storage', realmName: '筑基初期',
+    remainingSeconds: 55, bloodline: 1, rank: 0, affection: 0, relation: '陌生',
+    canPlay: true, canMove: true, growth: 'rebirth'
+  };
+  const { app, requests } = await gameFixture(t, request => {
+    const operation = request.path.split('/').at(-1);
+    switch (operation) {
+      case 'spirit-pet.storage':
+        return businessEnvelope(request.bid, { page: 2, pages: 2, total: 9, pets: [pet] });
+      case 'spirit-pet.detail':
+        return businessEnvelope(request.bid, pet);
+      case 'spirit-pet.move':
+        return businessEnvelope(request.bid, { pet: { id: 19, state: 'pasture' } });
+      default:
+        throw new Error(`unexpected operation ${operation}`);
+    }
+  });
+  await app.mount({ responseRouter: router });
+  const dispatch = async (text: string) => {
+    const run = await app.dispatch(app.events.privateMessage({ text, platform: 'qq-bot' }));
+    assert.deepEqual(run.errors, []);
+    assert.equal(run.messages.length, 1);
+    const reply = run.messages[0];
+
+    assert.equal(run.actions[reply.actionIndex].results?.[0].code, ResultCode.Ok);
+    return reply;
+  };
+
+  const bag = await dispatch('/灵宠储物袋 2');
+  assert.deepEqual(requests[0].body.arguments, { page: 2 });
+  assert.match(bag.text, /55 秒/);
+  assert.ok(bag.commands.includes('/灵宠储物袋 1'));
+  const detailCommand = bag.commands.find(command => command === '/灵宠详情 19');
+  assert.ok(detailCommand);
+  const detail = await dispatch(detailCommand);
+  assert.ok(!detail.commands.includes('/灵宠出战 19'));
+  const move = detail.commands.find(command => command === '/灵宠迁移 19 入住');
+  assert.ok(move);
+  const receipt = await dispatch(move);
+  assert.deepEqual(requests[2].body.arguments, { petId: 19, intoPasture: true });
+  assert.match(receipt.text, /位置：牧场/);
+  assert.ok(receipt.commands.includes('/灵宠牧场'));
+});
+
+test('所有首发档位在真实 QQ 处理器展示服务器预览和实际扣料回执', async t => {
+  const reference = `r1_${'z'.repeat(13)}_sp_${'a'.repeat(13)}_${'f'.repeat(24)}`;
+  const steps = [
+    ['rebirth', 1, 0, 2, 4, 0, 0, 1200],
+    ['rebirth', 2, 0, 3, 3, 1, 0, 1800],
+    ['rebirth', 3, 0, 4, 2, 0, 2, 1200],
+    ['rebirth', 4, 0, 5, 2, 0, 3, 2400],
+    ['ascend', 5, 0, 1, 2, 1, 0, 1200],
+    ['ascend', 5, 1, 2, 2, 2, 0, 1800],
+    ['ascend', 5, 2, 3, 2, 0, 2, 2400],
+    ['ascend', 5, 3, 4, 2, 3, 0, 3000],
+    ['ascend', 5, 4, 5, 3, 0, 3, 3600],
+    ['extend-life', 5, 5, 0, 0, 0, 0, 400]
+  ] as const;
+  const names = { 31: '元灵果', 35: '玉髓芝', 37: '天灵果', 90: '凝气果' } as const;
+  const bloodlines = ['', '凡', '灵', '珍', '奇', '神'];
+  const life = { beforeSeconds: 450000, afterSeconds: 1054800, addedDays: 7 };
+  let quote: Record<string, unknown> = {};
+  let resultPet = { id: 15, bloodline: 1, godRank: 0 };
+  const { app, requests } = await gameFixture(t, request => {
+    switch (request.path.split('/').at(-1)) {
+      case 'spirit-pet.detail':
+        return businessEnvelope(request.bid, {
+          id: 15, displayName: '赤纹狐', state: 'storage', remainingSeconds: 450000, bloodline: 5,
+          rank: 5, affection: 0, relation: '陌生', canExtendLife: true
+        });
+      case 'spirit-pet.growth-preview':
+        return businessEnvelope(request.bid, { ...quote, confirmationRef: reference });
+      case 'spirit-pet.growth-confirm':
+        return businessEnvelope(request.bid, { pet: resultPet, growth: quote });
+      default:
+        throw new Error(`unexpected operation ${request.path}`);
+    }
+  });
+  await app.mount({ responseRouter: router });
+  const dispatch = async (text: string) => {
+    const run = await app.dispatch(app.events.privateMessage({ text, platform: 'qq-bot' }));
+    assert.deepEqual(run.errors, []);
+    assert.equal(run.messages.length, 1);
+    const reply = run.messages[0];
+    assert.equal(run.actions[reply.actionIndex].results?.[0].code, ResultCode.Ok);
+    return reply;
+  };
+
+  const detail = await dispatch('/灵宠详情 15');
+  assert.ok(detail.commands.includes('/灵宠延寿 15'));
+  for (const [kind, bloodline, rank, nextGrade, essence, heaven, jade, spiritStones] of steps) {
+    const isLife = kind === 'extend-life';
+    const materials = ([[31, essence], [37, heaven], [35, jade], [90, isLife ? 3 : 0]] as const)
+      .filter(([, amount]) => amount > 0).map(([itemId, quantity]) => ({ itemId, quantity }));
+    const label = isLife ? '延寿' : kind === 'rebirth' ? '返祖' : '升阶';
+    quote = { petId: 15, displayName: '赤纹狐', kind, bloodline, rank, nextGrade, effect: '效果样本',
+      cost: { materials, spiritStones }, materialNames: names, ...(isLife ? { life } : {}) };
+    resultPet = { id: 15, bloodline: kind === 'rebirth' ? nextGrade : bloodline, godRank: kind === 'ascend' ? nextGrade : rank };
+    const preview = await dispatch(`/灵宠${label} 15`);
+    const command = `/${isLife ? '确认灵宠延寿' : '确认灵宠进阶'} ${reference}`;
+    assert.ok(preview.commands.includes(command) && [...command].length <= 80);
+    assert.ok(preview.commands.includes(`/取消灵宠预览 ${reference}`));
+    assert.deepEqual(requests.at(-1)?.body.arguments, { petId: 15, kind });
+    if (isLife) {
+      assert.match((await dispatch(command.slice(0, -1))).text, /确认编号无效/);
+    }
+    const receipt = await dispatch(command);
+    assert.deepEqual(requests.at(-1)?.body.arguments, { confirmationRef: reference });
+    assert.ok(receipt.commands.includes('/灵宠详情 15'));
+    const change = isLife ? '5 天 5 小时 → 12 天 5 小时（+7 天）'
+      : kind === 'rebirth' ? `${bloodlines[bloodline]} → ${bloodlines[nextGrade]}` : `神阶 ${rank} → ${nextGrade}`;
+    for (const bubble of [preview.text, receipt.text]) {
+      assert.ok(bubble.includes(change), bubble);
+      assert.ok(bubble.includes(`灵石 ×${spiritStones.toLocaleString('zh-CN')}`), bubble);
+      for (const { itemId, quantity } of materials) {
+        assert.ok(bubble.includes(`${names[itemId]} ×${quantity}`), bubble);
+      }
+    }
+    assert.match(receipt.text, /消耗：/);
+    if (isLife) {
+      assert.equal((await dispatch(command)).text, receipt.text);
+    }
+  }
+});

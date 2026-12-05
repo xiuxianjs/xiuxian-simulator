@@ -112,6 +112,16 @@ export default onResponse(selects, async e => {
     }
     contentMd.addNewline();
   }
+  if (d.spiritPetDrops.length > 0) {
+    contentMd.addText('可能获得灵宠（每人每轮最多 1 只）');
+    contentMd.addNewline();
+    for (const drop of d.spiritPetDrops) {
+      contentMd.addBlockquote(section({ title: drop.name, lines: [
+        `境界：${drop.realmName}`, `概率：${drop.dropRateBps / 100}%`
+      ] }));
+    }
+    contentMd.addNewline();
+  }
 
   // 首通奖励
   if (d.firstClearReward) {

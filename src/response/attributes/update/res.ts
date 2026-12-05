@@ -75,6 +75,7 @@ const response = onResponse(selects, async e => {
     { label: '功法', command: '/我的功法' },
     { label: '宝物', command: '/宝物' },
     { label: '宝录', command: '/天师宝录' },
+    ...(d.spiritPetLifeBonusBps ? [{ label: '灵宠图鉴', command: '/灵宠图鉴' }] : []),
     ...(d.access.canUseSoulArtifact ? [{ label: '本命', command: '/我的本命物' }] : []),
     ...(d.access.canUseSoulPath ? [{ label: '道途印证', command: '/道途印证' }] : []),
     ...(d.access.canUseMeridian ? [{ label: '经络', command: '/经络' }] : [{ label: '闭关', command: '/闭关' }])
@@ -134,6 +135,9 @@ const response = onResponse(selects, async e => {
   contentMd.addBlockquote(addOptions(attributeQuote, pillActions));
   contentMd.addNewline().addBold('战斗属性').addNewline().addNewline();
   contentMd.addContent(battlePanelTable({ ...d, ...d.criticalRates }, formatBattlePercent));
+  if (d.spiritPetLifeBonusBps) {
+    contentMd.addNewline().addText(`灵宠图鉴：生命上限 +${formatPanelNumber(d.spiritPetLifeBonusBps / 100)}%`);
+  }
   contentMd.addNewline().addNewline();
   await checkEncounterAfterPanel(
     e,

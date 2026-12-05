@@ -22,6 +22,7 @@ export interface DetailData {
   mustGain: string;
   skillDrops: DropDetail[];
   materialDrops: DropDetail[];
+  spiritPetDrops: { name: string; realmName: string; dropRateBps: number }[];
   hasCleared: boolean;
   firstClearReward: { parts: string[] } | null;
   outputMultiplier: number | null;
@@ -48,6 +49,7 @@ export function dungeonDetailView(item: ReturnType<typeof parseBackendDungeonDet
     mustGain: `修为+${item.expReward}` + (currencies.length ? `，${currencies.join('、')}` : ''),
     skillDrops: item.skillDrops,
     materialDrops: item.materialDrops,
+    spiritPetDrops: item.spiritPetDrops,
     hasCleared: item.hasCleared,
     firstClearReward: item.firstClearReward ? { parts: item.firstClearReward.parts.map(displayCurrencyText) } : null,
     outputMultiplier: item.outputMultiplier,

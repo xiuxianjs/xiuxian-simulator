@@ -53,6 +53,7 @@ export default onResponse(selects, async e => {
   const uid = e.uid as number;
   const md = Format.createMarkdown();
   const ownReward = data.rewardsByUser.find(reward => reward.userId === uid);
+  const pet = data.won && ownReward?.eligible ? ownReward.spiritPetDrop : undefined;
 
   md.addText(data.won ? '秘境挑战成功' : '秘境挑战失败');
   md.addNewline();
@@ -88,6 +89,12 @@ export default onResponse(selects, async e => {
       }
     }
   }
+  if (pet) {
+    const bloodline = ['', '凡', '灵', '珍', '奇', '神'][pet.bloodline] ?? '未知';
+
+    md.addNewline().addText(`灵宠：${pet.name} #${pet.petId} · ${pet.realmName} · ${bloodline}血脉`);
+    md.addNewline().addText(`到账寿命：${pet.lifeDays} 天 · 灵宠储物袋`);
+  }
   appendTreasureEffects(md, ownReward?.treasureEffects);
   if (!data.won || !ownReward?.eligible) {
     const reason = data.won ? (ownReward?.noRewardReason ?? '') : '战斗结果：未获胜';
@@ -104,6 +111,10 @@ export default onResponse(selects, async e => {
     );
   }
   const footer = [
+    ...(pet ? [
+      { label: '查看灵宠', command: `/灵宠详情 ${pet.petId}` },
+      { label: '送入牧场', command: `/灵宠迁移 ${pet.petId} 入住` }
+    ] : []),
     ...(data.logId ? [{ label: '文字记录', command: `/查看战斗过程 ${data.logId}` }] : []),
     ...(data.won && ownReward?.eligible && data.dungeonId > 0 ? [{ label: '继续挑战', command: `/秘境挑战 #${data.dungeonId}` }] : [])
   ];

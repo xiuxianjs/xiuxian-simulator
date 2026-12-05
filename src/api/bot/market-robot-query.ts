@@ -3,6 +3,7 @@ import type { BackendMarketPurchasePreview } from './market-trade';
 import { parseBackendMarketBrowse } from './market-browse-query';
 import type { MarketBrowseData } from '../schemas/market-browse-query';
 import { isMarketSearchReference } from '@src/utils/searchReference';
+import { readMarketSpiritPet } from '../schemas/market-spirit-pet';
 
 export type RobotMarketBrowse = { view: 'guide'; spiritsCrystal: number | null } | ({ view: 'browse'; searchReference?: string } & MarketBrowseData);
 
@@ -25,17 +26,25 @@ export function parseRobotMarketBrowse(value: unknown, expected: 'guide' | 'brow
   return { ...parseBackendMarketBrowse(value), view: 'browse', ...(searchReference ? { searchReference } : {}) };
 }
 
-export function parseRobotMarketMessage(value: unknown): { message: string } {
+export function parseRobotMarketMessage(value: unknown): { message: string; spiritPetId?: number } {
   if (!value || typeof value !== 'object' || Array.isArray(value) || !('message' in value) || typeof value.message !== 'string') {
     throw new Error('市场操作响应不完整');
   }
 
-  return { message: value.message };
+  const id = 'spiritPetId' in value ? value.spiritPetId : undefined;
+
+  return { message: value.message, ...(typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? { spiritPetId: id } : {}) };
 }
 
-export function parseRobotMarketPurchase(value: unknown): { preview: BackendMarketPurchasePreview } | { message: string } {
+export function parseRobotMarketPurchase(value: unknown): { preview: BackendMarketPurchasePreview; reference?: string } | { message: string } {
   if (value && typeof value === 'object' && !Array.isArray(value) && 'preview' in value) {
     assertMarketPurchasePreview(value.preview, '市场购买预览响应不完整');
+
+    const reference = 'reference' in value && typeof value.reference === 'string' ? value.reference : undefined;
+
+    if (value.preview.spiritPet !== undefined) {
+      return { preview: { ...value.preview, spiritPet: readMarketSpiritPet(value.preview.spiritPet) }, reference };
+    }
 
     return { preview: value.preview };
   }

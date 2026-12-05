@@ -43,11 +43,17 @@ export interface SweepData {
   totalExp: number;
   totalCurrencyText: string;
   totalItemsText: string;
+  spiritPetBatch?: DungeonSweep['spiritPetBatch'];
+}
+
+export function spiritPetBatchAction(batch: NonNullable<DungeonSweep['spiritPetBatch']>) {
+  return { label: '查看灵宠事件', command: `/秘境灵宠事件 批次 ${batch.batchId}` };
 }
 
 export function dungeonSweepView(value: DungeonSweep): SweepData {
   return {
     treasureEffects: value.treasureEffects,
+    ...(value.spiritPetBatch ? { spiritPetBatch: value.spiritPetBatch } : {}),
     dungeonName: value.dungeonName,
     times: value.times,
     totalSpiritCost: value.totalSpiritCost,

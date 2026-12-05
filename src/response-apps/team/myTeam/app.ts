@@ -7,6 +7,7 @@ export type MyTeamMember = {
   userName: string;
   isLeader: boolean;
   position: number;
+  spiritPet?: { name: string | null; position: number | null; reason: string | null } | null;
 };
 
 export type MyTeamData = {

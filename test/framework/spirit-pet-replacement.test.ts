@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import { shutdownLogger } from 'alemonjs';
+import router from '../../src/router';
+import { businessEnvelope, gameFixture } from './fixture';
+
+after(() => shutdownLogger());
+
+test('满位入住提示可直接选择替换，确认展示实际移出与取消出战', async t => {
+  const ref = `r1_${'z'.repeat(13)}_pr_${'a'.repeat(13)}_${'f'.repeat(24)}`;
+  const incoming = { id: 15, name: '金甲兽', remainingSeconds: 7201 };
+  const outgoing = { id: 16, name: '赤纹狐', remainingSeconds: 90000, selected: true };
+  const { app, requests } = await gameFixture(t, request => {
+    switch (request.path.split('/').at(-1)) {
+      case 'spirit-pet.move':
+        return businessEnvelope(request.bid, undefined, [{
+          title: '牧场已满', heading: '', text: '牧场已饲养 4／4 只，可选择替换或扩建。',
+          buttons: [
+            { label: '选择替换', command: '/牧场替换 15' },
+            { label: '扩建牧场', command: '/扩建牧场' },
+            { label: '返回储物袋', command: '/灵宠储物袋' }
+          ], advice: []
+        }]);
+      case 'spirit-pet.replacement-options':
+        return businessEnvelope(request.bid, { incoming, pets: [outgoing], page: 1, pages: 1, total: 1, occupied: 4, capacity: 4, hasVacancy: false });
+      case 'spirit-pet.replacement-preview':
+        return businessEnvelope(request.bid, { incoming, outgoing, confirmationRef: ref });
+      case 'spirit-pet.replacement-confirm':
+        return businessEnvelope(request.bid, { replacement: { incoming, outgoing, movedOut: true, clearedSelection: true } });
+      default:
+        throw new Error(`unexpected operation ${request.path}`);
+    }
+  });
+  await app.mount({ responseRouter: router });
+  const dispatch = async (text: string) => {
+    const run = await app.dispatch(app.events.privateMessage({ text, platform: 'qq-bot' }));
+    assert.deepEqual(run.errors, []);
+    assert.equal(run.messages.length, 1);
+    return run.messages[0];
+  };
+
+  const full = await dispatch('/灵宠迁移 15 入住');
+  assert.match(full.text, /4／4 只/);
+  assert.ok(full.commands.includes('/扩建牧场'));
+  assert.ok(full.commands.includes('/牧场替换 15'));
+  const candidates = await dispatch('/牧场替换 15');
+  assert.match(candidates.text, /赤纹狐[\s\S]*?当前已指定/);
+  assert.ok(candidates.commands.includes('/预览牧场替换 15 16'));
+  const preview = await dispatch('/预览牧场替换 15 16');
+  assert.match(preview.text, /入住：金甲兽 #15 · 剩余寿命 2 小时/);
+  assert.match(preview.text, /移出：赤纹狐 #16 · 剩余寿命 1 天 1 小时/);
+  assert.match(preview.text, /确认后解除原灵宠出战/);
+  assert.deepEqual(requests[2].body.arguments, { incomingId: 15, outgoingId: 16 });
+
+  const confirm = `/确认牧场替换 ${ref}`;
+  assert.ok(preview.commands.includes(confirm) && [...confirm].length <= 80);
+  assert.match((await dispatch(confirm.slice(0, -1))).text, /确认编号无效/);
+  const receipt = await dispatch(confirm);
+  assert.match(receipt.text, /金甲兽 #15[\s\S]+赤纹狐 #16 · 已回储物袋/);
+  assert.match(receipt.text, /配装保存在出战位/);
+  assert.deepEqual(requests[3].body.arguments, { confirmationRef: ref });
+});

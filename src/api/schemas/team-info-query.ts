@@ -3,6 +3,7 @@ export interface TeamInfoMemberFact {
   name: string | null;
   isLeader: boolean;
   position: number;
+  spiritPet?: { name?: string; position?: number; reason?: string };
 }
 export interface TeamTargetFact {
   mode: 'mainline' | 'dungeon';

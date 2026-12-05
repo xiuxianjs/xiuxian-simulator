@@ -44,6 +44,7 @@ test('模板通知保持具体标题、独立换行与战报操作，匹配超�
     for (const row of [
       { source: 'pk.ordinary', title: '受到打劫', body: '普通被打战报 #42\n\n反击截止：2026-10-22 10:00:00（北京时间）\n物品：原物暂存中', command: '/争夺战报 42' },
       { source: 'team.match', title: '组队匹配超时', body: '匹配超时\n目标：主线 桃花镇', command: '/查看秘境' },
+      { source: 'spirit-pet.life-low', title: '灵宠余寿提醒', body: '灵宠：赤纹狐 #15\n剩余寿命：生成提醒时 2 小时 10 分钟。', command: '/灵宠详情 15' },
       { source: 'guild.red_packet.sent', title: '宗门有新红包', body: '宗门有新的灵石红包。', command: '/宗门红包' },
       { source: 'guild.dissolve', title: '宗门已解散', body: '宗门【青云】已解散。', command: '/宗门列表' }
     ]) {

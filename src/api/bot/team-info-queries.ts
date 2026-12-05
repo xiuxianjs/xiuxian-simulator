@@ -97,7 +97,11 @@ export function parseBackendTeamInfo(value: unknown) {
         const member = record(value);
         const userId = number(member.userId);
 
-        return { uid: userId, userId, userName: nullableText(member.name) ?? '未知', isLeader: boolean(member.isLeader), position: number(member.position) };
+        return {
+          uid: userId, userId, userName: nullableText(member.name) ?? '未知',
+          isLeader: boolean(member.isLeader), position: number(member.position),
+          spiritPet: petPreview(member.spiritPet)
+        };
       })
     }
   };
