@@ -24,6 +24,10 @@ export type RobotBusinessResult<T = unknown> =
   | ({ success: true; branch: 'business'; middleware: RobotMiddlewareResult; data: T } & RobotBusinessFollowup);
 
 export type RobotBusinessOperation =
+  | 'bodyTraining.overview'
+  | 'bodyTraining.history'
+  | 'bodyTraining.preview'
+  | 'bodyTraining.action'
   | 'fishing.query'
   | 'fishing.contest-claim'
   | 'fishing.daily-supply'

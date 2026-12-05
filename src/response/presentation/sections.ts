@@ -9,6 +9,8 @@ export type BubbleAction = {
 };
 
 export type BubbleSection = {
+  /** 正文段落，无引用块边线。 */
+  plain?: boolean;
   /** 对象行：一个引用块只描述一个对象。 */
   title?: string;
   /** 对象编号：跟在加粗名称后、不加粗，如 `#301`。 */
@@ -16,7 +18,9 @@ export type BubbleSection = {
   /** 对象标记：锁定/上架/礼盒等，跟在编号后。 */
   suffix?: string;
   status?: BubbleStatus;
-  lines: string[];
+  lines: (string | { bold: string })[];
+  /** 按事实行索引放置同行操作。 */
+  lineActions?: BubbleAction[][];
   /** 对象级操作，跟随所属对象留在同一引用块内。 */
   actions?: BubbleAction[];
 };
@@ -29,8 +33,7 @@ export const section = (input: BubbleSection): FormatMarkDown => {
   const md = Format.createMarkdown();
   const status = input.status ?? 'none';
   const symbol = status === 'none' ? '' : STATUS_SYMBOL[status];
-  // 无标题时状态符号并入首行，避免符号独占一行。
-  const lines = input.lines.length > 0 && !input.title && symbol ? [`${symbol} ${input.lines[0]}`, ...input.lines.slice(1)] : input.lines;
+  const { lines } = input;
 
   if (input.title) {
     md.addBold(input.title);
@@ -54,7 +57,20 @@ export const section = (input: BubbleSection): FormatMarkDown => {
     if (index > 0) {
       md.addNewline();
     }
-    md.addText(line);
+    // 无标题时状态符号与首行同行。
+    const prefix = index === 0 && !input.title && symbol ? `${symbol} ` : '';
+
+    if (typeof line === 'string') {
+      md.addText(prefix + line);
+    } else {
+      if (prefix) { md.addText(prefix); }
+      md.addBold(line.bold);
+    }
+    const actions = input.lineActions?.[index];
+
+    if (actions?.length) {
+      addOptions(md, actions, undefined, false);
+    }
   });
 
   if (input.actions && input.actions.length > 0) {

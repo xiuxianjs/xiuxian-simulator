@@ -1,5 +1,9 @@
 // Shared v1/v2 server registry, synchronized with Go OpenAPI.
 const robotBusinessOperations = [
+  'bodyTraining.overview',
+  'bodyTraining.history',
+  'bodyTraining.preview',
+  'bodyTraining.action',
   'fishing.query',
   'fishing.contest-claim',
   'fishing.daily-supply',
