@@ -18,7 +18,7 @@ const panel: BackendAttributePanel = {
   antiCritRate: 0, hitRate: 0, dodgeRate: 0
 };
 const hub: RobotActivityHub = {
-  limitedEvent: { activeCount: 0 }, guildCompetition: { phase: 'INACTIVE' },
+  limitedEvent: { activeCount: 0 },
   guildSecretRealmWar: { phase: 'INACTIVE', activeStartAt: '', activeEndAt: '', maxAttackPerWeek: 0, remainingAttackCount: 0 },
   access: { hasGuild: false, canAccessOverseasIsland: false }, newcomerVisible: false, giftCodesVisible: false
 };

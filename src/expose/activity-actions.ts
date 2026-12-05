@@ -6,7 +6,6 @@ import { boolean, number, object, text } from './schema';
 const activityHub = object(
   {
     limitedEvent: object({ activeCount: number }),
-    guildCompetition: object({ phase: text }),
     guildSecretRealmWar: object(
       {
         phase: text,

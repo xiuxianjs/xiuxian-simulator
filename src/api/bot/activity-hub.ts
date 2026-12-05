@@ -1,6 +1,5 @@
 export interface RobotActivityHub {
   limitedEvent: { activeCount: number };
-  guildCompetition: { phase: string };
   guildSecretRealmWar: {
     phase: string;
     activeStartAt: string;
@@ -30,7 +29,6 @@ export function parseRobotActivityHub(value: unknown): RobotActivityHub {
   if (
     !row ||
     !finite(row.limitedEvent?.activeCount) ||
-    typeof row.guildCompetition?.phase !== 'string' ||
     typeof row.access?.hasGuild !== 'boolean' ||
     typeof row.access?.canAccessOverseasIsland !== 'boolean' ||
     typeof row.newcomerVisible !== 'boolean' ||
