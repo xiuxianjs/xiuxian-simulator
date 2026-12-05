@@ -1189,7 +1189,7 @@ export function createGameRouter() {
           seclusion.use('交易下架', () => import('@src/response/market/cancel/res'));
           // seclusion.use('命名店铺', () => import('@src/response/shop/playerShop/rename/res')); // 小店下架
           // seclusion.use('店铺简介', () => import('@src/response/shop/playerShop/description/res')); // 小店下架
-          seclusion.use(['消耗', '服用', '炼化'], () => import('@src/response/consume/res'));
+          seclusion.use(['消耗', '服用', '炼化', '确认筑基'], () => import('@src/response/consume/res'));
 
           seclusion.use('小绿瓶存储', () => import('@src/response/greenBottle/store/res'));
           seclusion.use('开启礼盒', () => import('@src/response/lootbox/open/res'));
