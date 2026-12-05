@@ -3,11 +3,13 @@ import { fishingBossNoticeCommand } from '@src/notification/presentation';
 import { selects } from '@src/response/config';
 import { checkEncounterAfterPanel } from '@src/response/onlineEncounter/afterPanel';
 import { runRobotBusiness } from '@src/response/robotBusiness';
+import { isWanhuafangEnabled } from '@src/utils/appConfig';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { commandText } from '@src/utils/commandPrefix';
 import { presentationCommandFilter } from '@src/utils/featureVisibility';
 import { formatGameTime, parseGameTime } from '@src/utils/gameTime';
 import { FormatGui } from '@src/utils/messageHelper';
+import { isPrivateEvent } from '@src/utils/privateEvent';
 import { useMessage } from '@src/utils/useMessage';
 import { Format, onResponse, useEvent } from 'alemonjs';
 /**
@@ -20,7 +22,7 @@ import { Format, onResponse, useEvent } from 'alemonjs';
 // 宗门页优先日常参与与养成，再展示竞争玩法和商店。
 // 已开放入口保持原有优先级。
 const PERSONAL_ROWS = [
-  { label: '万花坊', command: '/万花坊', introduction: '掷灵骰，定大小' },
+  { label: '万花坊', command: '/万花坊', introduction: '观玉骰，猜大小' },
   { label: '我的奇遇', command: '/我的奇遇', introduction: '难道他才是主角' },
   { label: '活跃任务', command: '/日常活跃', introduction: '我修，这仙我修还不成嘛' },
   { label: '锻造委托', command: '/锻造委托', introduction: '查看发出的委托和待接的订单' },
@@ -59,7 +61,9 @@ const GUILD_ROWS = [
 export default onResponse(selects, async e => {
   const [message] = useMessage();
   const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
+  const isPrivate = isPrivateEvent(e);
+  const platform = String(e.Platform ?? '').toLowerCase();
+  const canSeeWanhuafang = isWanhuafangEnabled() && isPrivate && e.Target?.scope !== 'group' && (platform === 'qq' || platform === 'qq-bot');
   const [, next] = useEvent();
   const loaded = await runRobotBusiness(e, 'activity.hub', {}, parseRobotActivityHub, next, async reply => {
     await message.send(FormatGui({ isPrivate, bid, title: '', content: Format.createMarkdown().addText(reply.text) }));
@@ -75,7 +79,7 @@ export default onResponse(selects, async e => {
   const fishingBoss = isGuild ? undefined : fishingBossNoticeCommand(loaded.data.fishingBossEventId);
   const entries = (
     isGuild ? GUILD_ROWS : [...(fishingBoss ? [{ label: '垂钓奇遇', command: fishingBoss, introduction: '上古龙鲤现身，查看挑战' }] : []), ...PERSONAL_ROWS]
-  ).filter(entry => allowed(entry.command));
+  ).filter(entry => (entry.command !== '/万花坊' || canSeeWanhuafang) && allowed(entry.command));
 
   if (!isGuild && loaded.data.pursuitAvailable === true && allowed('/追击榜')) {
     entries.push({ label: '追击榜', command: '/追击榜', introduction: '帮道友追回被劫原物' });

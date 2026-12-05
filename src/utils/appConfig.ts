@@ -8,6 +8,8 @@ export const getAppConfig = () => {
   return values[packageInfo.name] ?? {};
 };
 
+export const isWanhuafangEnabled = () => getAppConfig().wanhuafang?.enabled === true;
+
 export const getOfficialGroupButton = () => {
   const config = getAppConfig();
   const url = config.official_group_url;

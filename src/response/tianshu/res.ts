@@ -4,6 +4,7 @@ import { selects } from '@src/response/config';
 import { buildBubble } from '@src/response/presentation';
 import { mentionsRetiredFeature } from '@src/response/retiredFeatures';
 import { runRobotBusiness } from '@src/response/robotBusiness';
+import { isWanhuafangEnabled } from '@src/utils/appConfig';
 import { getCommandPrefix } from '@src/utils/commandPrefix';
 import { useMessage } from '@src/utils/useMessage';
 import { onResponse, useEvent } from 'alemonjs';
@@ -94,6 +95,7 @@ export default onResponse(selects, async e => {
     }
 
     const content = loaded.data;
+    const wanhuafangEnabled = isWanhuafangEnabled();
     const groups = [...(content.featureCatalog ?? [])].sort((a, b) => a.stageLevel - b.stageLevel);
     const stages = groups.filter(group => group.stageLevel > 0);
     const name = match[1];
@@ -104,7 +106,9 @@ export default onResponse(selects, async e => {
       const pending = content.currentStage?.unlocks.find(row => !row.unlocked);
       const fallback = pending ?? content.nextStage?.unlocks[0];
       const realm = upcoming?.realm ?? fallback?.realm;
-      const names = (upcoming?.features ?? fallback?.features ?? []).filter(feature => !mentionsRetiredFeature(feature));
+      const names = (upcoming?.features ?? fallback?.features ?? []).filter(
+        feature => !mentionsRetiredFeature(feature) && (wanhuafangEnabled || feature !== '万花坊')
+      );
       const current = groups.find(group => group.stageLevel === content.currentStage?.stageLevel);
 
       await message.send(
@@ -158,7 +162,7 @@ export default onResponse(selects, async e => {
       return;
     }
 
-    const features = selected.features.filter(feature => !mentionsRetiredFeature(feature.name));
+    const features = selected.features.filter(feature => !mentionsRetiredFeature(feature.name) && (wanhuafangEnabled || feature.id !== 'wanhuafang'));
     const refining = normalizeRealm(selected.stageName) === '炼气';
     const perPage = refining ? 2 : pageSize;
     const entries = refining

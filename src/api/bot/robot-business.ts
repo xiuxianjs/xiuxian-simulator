@@ -643,7 +643,7 @@ export async function requestRobotBusiness<T>(
   if (suggestsTargets) {
     delete input.channelId;
   }
-  if (event.Target?.scope === 'group' && (suggestsTargets || operation === 'daily-fortune.claim')) {
+  if (event.Target?.scope === 'group' && (suggestsTargets || operation === 'daily-fortune.claim' || operation === 'wanhuafang.command')) {
     input.channelId = event.Target.targetId;
   }
   const parameters = {
