@@ -54,7 +54,7 @@ test('怡红院听曲由服务端报价，原确认按钮往返后可看残谱',
   }
 });
 
-test('Go 服务真实响应通过机器人构建产物渲染，回放仍为同一结果', {
+test('Go 服务真实响应通过机器人构建产物渲染，重复确认只提示已结算', {
   skip: !process.env.XIUXIAN_VITALITY_WIRE_FIXTURE || !process.env.XIUXIAN_VITALITY_BOT_ARTIFACT
 }, async t => {
   const fixture = process.env.XIUXIAN_VITALITY_WIRE_FIXTURE!;
@@ -86,7 +86,9 @@ test('Go 服务真实响应通过机器人构建产物渲染，回放仍为同�
   assert.match(rendered[0], /1,680／1,680/);
   assert.match(rendered[1], /曲终：85%/);
   assert.match(rendered[2], /1,620／1,680/);
-  assert.equal(rendered[2], rendered[3]);
+  assert.match(rendered[3], /状态：这笔已结算/);
+  assert.match(rendered[3], /再次确认不会扣气血或增加修为。/);
+  assert.doesNotMatch(rendered[3], /1,620／1,680|修为：\+/);
 });
 
 test('道侣原入口支持已选档提交，其他参数只提示用法', async t => {
