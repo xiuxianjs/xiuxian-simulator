@@ -222,9 +222,9 @@ export const showPlayerHome = (e: GameEvent) => measureTransportStage(
             addOptions(contentMd, [{ label: '✛', command: '/服用 精力丹 1' }]);
 
             if (data.cultivationVitality) {
-              const { balance, cap } = data.cultivationVitality;
+              const { balance, cap, recoverText } = data.cultivationVitality;
 
-              contentMd.addText(`气血：${balance.toLocaleString('en-US')}／${cap.toLocaleString('en-US')} `);
+              contentMd.addText(`气血：${balance.toLocaleString('en-US')}／${cap.toLocaleString('en-US')} ${recoverText ? recoverText + ' ' : ''}`);
               if (data.cultivationVitality.innAvailable !== false) {
                 addOptions(contentMd, [{ label: '怡红院', command: '/怡红院' }]);
               } else {

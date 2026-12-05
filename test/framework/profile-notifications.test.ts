@@ -90,6 +90,24 @@ test('主页通知契约允许新增类型，同时保持旧顺序、非零计�
   assert.throws(() => validateHomeNotifications([items[1], items[1]]));
 });
 
+test('我的资料在气血同行展示回满时长和怡红院入口', async t => {
+  const { app } = await gameFixture(t, r => businessEnvelope(r.bid, {
+    profile: { ...profile, mental: { ...resource, current: 501, cap: 600 }, homeView: { ...profile.homeView, mentalRecoverText: '(8hMax)' } },
+    cultivationVitality: { balance: 1680, cap: 1680, innAvailable: true, recoverText: '(0hMax)' },
+    notifications: [],
+    atmosphere: { text: null, kind: 'none' }
+  }));
+  const result = await app.runHandler(handler, app.events.groupMessage({ text: '/我的资料', platform: 'qq-bot' }));
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.messages.length, 1);
+  const output = result.messages[0];
+  assert.equal(result.actions[output.actionIndex].results?.[0].code, ResultCode.Ok);
+  const view = inspectMessage(output.nodes);
+  assert.match(view.text, /精力：501\/600 \(8hMax\)/);
+  assert.match(view.text, /气血：1,680／1,680 \(0hMax\)/);
+  assert.ok(view.commands.includes('/怡红院'));
+});
+
 test('仅开放队伍飞信时，未读入口直接进入队伍，避免落到未开放的好友页', async t => {
   const { app } = await gameFixture(t, r => businessEnvelope(r.bid, {
     profile: { ...profile, access: { ...access, canUseFifthLayerFeature: false } },
