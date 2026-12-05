@@ -58,8 +58,7 @@ function receipt(input: unknown) {
   }
 
   return {
-    lines: [...states].map(([state, entries]) => `${stateNames.get(state) ?? '已结算'}：${entries.length} 只 · ${entries.join('、')}${state === 'claimed' ? ' · 灵宠储物袋' : ''}`
-    ),
+    lines: [...states].map(([state, entries]) => `${stateNames.get(state) ?? '已结算'}：${entries.length} 只 · ${entries.join('、')}`),
     petIds,
     escaped: states.has('escaped')
   };
@@ -190,9 +189,9 @@ export default onResponse(selects, async event => {
 
   async function sendReceipt(data: ReturnType<typeof receipt>, abandon: boolean) {
     const [petId] = data.petIds;
-    const petActions = data.petIds.length
-      ? [{ label: '查看灵宠', command: data.petIds.length === 1 ? `/灵宠详情 ${petId}` : '/灵宠储物袋' }]
-      : [];
+    const petActions = data.petIds.length === 1
+      ? [{ label: '查看灵宠', command: `/灵宠详情 ${petId}` }]
+      : data.petIds.length > 1 ? [{ label: '我的灵宠', command: '/我的灵宠' }] : [];
 
     await message.send(resultBubble({
       ...target,

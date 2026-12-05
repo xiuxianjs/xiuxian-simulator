@@ -81,7 +81,7 @@ export default onResponse(selects, async event => {
     if (!Number.isSafeInteger(petId)) {
       await message.send(errorBubble({
         ...target, title: '灵宠出战', reason: '使用 /灵宠出战 取消 或 /灵宠出战 灵宠编号。',
-        footer: [{ label: '返回牧场', command: '/牧场' }]
+        footer: [{ label: '返回灵宠山', command: '/灵宠山' }]
       }));
 
       return;
@@ -105,7 +105,7 @@ export default onResponse(selects, async event => {
         status: 'done',
         lines: changed.data.lines,
         actions: changed.data.restoreId ? [{ label: '切回原灵宠', command: `/灵宠出战 ${changed.data.restoreId}` }] : [],
-        footer: [{ label: '查看灵宠配装', command: '/灵宠配装' }, { label: '返回牧场', command: '/牧场' }, { label: '重新邀请', command: '/比试' }]
+        footer: [{ label: '查看灵宠配装', command: '/灵宠配装' }, { label: '返回灵宠山', command: '/灵宠山' }, { label: '重新邀请', command: '/比试' }]
       })
     );
 
@@ -136,7 +136,7 @@ export default onResponse(selects, async event => {
         }],
         footer: [
           ...(pet ? [{ label: '灵宠配装', command: '/灵宠配装' }] : []),
-          { label: '返回牧场', command: '/牧场' }
+          { label: '返回灵宠山', command: '/灵宠山' }
         ]
       })
     );
@@ -148,9 +148,9 @@ export default onResponse(selects, async event => {
   await message.send(
     listBubble({
       ...target,
-      title: '灵宠牧场',
+      title: '灵宠山',
       header: [
-        { label: '储物袋', command: '/灵宠储物袋' },
+        { label: '我的灵宠', command: '/我的灵宠' },
         { label: '灵宠配装', command: '/灵宠配装' },
         spiritPetProfessionButton
       ],
@@ -167,7 +167,7 @@ export default onResponse(selects, async event => {
           ...(canExpand ? [spiritPetExpansionButton] : [])
         ]
       }, ...pets],
-      footer: [{ label: '我的灵宠', command: '/我的灵宠' }, { label: '灵宠图鉴', command: '/灵宠图鉴' }, { label: '灵宠历史', command: '/灵宠历史' }, { label: '返回洞府', command: '/我的洞府' }]
+      footer: [{ label: '灵宠图鉴', command: '/灵宠图鉴' }, { label: '灵宠历史', command: '/灵宠历史' }, { label: '返回洞府', command: '/我的洞府' }]
     })
   );
 });

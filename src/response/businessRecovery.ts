@@ -64,8 +64,8 @@ export function withBusinessRecovery(operation: RobotBusinessOperation, reply: R
   if (operation.startsWith('spirit-pet.') && reply.text.includes('寿尽') && !reply.buttons.some(button => button.command === '/灵宠历史')) {
     return { ...reply, buttons: [...reply.buttons, { label: '查看灵宠历史', command: '/灵宠历史' }] };
   }
-  if (operation.startsWith('spirit-pet.') && !reply.buttons.some(button => button.command === '/灵宠牧场' || button.command === '/灵宠储物袋')) {
-    return { ...reply, buttons: [...reply.buttons, { label: '返回牧场', command: '/灵宠牧场' }] };
+  if (operation.startsWith('spirit-pet.') && !reply.buttons.some(button => ['/灵宠山', '/牧场', '/灵宠牧场', '/我的灵宠'].includes(button.command))) {
+    return { ...reply, buttons: [...reply.buttons, { label: '返回灵宠山', command: '/灵宠山' }] };
   }
   if (operation === 'alchemy.v2') {
     const buttons = [...reply.buttons];

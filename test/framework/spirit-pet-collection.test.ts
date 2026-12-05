@@ -42,9 +42,17 @@ test('我的灵宠筛选分页、详情返回及空页入口', async t => {
   assert.ok((await dispatch(link)).commands.includes('/我的灵宠 已上架 2'));
   assert.deepEqual(requests[1].body.arguments, { petId: 15 });
   const empty = await dispatch('/灵宠');
-  assert.match(empty.text, /当前筛选没有灵宠/);
+  assert.match(empty.text, /暂无持有灵宠/);
   assert.ok(empty.commands.includes('/秘境列表'));
   assert.ok(empty.commands.includes('/珍宝楼'));
   assert.ok(empty.commands.includes('/我的资料'));
+  for (const message of [listed, empty]) {
+    assert.doesNotMatch(message.text, /储物袋/);
+    assert.ok(message.commands.includes('/我的灵宠 未入山'));
+    assert.ok(message.commands.every(command => !command.includes('储物袋')));
+    const keyboard = message.nodes.flatMap(node => node.type === 'ButtonGroup' || node.type === 'BT.group'
+      ? node.value.map(row => row.value.map(button => button.options?.data)) : []);
+    assert.deepEqual(keyboard, [['/我', '/属性面板', '/查看主线', '/我的活动', '/商店']]);
+  }
   assert.ok(listed.commands.every(command => [...command].length <= 80));
 });

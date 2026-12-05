@@ -36,7 +36,7 @@ test('移出牧场预览展示余寿与出战影响，确认提交原凭据', as
   assert.ok(quote.commands.includes(confirm));
   assert.deepEqual(requests[0].body.arguments, { petId: 15 });
   const receipt = await dispatch(confirm);
-  assert.match(receipt.text, /已回储物袋[\s\S]+剩余寿命：0 小时 59 分钟[\s\S]+配装保存在出战位/);
+  assert.match(receipt.text, /已移出灵宠山[\s\S]+剩余寿命：0 小时 59 分钟[\s\S]+配装保存在出战位/);
   assert.deepEqual(requests[1].body.arguments, { confirmationRef: reference });
   const exited = await dispatch(`/取消灵宠预览 ${reference}`);
   assert.match(exited.text, /操作已经提交/);

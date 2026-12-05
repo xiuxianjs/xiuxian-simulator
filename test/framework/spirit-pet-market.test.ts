@@ -46,7 +46,7 @@ test('QQ 珍宝楼灵宠上架、选购和撤单沿用实名例及确认引用',
           spiritPet: pet, shortPetLife: true, petCanFight: false, listingEndsAt: date(3600)
         } });
       case 'market.cancel':
-        return businessEnvelope(request.bid, { message: '灵宠已退回储物袋，返还手续费5灵晶', spiritPetId: 17 });
+        return businessEnvelope(request.bid, { message: '灵宠已下架：返祖赤纹狐，可在「我的灵宠」查看，返还手续费5灵晶', spiritPetId: 17 });
       default:
         throw new Error(`unexpected operation ${operation}`);
     }
@@ -90,6 +90,7 @@ test('QQ 珍宝楼灵宠上架、选购和撤单沿用实名例及确认引用',
   assert.deepEqual(requests.at(-1)?.body.arguments, { reference: buyerRef });
 
   const cancelled = await dispatch('/交易下架 42');
-  assert.match(cancelled.text, /已退回储物袋/);
+  assert.match(cancelled.text, /已下架/);
+  assert.ok(cancelled.commands.includes('/我的灵宠'));
   assert.ok(cancelled.commands.includes('/灵宠详情 17'));
 });

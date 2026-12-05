@@ -93,7 +93,7 @@ export default onResponse(selects, async e => {
         addRoom('灵塘', '前往垂钓', '/垂钓');
       }
       if (allowed('spirit-pet')) {
-        addRoom('牧场', '进入牧场', '/牧场');
+        addRoom('灵宠山', '进入灵宠山', '/灵宠山');
       }
       if (allowed('cave-formations')) {
         addRoom('护府阵法', '查看阵法', '/洞府阵法');

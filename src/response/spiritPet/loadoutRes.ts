@@ -8,7 +8,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { useMessage } from '@src/utils/useMessage';
 
 const overview = { label: '返回灵宠配装', command: '/灵宠配装' };
-const pasture = { label: '返回牧场', command: '/灵宠牧场' };
+const pasture = { label: '返回灵宠山', command: '/灵宠山' };
 const confirmCommand = '/确认灵宠配装';
 const assetKinds = new Map([['装备', 'equipment'], ['本命物', 'soul_artifact'], ['功法', 'skill_book']]);
 const referencePattern = /^r1_[a-z0-9]{1,13}_sl_[a-z0-9]{1,13}_[a-f0-9]{24}$/;

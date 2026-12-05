@@ -7,7 +7,7 @@ import { useMessage } from '@src/utils/useMessage';
 
 const command = '/取消灵宠预览';
 const pattern = /^r1_[a-z0-9]{1,13}_(po|pr|pn|sp|st|sl|sa|sm|m)_[a-z0-9]{1,13}_[a-f0-9]{24}$/;
-const pasture = { label: '返回牧场', command: '/灵宠牧场' };
+const pasture = { label: '返回灵宠山', command: '/灵宠山' };
 
 export const exitSpiritPetPreview = (reference: string) => ({
   label: '取消预览',
@@ -25,7 +25,7 @@ function returnToPreviewSource(data: Record<string, unknown>) {
     case 'pr':
       return petId > 0 && Number.isSafeInteger(petId)
         ? { label: '返回替换选择', command: `/牧场替换 ${petId}` }
-        : { label: '返回储物袋', command: '/灵宠储物袋' };
+        : { label: '返回我的灵宠', command: '/我的灵宠' };
     default:
       return petId > 0 && Number.isSafeInteger(petId)
         ? { label: '返回灵宠', command: `/灵宠详情 ${petId}` }
@@ -40,7 +40,7 @@ export default onResponse(selects, async event => {
   const [, ref, ...extra] = event.MessageText.trim().split(/\s+/);
 
   if (extra.length || !pattern.test(ref ?? '') || [...`${command} ${ref}`].length > 80) {
-    await message.send(errorBubble({ ...target, title: '灵宠预览', reason: '预览编号无效，可从牧场重新选择。', footer: [pasture] }));
+    await message.send(errorBubble({ ...target, title: '灵宠预览', reason: '预览编号无效，可从灵宠山重新选择。', footer: [pasture] }));
 
     return;
   }

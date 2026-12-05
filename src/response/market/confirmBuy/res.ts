@@ -65,8 +65,8 @@ export default onResponse(selects, async e => {
 
       await message.send(resultBubble({
         isPrivate, bid, title: id ? '灵宠成交' : '珍宝楼', status: 'done',
-        lines: [`结果：${data.message}`, ...(id ? [`灵宠：${data.itemName ?? '灵宠'} #${id}`, `实付：${data.totalPrice} 灵晶`] : [])],
-        actions: id ? [{ label: '查看灵宠', command: `/灵宠详情 ${id}` }, { label: '送入牧场', command: `/灵宠迁移 ${id} 入住` }] : [],
+        lines: [`结果：${id ? '灵宠已成交，可在「我的灵宠」查看' : data.message}`, ...(id ? [`灵宠：${data.itemName ?? '灵宠'} #${id}`, `实付：${data.totalPrice} 灵晶`] : [])],
+        actions: id ? [{ label: '查看灵宠', command: `/灵宠详情 ${id}` }, { label: '送入灵宠山', command: `/灵宠迁移 ${id} 入住` }] : [],
         footer: [id ? petMarket : { label: '返回珍宝楼', command: '/珍宝楼' }, { label: '交易记录', command: '/我的交易记录' }]
       }));
     }
@@ -123,7 +123,7 @@ export default onResponse(selects, async e => {
           `实付：${data.totalPrice} ${data.currencyName}`,
           ...(data.shortPetLife ? ['该灵宠剩余寿命少于 24 小时，成交后继续计时'] : []),
           ...(data.overpriceWarning ? [data.overpriceWarning] : []),
-          '成交后灵宠本体和培养进度进入储物袋'
+          '成交后可在「我的灵宠」查看，培养进度随灵宠交接'
         ],
         actions: [{ label: '确认购买', command: `${confirmCommand} ${ref}` }],
         back: exitSpiritPetPreview(ref)

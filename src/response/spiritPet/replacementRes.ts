@@ -8,8 +8,8 @@ import { useMessage } from '@src/utils/useMessage';
 import { petLifeText } from './detailRes';
 
 const confirmCommand = '/确认牧场替换';
-const storage = { label: '返回储物袋', command: '/灵宠储物袋' };
-const pasture = { label: '返回牧场', command: '/灵宠牧场' };
+const collection = { label: '返回我的灵宠', command: '/我的灵宠' };
+const pasture = { label: '返回灵宠山', command: '/灵宠山' };
 const expand = { label: '扩建牧场', command: '/扩建牧场' };
 
 function positive(value: string | undefined) {
@@ -31,12 +31,12 @@ export default onResponse(selects, async event => {
   const target = { isPrivate: event.isPrivate ?? false, bid: event.UserId };
   const [action, ...args] = event.MessageText.trim().replace(/^[/!！#＃]/, '').split(/\s+/);
   const invalid = async (reason: string) => {
-    await message.send(errorBubble({ ...target, title: '牧场替换', reason, footer: [storage] }));
+    await message.send(errorBubble({ ...target, title: '牧场替换', reason, footer: [collection] }));
   };
 
   if (action === '确认牧场替换') {
     if (args.length !== 1 || !validReference(args[0])) {
-      return invalid('确认编号无效，可从储物袋重新选择。');
+      return invalid('确认编号无效，可从我的灵宠重新选择。');
     }
     const result = await runRobotBusiness(event, 'spirit-pet.replacement-confirm', { confirmationRef: args[0] }, value => record(record(value).replacement), next);
 
@@ -47,11 +47,11 @@ export default onResponse(selects, async event => {
       const lines = [`入住：${petLine(incoming)}`];
 
       if (receipt.movedOut === true) {
-        lines.push(`移出：${petLine(outgoing)} · 已回储物袋`);
+        lines.push(`移出：${petLine(outgoing)} · 已移出灵宠山`);
       } else if (receipt.outgoingExpired === true) {
         lines.push(`状态：${petLine(outgoing)} 已寿尽，使用腾出的饲养位`);
       } else {
-        lines.push('状态：牧场已有空位，原灵宠继续留在牧场');
+        lines.push('状态：牧场已有空位，原灵宠继续留在灵宠山');
       }
       if (receipt.clearedSelection === true) {
         lines.push('出战：原灵宠已解除出战，配装保存在出战位');
@@ -69,7 +69,7 @@ export default onResponse(selects, async event => {
   const second = positive(args[1] ?? '1');
 
   if (!incomingId || !second || args.length > 2 || (action === '预览牧场替换' && args.length !== 2)) {
-    return invalid('可从储物袋的入住提示打开替换。');
+    return invalid('可从灵宠详情的入住提示打开替换。');
   }
   if (action === '预览牧场替换') {
     const result = await runRobotBusiness(event, 'spirit-pet.replacement-preview', { incomingId, outgoingId: second }, record, next);
@@ -79,7 +79,7 @@ export default onResponse(selects, async event => {
       const ref = quote.confirmationRef;
 
       if (!validReference(ref)) {
-        return invalid('预览暂不可用，可从储物袋重新选择。');
+        return invalid('预览暂不可用，可从我的灵宠重新选择。');
       }
       const incoming = record(quote.incoming);
       const outgoing = record(quote.outgoing);
@@ -91,7 +91,7 @@ export default onResponse(selects, async event => {
           `移出：${petLine(outgoing)} · 剩余寿命 ${petLifeText(number(outgoing.remainingSeconds))}`,
           '时限：预览有效 5 分钟'
         ],
-        costs: [outgoing.selected === true ? '确认后解除原灵宠出战，配装保存在出战位。' : '确认后将原灵宠移回储物袋。'],
+        costs: [outgoing.selected === true ? '确认后解除原灵宠出战，配装保存在出战位。' : '确认后将原灵宠移出灵宠山。'],
         actions: [{ label: '确认替换', command: `${confirmCommand} ${ref}` }],
         back: exitSpiritPetPreview(ref)
       }));
@@ -130,6 +130,6 @@ export default onResponse(selects, async event => {
     ],
     header: vacancy ? [{ label: '直接入住', command: `/灵宠迁移 ${incomingId} 入住` }] : [expand],
     nav: { current: number(data.page), total: number(data.pages), count: number(data.total), command: `/牧场替换 ${incomingId} {page}` },
-    footer: [storage]
+    footer: [collection]
   }));
 });

@@ -8,7 +8,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { useMessage } from '@src/utils/useMessage';
 
 const confirmCommand = '/确认灵宠培养';
-const pasture = { label: '返回牧场', command: '/灵宠牧场' };
+const pasture = { label: '返回灵宠山', command: '/灵宠山' };
 const titles = new Map([['feed', '喂养'], ['devour', '吞噬'], ['breakthrough', '突破'], ['expand', '扩建牧场']]);
 
 function positiveInt(value: string | undefined) {
@@ -211,7 +211,7 @@ export default onResponse(selects, async event => {
       ...target,
       title: `${text(data.name)} · ${feed ? '喂养材料' : '吞噬材料'}`,
       items: [{ lines: [`修为：${number(data.before)}/${number(data.goal)}`] }, ...items,
-        ...(items.length ? [] : [{ lines: [feed ? '状态：储物袋没有可用的灵药或修为丹' : '状态：当前没有符合条件的材料灵宠'] }])
+        ...(items.length ? [] : [{ lines: [feed ? '状态：暂无可用的灵药或修为丹' : '状态：当前没有符合条件的材料灵宠'] }])
       ],
       header: [
         { label: feed ? '选吞噬材料' : '选喂养材料', command: `/灵宠培养 ${petId} ${feed ? '吞噬' : '喂养'}` },
@@ -244,7 +244,7 @@ export default onResponse(selects, async event => {
   } else if (action === '扩建牧场' && !args.length) {
     argsForPreview = { kind: 'expand' };
   } else {
-    return invalid('请从牧场或灵宠详情选择操作。', petId);
+    return invalid('可从灵宠山或灵宠详情选择操作。', petId);
   }
   const result = await runRobotBusiness(event, operation, argsForPreview, record, next);
 

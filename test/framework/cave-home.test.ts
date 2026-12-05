@@ -63,14 +63,14 @@ for (const isPrivate of [false, true]) {
           '灵药园', '‹前往种田›',
           '锻造坊', '‹前往炼器›',
           '灵塘', '‹前往垂钓›',
-          '牧场', '‹进入牧场›',
+          '灵宠山', '‹进入灵宠山›',
           '护府阵法', '‹查看阵法›'
         ]);
         assert.deepEqual(rooms.value.filter(child => child.type === 'MD.bold').map(child => child.value), [
-          '修行静室', '炼丹房', '灵药园', '锻造坊', '灵塘', '牧场', '护府阵法'
+          '修行静室', '炼丹房', '灵药园', '锻造坊', '灵塘', '灵宠山', '护府阵法'
         ]);
         assert.deepEqual(roomView.commands, [
-          `/配置闭关自动加速 ${toggle}`, '/打坐', '/炼丹', '/灵田', '/我的锻造', '/垂钓', '/牧场', '/洞府阵法'
+          `/配置闭关自动加速 ${toggle}`, '/打坐', '/炼丹', '/灵田', '/我的锻造', '/垂钓', '/灵宠山', '/洞府阵法'
         ]);
         const buttons = rooms.value.filter(child => child.type === 'MD.button');
         assert.equal(buttons.length, 8);
@@ -95,8 +95,8 @@ for (const isPrivate of [false, true]) {
       : app.events.groupMessage({ text: '/我的洞府', platform: 'qq-bot' }));
     const view = inspectMessage(result.messages[0].nodes);
     assert.ok(view.text.includes('我的洞府'));
-    for (const text of ['炼丹房', '灵药园', '锻造坊', '护府阵法', '牧场', '服务端锁定']) assert.ok(!view.text.includes(text), text);
-    for (const command of ['/炼丹', '/灵田', '/我的锻造', '/洞府阵法', '/牧场', '/经络']) assert.ok(!view.commands.includes(command));
+    for (const text of ['炼丹房', '灵药园', '锻造坊', '护府阵法', '灵宠山', '服务端锁定']) assert.ok(!view.text.includes(text), text);
+    for (const command of ['/炼丹', '/灵田', '/我的锻造', '/洞府阵法', '/灵宠山', '/经络']) assert.ok(!view.commands.includes(command));
     assert.ok(view.commands.includes('/打坐'));
     assert.match(view.text, /闭关自动加速：暂不可读取/);
     assert.ok(!view.commands.some(command => command.startsWith('/配置闭关自动加速')));
@@ -405,7 +405,7 @@ test('灵田翻页仍显示职业和当前灵田标签', async t => {
   }
 });
 
-test('群聊从洞府进入牧场，区分在养、出战和全部灵宠', async t => {
+test('群聊从洞府进入灵宠山，区分在养、出战和全部灵宠', async t => {
   const pet = {
     id: 15, displayName: '赤纹狐', state: 'pasture', realmName: '筑基初期',
     remainingSeconds: 86400, bloodline: 1, rank: 0, affection: 0, relation: '陌生'
@@ -425,13 +425,14 @@ test('群聊从洞府进入牧场，区分在养、出战和全部灵宠', async
   await app.mount({ responseRouter: router });
 
   const home = await app.dispatch(app.events.groupMessage({ text: '/我的洞府', platform: 'qq-bot' }));
-  const entry = home.messages[0].commands.find(command => command === '/牧场');
+  const entry = home.messages[0].commands.find(command => command === '/灵宠山');
   assert.ok(entry);
   assert.ok(!home.messages[0].commands.includes('/灵宠师'));
 
   const pasture = await app.dispatch(app.events.groupMessage({ text: entry, platform: 'qq-bot' }));
   assert.deepEqual(pasture.errors, []);
   assert.equal(requests[1].path, '/api/v2/robot/business/spirit-pet.pasture');
+  assert.match(pasture.messages[0].text, /灵宠山/);
   assert.match(pasture.messages[0].text, /出战：灵宠 #15/);
   assert.match(pasture.messages[0].text, /赤纹狐 #15/);
   for (const command of ['/灵宠师', '/战宠', '/灵宠详情 15', '/我的洞府']) {
@@ -442,6 +443,7 @@ test('群聊从洞府进入牧场，区分在养、出战和全部灵宠', async
 
   const selected = await app.dispatch(app.events.groupMessage({ text: '/战宠', platform: 'qq-bot' }));
   assert.deepEqual(selected.errors, []);
+  assert.ok(selected.messages[0].commands.includes('/灵宠山'));
   assert.match(selected.messages[0].text, /赤纹狐 #15/);
   assert.match(selected.messages[0].text, /状态：已设为出战/);
   assert.doesNotMatch(selected.messages[0].text, /碧鳞蟾|金甲兽/);
@@ -451,4 +453,8 @@ test('群聊从洞府进入牧场，区分在养、出战和全部灵宠', async
   for (const name of ['赤纹狐', '碧鳞蟾', '金甲兽']) {
     assert.ok(collection.messages[0].text.includes(name), name);
   }
+
+  const oldLink = await app.dispatch(app.events.groupMessage({ text: '/牧场', platform: 'qq-bot' }));
+  assert.deepEqual(oldLink.errors, []);
+  assert.match(oldLink.messages[0].text, /灵宠山/);
 });

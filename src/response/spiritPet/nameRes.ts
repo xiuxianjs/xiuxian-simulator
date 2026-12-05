@@ -8,7 +8,7 @@ import { useMessage } from '@src/utils/useMessage';
 
 const nameCommand = '/灵宠命名';
 const confirmCommand = '/确认灵宠命名';
-const pasture = { label: '返回牧场', command: '/灵宠牧场' };
+const pasture = { label: '返回灵宠山', command: '/灵宠山' };
 
 function validReference(reference: string) {
   return /^r1_[a-z0-9]{1,13}_pn_[a-z0-9]{1,13}_[a-f0-9]{24}$/.test(reference) && [...`${confirmCommand} ${reference}`].length <= 80;
@@ -27,7 +27,7 @@ export default onResponse(selects, async event => {
 
   if (action === '确认灵宠命名') {
     if (!argument || name || !validReference(argument)) {
-      await message.send(errorBubble({ ...target, title: '灵宠命名', reason: '确认编号无效，可返回牧场重新预览。', footer: [pasture] }));
+      await message.send(errorBubble({ ...target, title: '灵宠命名', reason: '确认编号无效，可返回灵宠山重新预览。', footer: [pasture] }));
 
       return;
     }

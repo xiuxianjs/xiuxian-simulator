@@ -1368,12 +1368,12 @@ export function createGameRouter() {
             );
 
             meditation.use('比试接受', () => import('@src/response/spar/acceptRes'));
-            meditation.use(['牧场', '灵宠牧场', '战宠', '灵宠出战'], () => import('@src/response/spiritPet/pastureRes'));
+            meditation.use(['灵宠山', '牧场', '灵宠牧场', '战宠', '灵宠出战'], () => import('@src/response/spiritPet/pastureRes'));
             meditation.use('取消灵宠预览', () => import('@src/response/spiritPet/previewExitRes'));
             meditation.use('灵宠图鉴', () => import('@src/response/spiritPet/bestiaryRes'));
             meditation.use(['牧场替换', '预览牧场替换', '确认牧场替换'], () => import('@src/response/spiritPet/replacementRes'));
             meditation.use(['灵宠命名', '确认灵宠命名'], () => import('@src/response/spiritPet/nameRes'));
-            meditation.use(['灵宠', '我的灵宠', '灵宠详情', '灵宠储物袋', '灵宠历史', '灵宠迁移', '确认灵宠移出', '灵宠玩耍', '灵宠返祖', '灵宠升阶', '灵宠延寿', '确认灵宠延寿', '确认灵宠进阶'], () => import('@src/response/spiritPet/detailRes')
+            meditation.use(['灵宠', '我的灵宠', '灵宠详情', '灵宠历史', '灵宠迁移', '确认灵宠移出', '灵宠玩耍', '灵宠返祖', '灵宠升阶', '灵宠延寿', '确认灵宠延寿', '确认灵宠进阶'], () => import('@src/response/spiritPet/detailRes')
             );
             meditation.use(['秘境灵宠事件', '收取灵宠事件', '收取本页灵宠', '放弃灵宠事件', '确认放弃灵宠'], () => import('@src/response/spiritPet/encounterRes')
             );

@@ -100,7 +100,7 @@ test('QQ 手动秘境奖励显示自己的灵宠并带查看和入住入口', as
   const message = result.messages[0];
   assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
   assert.match(message.text, /赤纹狐 #41.*筑基初期/);
-  assert.match(message.text, /到账寿命：90 天/);
+  assert.match(message.text, /剩余寿命：90 天/);
   assert.doesNotMatch(message.text, /碧鳞蟾/);
   assert.ok(message.commands.includes('/灵宠详情 41'));
   assert.ok(message.commands.includes('/灵宠迁移 41 入住'));

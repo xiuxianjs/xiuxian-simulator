@@ -39,5 +39,5 @@ test('灵宠图鉴展示有效加成、停用收藏和来源，可筛选已点�
   assert.match(collected.text, /碧鳞蟾/);
   assert.doesNotMatch(collected.text, /青翎雀/);
   assert.ok(collected.commands.includes('/灵宠图鉴'));
-  assert.ok(collected.commands.includes('/灵宠牧场'));
+  assert.ok(collected.commands.includes('/灵宠山'));
 });

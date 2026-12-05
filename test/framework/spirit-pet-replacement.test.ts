@@ -18,7 +18,7 @@ test('满位入住提示可直接选择替换，确认展示实际移出与取�
           buttons: [
             { label: '选择替换', command: '/牧场替换 15' },
             { label: '扩建牧场', command: '/扩建牧场' },
-            { label: '返回储物袋', command: '/灵宠储物袋' }
+            { label: '返回我的灵宠', command: '/我的灵宠' }
           ], advice: []
         }]);
       case 'spirit-pet.replacement-options':
@@ -56,7 +56,7 @@ test('满位入住提示可直接选择替换，确认展示实际移出与取�
   assert.ok(preview.commands.includes(confirm) && [...confirm].length <= 80);
   assert.match((await dispatch(confirm.slice(0, -1))).text, /确认编号无效/);
   const receipt = await dispatch(confirm);
-  assert.match(receipt.text, /金甲兽 #15[\s\S]+赤纹狐 #16 · 已回储物袋/);
+  assert.match(receipt.text, /金甲兽 #15[\s\S]+赤纹狐 #16 · 已移出灵宠山/);
   assert.match(receipt.text, /配装保存在出战位/);
   assert.deepEqual(requests[3].body.arguments, { confirmationRef: ref });
 });

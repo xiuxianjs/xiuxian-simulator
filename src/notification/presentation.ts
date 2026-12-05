@@ -70,7 +70,7 @@ function notificationActions(source: string, text: string): Action[] {
   if (source === 'spirit-pet.life-low') {
     const petId = notificationReference(text, /^灵宠：[^\n]+ #(\d+)\s*$/m);
 
-    return petId ? [{ label: '查看灵宠', command: `/灵宠详情 ${petId}` }] : [{ label: '灵宠牧场', command: '/灵宠牧场' }];
+    return petId ? [{ label: '查看灵宠', command: `/灵宠详情 ${petId}` }] : [{ label: '灵宠山', command: '/灵宠山' }];
   }
   if (source === 'forge.order.expired') {
     return [{ label: '查看委托', command: '/锻造委托' }];

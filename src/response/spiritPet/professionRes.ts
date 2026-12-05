@@ -62,7 +62,7 @@ export default onResponse(selects, async event => {
     title: '灵宠师',
     groups: [{ lines, actions: expansion?.unlocked === true ? [spiritPetExpansionButton] : [] }],
     footer: [
-      data.pastureOpen ? { label: '前往牧场', command: '/牧场' } : { label: '查看境界', command: '/我的境界' },
+      data.pastureOpen ? { label: '前往灵宠山', command: '/灵宠山' } : { label: '查看境界', command: '/我的境界' },
       { label: '返回洞府', command: '/我的洞府' }
     ]
   }));

@@ -49,7 +49,7 @@ test('QQ 灵宠配装支持空槽直装、移装预览和按槽位解除', async
     assert.equal(run.actions[reply.actionIndex].results?.[0].code, ResultCode.Ok);
     return reply;
   };
-  const pasture = await dispatch('/灵宠牧场');
+  const pasture = await dispatch('/灵宠山');
   const entry = pasture.commands.find(command => command === '/灵宠配装');
   assert.ok(entry);
   const panel = await dispatch(entry);

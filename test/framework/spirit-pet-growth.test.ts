@@ -47,9 +47,9 @@ test('从 QQ 牧场详情进入返祖预览，完整凭据到达确认接口，4
     return reply;
   };
 
-  const pasture = await dispatch('/灵宠牧场');
+  const pasture = await dispatch('/灵宠山');
   assert.match(pasture.text, /赤纹狐.*#15/);
-  assert.ok(pasture.commands.includes('/灵宠储物袋'));
+  assert.ok(pasture.commands.includes('/我的灵宠'));
   const detailCommand = pasture.commands.find(command => command === '/灵宠详情 15');
   assert.ok(detailCommand);
   const detail = await dispatch(detailCommand);
@@ -76,7 +76,7 @@ test('从 QQ 牧场详情进入返祖预览，完整凭据到达确认接口，4
   assert.deepEqual(requests[5].body.arguments, { petId: 15 });
 });
 
-test('灵宠储物袋列表可打开详情并把选中的灵宠送入牧场', async t => {
+test('我的灵宠可筛选未入山并从详情送入灵宠山', async t => {
   const pet = {
     id: 19, displayName: '赤纹狐', state: 'storage', realmName: '筑基初期',
     remainingSeconds: 55, bloodline: 1, rank: 0, affection: 0, relation: '陌生',
@@ -85,7 +85,7 @@ test('灵宠储物袋列表可打开详情并把选中的灵宠送入牧场', as
   const { app, requests } = await gameFixture(t, request => {
     const operation = request.path.split('/').at(-1);
     switch (operation) {
-      case 'spirit-pet.storage':
+      case 'spirit-pet.collection':
         return businessEnvelope(request.bid, { page: 2, pages: 2, total: 9, pets: [pet] });
       case 'spirit-pet.detail':
         return businessEnvelope(request.bid, pet);
@@ -106,11 +106,12 @@ test('灵宠储物袋列表可打开详情并把选中的灵宠送入牧场', as
     return reply;
   };
 
-  const bag = await dispatch('/灵宠储物袋 2');
-  assert.deepEqual(requests[0].body.arguments, { page: 2 });
-  assert.match(bag.text, /55 秒/);
-  assert.ok(bag.commands.includes('/灵宠储物袋 1'));
-  const detailCommand = bag.commands.find(command => command === '/灵宠详情 19');
+  const collection = await dispatch('/我的灵宠 未入山 2');
+  assert.deepEqual(requests[0].body.arguments, { state: 'storage', page: 2 });
+  assert.match(collection.text, /状态：未入山[\s\S]+55 秒/);
+  assert.doesNotMatch(collection.text, /储物袋/);
+  assert.ok(collection.commands.includes('/我的灵宠 未入山 1'));
+  const detailCommand = collection.commands.find(command => command === '/灵宠详情 19 持有 未入山 2');
   assert.ok(detailCommand);
   const detail = await dispatch(detailCommand);
   assert.ok(!detail.commands.includes('/灵宠出战 19'));
@@ -118,8 +119,8 @@ test('灵宠储物袋列表可打开详情并把选中的灵宠送入牧场', as
   assert.ok(move);
   const receipt = await dispatch(move);
   assert.deepEqual(requests[2].body.arguments, { petId: 19, intoPasture: true });
-  assert.match(receipt.text, /位置：牧场/);
-  assert.ok(receipt.commands.includes('/灵宠牧场'));
+  assert.match(receipt.text, /位置：灵宠山/);
+  assert.ok(receipt.commands.includes('/灵宠山'));
 });
 
 test('所有首发档位在真实 QQ 处理器展示服务器预览和实际扣料回执', async t => {

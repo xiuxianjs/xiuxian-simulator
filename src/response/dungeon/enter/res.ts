@@ -93,7 +93,7 @@ export default onResponse(selects, async e => {
     const bloodline = ['', '凡', '灵', '珍', '奇', '神'][pet.bloodline] ?? '未知';
 
     md.addNewline().addText(`灵宠：${pet.name} #${pet.petId} · ${pet.realmName} · ${bloodline}血脉`);
-    md.addNewline().addText(`到账寿命：${pet.lifeDays} 天 · 灵宠储物袋`);
+    md.addNewline().addText(`剩余寿命：${pet.lifeDays} 天`);
   }
   appendTreasureEffects(md, ownReward?.treasureEffects);
   if (!data.won || !ownReward?.eligible) {
@@ -113,7 +113,7 @@ export default onResponse(selects, async e => {
   const footer = [
     ...(pet ? [
       { label: '查看灵宠', command: `/灵宠详情 ${pet.petId}` },
-      { label: '送入牧场', command: `/灵宠迁移 ${pet.petId} 入住` }
+      { label: '送入灵宠山', command: `/灵宠迁移 ${pet.petId} 入住` }
     ] : []),
     ...(data.logId ? [{ label: '文字记录', command: `/查看战斗过程 ${data.logId}` }] : []),
     ...(data.won && ownReward?.eligible && data.dungeonId > 0 ? [{ label: '继续挑战', command: `/秘境挑战 #${data.dungeonId}` }] : [])

@@ -6,7 +6,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { useMessage } from '@src/utils/useMessage';
 
 const command = '/灵宠图鉴';
-const pasture = { label: '返回牧场', command: '/灵宠牧场' };
+const pasture = { label: '返回灵宠山', command: '/灵宠山' };
 
 export default onResponse(selects, async event => {
   const [, next] = useEvent();
