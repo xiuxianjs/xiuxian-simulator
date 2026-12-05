@@ -4,6 +4,7 @@ import { appendTreasureEffects } from '@src/response/treasureEffects';
  * 双修指令
  */
 import { runRobotBusiness } from '@src/response/robotBusiness';
+import { sendMiddlewareReply } from '@src/response/middlewareReply';
 import { parseBackendCompanionDualCultivation } from '@src/api/bot/companion-relationship-actions';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
@@ -15,6 +16,11 @@ export default onResponse(selects, async e => {
   const isPrivate = e.isPrivate ?? false;
   const [, next] = useEvent();
   const response = await runRobotBusiness(e, 'companion.dual-cultivation', {}, parseBackendCompanionDualCultivation, next, async reply => {
+    if (reply.blocks?.length) {
+      await sendMiddlewareReply(e, reply, 'footer');
+
+      return;
+    }
     await message.send(
       FormatGui({
         isPrivate,

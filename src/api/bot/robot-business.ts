@@ -321,6 +321,7 @@ export type RobotBusinessOperation =
   | 'companion.gift'
   | 'companion.shop-purchase'
   | 'companion.dual-cultivation'
+  | 'vitality.command'
   | 'companion.claim-daily'
   | 'companion.claim-month-card'
   | 'companion.oath-prepare-reference'

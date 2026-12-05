@@ -54,10 +54,21 @@ export function validateHomeOverview(data: HomeOverviewData, uid?: number): Home
 
   const guildId = data.guildId;
   const bodyTrainingRealm = data.bodyTrainingRealm;
+  const vitality = data.cultivationVitality;
+  const safeVitality =
+    vitality &&
+    Number.isSafeInteger(vitality.balance) &&
+    Number.isSafeInteger(vitality.cap) &&
+    vitality.cap > 0 &&
+    vitality.balance >= 0 &&
+    vitality.balance <= vitality.cap
+      ? vitality
+      : undefined;
   const features = profile.found ? parsePresentationAccess(data.presentationAccess) : undefined;
 
   return {
     profile,
+    ...(profile.found && safeVitality ? { cultivationVitality: safeVitality } : {}),
     notifications,
     atmosphere,
     ...(profile.found && typeof bodyTrainingRealm === 'string' && bodyTrainingRealm.trim() ? { bodyTrainingRealm } : {}),

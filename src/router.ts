@@ -404,6 +404,7 @@ export function createGameRouter() {
       '赠礼记录',
       withAccessFacts(['social'], () => import('@src/response/companion/giftRecords/res'))
     );
+    xiuxian.use({ path: '怡红院', schema: { args: [{ name: '操作', rules: [{ type: 'rest' }] }], usage: '/怡红院 [调息|勾栏|听曲]' } }, () => import('@src/response/vitality/res'));
     xiuxian.use(['我的洞府', '洞府'], () => import('@src/response/profession/myProfession/res'));
     xiuxian.use(
       { path: '百脉淬身', schema: { args: [{ name: '操作', rules: [{ type: 'rest' }] }], usage: '/百脉淬身 [操作]' }, description: '淬炼、转化药力与突破。' },

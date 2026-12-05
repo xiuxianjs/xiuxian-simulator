@@ -221,6 +221,13 @@ export const showPlayerHome = (e: GameEvent) => measureTransportStage(
 
             addOptions(contentMd, [{ label: '✛', command: '/服用 精力丹 1' }]);
 
+            if (data.cultivationVitality) {
+              const { balance, cap } = data.cultivationVitality;
+
+              contentMd.addText(`气血：${balance.toLocaleString('en-US')}／${cap.toLocaleString('en-US')} `);
+              addOptions(contentMd, [{ label: '怡红院', command: '/怡红院' }]);
+            }
+
             const header = [
               { label: '签到', command: '/签到' },
               { label: '任务', command: '/任务面板' },

@@ -93,6 +93,7 @@ const robotBusinessOperations = [
   'companion.claim-daily',
   'companion.claim-month-card',
   'companion.dual-cultivation',
+  'vitality.command',
   'companion.gift',
   'companion.gift-records',
   'companion.info',
