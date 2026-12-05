@@ -95,7 +95,7 @@ test('从灵宠详情选材并确认喂养，突破预览显示暂缓出战条�
           ['feed', feed], ['breakthrough', breakthrough], ['devour', devour], ['expand', expand]
         ]).get(String(record(request.body.arguments).kind)));
       case 'spirit-pet.training-confirm':
-        return businessEnvelope(request.bid, { training: feed });
+        return businessEnvelope(request.bid, { training: record(request.body.arguments).acknowledgeOverRealm ? breakthrough : feed });
       default:
         throw new Error(`unexpected operation ${op}`);
     }
@@ -130,8 +130,14 @@ test('从灵宠详情选材并确认喂养，突破预览显示暂缓出战条�
   const breakthroughPreview = await dispatch('/灵宠突破 15');
   assert.match(breakthroughPreview.text, /筑基初期 → 筑基中期/);
   assert.match(breakthroughPreview.text, /剩余寿命：\+2 天/);
+  assert.match(breakthroughPreview.text, /突破后暂缓出战/);
   assert.match(breakthroughPreview.text, /达到筑基中期后可出战/);
   assert.ok(breakthroughPreview.commands.includes(`/取消灵宠预览 ${reference}`));
+  assert.ok(!breakthroughPreview.commands.includes(`/确认灵宠培养 ${reference}`));
+  const overRealmConfirm = `/确认灵宠培养 ${reference} 越境`;
+  assert.ok(breakthroughPreview.commands.includes(overRealmConfirm) && [...overRealmConfirm].length <= 80);
+  assert.match((await dispatch(overRealmConfirm)).text, /达到筑基中期后可出战/);
+  assert.deepEqual(requests.at(-1)?.body.arguments, { confirmationRef: reference, acknowledgeOverRealm: true });
   const devourPicker = await dispatch('/灵宠培养 15 吞噬');
   const devourAction = devourPicker.commands.find(command => command === '/灵宠吞噬 15 16 解除出战');
   assert.ok(devourAction);

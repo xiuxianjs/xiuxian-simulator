@@ -8,6 +8,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { useMessage } from '@src/utils/useMessage';
 
 const confirmCommand = '/确认灵宠培养';
+const overRealmAck = '越境';
 const pasture = { label: '返回灵宠山', command: '/灵宠山' };
 const titles = new Map([['feed', '喂养'], ['devour', '吞噬'], ['breakthrough', '突破'], ['expand', '扩建牧场']]);
 
@@ -15,9 +16,13 @@ function positiveInt(value: string | undefined) {
   return value && /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : 0;
 }
 
-function validTrainingRef(value: unknown): value is string {
+function validTrainingRef(value: unknown, acknowledgeOverRealm = false): value is string {
   return typeof value === 'string' && /^r1_[a-z0-9]{1,13}_st_[a-z0-9]{1,13}_[a-f0-9]{24}$/.test(value) &&
-    [...`${confirmCommand} ${value}`].length <= 80;
+    [...trainingConfirmCommand(value, acknowledgeOverRealm)].length <= 80;
+}
+
+function trainingConfirmCommand(ref: string, acknowledgeOverRealm: boolean) {
+  return `${confirmCommand} ${ref}${acknowledgeOverRealm ? ` ${overRealmAck}` : ''}`;
 }
 
 function trainingBack(petId: number) {
@@ -36,7 +41,7 @@ function trainingFacts(quote: Record<string, unknown>) {
       `境界：${text(quote.currentRealmName)} → ${text(quote.nextRealmName)}`,
       `剩余寿命：+${number(quote.lifeDaysAdded)} 天`,
       ...(quote.canFightAfter === false ? [
-        `出战：主角当前为${text(quote.ownerRealmName)}，达到${text(quote.nextRealmName)}后可出战`
+        `出战：突破后暂缓出战。主角当前为${text(quote.ownerRealmName)}，达到${text(quote.nextRealmName)}后可出战`
       ] : [])
     ];
   }
@@ -99,10 +104,15 @@ export default onResponse(selects, async event => {
   };
 
   if (action === '确认灵宠培养') {
-    if (args.length !== 1 || !validTrainingRef(args[0])) {
+    const acknowledgeOverRealm = args.length === 2 && args[1] === overRealmAck;
+
+    if ((args.length !== 1 && !acknowledgeOverRealm) || !validTrainingRef(args[0], acknowledgeOverRealm)) {
       return invalid('操作编号无效，请重新打开培养预览。');
     }
-    const result = await runRobotBusiness(event, 'spirit-pet.training-confirm', { confirmationRef: args[0] }, record, next);
+    const result = await runRobotBusiness(event, 'spirit-pet.training-confirm', {
+      confirmationRef: args[0],
+      ...(acknowledgeOverRealm ? { acknowledgeOverRealm } : {})
+    }, record, next);
 
     if (!result.handled) {
       const quote = record(result.data.training);
@@ -253,11 +263,12 @@ export default onResponse(selects, async event => {
   }
   const quote = result.data;
   const ref = quote.confirmationRef;
+  const kind = text(record(quote.input).kind);
+  const acknowledgeOverRealm = kind === 'breakthrough' && quote.canFightAfter === false;
 
-  if (!validTrainingRef(ref)) {
+  if (!validTrainingRef(ref, acknowledgeOverRealm)) {
     return invalid('当前预览不可确认，请重新操作。', petId);
   }
-  const kind = text(record(quote.input).kind);
   const title = titles.get(kind) ?? '灵宠培养';
   const costs = trainingCosts(quote);
 
@@ -266,7 +277,7 @@ export default onResponse(selects, async event => {
     target: [...(petId ? [`灵宠：${text(quote.petName)} #${petId}`] : []), ...trainingFacts(quote), '时限：预览有效 5 分钟'],
     costs: [...costs, '确认后立即结算，无法撤销。'],
     actions: [
-      { label: `确认${title}`, command: `${confirmCommand} ${ref}` },
+      { label: acknowledgeOverRealm ? '仍要突破' : `确认${title}`, command: trainingConfirmCommand(ref, acknowledgeOverRealm) },
       ...(kind === 'feed' && operation === 'spirit-pet.training-preview' && [...`/保存喂养方案 ${ref}`].length <= 80
         ? [{ label: '保存为喂养方案', command: `/保存喂养方案 ${ref}` }] : [])
     ],
