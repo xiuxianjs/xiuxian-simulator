@@ -1174,7 +1174,7 @@ export function createGameRouter() {
           seclusion.use('道侣月卡', () => import('@src/response/companion/claimMonthCard/res'));
           seclusion.use('道侣任务', () => import('@src/response/companion/dailyTask/res'));
           seclusion.use('道侣商店兑换', () => import('@src/response/companion/shopBuy/res'));
-          seclusion.use('选购', () => import('@src/response/market/confirmBuy/res'));
+          seclusion.use(['选购', '确认选购'], () => import('@src/response/market/confirmBuy/res'));
           // 小店下架：暂停逛店入口，保留实现。
           // seclusion.use(
           //   {

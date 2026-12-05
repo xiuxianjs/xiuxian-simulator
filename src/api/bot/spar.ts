@@ -57,7 +57,7 @@ const unit = (value: unknown): SparBattleUnit => {
   return { id: valueRow.id, name: valueRow.name, hp, maxHp, isDead: valueRow.isDead, position };
 };
 
-function parseSparResult(value: unknown): SparBackendResult {
+export function parseSparResult(value: unknown): SparBackendResult {
   const result = row(value);
   const battleView = row(result.battleView);
   const finalState = row(battleView.finalState);
