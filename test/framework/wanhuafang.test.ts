@@ -12,9 +12,13 @@ test('万花坊预览、确认、先发 GIF、按原回执重放及上传失败�
   const result = { side: '大', stake: 5000, face: 5, won: true, return: 7500, net: 2500, streak: 7, suspicion: true };
   let replayed = false;
   let rejectImage = false;
+  let reachedLimit = false;
   const { app, requests } = await gameFixture(t, request => {
     assert.match(request.path, /wanhuafang\.command$/);
     const args = request.body.arguments as Record<string, unknown>;
+    if (args.action === 'home') {
+      return businessEnvelope(request.bid, reachedLimit ? { ...common, state: 'limit', earned: 200000, remaining: 0, maxStake: 0 } : { ...common, state: 'home' });
+    }
     if (args.action === 'select') return businessEnvelope(request.bid, { ...common, state: 'choose', side: '大' });
     if (args.action === 'preview') return businessEnvelope(request.bid, { ...common, state: 'preview', expiresAt: '2026-12-06T11:30:00+08:00', reference, side: '大', stake: 5000, profit: 2500, return: 7500 });
     assert.equal(args.reference, reference);
@@ -45,6 +49,7 @@ test('万花坊预览、确认、先发 GIF、按原回执重放及上传失败�
   assert.equal(img?.type, 'Image');
   assert.match(img.value, /^base64:\/\/R0lGOD/);
   assert.match(first.messages[1].text, /本局净赚 2,500/);
+  assert.doesNotMatch(first.messages[1].text, /额度|今日还能赢/);
   assert.doesNotMatch(first.messages[1].text, /掌柜起疑/);
   assert.match(first.messages[1].text, /私聊发送/);
   replayed = true;
@@ -61,4 +66,11 @@ test('万花坊预览、确认、先发 GIF、按原回执重放及上传失败�
   const fallback = await send(confirm);
   assert.equal(rejectImage, true);
   assert.match(fallback.messages.at(-1)?.text ?? '', /本局净赚 2,500/);
+
+  const open = await send('/万花坊');
+  assert.doesNotMatch(open.messages[0].text, /额度|今日还能赢|200,000/);
+  reachedLimit = true;
+  const closed = await send('/万花坊');
+  assert.match(closed.messages[0].text, /今日赢利已达 200,000 灵石上限/);
+  assert.match(closed.messages[0].text, /00:00 可再入坊/);
 });

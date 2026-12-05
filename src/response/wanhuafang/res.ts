@@ -106,10 +106,14 @@ const retry = (reference: string): BubbleAction => ({ label: '查本局结果', 
 type Context = { bid?: string; isPrivate: boolean };
 
 function render(v: View, ctx: Context, custom: boolean) {
-  const left = `额度：今日剩余 ${number(v.remaining)} 灵石`;
+  const left = `今日还能赢：${number(v.remaining)} 灵石`;
   const reset = `时间：北京时间 ${formatGameTime(v.resetAt, 'MM月DD日 HH:mm')} 可再入坊`;
   const chooseAgain = { label: '重选金额', command: `/万花坊 押${v.side === '小' ? '小' : '大'}` };
   const closed = !v.clockBlocked && v.remaining < v.minStake / 2;
+  const closingLines =
+    v.remaining === 0
+      ? ['「道友今日手气太盛，坊里起了疑心。这一场先到这儿。」', `今日赢利已达 ${number(v.dailyLimit)} 灵石上限`, reset]
+      : [left, '需要：至少 500 灵石赢利额度才能开局', reset];
   const bubble = (title: string, lines: string[], actions: BubbleAction[] = [], footer: BubbleAction[] = [home]) => {
     return buildBubble({ ...ctx, title: `万花坊 · ${title}`, sections: [{ lines, actions }], footer, bar: false });
   };
@@ -120,7 +124,7 @@ function render(v: View, ctx: Context, custom: boolean) {
     case 'home':
       return bubble(
         '掷灵骰',
-        ['规则：1～3 点为小，4～6 点为大', '押额：每局 1,000～10,000 灵石', '返还：猜中返押额的 1.5 倍，含本金，向下取整', left],
+        ['规则：1～3 点为小，4～6 点为大', '押额：每局 1,000～10,000 灵石', '返还：猜中返押额的 1.5 倍，含本金，向下取整'],
         choices,
         [activities]
       );
@@ -172,11 +176,7 @@ function render(v: View, ctx: Context, custom: boolean) {
     case 'limit':
       return bubble(
         v.remaining === 0 ? '掌柜请你出坊' : '剩余赢利额度未达开局要求',
-        [
-          ...(v.remaining === 0 ? ['「道友今日手气太盛，坊里起了疑心。这一场先到这儿。」'] : [left, '需要：至少 500 灵石赢利额度才能开局']),
-          `赢利：今日累计 ${number(v.earned)}／${number(v.dailyLimit)} 灵石`,
-          reset
-        ],
+        closingLines,
         [recent],
         [activities]
       );
@@ -188,8 +188,8 @@ function render(v: View, ctx: Context, custom: boolean) {
         `结果：开出 ${r.face} 点（${r.face >= 4 ? '大' : '小'}） · 你押了${r.side}，${r.won ? '猜中' : '猜错'}`,
         ...(personalStory ? [`连胜：${r.streak} 场`, '「道友这手气，连我都忍不住多看两眼。」'] : []),
         r.won ? `到账：${number(r.return)} 灵石 · 本局净赚 ${number(r.net)}` : `损失：本局亏 ${number(-r.net)} 灵石`,
-        ...(closed ? [v.remaining === 0 ? '「道友今日手气太盛，坊里起了疑心。这一场先到这儿。」' : '状态：剩余赢利额度未达开局要求', left, reset] : []),
-        ...(v.clockBlocked ? ['状态：万花坊日期正在核对，请稍后再试。'] : closed ? [] : [left])
+        ...(closed ? closingLines : []),
+        ...(v.clockBlocked ? ['状态：万花坊日期正在核对，请稍后再试。'] : [])
       ];
       const actions = closed || v.clockBlocked ? [recent] : [...choices];
 
