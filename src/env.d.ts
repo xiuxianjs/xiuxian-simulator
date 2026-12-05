@@ -13,3 +13,8 @@ declare module '*.ttf' {
   const url: string;
   export default url;
 }
+
+declare module '*.gif' {
+  const src: string;
+  export default src;
+}
