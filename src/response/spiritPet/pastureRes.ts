@@ -2,7 +2,7 @@ import { onResponse, useEvent } from 'alemonjs';
 import { number, record } from '@src/api/schemas/ranking-values';
 import { selects } from '@src/response/config';
 import { runRobotBusiness } from '@src/response/robotBusiness';
-import { errorBubble, listBubble, resultBubble } from '@src/response/presentation';
+import { detailBubble, errorBubble, listBubble, resultBubble } from '@src/response/presentation';
 import { useMessage } from '@src/utils/useMessage';
 import { pasturePetSections } from './detailRes';
 import { parseSpiritPetProfession, spiritPetExpansionButton, spiritPetProfessionButton } from './professionRes';
@@ -81,7 +81,7 @@ export default onResponse(selects, async event => {
     if (!Number.isSafeInteger(petId)) {
       await message.send(errorBubble({
         ...target, title: '灵宠出战', reason: '使用 /灵宠出战 取消 或 /灵宠出战 灵宠编号。',
-        footer: [{ label: '返回牧场', command: '/灵宠牧场' }]
+        footer: [{ label: '返回牧场', command: '/牧场' }]
       }));
 
       return;
@@ -105,7 +105,7 @@ export default onResponse(selects, async event => {
         status: 'done',
         lines: changed.data.lines,
         actions: changed.data.restoreId ? [{ label: '切回原灵宠', command: `/灵宠出战 ${changed.data.restoreId}` }] : [],
-        footer: [{ label: '查看灵宠配装', command: '/灵宠配装' }, { label: '返回牧场', command: '/灵宠牧场' }, { label: '重新邀请', command: '/比试' }]
+        footer: [{ label: '查看灵宠配装', command: '/灵宠配装' }, { label: '返回牧场', command: '/牧场' }, { label: '重新邀请', command: '/比试' }]
       })
     );
 
@@ -119,6 +119,30 @@ export default onResponse(selects, async event => {
   }
 
   const { level, occupied, capacity, selected, active, experience, nextExpansion, profession, pets } = result.data;
+  if (command === '战宠') {
+    const pet = pets.find(candidate => candidate.id === selected);
+
+    await message.send(
+      detailBubble({
+        ...target,
+        title: '战宠',
+        groups: [{
+          ...(pet ? { title: pet.title, id: pet.id } : {}),
+          lines: [
+            `状态：${active && pet ? '已设为出战' : selected ? '暂缓出战' : '未指定出战灵宠'}`,
+            ...(pet?.lines ?? [])
+          ],
+          actions: pet?.actions
+        }],
+        footer: [
+          ...(pet ? [{ label: '灵宠配装', command: '/灵宠配装' }] : []),
+          { label: '返回牧场', command: '/牧场' }
+        ]
+      })
+    );
+
+    return;
+  }
   const canExpand = profession ? profession.nextExpansion?.unlocked === true : nextExpansion > 0;
 
   await message.send(
@@ -138,11 +162,12 @@ export default onResponse(selects, async event => {
           selected ? `出战：灵宠 #${selected}${active ? '' : ' · 暂缓出战'}` : '出战：空置'
         ],
         actions: [
+          { label: '查看战宠', command: '/战宠' },
           ...(selected ? [{ label: '取消出战', command: '/灵宠出战 取消' }] : []),
           ...(canExpand ? [spiritPetExpansionButton] : [])
         ]
       }, ...pets],
-      footer: [{ label: '我的灵宠', command: '/我的灵宠' }, { label: '灵宠图鉴', command: '/灵宠图鉴' }, { label: '灵宠历史', command: '/灵宠历史' }, { label: '返回', command: '/比试' }]
+      footer: [{ label: '我的灵宠', command: '/我的灵宠' }, { label: '灵宠图鉴', command: '/灵宠图鉴' }, { label: '灵宠历史', command: '/灵宠历史' }, { label: '返回洞府', command: '/我的洞府' }]
     })
   );
 });

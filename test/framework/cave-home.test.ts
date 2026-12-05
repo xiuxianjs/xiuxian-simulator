@@ -16,7 +16,7 @@ after(async () => {
 
 function professionData(state: 'joined' | 'guide' | 'unjoined'): ProfessionDashboardQueryData {
   return {
-    access: { canUseProfessionAndCave: true, canJoinAlchemyGuide: true, features: Object.fromEntries(['cave', 'professions', 'alchemy', 'herbalist', 'forge', 'cave-formations', 'meridians'].map(id => [id, { realmReached: true, requiredRealm: '已达境界', lockedReason: '' }])) },
+    access: { canUseProfessionAndCave: true, canJoinAlchemyGuide: true, features: Object.fromEntries(['cave', 'professions', 'alchemy', 'herbalist', 'forge', 'cave-formations', 'meridians', 'fishing', 'spirit-pet'].map(id => [id, { realmReached: true, requiredRealm: '已达境界', lockedReason: '' }])) },
     alchemy: {
       unlocked: state === 'joined', title: '初阶', level: 2, exp: 37, nextExpRequired: 200,
       totalCrafts: 11, learnedRecipeCount: 3, canAdvance: state === 'joined', showSection: true,
@@ -63,14 +63,14 @@ for (const isPrivate of [false, true]) {
           '灵药园', '‹前往种田›',
           '锻造坊', '‹前往炼器›',
           '灵塘', '‹前往垂钓›',
-          '牧场', '‹灵宠师›',
+          '牧场', '‹进入牧场›',
           '护府阵法', '‹查看阵法›'
         ]);
         assert.deepEqual(rooms.value.filter(child => child.type === 'MD.bold').map(child => child.value), [
           '修行静室', '炼丹房', '灵药园', '锻造坊', '灵塘', '牧场', '护府阵法'
         ]);
         assert.deepEqual(roomView.commands, [
-          `/配置闭关自动加速 ${toggle}`, '/打坐', '/炼丹', '/灵田', '/我的锻造', '/垂钓', '/灵宠师', '/洞府阵法'
+          `/配置闭关自动加速 ${toggle}`, '/打坐', '/炼丹', '/灵田', '/我的锻造', '/垂钓', '/牧场', '/洞府阵法'
         ]);
         const buttons = rooms.value.filter(child => child.type === 'MD.button');
         assert.equal(buttons.length, 8);
@@ -86,7 +86,7 @@ for (const isPrivate of [false, true]) {
   test(`零境界洞府隐藏尚未开放的房间 private=${isPrivate}`, async t => {
     const data = professionData('unjoined');
     data.access.canJoinAlchemyGuide = false;
-    data.access.features = Object.fromEntries(['alchemy', 'herbalist', 'forge', 'cave-formations', 'meridians'].map(id =>
+    data.access.features = Object.fromEntries(['alchemy', 'herbalist', 'forge', 'cave-formations', 'meridians', 'fishing', 'spirit-pet'].map(id =>
       [id, { realmReached: false, requiredRealm: '服务端境界', lockedReason: `服务端锁定：${id}` }]));
     const { app } = await gameFixture(t, request => businessEnvelope(request.bid, data));
     await app.mount({ responseRouter: router });
@@ -95,8 +95,8 @@ for (const isPrivate of [false, true]) {
       : app.events.groupMessage({ text: '/我的洞府', platform: 'qq-bot' }));
     const view = inspectMessage(result.messages[0].nodes);
     assert.ok(view.text.includes('我的洞府'));
-    for (const text of ['炼丹房', '灵药园', '锻造坊', '护府阵法', '服务端锁定']) assert.ok(!view.text.includes(text), text);
-    for (const command of ['/炼丹', '/灵田', '/我的锻造', '/洞府阵法', '/经络']) assert.ok(!view.commands.includes(command));
+    for (const text of ['炼丹房', '灵药园', '锻造坊', '护府阵法', '牧场', '服务端锁定']) assert.ok(!view.text.includes(text), text);
+    for (const command of ['/炼丹', '/灵田', '/我的锻造', '/洞府阵法', '/牧场', '/经络']) assert.ok(!view.commands.includes(command));
     assert.ok(view.commands.includes('/打坐'));
     assert.match(view.text, /闭关自动加速：暂不可读取/);
     assert.ok(!view.commands.some(command => command.startsWith('/配置闭关自动加速')));
@@ -402,5 +402,53 @@ test('灵田翻页仍显示职业和当前灵田标签', async t => {
       assert.equal(action.options?.autoEnter, false);
       assert.ok(!Object.hasOwn(action.options ?? {}, 'show'));
     }
+  }
+});
+
+test('群聊从洞府进入牧场，区分在养、出战和全部灵宠', async t => {
+  const pet = {
+    id: 15, displayName: '赤纹狐', state: 'pasture', realmName: '筑基初期',
+    remainingSeconds: 86400, bloodline: 1, rank: 0, affection: 0, relation: '陌生'
+  };
+  const second = { ...pet, id: 16, displayName: '碧鳞蟾' };
+  const stored = { ...pet, id: 17, displayName: '金甲兽', state: 'storage' };
+  const { app, requests } = await gameFixture(t, request => {
+    if (request.path.endsWith('/profession.dashboard')) {
+      return businessEnvelope(request.bid, professionData('joined'));
+    }
+    if (request.path.endsWith('/spirit-pet.collection')) {
+      return businessEnvelope(request.bid, { page: 1, pages: 1, total: 3, pets: [pet, second, stored], selectedPetId: 15, selectedActive: true });
+    }
+    assert.ok(request.path.endsWith('/spirit-pet.pasture'), request.path);
+    return businessEnvelope(request.bid, { level: 1, occupied: 2, capacity: 4, pets: [pet, second], selectedPetId: 15, selectedActive: true });
+  });
+  await app.mount({ responseRouter: router });
+
+  const home = await app.dispatch(app.events.groupMessage({ text: '/我的洞府', platform: 'qq-bot' }));
+  const entry = home.messages[0].commands.find(command => command === '/牧场');
+  assert.ok(entry);
+  assert.ok(!home.messages[0].commands.includes('/灵宠师'));
+
+  const pasture = await app.dispatch(app.events.groupMessage({ text: entry, platform: 'qq-bot' }));
+  assert.deepEqual(pasture.errors, []);
+  assert.equal(requests[1].path, '/api/v2/robot/business/spirit-pet.pasture');
+  assert.match(pasture.messages[0].text, /出战：灵宠 #15/);
+  assert.match(pasture.messages[0].text, /赤纹狐 #15/);
+  for (const command of ['/灵宠师', '/战宠', '/灵宠详情 15', '/我的洞府']) {
+    assert.ok(pasture.messages[0].commands.includes(command), command);
+  }
+  assert.match(pasture.messages[0].text, /碧鳞蟾 #16/);
+  assert.doesNotMatch(pasture.messages[0].text, /金甲兽/);
+
+  const selected = await app.dispatch(app.events.groupMessage({ text: '/战宠', platform: 'qq-bot' }));
+  assert.deepEqual(selected.errors, []);
+  assert.match(selected.messages[0].text, /赤纹狐 #15/);
+  assert.match(selected.messages[0].text, /状态：已设为出战/);
+  assert.doesNotMatch(selected.messages[0].text, /碧鳞蟾|金甲兽/);
+
+  const collection = await app.dispatch(app.events.groupMessage({ text: '/我的灵宠', platform: 'qq-bot' }));
+  assert.deepEqual(collection.errors, []);
+  for (const name of ['赤纹狐', '碧鳞蟾', '金甲兽']) {
+    assert.ok(collection.messages[0].text.includes(name), name);
   }
 });

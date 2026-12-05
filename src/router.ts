@@ -1368,7 +1368,7 @@ export function createGameRouter() {
             );
 
             meditation.use('比试接受', () => import('@src/response/spar/acceptRes'));
-            meditation.use(['灵宠牧场', '灵宠出战'], () => import('@src/response/spiritPet/pastureRes'));
+            meditation.use(['牧场', '灵宠牧场', '战宠', '灵宠出战'], () => import('@src/response/spiritPet/pastureRes'));
             meditation.use('取消灵宠预览', () => import('@src/response/spiritPet/previewExitRes'));
             meditation.use('灵宠图鉴', () => import('@src/response/spiritPet/bestiaryRes'));
             meditation.use(['牧场替换', '预览牧场替换', '确认牧场替换'], () => import('@src/response/spiritPet/replacementRes'));
