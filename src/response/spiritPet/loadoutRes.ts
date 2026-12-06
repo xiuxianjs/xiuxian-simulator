@@ -1,5 +1,7 @@
 import { exitSpiritPetPreview } from '@src/response/spiritPet/previewExitRes';
-import { onResponse, useEvent } from 'alemonjs';
+import { onResponse, ResultCode, useEvent, useMedia } from 'alemonjs';
+import { basename } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { number, record, text } from '@src/api/schemas/ranking-values';
 import { selects } from '@src/response/config';
 import { formatSetEffectLine } from '@src/response/equipment/setEffectFormat';
@@ -7,6 +9,7 @@ import { confirmBubble, detailBubble, errorBubble, listBubble, resultBubble } fr
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { useMessage } from '@src/utils/useMessage';
 import { petLifeText } from './petLife';
+import { spiritPetPortraitPath } from './portraits';
 
 const overview = { label: '返回灵宠配装', command: '/灵宠配装' };
 const battlePanel = { label: '返回灵宠面板', command: '/灵宠面板' };
@@ -94,9 +97,30 @@ export default onResponse(selects, async event => {
       `被动：${skillName(data.passiveSkill)}`
     ];
 
+    const portrait = event.Platform === 'qq-bot' && petId && !block
+      ? spiritPetPortraitPath(data.petSpecies, data.petBloodline)
+      : undefined;
+    let image: { url: string; width: number; height: number } | undefined;
+
+    if (portrait) {
+      const [media] = useMedia();
+
+      try {
+        const filePath = portrait.startsWith('file:') ? fileURLToPath(portrait) : portrait;
+        const uploaded = await media.upload({ type: 'image', usage: 'markdown', filePath, name: basename(filePath) });
+
+        if (uploaded.code === ResultCode.Ok && uploaded.data?.reference?.startsWith('qqbot-media://image/v1/')) {
+          image = { url: uploaded.data.reference, width: 192, height: 192 };
+        }
+      } catch {
+        // A portrait is optional. Keep the battle panel's facts and actions available.
+      }
+    }
+
     await message.send(detailBubble({
       ...target,
       title: '灵宠面板',
+      image,
       groups: [{
         ...(petId ? { title: text(data.petName), id: petId } : {}),
         lines: petId ? [

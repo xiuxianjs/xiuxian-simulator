@@ -12,7 +12,7 @@ export const listBubble = (input: Common & { items: BubbleSection[]; header?: Bu
 };
 
 /** 详情页：按分组拆引用块，页面级操作放页脚。 */
-export const detailBubble = (input: Common & { groups: BubbleSection[]; header?: BubbleAction[]; footer?: GuiFooter }) => {
+export const detailBubble = (input: Common & { groups: BubbleSection[]; header?: BubbleAction[]; footer?: GuiFooter; image?: BubbleInput['image'] }) => {
   return buildBubble({ ...input, sections: input.groups });
 };
 

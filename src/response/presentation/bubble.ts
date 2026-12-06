@@ -17,6 +17,7 @@ export type BubbleInput = {
   title: string;
   status?: BubbleStatus;
   header?: BubbleAction[];
+  image?: { url: string; width: number; height: number };
   sections: BubbleSection[];
   nav?: GuiNav;
   footer?: GuiFooter;
@@ -101,6 +102,12 @@ export const bubbleIssues = (input: BubbleInput, limit: number = BUBBLE_LIMITS.t
 export const buildBubble = (input: BubbleInput) => {
   const md = Format.createMarkdown();
   const symbol = input.status && input.status !== 'none' ? ` ${STATUS_SYMBOL[input.status]}` : '';
+
+  if (input.image) {
+    const { url, width, height } = input.image;
+
+    md.addImage(url, { width, height });
+  }
 
   input.sections.forEach((item, index) => {
     if (index > 0) {
