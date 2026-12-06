@@ -1,6 +1,7 @@
 import { assertMyMarketInstance } from './my-market-listings';
 import type { MarketBrowseItem } from './market-browse-query';
 import { assertMarketFish } from './market-fish';
+import { readMarketSpiritPet } from './market-spirit-pet';
 
 const isInteger = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value);
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -32,4 +33,7 @@ export function assertMarketBrowseItem(item: unknown, message: string): asserts 
   }
   assertMyMarketInstance(item.attributes, message);
   assertMarketFish(item, message);
+  if (item.spiritPet !== undefined) {
+    readMarketSpiritPet(item.spiritPet);
+  }
 }

@@ -38,7 +38,10 @@ const teamSchema = object(
       },
       ['name']
     ),
-    members: list(object({ ...fields(integer, 'userId position'), name: text, isLeader: boolean }, ['name'])),
+    members: list(object({
+      ...fields(integer, 'userId position'), name: text, isLeader: boolean,
+      spiritPet: object({ name: text, position: integer, reason: text }, ['name', 'position', 'reason'])
+    }, ['name', 'spiritPet'])),
     actions: object(
       fields(boolean, 'canApply canInvite canManageMembers canReviewApplications canUseTeamMail canViewDungeon canLeave canDisband canViewInvitations')
     )

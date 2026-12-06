@@ -81,9 +81,10 @@ test('灵田按材料资格显示开垦和升级，并直接请求一次结算',
 
   assert.match(view.text, /当前可开垦.*\n+>\s*‹一键开垦›\s*‹一键升级›/);
   const inline = page.nodes
-    .flatMap(node => node.type === 'Markdown' ? node.value : [])
+    .flatMap(node => node.type === 'Markdown' && Array.isArray(node.value) ? node.value : [])
     .flatMap(node => node.type === 'MD.blockquote' && Array.isArray(node.value) ? node.value : [])
-    .filter(node => node.type === 'MD.button' && commands.includes(node.options?.data ?? ''));
+    .filter(node => node.type === 'MD.button')
+    .filter(node => commands.includes(node.options?.data ?? ''));
 
   assert.equal(inline.length, 2);
   assert.ok(inline.every(node => node.options?.autoEnter === false && !Object.hasOwn(node.options ?? {}, 'show')));

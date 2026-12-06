@@ -13,7 +13,7 @@ after(async () => { await shutdownLogger(); });
 test('通知设置在启用功能过滤时仍提供每类独立的手动开关', async () => {
   // market（珍宝楼交易）默认关闭；其余分类默认开启，与服务端 notificationCategories 一致。
   const categories = [
-    ['meditation', '闭关'], ['exploration', '秘境探索'], ['cave', '洞府灵田'], ['forge', '锻造委托'], ['tribulation', '渡劫'],
+    ['meditation', '闭关'], ['exploration', '秘境探索'], ['cave', '洞府灵田'], ['forge', '锻造委托'], ['spirit-pet', '灵宠寿命'], ['tribulation', '渡劫'],
     ['pk', '切磋与劫掠'], ['friend', '好友'], ['companion', '道侣'], ['master', '师徒'], ['team', '队伍'],
     ['guild', '宗门'], ['flymail', '飞信'], ['black-box', '黑盒'], ['market', '珍宝楼交易'], ['other', '其他及旧版通知']
   ].map(([id, label]) => ({ id, label, enabled: id !== 'market' }));

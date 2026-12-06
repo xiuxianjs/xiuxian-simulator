@@ -9,7 +9,7 @@ import type { ItemSubtype, ItemType } from './itemTypes';
 /**
  * 交易所物品类型（扩展ItemType，包含装备和功法）
  */
-export type MarketItemType = ItemType | 'equipment' | 'profession_tool' | 'skill_book' | 'soul_artifact' | 'fish';
+export type MarketItemType = ItemType | 'equipment' | 'profession_tool' | 'skill_book' | 'soul_artifact' | 'fish' | 'spirit_pet';
 
 /**
  * 交易所分类键

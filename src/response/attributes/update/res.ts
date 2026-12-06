@@ -70,6 +70,10 @@ const response = onResponse(selects, async e => {
     return;
   }
   const d = result.data;
+  const bestiary = (d.access.canUseSpiritPet ?? Boolean(d.spiritPetLifeBonusBps)) ? section({
+    lines: [`万灵图：生命上限 +${formatPanelNumber((d.spiritPetLifeBonusBps ?? 0) / 100)}%`],
+    actions: [{ label: '万灵图', command: '/万灵图' }]
+  }) : undefined;
   const footerButtons = [
     { label: '装备', command: '/我的装备' },
     { label: '功法', command: '/我的功法' },
@@ -101,6 +105,9 @@ const response = onResponse(selects, async e => {
       const content = Format.createMarkdown();
 
       content.addBlockquote(section({ lines: ['服用培元丹'], actions: pillActions }));
+      if (bestiary) {
+        content.addNewline().addBlockquote(bestiary);
+      }
       await message.send(FormatGui({ isPrivate, bid, title: '属性面板操作', content, footer }));
 
       return;
@@ -134,6 +141,9 @@ const response = onResponse(selects, async e => {
   contentMd.addBlockquote(addOptions(attributeQuote, pillActions));
   contentMd.addNewline().addBold('战斗属性').addNewline().addNewline();
   contentMd.addContent(battlePanelTable({ ...d, ...d.criticalRates }, formatBattlePercent));
+  if (bestiary) {
+    contentMd.addNewline().addBlockquote(bestiary);
+  }
   contentMd.addNewline().addNewline();
   await checkEncounterAfterPanel(
     e,

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, mock, test } from 'node:test';
-import { ResultCode, shutdownLogger } from 'alemonjs';
+import { createResult, ResultCode, shutdownLogger } from 'alemonjs';
+import { createMarkdownText } from '../../node_modules/@alemonjs/qq-bot/lib/format.js';
 import { inspectMessage } from 'alemonjs/testing';
 import { startFeatureVisibility } from '../../src/utils/featureVisibility';
 import activity from '../../src/response/activity/res';
@@ -54,6 +55,7 @@ for (const privateChat of [false, true]) {
     assert.equal(result.messages.length, 1);
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
     const view = inspectMessage(result.messages[0].nodes);
+    assert.ok(!view.commands.includes('/我的灵宠'));
     assert.match(view.text, /修为：119\.96万 \/ 236\.8万/);
     assert.ok(view.commands.includes('/服用 聚灵丹 1'));
     assert.match(view.text, /未读飞信 3/);
@@ -445,4 +447,36 @@ test('个人活动保留新人狂欢和回归活动，资料页不展示这两�
     assert.match(inspectMessage(message.nodes).text, /本服回归活动暂未开启/);
     assert.equal(requests.filter(r => r.path.endsWith('/native-comeback.overview')).at(-1)?.body.messageText, text);
   }
+});
+
+test('资料页只在有出战灵宠时把立绘插在气血和操作区之间', async t => {
+  let selected = true;
+  let uploads = 0;
+  const { app } = await gameFixture(t, r => businessEnvelope(r.bid, {
+    profile, notifications: [], atmosphere: { text: null, kind: 'none' },
+    cultivationVitality: { balance: 1680, cap: 1680, recoverText: '(0hMax)' },
+    ...(selected ? { spiritPetPortrait: { species: 'wandudiao', bloodline: 2 } } : {})
+  }));
+  app.actions.on('media.resource.upload', () => {
+    uploads++;
+    return [createResult(ResultCode.Ok, 'ok', {
+      kind: 'media-resource', type: 'image', id: 'home-pet', usage: 'markdown',
+      reference: 'qqbot-media://image/v1/home-pet', owner: { platform: 'qq-bot', botId: '100017' }
+    })];
+  });
+  const run = async () => {
+    const result = await app.runHandler(handler, app.events.groupMessage({ text: '/我的资料', platform: 'qq-bot' }));
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.messages.length, 1);
+    return result.messages[0];
+  };
+  const card = await run();
+  const markup = card.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []).join('\n');
+  assert.match(markup, /气血：[\s\S]+qqbot-media:\/\/image\/v1\/home-pet/);
+  assert.ok(!card.commands.includes('/我的灵宠'));
+  selected = false;
+  const noPet = await run();
+  const withoutPet = noPet.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []).join('\n');
+  assert.doesNotMatch(withoutPet, /home-pet|未指定出战/);
+  assert.equal(uploads, 1);
 });

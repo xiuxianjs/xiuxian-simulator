@@ -1262,6 +1262,11 @@ export function parseBackendDungeonDetail(value: unknown) {
     currencyDrops: rows(data.currencyDrops).map(x => ({ code: text(x.code), name: text(x.name), amount: integer(x.amount) })),
     skillDrops: parseDrop(data.skillDrops),
     materialDrops: parseDrop(data.materialDrops),
+    spiritPetDrops: data.spiritPetDrops === undefined ? [] : rows(data.spiritPetDrops).map(drop => ({
+      name: text(drop.name), realmName: text(drop.realmName), dropRateBps: integer(drop.dropRateBps),
+      ...(drop.naturalTalent ? { naturalTalent: record(drop.naturalTalent) } : {}),
+      ...(Array.isArray(drop.bloodlineWeights) ? { bloodlineWeights: drop.bloodlineWeights.map(value => integer(value)) } : {})
+    })),
     hasCleared: boolean(data.hasCleared, '秘境接口缺少通关状态'),
     firstClearReward: reward,
     outputMultiplier: data.outputMultiplier === null ? null : number(data.outputMultiplier),
@@ -1287,6 +1292,7 @@ export function parseBackendDungeonCatalog(value: unknown) {
     realmLevel: integer(data.realmLevel),
     realmStageLevel: integer(data.realmStageLevel),
     canUseMeridian: boolean(data.canUseMeridian, '秘境接口缺少经脉资格'),
+    ...(typeof data.canUseSpiritPet === 'boolean' ? { canUseSpiritPet: data.canUseSpiritPet } : {}),
     canMatchDungeon: boolean(data.canMatchDungeon, '秘境接口缺少匹配资格'),
     pagination: { currentPage: integer(data.currentPage), totalPages: integer(data.totalPages), total: integer(data.total) },
     items: rows(data.items).map(item => {

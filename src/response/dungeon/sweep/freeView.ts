@@ -4,7 +4,7 @@ import { displayCurrencyText } from '@src/constants/currency';
 import { withBusinessRecovery } from '@src/response/businessRecovery';
 import { dungeonExperienceBonusLines } from '@src/response/dungeon/experienceBonus';
 import type { BubbleSection } from '@src/response/presentation';
-import { dungeonSweepView } from './view';
+import { dungeonSweepView, spiritPetBatchAction } from './view';
 
 function treasureRewardLines({ name, benefits }: TreasureEffectNotice): string[] {
   const gains = new Map<string, bigint>();
@@ -62,8 +62,10 @@ export function freeSweepSections(data: DungeonFreeSweep): BubbleSection[] {
       lines: [
         `结果：${result.filter(Boolean).join(' · ')}`,
         ...(item.totalItemsText ? [`掉落：${item.totalItemsText}`] : []),
+        ...(item.spiritPetBatch ? [`灵宠事件：本批命中 ${item.spiritPetBatch.count} 只 · 收取期限见事件页`] : []),
         ...(koi ? [] : dungeonExperienceBonusLines(item.experienceBonusText).map(note => `说明：${note}`))
-      ]
+      ],
+      actions: item.spiritPetBatch ? [spiritPetBatchAction(item.spiritPetBatch)] : undefined
     });
   }
 

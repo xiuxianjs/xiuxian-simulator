@@ -1,8 +1,10 @@
+import { naturalTalentLine } from '@src/response/spiritPet/statPresentation';
 import { commandText } from '@src/utils/commandPrefix';
 import { dungeonDetailArguments, parseRobotDungeonDetail } from '@src/api/bot/dungeon-robot-query';
 import { withBusinessRecovery } from '@src/response/businessRecovery';
 import { selects } from '@src/response/config';
 import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
+import { section } from '@src/response/presentation';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
@@ -109,6 +111,19 @@ export default onResponse(selects, async e => {
           detailCommand ? [{ label: '详情', command: detailCommand }] : []
         )
       );
+    }
+    contentMd.addNewline();
+  }
+  if (d.spiritPetDrops.length > 0) {
+    contentMd.addText('可能获得灵宠（每人每轮最多 1 只）');
+    contentMd.addNewline();
+    for (const drop of d.spiritPetDrops) {
+      contentMd.addBlockquote(section({ title: drop.name, lines: [
+        `境界：${drop.realmName}`, `每轮灵宠掉率：${drop.dropRateBps / 100}%`, naturalTalentLine(drop.naturalTalent),
+        ...(drop.bloodlineWeights?.length === 4 ? [
+          `掉出灵宠后的血脉分布：${drop.bloodlineWeights.map((weight, index) => `${['凡', '灵', '珍', '奇'][index]} ${weight / 100}%`).join(' · ')}`
+        ] : [])
+      ].filter(Boolean) }));
     }
     contentMd.addNewline();
   }

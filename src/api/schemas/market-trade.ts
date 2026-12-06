@@ -41,6 +41,8 @@ export interface MarketPurchaseLine {
 }
 
 export interface MarketMutationResult {
+  spiritPetId?: number;
+  lockedUntil?: string;
   listingId?: number;
   itemName?: string;
   quantity?: number;
@@ -58,7 +60,8 @@ export function assertMarketMutationResult(value: unknown, message: string): ass
   if (
     !record(value) ||
     typeof value.message !== 'string' ||
-    !['listingId', 'quantity', 'totalPrice', 'feeAmount'].every(key => value[key] === undefined || integer(value[key])) ||
+    !['listingId', 'quantity', 'totalPrice', 'feeAmount', 'spiritPetId'].every(key => value[key] === undefined || integer(value[key])) ||
+    (value.lockedUntil !== undefined && (typeof value.lockedUntil !== 'string' || !Number.isFinite(Date.parse(value.lockedUntil)))) ||
     (value.itemName !== undefined && typeof value.itemName !== 'string') ||
     (value.systemReclaimed !== undefined && typeof value.systemReclaimed !== 'boolean')
   ) {

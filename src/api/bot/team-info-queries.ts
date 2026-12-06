@@ -31,6 +31,18 @@ function text(value: unknown): string {
 function nullableText(value: unknown): string | null {
   return value === null ? null : text(value);
 }
+function petPreview(value: unknown) {
+  if (value === undefined) {
+    return null;
+  }
+  const row = record(value);
+
+  return {
+    name: row.name === undefined ? null : text(row.name),
+    position: row.position === undefined ? null : number(row.position),
+    reason: row.reason === undefined ? null : text(row.reason)
+  };
+}
 function actions(value: unknown) {
   const row = record(value);
 
@@ -87,6 +99,7 @@ export function parseBackendTeamInfo(value: unknown) {
       leaderName: nullableText(team.leaderName) ?? '未知',
       memberCount: number(team.memberCount),
       maxMembers: number(team.maxMembers),
+      membersToRemove: team.membersToRemove === undefined ? 0 : number(team.membersToRemove),
       minRealmName: nullableText(team.minRealmName),
       targetInfo: targetInfo(team.target),
       isMember: boolean(team.isMember),
@@ -97,7 +110,11 @@ export function parseBackendTeamInfo(value: unknown) {
         const member = record(value);
         const userId = number(member.userId);
 
-        return { uid: userId, userId, userName: nullableText(member.name) ?? '未知', isLeader: boolean(member.isLeader), position: number(member.position) };
+        return {
+          uid: userId, userId, userName: nullableText(member.name) ?? '未知',
+          isLeader: boolean(member.isLeader), position: number(member.position),
+          spiritPet: petPreview(member.spiritPet)
+        };
       })
     }
   };

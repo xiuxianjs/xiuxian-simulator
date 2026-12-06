@@ -65,9 +65,14 @@ export function validateHomeOverview(data: HomeOverviewData, uid?: number): Home
       ? vitality
       : undefined;
   const features = profile.found ? parsePresentationAccess(data.presentationAccess) : undefined;
+  const pet = data.spiritPetPortrait;
+  const spiritPetPortrait = profile.found && typeof pet?.species === 'string' && pet.species && Number.isInteger(pet.bloodline) && pet.bloodline >= 1 && pet.bloodline <= 5
+    ? { species: pet.species, bloodline: pet.bloodline }
+    : undefined;
 
   return {
     profile,
+    ...(spiritPetPortrait ? { spiritPetPortrait } : {}),
     ...(profile.found && safeVitality ? { cultivationVitality: safeVitality } : {}),
     notifications,
     atmosphere,

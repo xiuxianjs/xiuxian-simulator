@@ -2,6 +2,7 @@ import { getRobotHomeOverview } from '@src/api/bot/robot-business';
 import type { HomeNotificationItem, HomeNotificationType } from '@src/api/schemas/home-notification-query';
 import App from '@src/response-apps/message/me/app';
 import { selects } from '@src/response/config';
+import { uploadSpiritPetPortrait } from '@src/response/spiritPet/portraitMedia';
 import compatibility from '@src/response/mwBan';
 import { checkEncounterAfterPanel } from '@src/response/onlineEncounter/afterPanel';
 import { finishRobotBusiness, interceptTaskCompatibility } from '@src/response/robotBusiness';
@@ -114,6 +115,8 @@ export const showPlayerHome = (e: GameEvent) => measureTransportStage(
           return;
         }
 
+        const portrait = response.data.spiritPetPortrait;
+        const petImage = portrait ? await uploadSpiritPetPortrait(e, portrait.species, portrait.bloodline) : undefined;
         const payload = measureTransportStageSync(
           'home.bubble.build',
           () => {
@@ -226,6 +229,10 @@ export const showPlayerHome = (e: GameEvent) => measureTransportStage(
 
               contentMd.addText(`气血：${balance.toLocaleString('en-US')}／${cap.toLocaleString('en-US')} ${recoverText ? recoverText + ' ' : ''}`);
               addOptions(contentMd, [{ label: '服用', command: '/服用 气血丹 1' }]);
+            }
+
+            if (petImage) {
+              contentMd.addImage(petImage.url, { width: petImage.width, height: petImage.height }).addNewline();
             }
 
             const header = [

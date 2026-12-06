@@ -16,6 +16,7 @@ import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
 import { appendTreasureEffects } from '@src/response/treasureEffects';
 import { buildBubble } from '@src/response/presentation';
 import { freeSweepSections } from './freeView';
+import { spiritPetBatchAction } from './view';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -100,6 +101,9 @@ export default onResponse(selects, async e => {
     contentMd.addNewline();
   }
 
+  if (d.spiritPetBatch) {
+    contentMd.addText(`灵宠事件：本批命中 ${d.spiritPetBatch.count} 只 · 收取期限见事件页`).addNewline();
+  }
   appendTreasureEffects(contentMd, d.treasureEffects);
   contentMd.addNewline();
   contentMd.addNewline();
@@ -128,6 +132,7 @@ export default onResponse(selects, async e => {
       ],
       content: contentMd,
       footer: [
+        ...(d.spiritPetBatch ? [spiritPetBatchAction(d.spiritPetBatch)] : []),
         ...(!partial && dungeonId && [1, 5, 10].includes(d.times) ? [{ label: '继续扫荡', command: `/扫荡秘境 #${dungeonId} ${d.times}` }] : []),
         { label: '秘境列表', command: '/查看秘境' }
       ]

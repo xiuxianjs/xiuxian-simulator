@@ -15,7 +15,7 @@ const panel = {
   combatPower: 1255, physicalAttack: 1616, physicalDefense: 844, magicAttack: 1679, magicDefense: 881,
   spiritualPower: 920, mentalPower: 100, hp: 341323, speed: 177, critRate: 20, critDamage: 164,
   antiCritRate: 0, hitRate: 0, dodgeRate: 0, mpRecoveryEfficiency: 5, mentalRecoveryEfficiency: 1234.56789,
-  access: { canUseMeridian: true, canUseSoulArtifact: false, canUseSoulPath: true },
+  access: { canUseMeridian: true, canUseSoulArtifact: false, canUseSoulPath: true, canUseSpiritPet: true },
   resourceRecovery: { configured: true, enabled: true, cap: 100, mpTotal: 5, mentalTotal: 8, mp: 5, mental: 8, sources: [], note: '恢复效率说明' }
 };
 const image = 'https://offline.example.test/attribute-panel.png';
@@ -40,9 +40,10 @@ for (const mode of ['group', 'private', 'render-failed', 'send-failed', 'text', 
         ]
       }
     } : mode === 'missing-recovery' ? {
-      ...panel, mpRecoveryEfficiency: undefined, mentalRecoveryEfficiency: undefined, resourceRecovery: undefined
+      ...panel, mpRecoveryEfficiency: undefined, mentalRecoveryEfficiency: undefined, resourceRecovery: undefined,
+      access: { ...panel.access, canUseSpiritPet: false }
     } : mode === 'precise-text' ? {
-      ...panel, critRate: 0, hitRate: 4, mpRecoveryEfficiency: 5.1, mentalRecoveryEfficiency: 12.34567,
+      ...panel, critRate: 0, hitRate: 4, mpRecoveryEfficiency: 5.1, mentalRecoveryEfficiency: 12.34567, spiritPetLifeBonusBps: 125,
       criticalRates: { critRate: 0.29, critDamage: 164.5, antiCritRate: 0.006 }
     } : panel;
     const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, data), 200, {}, 30000);
@@ -100,5 +101,12 @@ for (const mode of ['group', 'private', 'render-failed', 'send-failed', 'text', 
       assert.ok(controls.commands.includes(command), command);
     }
     assert.ok(!controls.commands.includes('/我的本命物'));
+    if (mode === 'missing-recovery') {
+      assert.ok(!controls.commands.includes('/万灵图'));
+      assert.doesNotMatch(controls.text, /万灵图/);
+    } else {
+      assert.ok(controls.commands.includes('/万灵图'));
+      assert.ok(controls.text.includes(`万灵图：生命上限 +${mode === 'precise-text' ? '1.25' : '0'}%`));
+    }
   });
 }

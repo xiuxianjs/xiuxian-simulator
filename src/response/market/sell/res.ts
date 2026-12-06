@@ -15,6 +15,7 @@ import type { GuiButton } from '@src/utils/messageHelper';
 import { addOptions, FormatGui } from '@src/utils/messageHelper';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
 import { handleFishingMarketSell } from '@src/response/fishing/marketSell';
+import { spiritPetSell } from '@src/response/market/spiritPetSell';
 
 /**
  * 交易上架指令
@@ -31,6 +32,13 @@ export default onResponse(selects, async e => {
   const text = (e.MessageText ?? EMPTY_STRING).trim();
   const [, next] = useEvent();
 
+  const spiritPet = /^(?:[/!！#＃])?交易上架\s+灵宠(?:\s+(.*))?$/.exec(text);
+
+  if (spiritPet) {
+    await spiritPetSell(e, next, spiritPet[1]?.trim().split(/\s+/) ?? []);
+
+    return;
+  }
   if (await handleFishingMarketSell(e, next)) { return; }
 
   type Parsed =
@@ -56,7 +64,8 @@ export default onResponse(selects, async e => {
         { label: '功法', command: '/交易上架 功法' },
         { label: '本命', command: '/交易上架 本命' },
         { label: '鱼类', command: '/交易上架 鱼类', autoEnter: false }
-      ]
+      ],
+      [{ label: '灵宠', command: '/交易上架 灵宠' }]
     ];
 
     if (primaryCategory) {

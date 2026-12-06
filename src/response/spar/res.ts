@@ -28,6 +28,7 @@ export default onResponse(selects, async e => {
   const isPrivate = e.isPrivate ?? false;
 
   const batch = /^[/!！#＃]?十连比试(?:\s|$)/.test(e.MessageText.trim());
+  const team = /^[/!！#＃]?队伍比试(?:\s|$)/.test(e.MessageText.trim());
   const command = batch ? '十连比试' : '比试';
   let UID = 0;
   let targetBid: string | undefined;
@@ -65,7 +66,10 @@ export default onResponse(selects, async e => {
     result = await runRobotBusiness(
       e,
       'pvp.spar',
-      { targetUid: Number.isFinite(UID) ? String(UID) : null, targetBid: targetBid ?? null, suggestTargets: true, ...(batch ? { batch: true } : {}) },
+      {
+        targetUid: Number.isFinite(UID) ? String(UID) : null, targetBid: targetBid ?? null,
+        suggestTargets: !team, ...(batch ? { batch: true } : {}), ...(team ? { team: true } : {})
+      },
       data => parseTargetSuggestions(data, parseRobotSpar),
       next,
       async reply => {

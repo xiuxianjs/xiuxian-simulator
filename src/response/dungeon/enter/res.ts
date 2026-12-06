@@ -1,3 +1,5 @@
+import { spiritPetAdmissionCommand } from '@src/response/spiritPet/admission';
+import { spiritPetEncounterCard } from '@src/response/spiritPet/encounterCard';
 import { BattleFormatGui } from '@src/utils/battleMemoryMessage';
 import { useMessage } from '@src/utils/useMessage';
 import { displayCurrencyText } from '@src/constants/currency';
@@ -53,6 +55,7 @@ export default onResponse(selects, async e => {
   const uid = e.uid as number;
   const md = Format.createMarkdown();
   const ownReward = data.rewardsByUser.find(reward => reward.userId === uid);
+  const pet = data.won && ownReward?.eligible ? ownReward.spiritPetDrop : undefined;
 
   md.addText(data.won ? '秘境挑战成功' : '秘境挑战失败');
   md.addNewline();
@@ -108,7 +111,7 @@ export default onResponse(selects, async e => {
     ...(data.won && ownReward?.eligible && data.dungeonId > 0 ? [{ label: '继续挑战', command: `/秘境挑战 #${data.dungeonId}` }] : [])
   ];
 
-  void message.send(
+  const battleReceipt = message.send(
     await BattleFormatGui(
       {
         isPrivate,
@@ -124,4 +127,18 @@ export default onResponse(selects, async e => {
       [{ id: data.logId }]
     )
   );
+
+  if (pet) {
+    await battleReceipt;
+    await message.send(await spiritPetEncounterCard(e, {
+      title: '秘境获得灵宠', name: pet.name, species: pet.species, bloodline: pet.bloodline, id: pet.petId,
+      lines: [`境界：${pet.realmName}`, `剩余寿命：${pet.lifeDays} 天`],
+      choices: [
+        { label: '查看灵宠', command: `/灵宠详情 ${pet.petId}` },
+        { label: '加入灵宠山', command: spiritPetAdmissionCommand('新增', pet.petId) }
+      ]
+    }, isPrivate));
+  } else {
+    void battleReceipt;
+  }
 });

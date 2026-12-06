@@ -27,6 +27,7 @@ export type BackendDungeonChallenge = {
     currency: Array<{ category: string; name: string; amount: number }>;
     items: Array<{ category: string; name: string; amount: number }>;
     firstClear?: Array<{ category: string; name: string; amount: number }>;
+    spiritPetDrop?: { petId: number; name: string; species?: string; realmName: string; bloodline: number; lifeDays: number };
   }>;
 };
 const record = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -64,8 +65,15 @@ const rewards = (value: unknown): BackendDungeonChallenge['rewardsByUser'] => {
         return { category: item.category, name: item.name, amount: item.amount };
       });
     };
+    const pet = row.spiritPetDrop;
+    const spiritPetDrop = record(pet) && integer(pet.petId) && pet.petId > 0 && typeof pet.name === 'string' &&
+      typeof pet.realmName === 'string' && integer(pet.bloodline) && integer(pet.lifeDays)
+      ? { petId: pet.petId, name: pet.name, realmName: pet.realmName, bloodline: pet.bloodline, lifeDays: pet.lifeDays,
+        ...(typeof pet.species === 'string' ? { species: pet.species } : {}) }
+      : undefined;
 
     return {
+      ...(spiritPetDrop ? { spiritPetDrop } : {}),
       treasureEffects: parseTreasureEffects(row.treasureEffects),
       normalExperienceGained: parseNormalExperienceGained(row.normalExperienceGained),
       normalItems: row.normalItems === undefined ? undefined : rewardList(row.normalItems),

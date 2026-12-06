@@ -28,6 +28,7 @@ export type BackendAttributePanel = {
   spiritualPower: number;
   mentalPower: number;
   hp: number;
+  spiritPetLifeBonusBps?: number;
   speed: number;
   critRate: number;
   critDamage: number;
@@ -36,7 +37,7 @@ export type BackendAttributePanel = {
   dodgeRate: number;
   criticalRates?: { critRate: number; critDamage: number; antiCritRate: number };
   theme: Record<string, unknown> | null;
-  access: { canUseMeridian: boolean; canUseSoulArtifact: boolean; canUseSoulPath: boolean };
+  access: { canUseMeridian: boolean; canUseSoulArtifact: boolean; canUseSoulPath: boolean; canUseSpiritPet?: boolean };
 };
 
 function record(value: unknown): Record<string, unknown> {
@@ -97,7 +98,12 @@ export function parseAttributePanel(value: unknown, uid: number): BackendAttribu
     ...(typeof data.mid === 'string' ? { mid: data.mid } : {}),
     realmName: data.realmName,
     theme: data.theme === null ? null : record(data.theme),
-    access: { canUseMeridian: access.canUseMeridian, canUseSoulArtifact: access.canUseSoulArtifact, canUseSoulPath: access.canUseSoulPath },
+    access: {
+      canUseMeridian: access.canUseMeridian,
+      canUseSoulArtifact: access.canUseSoulArtifact,
+      canUseSoulPath: access.canUseSoulPath,
+      ...(typeof access.canUseSpiritPet === 'boolean' ? { canUseSpiritPet: access.canUseSpiritPet } : {})
+    },
     maxAttributeBonus: integerField(data, 'maxAttributeBonus'),
     strength: integerField(data, 'strength'),
     maxStrength: integerField(data, 'maxStrength'),
@@ -117,6 +123,7 @@ export function parseAttributePanel(value: unknown, uid: number): BackendAttribu
     spiritualPower: integerField(data, 'spiritualPower'),
     mentalPower: integerField(data, 'mentalPower'),
     hp: integerField(data, 'hp'),
+    ...(data.spiritPetLifeBonusBps === undefined ? {} : { spiritPetLifeBonusBps: integerField(data, 'spiritPetLifeBonusBps') }),
     speed: integerField(data, 'speed'),
     critRate: integerField(data, 'critRate'),
     critDamage: integerField(data, 'critDamage'),

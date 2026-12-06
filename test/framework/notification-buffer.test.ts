@@ -347,3 +347,26 @@ test('发送成功才释放发送凭据，未确认结果保留凭据，过期�
   assert.deepEqual(sent, ['success', 'uncertain']);
   assert.deepEqual(release, ['success', 'expired']);
 });
+
+test('灵宠挂单到期通知按结算结果跳转，普通物品仍打开储物袋', () => {
+  const source = 'market.listing.expired';
+  const view = (text: string) => inspectMessage(notificationNoticeData([{ type: 'Text', value: text }], source));
+  for (const [result, command] of [
+    ['已下架，可在我的灵宠查看', '/我的灵宠'],
+    ['已寿尽，已记入灵宠历史', '/灵宠历史']
+  ]) {
+    const notice = view(`【珍宝楼挂单已到期】\n\n灵宠：赤纹狐\n结果：${result.replace('，', '，\n')}\n手续费：返还 3 灵晶\n\n查看：${command}`);
+    assert.deepEqual(notice.commands, [command, '/我的上架']);
+    for (const clause of result.split('，')) {
+      assert.ok(notice.text.includes(clause), notice.text);
+    }
+    assert.doesNotMatch(notice.text, /储物袋|查看：\//);
+  }
+  for (const [result, command] of [
+    ['灵宠已下架', '/我的灵宠'],
+    ['灵宠已寿尽，\n已记入灵宠历史', '/灵宠历史']
+  ]) {
+    assert.deepEqual(view(`结果：${result}\n\n查看：/我的上架`).commands, [command, '/我的上架']);
+  }
+  assert.deepEqual(view('返还：剩余物品已退回背包\n\n查看：/我的上架').commands, ['/我的上架', '/储物袋']);
+});

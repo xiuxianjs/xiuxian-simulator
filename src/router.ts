@@ -565,6 +565,7 @@ export function createGameRouter() {
       withAccessFacts(['social'], () => import('@src/response/achievements/combatPower/res'))
     );
     xiuxian.use('我的权益', () => import('@src/response/monthCard/rights/res'));
+    xiuxian.use('灵宠师', () => import('@src/response/spiritPet/professionRes'));
     xiuxian.use('灵药师', () => import('@src/response/profession/myProfession/res'));
     xiuxian.use([...forgeReadEntries], () => import('@src/response/profession/forge/res'));
     for (const config of forgeReadRoutes) {
@@ -1175,7 +1176,7 @@ export function createGameRouter() {
           seclusion.use('道侣月卡', () => import('@src/response/companion/claimMonthCard/res'));
           seclusion.use('道侣任务', () => import('@src/response/companion/dailyTask/res'));
           seclusion.use('道侣商店兑换', () => import('@src/response/companion/shopBuy/res'));
-          seclusion.use('选购', () => import('@src/response/market/confirmBuy/res'));
+          seclusion.use(['选购', '确认选购'], () => import('@src/response/market/confirmBuy/res'));
           // 小店下架：暂停逛店入口，保留实现。
           // seclusion.use(
           //   {
@@ -1188,6 +1189,7 @@ export function createGameRouter() {
           //   () => import('@src/response/shop/playerShop/visit/res')
           // );
           seclusion.use('交易上架', () => import('@src/response/market/sell/res'));
+          seclusion.use('确认灵宠上架', () => import('@src/response/market/spiritPetSell'));
           seclusion.use('交易下架', () => import('@src/response/market/cancel/res'));
           // seclusion.use('命名店铺', () => import('@src/response/shop/playerShop/rename/res')); // 小店下架
           // seclusion.use('店铺简介', () => import('@src/response/shop/playerShop/description/res')); // 小店下架
@@ -1360,12 +1362,26 @@ export function createGameRouter() {
                   description: '炼气四层开放。直接发 /比试 查看同境界候选，群聊优先推荐本群道友。也可用 UID 或 @道友指定对象。'
                 },
                 '切磋',
+                '队伍比试',
                 '比斗',
                 '十连比试'
               ],
               () => import('@src/response/spar/res')
             );
 
+            meditation.use('比试接受', () => import('@src/response/spar/acceptRes'));
+            meditation.use(['灵宠山', '牧场', '灵宠牧场', '选择战宠', '灵宠出战'], () => import('@src/response/spiritPet/pastureRes'));
+            meditation.use('取消灵宠预览', () => import('@src/response/spiritPet/previewExitRes'));
+            meditation.use(['万灵图', '灵宠图鉴'], () => import('@src/response/spiritPet/bestiaryRes'));
+            meditation.use(['灵宠山替换', '预览灵宠山替换', '确认灵宠山替换', '牧场替换', '预览牧场替换', '确认牧场替换'], () => import('@src/response/spiritPet/replacementRes'));
+            meditation.use(['灵宠命名', '确认灵宠命名'], () => import('@src/response/spiritPet/nameRes'));
+            meditation.use(['灵宠', '我的灵宠', '灵宠详情', '灵宠历史', '灵宠迁移', '确认灵宠移出', '灵宠玩耍', '灵宠强化血脉', '灵宠提升血脉', '灵宠提升神阶', '灵宠返祖', '灵宠升阶', '灵宠延寿', '确认灵宠延寿', '灵宠复活', '确认灵宠复活', '确认灵宠进阶'], () => import('@src/response/spiritPet/detailRes')
+            );
+            meditation.use(['秘境灵宠事件', '收取灵宠事件', '收取本页灵宠', '放弃灵宠事件', '确认放弃灵宠'], () => import('@src/response/spiritPet/encounterRes')
+            );
+            meditation.use(['灵宠培养', '灵宠喂养', '灵宠吞噬', '灵宠突破', '扩建灵宠山', '扩建牧场', '确认灵宠培养', '喂养方案', '保存喂养方案', '按方案喂养'], () => import('@src/response/spiritPet/trainingRes'));
+            meditation.use(['灵宠配装', '战宠', '灵宠面板', '战宠面板', '灵宠选装', '配置灵宠装备', '确认灵宠配装', '解除灵宠配置'], () => import('@src/response/spiritPet/loadoutRes')
+            );
             meditation.use(['挑战稻草人', '稻草人配装挑战'], () => import('@src/response/scarecrow/res'));
             meditation.use('稻草人', () => import('@src/response/scarecrow/loadoutRes'));
             meditation.use(['灵脉攻防战挑战', '秘境攻防挑战'], () => import('@src/response/guildSecretRealmWar/challenge/res'));

@@ -1,3 +1,5 @@
+import type { MarketSpiritPet } from './market-spirit-pet';
+
 export interface MyMarketInstance {
   catchId?: string | null;
   weightG?: number | null;
@@ -33,6 +35,7 @@ export interface MyMarketInstance {
   maxCritDamage: number | null;
 }
 export interface MyMarketListing {
+  spiritPet?: MarketSpiritPet;
   catchId?: string;
   weightG?: number;
   listingId: number;

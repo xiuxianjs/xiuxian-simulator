@@ -13,6 +13,7 @@ import { formatNumber } from '@src/utils/formatHelper';
 import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
 import { useMessage } from '@src/utils/useMessage';
 import { Format, onResponse, useEvent } from 'alemonjs';
+import { marketSpiritPetLines } from '../spiritPetFacts';
 
 const appendMarketCurrencyText = (md: ReturnType<typeof Format.createMarkdown>, spiritsCrystal: number) => {
   md.addText(`灵晶：${formatNumber(spiritsCrystal)}`);
@@ -93,6 +94,7 @@ export default onResponse(selects, async e => {
     return;
   }
 
+  const bar = parsed.categoryKey?.type === 'spirit_pet' ? false : undefined;
   const commandBar = (reference?: string) => createMarketCommandBar(parsed, reference).map(row => row.map(button => ({ ...button, autoEnter: false })));
   const fallbackFooter = commandBar();
   const view = shouldQueryMarket(parsed) ? 'browse' : 'guide';
@@ -101,6 +103,7 @@ export default onResponse(selects, async e => {
         isPrivate,
         bid,
         title: parsed.title,
+      bar,
         content: Format.createMarkdown().addText(text),
         footer: fallbackFooter
       })
@@ -158,6 +161,7 @@ export default onResponse(selects, async e => {
         isPrivate,
         bid,
         title: parsed.title,
+      bar,
         content: contentMd,
         footer: fallbackFooter
       })
@@ -192,6 +196,7 @@ export default onResponse(selects, async e => {
         isPrivate,
         bid,
         title: parsed.title,
+      bar,
         content: contentMd,
         footer
       })
@@ -212,11 +217,11 @@ export default onResponse(selects, async e => {
     const canBuy = it.canPurchase;
     const typeLabel = it.itemCategoryLabel;
     const fish = it.itemCategory === 'fish';
-    const lines = [`【${it.listingId}】【${typeLabel}】 ${it.itemName}${fish ? '' : `×${it.quantity}`}`];
+    const lines = [`【${it.listingId}】【${typeLabel}】 ${it.itemName}${fish || it.spiritPet ? '' : `×${it.quantity}`}`];
     const mktBtns: { label: string; command: string; autoEnter?: boolean }[] = [];
 
     if (canBuy) {
-      mktBtns.push({ label: fish ? '购买1尾' : '购买', command: `/选购 ${it.listingId}${fish ? ' 1' : ''}`, autoEnter: false });
+      mktBtns.push({ label: fish ? '购买1尾' : it.spiritPet ? '购买预览' : '购买', command: `/选购 ${it.listingId}${fish ? ' 1' : ''}`, autoEnter: false });
     }
 
     const detailCN = CATEGORY_DETAIL_MAP[it.itemCategory];
@@ -225,7 +230,9 @@ export default onResponse(selects, async e => {
       mktBtns.push({ label: '查看', command: `/物品详情 ${detailCN} ${it.templateItemId}`, autoEnter: false });
     }
 
-    if (fish) {
+    if (it.spiritPet) {
+      lines.push(...marketSpiritPetLines(it.spiritPet, true));
+    } else if (fish) {
       if (Number.isSafeInteger(it.weightG) && it.weightG! > 0) {
         const weight = `${Math.trunc(it.weightG! / 1000)}.${String(it.weightG! % 1000).padStart(3, '0')} kg`;
         const realm = ['凡鱼', '炼气', '筑基', '金丹', '元婴', '化神', '洞虚', '合体', '大乘', '仙'][it.fishRealm ?? 0];
@@ -243,7 +250,7 @@ export default onResponse(selects, async e => {
         lines.push(`提示：${it.upgradeHint}`);
       }
     }
-    lines.push(`${fish ? '整尾价格' : '单价'}：${it.unitPriceAmount} ${it.currencyName}  卖家：${it.sellerName}`);
+    lines.push(`${fish ? '整尾价格' : it.spiritPet ? '售价' : '单价'}：${it.unitPriceAmount} ${it.currencyName}  卖家：${it.sellerName}`);
     contentMd.addBlockquote(createQuoteMarkdown(lines, mktBtns));
   });
 
@@ -252,6 +259,7 @@ export default onResponse(selects, async e => {
       isPrivate,
       bid,
       title: parsed.title,
+      bar,
       content: contentMd,
       nav: pageCommand
         ? {

@@ -49,7 +49,7 @@ for (const privateChat of [false, true]) {
     const message = result.messages[0];
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
     assert.match(message.text, /‹职业›\s*‹▸丹方›/);
-    const nodes = message.nodes.flatMap(node => node.type === 'Markdown' ? node.value : []);
+    const nodes = message.nodes.flatMap(node => node.type === 'Markdown' && Array.isArray(node.value) ? node.value : []);
     const quotes = nodes.filter(node => node.type === 'MD.blockquote');
     assert.equal(quotes.length, 2);
     assert.ok(Array.isArray(quotes[0].value));
@@ -199,7 +199,7 @@ test('炼丹记录与指引选中对应标签，保留手动分页与返回洞�
     if (!history) {
       assert.match(message.text, /职业效果：丹火与丹炉.*55%～100%/);
       assert.match(message.text, /炼制次数：1145/);
-      const itemLinks = nodes.flatMap(node => node.type === 'MD.blockquote' ? node.value : []).filter(node => node.type === 'MD.button');
+      const itemLinks = nodes.flatMap(node => node.type === 'MD.blockquote' && Array.isArray(node.value) ? node.value : []).filter(node => node.type === 'MD.button');
       assert.deepEqual(itemLinks.map(button => button.options?.data), ['/物品详情 青纹火', '/物品详情 青纹鼎']);
       assert.ok(itemLinks.every(button => button.options?.autoEnter === false && !Object.hasOwn(button.options ?? {}, 'show')));
     }
