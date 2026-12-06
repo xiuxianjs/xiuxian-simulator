@@ -28,7 +28,7 @@ function decode(value: unknown): Page {
 export default onResponse(selects, async e => {
   const [, next] = useEvent();
   const [message] = useMessage();
-  const [name, verb, reference, extra] = (e.MessageText ?? '')
+  const [name, verb, ...params] = (e.MessageText ?? '')
     .trim()
     .replace(/^[!！/#＃]/, '')
     .split(/\s+/u);
@@ -37,22 +37,44 @@ export default onResponse(selects, async e => {
     return next();
   }
   const ctx = { bid: e.UserId, isPrivate: isPrivateEvent(e) };
-  let action: string;
+  const numeric = params.map(value => (/^[1-9][0-9]*$/.test(value) ? Number(value) : NaN));
+  const [guildId, objectId, quantity, unitPrice] = numeric;
+  let args: Record<string, unknown> | undefined;
 
   if (!verb) {
-    action = name === '商铺' ? 'shops' : 'home';
-  } else if (name === '商会' && verb === '创办' && !reference) {
-    action = 'create';
-  } else if (name === '商会' && verb === '确认' && ref.test(reference ?? '') && !extra) {
-    action = 'confirm';
-  } else {
+    args = { action: name === '商铺' ? 'shops' : 'home' };
+  } else if (name === '商会' && verb === '创办' && params.length === 0) {
+    args = { action: 'create' };
+  } else if (name === '商会' && verb === '确认' && params.length === 1 && ref.test(params[0])) {
+    args = { action: 'confirm', reference: params[0] };
+  } else if (name === '商会' && numeric.every(Number.isSafeInteger)) {
+    if (verb === '求购' && params.length === 1) { args = { action: 'orders', guildId }; }
+    if (verb === '发布求购' && params.length === 4) { args = { action: 'procure', guildId, objectId, quantity, unitPrice }; }
+    if (verb === '供货' && params.length === 3) { args = { action: 'supply', guildId, objectId, quantity }; }
+    if (verb === '撤回求购' && params.length === 2) { args = { action: 'cancel-order', guildId, objectId }; }
+  }
+  if (!args) {
     await message.send(
-      buildBubble({ ...ctx, title: '商会', sections: [{ lines: ['发送 /商会 查看经营入口。'] }], footer: [{ label: '返回商会', command: '/商会' }] })
+      buildBubble({
+        ...ctx,
+        title: '商会',
+        sections: [
+          {
+            lines: [
+              '发送 /商会 查看经营入口。',
+              '/商会 求购 商会编号',
+              '/商会 发布求购 商会编号 物品编号 数量 单价',
+              '/商会 供货 商会编号 求购编号 数量',
+              '/商会 撤回求购 商会编号 求购编号'
+            ]
+          }
+        ],
+        footer: [{ label: '返回商会', command: '/商会' }]
+      })
     );
 
     return;
   }
-  const args = action === 'confirm' ? { action, reference } : { action };
   const result = await runRobotBusiness(e, 'merchant.command', args, decode, next);
 
   if (result.handled) {

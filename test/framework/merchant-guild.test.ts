@@ -12,6 +12,7 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
     assert.match(request.path, /merchant\.command$/);
     const args = request.body.arguments as Record<string, unknown>;
     if (args.action === 'confirm') { assert.equal(args.reference, ref); }
+    if (args.action === 'supply') { assert.deepEqual(args, {action:'supply',guildId:12,objectId:37,quantity:3}); }
     return businessEnvelope(request.bid, {
       title: '商会',
       lines: [args.action === 'confirm' ? '结果：出资已入公账' : '状态：查看商会'],
@@ -19,7 +20,7 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
     });
   });
   await app.mount({responseRouter:app.run(createGameRouter).router});
-  for (const text of ['/商会', '/商铺', '/商会 创办','/商会 确认 '+ref]) {
+  for (const text of ['/商会', '/商铺', '/商会 创办','/商会 供货 12 37 3','/商会 确认 '+ref]) {
     const result=await app.dispatch(app.events.groupMessage({text,platform:'qq-bot'}));
     assert.deepEqual(result.errors,[]);
     assert.match(result.messages[0].text,text.includes('确认')?/出资已入公账/:/查看商会/);
