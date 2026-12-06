@@ -376,6 +376,18 @@ export default onResponse(selects, async e => {
 
     return;
   }
+  if (args.action === 'my-trade' && !ctx.isPrivate) {
+    await message.send(
+      buildBubble({
+        ...ctx,
+        title: '我的股份委托',
+        sections: [{ lines: [`私聊机器人发送 /商会 委托 ${guildId}，查看本人委托和结算回执。`] }],
+        footer: [{ label: '返回行情', command: `/证券所 ${guildId}` }]
+      })
+    );
+
+    return;
+  }
   if ((args.action === 'dividends' || args.action === 'issues') && args.objectId && !ctx.isPrivate) {
     const dividend = args.action === 'dividends';
     const command = `/商会 ${dividend ? '分红' : '发行'} ${guildId} ${objectId}`;

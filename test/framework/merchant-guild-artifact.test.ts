@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
+import { ResultCode, shutdownLogger } from 'alemonjs';
+import { inspectMessage } from 'alemonjs/testing';
+import { goTestFixture } from '../helpers/go-fixture.mjs';
+import { businessEnvelope, gameFixture } from './fixture';
+
+after(() => shutdownLogger());
+
+type WireReply = {
+  actor: string;
+  args: Record<string, unknown>;
+  page: unknown;
+};
+
+test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物处理', async t => {
+  const scratchRoot = fileURLToPath(new URL('../../.tmp/', import.meta.url));
+  mkdirSync(scratchRoot, { recursive: true });
+  const scratch = mkdtempSync(join(scratchRoot, 'merchant-guild-artifact-'));
+  t.after(() => rmSync(scratch, { recursive: true, force: true }));
+  const wirePath = join(scratch, 'merchant.json');
+  const announcementPath = join(scratch, 'announcement.json');
+  const tradePath = join(scratch, 'trade.json');
+  const fixtures = ['TestMerchantVerifiedGuildSourceKeepsCustodyThroughSaleAndReclaim', 'TestMerchantAnnouncementShowsPublicSummaryAndKeepsOriginalRecord', 'TestMerchantTrading'];
+  const integrationPackage = './' + join('internal', 'service', 'merchantintegration');
+  goTestFixture(
+    ['test', '-ldflags=-s -w', '-p=1', integrationPackage, '-run', `^(${fixtures.join('|')})$`, '-count=1'],
+    {
+      cwd: fileURLToPath(new URL('../../../xiuxian-game-server/', import.meta.url)),
+      env: {
+        ...process.env,
+        XIUXIAN_MERCHANT_SOURCE_WIRE_OUTPUT: wirePath,
+        XIUXIAN_MERCHANT_ANNOUNCEMENT_WIRE_OUTPUT: announcementPath,
+        XIUXIAN_MERCHANT_TRADE_WIRE_OUTPUT: tradePath
+      }
+    }
+  );
+  const wire = [wirePath, announcementPath, tradePath].flatMap(path => JSON.parse(readFileSync(path, 'utf8')) as WireReply[]);
+  const output = join(scratch, 'lib');
+  execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `
+    import { initConfig, getOptions, buildAndRun } from 'lvyjs';
+    await initConfig();
+    getOptions().build.dir = process.argv[1];
+    await buildAndRun();
+  `, output], { cwd: fileURLToPath(new URL('../../', import.meta.url)), maxBuffer: 8 * 1024 * 1024 });
+  const { default: handler } = await import(pathToFileURL(join(output, 'response/merchantGuild/res.js')).href);
+  const unmatched: Array<{ bid: string; arguments: unknown }> = [];
+  const { app, requests } = await gameFixture(t, request => {
+    const index = wire.findIndex(entry => entry.actor === request.bid && isDeepStrictEqual(entry.args, request.body.arguments));
+
+    if (index < 0) {
+      unmatched.push({ bid: request.bid, arguments: request.body.arguments });
+
+      return businessEnvelope(request.bid, undefined);
+    }
+
+    const [reply] = wire.splice(index, 1);
+
+    return businessEnvelope(request.bid, reply.page);
+  });
+
+  const read = async (actor: 'seller' | 'buyer' | 'investor', text: string, expected: RegExp, options: { group?: boolean; local?: boolean } = {}) => {
+    const before = requests.length;
+    const input = { text, userId: actor, platform: 'qq-bot' } as const;
+    const result = await app.runHandler(handler, options.group ? app.events.groupMessage(input) : app.events.privateMessage(input));
+
+    assert.deepEqual(unmatched, [], text);
+    assert.deepEqual(result.errors, [], text);
+    assert.equal(requests.length, before + (options.local ? 0 : 1), text);
+
+    if (!options.local) {
+      assert.ok(requests.at(-1)?.path.endsWith('/merchant.command'), text);
+    }
+
+    assert.equal(result.messages.length, 1, text);
+    const message = result.messages[0];
+
+    assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok, text);
+    const rendered = inspectMessage(message.nodes);
+
+    assert.match(rendered.text, expected, text);
+    assert.ok(rendered.commands.every(command => [...command].length <= 80), text);
+
+    return rendered;
+  };
+
+  const button = (rendered: Awaited<ReturnType<typeof read>>, pattern: RegExp) => {
+    const exact = rendered.commands.find(command => pattern.test(command));
+
+    assert.ok(exact, `缺少按钮 ${pattern}`);
+
+    return exact;
+  };
+
+  const source = await read('seller', '/商会 备货 1', /需 40 贡献/);
+  const acquire = button(source, /^\/商会 确认备货 r1_/);
+  const deposited = await read('seller', acquire, /精力丹 4 件已入本人备货批次 #1/);
+  await read('seller', acquire, /宗门贡献实变 -30/);
+  const stockCommand = button(deposited, /^\/商会 我的备货$/);
+
+  await read('seller', stockCommand, /宗门兑换回执 #1/);
+  await read('buyer', stockCommand, /暂无可用备货/);
+
+  const supply = await read('seller', '/商会 供货 1 1 1 1', /预计实收 15 灵晶/);
+
+  await read('seller', button(supply, /^\/商会 确认 r1_/), /实收 15 灵晶/);
+
+  const counter = await read('buyer', '/商铺 1', /开放 1 件/);
+  const purchase = await read('buyer', button(counter, /^\/商铺 购买 1 1 1$/), /20 灵晶/);
+
+  await read('buyer', button(purchase, /^\/商会 确认 r1_/), /精力增加 30 点/);
+
+  const offer = await read('seller', '/商会 供货报价 1 1 1 1', /托管精力丹 1 件/);
+
+  await read('seller', button(offer, /^\/商会 确认 r1_/), /已托管/);
+
+  const withdraw = await read('seller', '/商会 撤回报价 1 1', /退回原备货批次/);
+
+  await read('seller', button(withdraw, /^\/商会 确认 r1_/), /退回原备货批次/);
+
+  const remaining = await read('seller', stockCommand, /精力丹 3 件/);
+  const reclaim = await read('seller', button(remaining, /^\/商会 取回备货 1$/), /3 件货物进入储物袋/);
+  const confirmReclaim = button(reclaim, /^\/商会 确认取回 r1_/);
+
+  await read('seller', confirmReclaim, /备货已取回/);
+  await read('seller', confirmReclaim, /3 件货物进入储物袋/);
+
+  const issue = await read('investor', '/商会 公告 1 发行 1', /已退款/, { group: true });
+  const issueReceipt = button(issue, /^\/商会 发行 1 1$/);
+
+  assert.doesNotMatch(issue.text, /本人：/);
+  await read('investor', issueReceipt, /本人.*16 灵晶.*已退回/);
+
+  const loss = await read('investor', '/商会 公告 1 结账 1', /累计亏损 200 · 分红 0 灵晶/, { group: true });
+  const dividend = button(loss, /^\/商会 分红 1 1$/);
+  const dividendHint = await read('investor', dividend, /私聊机器人发送/, { group: true, local: true });
+
+  assert.doesNotMatch(dividendHint.text, /登记 4 股/);
+  await read('investor', dividend, /登记 4 股 · 实收 0 灵晶/);
+
+  const quote = await read('investor', '/证券所 1', /窗口 #2 已结案，成交 0 股/, { group: true });
+  const personalOrder = button(quote, /^\/商会 委托 1$/);
+  const hint = await read('investor', personalOrder, /私聊机器人发送/, { group: true, local: true });
+
+  assert.doesNotMatch(hint.text, /到账 0 灵晶/);
+  assert.ok(hint.commands.includes('/证券所 1'));
+  await read('investor', personalOrder, /成交 0 股，到账 0 灵晶，余 5 股已解锁/);
+});
