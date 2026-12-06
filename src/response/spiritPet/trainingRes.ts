@@ -10,7 +10,7 @@ import { useMessage } from '@src/utils/useMessage';
 const confirmCommand = '/确认灵宠培养';
 const overRealmAck = '越境';
 const pasture = { label: '返回灵宠山', command: '/灵宠山' };
-const titles = new Map([['feed', '喂养'], ['devour', '吞噬'], ['breakthrough', '突破'], ['expand', '扩建牧场']]);
+const titles = new Map([['feed', '喂养'], ['devour', '吞噬'], ['breakthrough', '突破'], ['expand', '扩建灵宠山']]);
 
 function positiveInt(value: string | undefined) {
   return value && /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : 0;
@@ -34,7 +34,7 @@ function trainingFacts(quote: Record<string, unknown>) {
   const kind = text(input.kind);
 
   if (kind === 'expand') {
-    return [`牧场：${number(quote.before)} 阶 → ${number(quote.after)} 阶`, `饲养位：${number(quote.capacityBefore)} → ${number(quote.capacityAfter)}`];
+    return [`灵宠山：${number(quote.before)} 阶 → ${number(quote.after)} 阶`, `饲养位：${number(quote.capacityBefore)} → ${number(quote.capacityAfter)}`];
   }
   if (kind === 'breakthrough') {
     return [
@@ -98,7 +98,8 @@ export default onResponse(selects, async event => {
   const [, next] = useEvent();
   const [message] = useMessage();
   const target = { isPrivate: event.isPrivate ?? false, bid: event.UserId };
-  const [action, ...args] = event.MessageText.trim().replace(/^[/!！#＃]/, '').split(/\s+/);
+  const [requestedAction, ...args] = event.MessageText.trim().replace(/^[/!！#＃]/, '').split(/\s+/);
+  const action = requestedAction === '扩建牧场' ? '扩建灵宠山' : requestedAction;
   const invalid = async (reason: string, petId = 0) => {
     await message.send(errorBubble({ ...target, title: action, reason, footer: [trainingBack(petId)] }));
   };
@@ -162,7 +163,7 @@ export default onResponse(selects, async event => {
 
   const petId = positiveInt(args[0]);
 
-  if (action !== '扩建牧场' && !petId) {
+  if (action !== '扩建灵宠山' && !petId) {
     return invalid('请在灵宠详情选择培养，或在指令后填写灵宠编号。');
   }
   if (action === '喂养方案') {
@@ -260,7 +261,7 @@ export default onResponse(selects, async event => {
     argsForPreview = { kind: 'devour', petId, materialPetId: positiveInt(args[1]), ...(args[2] ? { clearMaterialSelection: true } : {}) };
   } else if (action === '灵宠突破' && args.length === 1) {
     argsForPreview = { kind: 'breakthrough', petId };
-  } else if (action === '扩建牧场' && !args.length) {
+  } else if (action === '扩建灵宠山' && !args.length) {
     argsForPreview = { kind: 'expand' };
   } else {
     return invalid('可从灵宠山或灵宠详情选择操作。', petId);
@@ -286,7 +287,7 @@ export default onResponse(selects, async event => {
     target: [...(petId ? [`灵宠：${text(quote.petName)} #${petId}`] : []), ...trainingFacts(quote), '时限：预览有效 5 分钟'],
     costs: [...costs, '确认后立即结算，无法撤销。'],
     actions: [
-      { label: acknowledgeOverRealm ? '仍要突破' : `确认${title}`, command: trainingConfirmCommand(ref, acknowledgeOverRealm) },
+      { label: acknowledgeOverRealm ? '仍要突破' : kind === 'expand' ? '确认扩建' : `确认${title}`, command: trainingConfirmCommand(ref, acknowledgeOverRealm) },
       ...(kind === 'feed' && operation === 'spirit-pet.training-preview' && [...`/保存喂养方案 ${ref}`].length <= 80
         ? [{ label: '保存为喂养方案', command: `/保存喂养方案 ${ref}` }] : [])
     ],

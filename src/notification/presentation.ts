@@ -157,10 +157,17 @@ function notificationActions(source: string, text: string): Action[] {
     return [{ label: '查收邮件', command: '/我的邮件' }];
   }
   if (source === 'market.listing.expired') {
-    return [
-      { label: '我的上架', command: '/我的上架' },
-      { label: '储物袋', command: '/储物袋' }
-    ];
+    const listings = { label: '我的上架', command: '/我的上架' };
+
+    // Older queued notices carry the settlement result instead of a dedicated view command.
+    if (text.trimEnd().endsWith('\n查看：/灵宠历史') || /^结果：灵宠已寿尽，(?:\r?\n)?已记入灵宠历史\r?$/m.test(text)) {
+      return [{ label: '灵宠历史', command: '/灵宠历史' }, listings];
+    }
+    if (text.trimEnd().endsWith('\n查看：/我的灵宠') || /^结果：灵宠已(?:下架|退回储物袋)\r?$/m.test(text)) {
+      return [{ label: '我的灵宠', command: '/我的灵宠' }, listings];
+    }
+
+    return [listings, { label: '储物袋', command: '/储物袋' }];
   }
   if (source.startsWith('bounty.expired.')) {
     // 赏金和退款已经入账，不再提供领取按钮。
@@ -457,7 +464,10 @@ export function notificationNoticeData(data: DataEnums[], source = '', fishingRe
       ? [{ label: encounter ? '查看奇遇' : '查看战报', command, autoEnter: false }]
       : []
     : notificationActions(source, text);
-  const { title, lines } = fishing ?? notificationTextLayout(text);
+  const body = source === 'market.listing.expired'
+    ? text.replace(/(?:\r?\n){2}查看：\/(?:我的灵宠|灵宠历史)[ \t]*(?:\r?\n)?$/, '')
+    : text;
+  const { title, lines } = fishing ?? notificationTextLayout(body);
   const built = noticeBubble({
     title: fishingNotice ? '修仙 · 通知' : noticeTitle(title),
     heading: fishingNotice && title !== '修仙 · 通知' ? title : undefined,

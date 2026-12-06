@@ -6,7 +6,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { useMessage } from '@src/utils/useMessage';
 
 export const spiritPetProfessionButton = { label: '灵宠师', command: '/灵宠师' };
-export const spiritPetExpansionButton = { label: '扩建牧场', command: '/扩建牧场' };
+export const spiritPetExpansionButton = { label: '扩建灵宠山', command: '/扩建灵宠山' };
 
 export function parseSpiritPetProfession(input: unknown) {
   const data = record(input);
@@ -42,7 +42,7 @@ export default onResponse(selects, async event => {
   if (data.pastureOpen) {
     const today = data.experience >= data.maxExperience ? '已满阶' : data.earnedToday ? '今日已获得' : `今日首次有效培养可得 ${data.daily} 点`;
 
-    lines.push(`今日经验：${today}`, `牧场：${data.capacity} 个饲养位`);
+    lines.push(`今日经验：${today}`, `灵宠山：${data.capacity} 个饲养位`);
     if (expansion) {
       lines.push(`扩建：${data.capacity} 位 → ${number(expansion.capacity)} 位`);
       if (expansion.unlocked === true) {
@@ -51,10 +51,10 @@ export default onResponse(selects, async event => {
         lines.push(`经验：需要 ${number(expansion.requiredExperience)}，现有 ${data.experience}，还差 ${number(expansion.missingExperience)}`);
       }
     } else {
-      lines.push('扩建：牧场已达最高等级');
+      lines.push('扩建：灵宠山已达最高等级');
     }
   } else {
-    lines.push('牧场：筑基初期开放，开放后首次有效培养可获得当日经验');
+    lines.push('灵宠山：筑基初期开放，开放后首次有效培养可获得当日经验');
   }
 
   await message.send(detailBubble({

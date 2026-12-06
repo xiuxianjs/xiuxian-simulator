@@ -19,7 +19,7 @@ test('灵宠师默认可查，修炼前只能查看开放条件', async t => {
   const message = run.messages[0];
   assert.match(message.text, /等级：一阶[\s\S]+职业经验：0\/120[\s\S]+筑基初期开放/);
   assert.ok(message.commands.includes('/我的境界'));
-  assert.ok(!message.commands.includes('/扩建牧场'));
+  assert.ok(!message.commands.includes('/扩建灵宠山'));
 });
 
 test('培养达到二阶即时展示经验和扩建资格', async t => {
@@ -48,9 +48,9 @@ test('培养达到二阶即时展示经验和扩建资格', async t => {
   };
   const receipt = await dispatch(`/确认灵宠培养 ${reference}`);
   assert.match(receipt.text, /灵宠师经验：\+20 · 120\/420[\s\S]+可扩建：4 位 → 6 位/);
-  assert.ok(receipt.commands.includes('/扩建牧场'));
+  assert.ok(receipt.commands.includes('/扩建灵宠山'));
   assert.ok(receipt.commands.includes('/灵宠师'));
   const panel = await dispatch('/灵宠师');
-  assert.match(panel.text, /等级：二阶[\s\S]+今日已获得[\s\S]+牧场：4 个饲养位[\s\S]+费用：4800 灵石/);
-  assert.ok(panel.commands.includes('/扩建牧场'));
+  assert.match(panel.text, /等级：二阶[\s\S]+今日已获得[\s\S]+灵宠山：4 个饲养位[\s\S]+费用：4800 灵石/);
+  assert.ok(panel.commands.includes('/扩建灵宠山'));
 });

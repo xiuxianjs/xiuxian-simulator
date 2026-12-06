@@ -14,10 +14,10 @@ test('满位入住提示可直接选择替换，确认展示实际移出与取�
     switch (request.path.split('/').at(-1)) {
       case 'spirit-pet.move':
         return businessEnvelope(request.bid, undefined, [{
-          title: '牧场已满', heading: '', text: '牧场已饲养 4／4 只，可选择替换或扩建。',
+          title: '灵宠山已满', heading: '', text: '状态：已占用 4 / 4 个饲养位',
           buttons: [
-            { label: '选择替换', command: '/牧场替换 15' },
-            { label: '扩建牧场', command: '/扩建牧场' },
+            { label: '选择替换', command: '/灵宠山替换 15' },
+            { label: '扩建灵宠山', command: '/扩建灵宠山' },
             { label: '返回我的灵宠', command: '/我的灵宠' }
           ], advice: []
         }]);
@@ -40,23 +40,39 @@ test('满位入住提示可直接选择替换，确认展示实际移出与取�
   };
 
   const full = await dispatch('/灵宠迁移 15 入住');
-  assert.match(full.text, /4／4 只/);
-  assert.ok(full.commands.includes('/扩建牧场'));
-  assert.ok(full.commands.includes('/牧场替换 15'));
-  const candidates = await dispatch('/牧场替换 15');
+  assert.match(full.text, /4 \/ 4 个饲养位/);
+  assert.ok(full.commands.includes('/扩建灵宠山'));
+  assert.ok(full.commands.includes('/灵宠山替换 15'));
+  const candidates = await dispatch('/灵宠山替换 15');
   assert.match(candidates.text, /赤纹狐[\s\S]*?当前已指定/);
-  assert.ok(candidates.commands.includes('/预览牧场替换 15 16'));
-  const preview = await dispatch('/预览牧场替换 15 16');
+  assert.ok(candidates.commands.includes('/预览灵宠山替换 15 16'));
+  const preview = await dispatch('/预览灵宠山替换 15 16');
   assert.match(preview.text, /入住：金甲兽 #15 · 剩余寿命 2 小时/);
   assert.match(preview.text, /移出：赤纹狐 #16 · 剩余寿命 1 天 1 小时/);
   assert.match(preview.text, /确认后解除原灵宠出战/);
   assert.deepEqual(requests[2].body.arguments, { incomingId: 15, outgoingId: 16 });
 
-  const confirm = `/确认牧场替换 ${ref}`;
+  const confirm = `/确认灵宠山替换 ${ref}`;
   assert.ok(preview.commands.includes(confirm) && [...confirm].length <= 80);
   assert.match((await dispatch(confirm.slice(0, -1))).text, /确认编号无效/);
   const receipt = await dispatch(confirm);
   assert.match(receipt.text, /金甲兽 #15[\s\S]+赤纹狐 #16 · 已移出灵宠山/);
   assert.match(receipt.text, /配装保存在出战位/);
   assert.deepEqual(requests[3].body.arguments, { confirmationRef: ref });
+  for (const [message, command] of [
+    [candidates, '/牧场替换 15'],
+    [preview, '/预览牧场替换 15 16'],
+    [receipt, `/确认牧场替换 ${ref}`]
+  ] as const) {
+    const legacy = await dispatch(command);
+    assert.equal(legacy.text, message.text);
+    assert.deepEqual(legacy.commands, message.commands);
+  }
+  for (const message of [full, candidates, preview, receipt]) {
+    assert.doesNotMatch(message.text, /牧场/);
+    assert.ok(message.commands.every(command => !command.includes('牧场')));
+    const keyboard = message.nodes.flatMap(node => node.type === 'ButtonGroup' || node.type === 'BT.group'
+      ? node.value.map(row => row.value.map(button => button.options?.data)) : []);
+    assert.deepEqual(keyboard, [['/我', '/属性面板', '/查看主线', '/我的活动', '/商店']]);
+  }
 });

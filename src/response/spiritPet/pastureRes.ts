@@ -9,7 +9,7 @@ import { parseSpiritPetProfession, spiritPetExpansionButton, spiritPetProfession
 
 function parsePasture(input: unknown) {
   if (!input || typeof input !== 'object' || !('level' in input) || !('capacity' in input) || !('occupied' in input)) {
-    throw new Error('牧场响应不完整');
+    throw new Error('灵宠山响应不完整');
   }
 
   const { level, capacity, occupied } = input;
@@ -17,7 +17,7 @@ function parsePasture(input: unknown) {
   const active = 'selectedActive' in input && input.selectedActive === true;
 
   if (typeof level !== 'number' || typeof capacity !== 'number' || typeof occupied !== 'number' || (selected !== undefined && typeof selected !== 'number')) {
-    throw new Error('牧场响应不完整');
+    throw new Error('灵宠山响应不完整');
   }
 
   const blockReason = 'selectedBlockReason' in input && typeof input.selectedBlockReason === 'string' ? input.selectedBlockReason : '';
@@ -127,6 +127,7 @@ export default onResponse(selects, async event => {
   }
 
   const { level, occupied, capacity, selected, active, blockReason, experience, nextExpansion, profession, pets } = result.data;
+
   if (command === '战宠') {
     const pet = pets.find(candidate => candidate.id === selected);
 
@@ -169,9 +170,9 @@ export default onResponse(selects, async event => {
       ],
       items: [{
         lines: [
-          `牧场：${level} 阶 · ${occupied}/${capacity} 位`,
+          `灵宠山：${level} 阶 · ${occupied}/${capacity} 位`,
           ...(profession ? [`灵宠师经验：${profession.experience}/${profession.nextRankExperience || profession.maxExperience}`]
-            : experience === undefined ? [] : [`灵宠师经验：${experience}${nextExpansion ? `/${nextExpansion}` : ' · 牧场已达最高阶'}`]),
+            : experience === undefined ? [] : [`灵宠师经验：${experience}${nextExpansion ? `/${nextExpansion}` : ' · 灵宠山已达最高阶'}`]),
           selected ? `出战：灵宠 #${selected}${active ? '' : ' · 暂缓出战'}` : '出战：空置'
         ],
         actions: [

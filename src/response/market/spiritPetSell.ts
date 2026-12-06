@@ -109,7 +109,7 @@ export async function spiritPetSell(event: GameEvent, next: Next, args: string[]
       `挂单有效：${marketRemainingTime(text(quote.listingEndsAt))}，包含 3 分钟公示`
     ],
     costs: [`预扣手续费：${number(quote.fee)} 灵晶`,
-      ...(quote.fromPasture === true ? ['上架后从牧场移出'] : []),
+      ...(quote.fromPasture === true ? ['上架后从灵宠山移出'] : []),
       ...(quote.clearsSelected === true ? ['同时取消该灵宠的出战，配装留在出战位'] : []),
       '成交交接灵宠本体及培养进度，剩余寿命继续计时'
     ],

@@ -70,7 +70,7 @@ test('从灵宠详情选材并确认喂养，突破预览显示暂缓出战条�
     goal: 600, devoursAfter: 1, clearsSelection: true, cost: { materials: null, spiritStones: 0 }, confirmationRef: reference
   };
   const expand = {
-    input: { kind: 'expand' }, before: 1, after: 2, capacityBefore: 2, capacityAfter: 4,
+    input: { kind: 'expand' }, before: 1, after: 2, capacityBefore: 4, capacityAfter: 6,
     cost: { materials: null, spiritStones: 4800 }, confirmationRef: reference
   };
   const { app, requests } = await gameFixture(t, request => {
@@ -145,7 +145,10 @@ test('从灵宠详情选材并确认喂养，突破预览显示暂缓出战条�
   assert.match(devourPreview.text, /取消材料灵宠的出战，配装保留在出战位/);
   assert.match(devourPreview.text, /消耗灵宠：碧鳞蟾 #16/);
   assert.deepEqual(requests.at(-1)?.body.arguments, { kind: 'devour', petId: 15, materialPetId: 16, clearMaterialSelection: true });
-  const expansion = await dispatch('/扩建牧场');
-  assert.match(expansion.text, /饲养位：2 → 4/);
+  const expansion = await dispatch('/扩建灵宠山');
+  assert.match(expansion.text, /扩建灵宠山预览[\s\S]*饲养位：4 → 6/);
   assert.match(expansion.text, /灵石 ×4,800/);
+  const legacyExpansion = await dispatch('/扩建牧场');
+  assert.equal(legacyExpansion.text, expansion.text);
+  assert.equal(legacyExpansion.commands.join('|'), expansion.commands.join('|'));
 });

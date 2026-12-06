@@ -7,10 +7,10 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { useMessage } from '@src/utils/useMessage';
 import { petLifeText } from './detailRes';
 
-const confirmCommand = '/确认牧场替换';
+const confirmCommand = '/确认灵宠山替换';
 const collection = { label: '返回我的灵宠', command: '/我的灵宠' };
 const pasture = { label: '返回灵宠山', command: '/灵宠山' };
-const expand = { label: '扩建牧场', command: '/扩建牧场' };
+const expand = { label: '扩建灵宠山', command: '/扩建灵宠山' };
 
 function positive(value: string | undefined) {
   return value && /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : 0;
@@ -29,12 +29,13 @@ export default onResponse(selects, async event => {
   const [, next] = useEvent();
   const [message] = useMessage();
   const target = { isPrivate: event.isPrivate ?? false, bid: event.UserId };
-  const [action, ...args] = event.MessageText.trim().replace(/^[/!！#＃]/, '').split(/\s+/);
+  const [requestedAction, ...args] = event.MessageText.trim().replace(/^[/!！#＃]/, '').split(/\s+/);
+  const action = requestedAction.replace('牧场', '灵宠山');
   const invalid = async (reason: string) => {
-    await message.send(errorBubble({ ...target, title: '牧场替换', reason, footer: [collection] }));
+    await message.send(errorBubble({ ...target, title: '灵宠山替换', reason, footer: [collection] }));
   };
 
-  if (action === '确认牧场替换') {
+  if (action === '确认灵宠山替换') {
     if (args.length !== 1 || !validReference(args[0])) {
       return invalid('确认编号无效，可从我的灵宠重新选择。');
     }
@@ -51,13 +52,13 @@ export default onResponse(selects, async event => {
       } else if (receipt.outgoingExpired === true) {
         lines.push(`状态：${petLine(outgoing)} 已寿尽，使用腾出的饲养位`);
       } else {
-        lines.push('状态：牧场已有空位，原灵宠继续留在灵宠山');
+        lines.push('状态：灵宠山已有空位，原灵宠继续留在灵宠山');
       }
       if (receipt.clearedSelection === true) {
         lines.push('出战：原灵宠已解除出战，配装保存在出战位');
       }
       await message.send(resultBubble({
-        ...target, title: '牧场入住', status: 'done', lines,
+        ...target, title: '灵宠山入住', status: 'done', lines,
         footer: [{ label: '查看入住灵宠', command: `/灵宠详情 ${number(incoming.id)}` }, pasture]
       }));
     }
@@ -68,10 +69,10 @@ export default onResponse(selects, async event => {
   const incomingId = positive(args[0]);
   const second = positive(args[1] ?? '1');
 
-  if (!incomingId || !second || args.length > 2 || (action === '预览牧场替换' && args.length !== 2)) {
+  if (!incomingId || !second || args.length > 2 || (action === '预览灵宠山替换' && args.length !== 2)) {
     return invalid('可从灵宠详情的入住提示打开替换。');
   }
-  if (action === '预览牧场替换') {
+  if (action === '预览灵宠山替换') {
     const result = await runRobotBusiness(event, 'spirit-pet.replacement-preview', { incomingId, outgoingId: second }, record, next);
 
     if (!result.handled) {
@@ -85,7 +86,7 @@ export default onResponse(selects, async event => {
       const outgoing = record(quote.outgoing);
 
       await message.send(confirmBubble({
-        ...target, title: '牧场替换预览',
+        ...target, title: '灵宠山替换预览',
         target: [
           `入住：${petLine(incoming)} · 剩余寿命 ${petLifeText(number(incoming.remainingSeconds))}`,
           `移出：${petLine(outgoing)} · 剩余寿命 ${petLifeText(number(outgoing.remainingSeconds))}`,
@@ -117,19 +118,19 @@ export default onResponse(selects, async event => {
         `剩余寿命：${petLifeText(number(pet.remainingSeconds))}`,
         ...(pet.selected === true ? ['出战：当前已指定'] : [])
       ],
-      actions: [{ label: '选为移出对象', command: `/预览牧场替换 ${incomingId} ${number(pet.id)}` }]
+      actions: [{ label: '选为移出对象', command: `/预览灵宠山替换 ${incomingId} ${number(pet.id)}` }]
     };
   }) : [];
 
   await message.send(listBubble({
-    ...target, title: '牧场替换',
+    ...target, title: '灵宠山替换',
     items: [
-      { lines: [`待入住：${petLine(incoming)}`, `牧场：${number(data.occupied)}/${number(data.capacity)} 只`] },
+      { lines: [`待入住：${petLine(incoming)}`, `灵宠山：${number(data.occupied)}/${number(data.capacity)} 只`] },
       ...candidates,
       ...(!vacancy && candidates.length === 0 ? [{ lines: ['状态：当前没有可移出的灵宠'] }] : [])
     ],
     header: vacancy ? [{ label: '直接入住', command: `/灵宠迁移 ${incomingId} 入住` }] : [expand],
-    nav: { current: number(data.page), total: number(data.pages), count: number(data.total), command: `/牧场替换 ${incomingId} {page}` },
+    nav: { current: number(data.page), total: number(data.pages), count: number(data.total), command: `/灵宠山替换 ${incomingId} {page}` },
     footer: [collection]
   }));
 });
