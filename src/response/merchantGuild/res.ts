@@ -74,7 +74,37 @@ export default onResponse(selects, async e => {
     if (Number.isSafeInteger(guildId) && amounts.every(Number.isSafeInteger)) {
       args = { action: 'close-books', guildId, amount: amounts[0], reserveCash: amounts[1] };
     }
+  } else if (name === '商会' && verb === '提议发行' && params.length === 5) {
+    const purpose = params[4] === '采购' ? 'procurement' : params[4] === '履约' ? 'fulfillment' : undefined;
+
+    if (purpose && numeric.slice(0, 4).every(Number.isSafeInteger)) {
+      args = { action: 'propose-issue', guildId, quantity: objectId, unitPrice: quantity, amount: unitPrice, period: purpose };
+    }
+  } else if (name === '商会' && verb === '表决发行' && params.length === 3 && numeric.slice(0, 2).every(Number.isSafeInteger)) {
+    const vote = params[2] === '同意' ? 'yes' : params[2] === '反对' ? 'no' : undefined;
+
+    if (vote) {
+      args = { action: 'vote-issue', guildId, objectId, period: vote };
+    }
   } else if (name === '商会' && numeric.every(Number.isSafeInteger)) {
+    if (verb === '挂牌' && params.length === 1) {
+      args = { action: 'list-guild', guildId };
+    }
+    if (verb === '发行' && params.length === 1) {
+      args = { action: 'issues', guildId };
+    }
+    if (verb === '结案表决' && params.length === 2) {
+      args = { action: 'open-issue', guildId, objectId };
+    }
+    if (verb === '认购' && params.length === 3) {
+      args = { action: 'subscribe-issue', guildId, objectId, quantity };
+    }
+    if (verb === '撤回认购' && params.length === 2) {
+      args = { action: 'cancel-subscription', guildId, objectId };
+    }
+    if (verb === '结案发行' && params.length === 2) {
+      args = { action: 'settle-issue', guildId, objectId };
+    }
     if (verb === '接受岗位' && params.length === 1) {
       args = { action: 'accept-role', guildId };
     }
@@ -133,6 +163,14 @@ export default onResponse(selects, async e => {
               '/商会 商报 商会编号',
               '/商会 结账 商会编号 分红总额 周转留存',
               '/商会 分红 商会编号',
+              '/商会 挂牌 商会编号',
+              '/商会 发行 商会编号',
+              '/商会 提议发行 商会编号 股数 单价 最低股数 采购或履约',
+              '/商会 表决发行 商会编号 议案编号 同意或反对',
+              '/商会 结案表决 商会编号 议案编号',
+              '/商会 认购 商会编号 议案编号 股数',
+              '/商会 撤回认购 商会编号 议案编号',
+              '/商会 结案发行 商会编号 议案编号',
               '/商会 邀请岗位 商会编号 玩家UID 掌柜',
               '/商会 邀请岗位 商会编号 玩家UID 采购员 预算',
               '/商会 接受岗位 商会编号',
