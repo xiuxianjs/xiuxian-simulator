@@ -21,7 +21,7 @@ const amount = (value: string | undefined) => value && /^[1-9]\d*$/.test(value) 
 
 export async function spiritPetSell(event: GameEvent, next: Next, args: string[], confirming = false) {
   const [message] = useMessage();
-  const target = { isPrivate: event.isPrivate ?? false, bid: event.UserId };
+  const target = { isPrivate: event.isPrivate ?? false, bid: event.UserId, bar: false as const };
   const invalid = async (reason: string) => {
     await message.send(errorBubble({ ...target, title: '灵宠上架', reason, footer: [back, myListings] }));
   };

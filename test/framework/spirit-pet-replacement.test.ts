@@ -80,6 +80,6 @@ test('满位入住提示可直接选择替换，确认展示实际移出与取�
     assert.ok(message.commands.every(command => !command.includes('牧场')));
     const keyboard = message.nodes.flatMap(node => node.type === 'ButtonGroup' || node.type === 'BT.group'
       ? node.value.map(row => row.value.map(button => button.options?.data)) : []);
-    assert.deepEqual(keyboard, [['/我', '/属性面板', '/查看主线', '/我的活动', '/商店']]);
+    assert.deepEqual(keyboard, []);
   }
 });

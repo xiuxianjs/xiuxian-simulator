@@ -48,7 +48,7 @@ export async function showPendingSpiritPets(event: GameEvent, next: Next, mode: 
   }) : [];
 
   await message.send(listBubble({
-    isPrivate: event.isPrivate ?? false,
+    isPrivate: event.isPrivate ?? false, bar: false,
     bid: event.UserId,
     title: mode === '替换' ? '替换饲养位 · 待加入灵宠' : '加入灵宠山 · 待加入灵宠',
     items: [{

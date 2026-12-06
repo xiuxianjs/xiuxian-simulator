@@ -7,7 +7,7 @@ export default onResponse(selects, async event => {
   const [message] = useMessage();
 
   await message.send(errorBubble({
-    isPrivate: event.isPrivate ?? false,
+    isPrivate: event.isPrivate ?? false, bar: false,
     bid: event.UserId,
     title: '灵宠命名',
     reason: '灵宠命名暂未开放',

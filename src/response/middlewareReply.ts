@@ -82,7 +82,7 @@ export function appendMiddlewareBlocks(md: FormatMarkDown, blocks: RobotMiddlewa
 export async function sendMiddlewareReply(
   event: GameEvent,
   reply: RobotMiddlewareReply,
-  useDefaultBar: boolean | 'footer' = false,
+  useDefaultBar: boolean | 'footer' | 'footer-only' = false,
   preserveReason = false,
   resolveLink?: InlineLinkResolver,
   header?: GuiButton[]
@@ -140,8 +140,8 @@ export async function sendMiddlewareReply(
       header,
       content: md,
       nav: reply.nav,
-      ...(useDefaultBar === 'footer'
-        ? { footer: footer.length ? footer : undefined }
+      ...(useDefaultBar === 'footer' || useDefaultBar === 'footer-only'
+        ? { footer: footer.length ? footer : undefined, bar: useDefaultBar === 'footer-only' ? false : undefined }
         : { bar: reply.buttons.length ? reply.buttons : useDefaultBar ? undefined : false })
     })
   );

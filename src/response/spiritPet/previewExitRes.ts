@@ -36,7 +36,7 @@ function returnToPreviewSource(data: Record<string, unknown>) {
 export default onResponse(selects, async event => {
   const [, next] = useEvent();
   const [message] = useMessage();
-  const target = { isPrivate: event.isPrivate ?? false, bid: event.UserId };
+  const target = { isPrivate: event.isPrivate ?? false, bid: event.UserId, bar: false as const };
   const [, ref, ...extra] = event.MessageText.trim().split(/\s+/);
 
   if (extra.length || !pattern.test(ref ?? '') || [...`${command} ${ref}`].length > 80) {

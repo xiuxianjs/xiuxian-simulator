@@ -58,7 +58,7 @@ export default onResponse(selects, async event => {
   }
 
   await message.send(detailBubble({
-    isPrivate: event.isPrivate ?? false, bid: event.UserId,
+    isPrivate: event.isPrivate ?? false, bar: false, bid: event.UserId,
     title: '灵宠师',
     groups: [{ lines, actions: expansion?.unlocked === true ? [spiritPetExpansionButton] : [] }],
     footer: [

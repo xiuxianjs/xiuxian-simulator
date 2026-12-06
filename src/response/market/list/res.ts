@@ -94,6 +94,7 @@ export default onResponse(selects, async e => {
     return;
   }
 
+  const bar = parsed.categoryKey?.type === 'spirit_pet' ? false : undefined;
   const commandBar = (reference?: string) => createMarketCommandBar(parsed, reference).map(row => row.map(button => ({ ...button, autoEnter: false })));
   const fallbackFooter = commandBar();
   const view = shouldQueryMarket(parsed) ? 'browse' : 'guide';
@@ -102,6 +103,7 @@ export default onResponse(selects, async e => {
         isPrivate,
         bid,
         title: parsed.title,
+      bar,
         content: Format.createMarkdown().addText(text),
         footer: fallbackFooter
       })
@@ -159,6 +161,7 @@ export default onResponse(selects, async e => {
         isPrivate,
         bid,
         title: parsed.title,
+      bar,
         content: contentMd,
         footer: fallbackFooter
       })
@@ -193,6 +196,7 @@ export default onResponse(selects, async e => {
         isPrivate,
         bid,
         title: parsed.title,
+      bar,
         content: contentMd,
         footer
       })
@@ -255,6 +259,7 @@ export default onResponse(selects, async e => {
       isPrivate,
       bid,
       title: parsed.title,
+      bar,
       content: contentMd,
       nav: pageCommand
         ? {

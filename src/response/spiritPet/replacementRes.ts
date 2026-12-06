@@ -29,7 +29,7 @@ function petLine(value: Record<string, unknown>) {
 export default onResponse(selects, async event => {
   const [, next] = useEvent();
   const [message] = useMessage();
-  const target = { isPrivate: event.isPrivate ?? false, bid: event.UserId };
+  const target = { isPrivate: event.isPrivate ?? false, bid: event.UserId, bar: false as const };
   const [requestedAction, ...args] = event.MessageText.trim().replace(/^[/!！#＃]/, '').split(/\s+/);
   const action = requestedAction.replace('牧场', '灵宠山');
   const invalid = async (reason: string) => {

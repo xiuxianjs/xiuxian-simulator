@@ -48,6 +48,7 @@ export default onResponse(selects, async e => {
       isPrivate,
       bid,
       title: '珍宝楼',
+      bar: loaded.data.spiritPetId ? false : undefined,
       content: md,
       footer: [
         ...(loaded.data.spiritPetId ? [

@@ -180,6 +180,6 @@ test('QQ 灵宠配装只佩戴空闲装备，保留功法移装预览和按槽�
     const refusal = await dispatch(command);
     assert.match(refusal.text, /装备正在使用[\s\S]*烈阳斧 #13749 正由主角佩戴/);
     assert.doesNotMatch(refusal.text, /代价|会空出|确认移装/);
-    assert.deepEqual(refusal.commands, ['/灵宠选装 装备', '/我', '/属性面板', '/查看主线', '/我的活动', '/商店']);
+    assert.deepEqual(refusal.commands, ['/灵宠选装 装备']);
   }
 });

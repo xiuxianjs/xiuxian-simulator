@@ -61,7 +61,7 @@ test('我的灵宠筛选分页、详情返回及空页入口', async t => {
     assert.ok(message.commands.every(command => !command.includes('储物袋')));
     const keyboard = message.nodes.flatMap(node => node.type === 'ButtonGroup' || node.type === 'BT.group'
       ? node.value.map(row => row.value.map(button => button.options?.data)) : []);
-    assert.deepEqual(keyboard, [['/我', '/属性面板', '/查看主线', '/我的活动', '/商店']]);
+    assert.deepEqual(keyboard, []);
   }
   const inMountain = await dispatch('/我的灵宠 灵宠山');
   assert.match(inMountain.text, /赤纹狐 #4[\s\S]*已入山 · 暂缓出战/);

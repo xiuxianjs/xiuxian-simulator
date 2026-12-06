@@ -11,7 +11,7 @@ const attributes = { label: '返回属性面板', command: '/属性面板' };
 export default onResponse(selects, async event => {
   const [, next] = useEvent();
   const [message] = useMessage();
-  const target = { isPrivate: event.isPrivate ?? false, bid: event.UserId };
+  const target = { isPrivate: event.isPrivate ?? false, bid: event.UserId, bar: false as const };
   const [, filterOrPage, pageArg, ...extra] = event.MessageText.trim().replace(/^[/!！#＃]/, '').split(/\s+/);
   const discoveredOnly = filterOrPage === '已点亮';
   const filter = discoveredOnly || filterOrPage === '全部';

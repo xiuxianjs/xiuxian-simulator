@@ -79,7 +79,7 @@ export async function runRobotBusiness<T>(
     ) {
       await renderFeedback(reply);
     } else {
-      await sendMiddlewareReply(event, reply, 'footer', true);
+      await sendMiddlewareReply(event, reply, operation.startsWith('spirit-pet.') ? 'footer-only' : 'footer', true);
     }
 
     return { handled: true };
@@ -172,7 +172,8 @@ export async function finishRobotBusiness<T>(
     } else {
       await measureTransportStage(
         'middleware.reply.render',
-        () => sendMiddlewareReply(event, reply, immediateAlchemy || businessFeedback ? 'footer' : false, businessFeedback),
+        () => sendMiddlewareReply(event, reply, businessFeedback && operation.startsWith('spirit-pet.') ? 'footer-only'
+          : immediateAlchemy || businessFeedback ? 'footer' : false, businessFeedback),
         event
       );
     }

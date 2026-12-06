@@ -75,7 +75,7 @@ export default onResponse(selects, async event => {
   const [, next] = useEvent();
   const [message] = useMessage();
   const command = event.MessageText.trim().replace(/^[/!！#＃]/, '');
-  const target = { isPrivate: event.isPrivate ?? false, bid: event.UserId };
+  const target = { isPrivate: event.isPrivate ?? false, bid: event.UserId, bar: false as const };
   const battlePanel = { label: '返回灵宠面板', command: '/灵宠面板' };
   const pasture = { label: '返回灵宠山', command: '/灵宠山' };
 
