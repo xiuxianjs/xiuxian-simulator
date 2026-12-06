@@ -12,7 +12,7 @@ test('从 QQ 牧场详情进入返祖预览，完整凭据到达确认接口，4
   const pet = {
     id: 15, displayName: '赤纹狐', state: 'pasture', realmName: '筑基初期',
     remainingSeconds: 90000, bloodline: 3, rank: 0, affection: 499, relation: '默契',
-    canPlay: true, canMove: true, growth: 'rebirth', cultivationGainPercent: 110
+    canPlay: true, canMove: true, growth: 'rebirth', cultivationGainPercent: 120, bloodlineAttributePercent: 50
   };
   const { app, requests } = await gameFixture(t, request => {
     const operation = request.path.split('/').at(-1);
@@ -24,7 +24,7 @@ test('从 QQ 牧场详情进入返祖预览，完整凭据到达确认接口，4
       case 'spirit-pet.growth-preview':
         return businessEnvelope(request.bid, {
           confirmationRef: reference, petId: 15, displayName: '赤纹狐', kind: 'rebirth', bloodline: 3, rank: 0, nextGrade: 4,
-          effect: '喂养及吞噬修为倍率 110% → 115%',
+          effect: '同境界五维属性上限 50% → 75%',
           cost: { materials: [{ itemId: 901, quantity: 11 }], spiritStones: 0 },
           materialNames: { 901: '血脉精华' }
         });
@@ -56,12 +56,12 @@ test('从 QQ 牧场详情进入返祖预览，完整凭据到达确认接口，4
   const detail = await dispatch(detailCommand);
   assert.match(detail.text, /499\/500.*默契/);
   assert.match(detail.text, /1 天 1 小时/);
-  assert.match(detail.text, /血脉养成：珍[\s\S]+喂养和吞噬修为 110%/);
+  assert.match(detail.text, /血脉养成：珍[\s\S]+同境界五维属性上限 50%[\s\S]+好感收益：喂养和吞噬修为 120%/);
   const rebirth = detail.commands.find(command => command === '/灵宠提升血脉 15');
   const play = detail.commands.find(command => command === '/灵宠玩耍 15');
   assert.ok(rebirth && play);
   const preview = await dispatch(rebirth);
-  assert.match(preview.text, /血脉：珍 → 奇[\s\S]+收益：.*110% → 115%/);
+  assert.match(preview.text, /血脉：珍 → 奇[\s\S]+收益：.*50% → 75%/);
   assert.match(preview.text, /血脉精华 ×11/);
   assert.doesNotMatch(preview.text, /灵石 ×/);
   const confirm = preview.commands.find(command => command.startsWith('/确认灵宠进阶 '));
@@ -253,10 +253,20 @@ test('所有首发档位在真实 QQ 处理器展示服务器预览和实际扣�
     }
     assert.match(receipt.text, /消耗：/);
     if (kind === 'rebirth' && nextGrade === 5) {
-      assert.match(receipt.text, /达到神血脉 · 神阶 0/);
+      assert.match(receipt.text, /达到神血脉/);
     }
     if (isLife) {
       assert.equal((await dispatch(command)).text, receipt.text);
     }
   }
+  quote = {
+    petId: 15, displayName: '赤纹狐', kind: 'rebirth', bloodline: 5, rank: 0, nextGrade: 5, nextRefinement: 1,
+    effect: '额外增加同境界基础生命、双攻、双防各 25%',
+    cost: { materials: [{ itemId: 901, quantity: 2 }], spiritStones: 0 }, materialNames: names
+  };
+  for (const bubble of [(await dispatch('/灵宠提升血脉 15')).text, (await dispatch(`/确认灵宠进阶 ${reference}`)).text]) {
+    assert.match(bubble, /血脉精修：\+0.00 倍 → \+0.25 倍/);
+    assert.match(bubble, /血脉精华 ×2/);
+  }
+
 });
