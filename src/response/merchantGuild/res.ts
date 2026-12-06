@@ -295,8 +295,14 @@ export default onResponse(selects, async e => {
     if (verb === '撤架' && params.length === 3) {
       args = { action: 'withdraw-lot', guildId, objectId, quantity };
     }
-    if (verb === '求购' && params.length === 1) {
-      args = { action: 'orders', guildId };
+    if (verb === '求购' && (params.length === 1 || params.length === 2)) {
+      args = { action: 'orders', guildId, ...(objectId ? { objectId } : {}) };
+    }
+    if (verb === '供货回执' && (params.length === 2 || (params.length === 3 && quantity <= 9999))) {
+      args = { action: 'supplier-receipts', guildId, objectId, ...(quantity ? { page: quantity } : {}) };
+    }
+    if (verb === '交班' && (params.length === 1 || (params.length === 2 && objectId <= 9999))) {
+      args = { action: 'procurement-handover', guildId, ...(objectId ? { page: objectId } : {}) };
     }
     if (verb === '发布求购' && params.length === 4) {
       args = { action: 'procure', guildId, objectId, quantity, unitPrice };
@@ -318,7 +324,9 @@ export default onResponse(selects, async e => {
             lines: [
               '发送 /商会 查看经营入口。',
               '/商会 创办 [商号]',
-              '/商会 求购 商会编号',
+              '/商会 求购 商会编号（可附求购编号）',
+              '/商会 供货回执 商会编号 求购编号',
+              '/商会 交班 商会编号',
               '/商会 备货 宗门商店栏位',
               '/商会 我的备货',
               '/商会 取回备货 批次编号',
@@ -413,6 +421,21 @@ export default onResponse(selects, async e => {
 
     return;
   }
+  if ((args.action === 'supplier-receipts' || args.action === 'procurement-handover') && !ctx.isPrivate) {
+    const supply = args.action === 'supplier-receipts';
+    const command = `/商会 ${supply ? '供货回执' : '交班'} ${params.join(' ')}`;
+
+    await message.send(
+      buildBubble({
+        ...ctx,
+        title: supply ? '本人供货回执' : '商会交班',
+        sections: [{ lines: [`私聊机器人发送 ${command}，查看${supply ? '本人已结货款' : '交班待办'}。`] }],
+        footer: [{ label: '返回求购', command: `/商会 求购 ${guildId}${supply ? ` ${objectId}` : ''}` }]
+      })
+    );
+
+    return;
+  }
   if (args.action === 'retail-orders' && !ctx.isPrivate) {
     const target = args.reference ?? (args.page ? `${guildId} 第${args.page}页` : [guildId, objectId || undefined].filter(Boolean).join(' '));
 
@@ -475,7 +498,7 @@ export default onResponse(selects, async e => {
   }
   const { title, lines, buttons, shopSearch } = result.data;
   const nav = result.data.nav ?? shopSearch;
-  const isFooter = (button: BubbleAction) => ['返回商会', '返回商铺', '返回行情', '返回公告', '返回发行公告', '返回订单', '返回原单'].includes(button.label);
+  const isFooter = (button: BubbleAction) => ['返回商会', '返回商铺', '返回行情', '返回公告', '返回发行公告', '返回订单', '返回原单', '返回求购', '返回原求购'].includes(button.label);
   const isSearchEntry = (button: BubbleAction) => button.command === '/商铺 搜货';
   const pageActions = buttons.filter(b => !isFooter(b) && !isSearchEntry(b));
 
