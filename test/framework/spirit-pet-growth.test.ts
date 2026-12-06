@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { ResultCode, shutdownLogger } from 'alemonjs';
 import router from '../../src/router';
+import { record } from '../../src/api/schemas/ranking-values';
 import { businessEnvelope, gameFixture } from './fixture';
 
 after(() => shutdownLogger());
@@ -24,8 +25,8 @@ test('从 QQ 牧场详情进入返祖预览，完整凭据到达确认接口，4
         return businessEnvelope(request.bid, {
           confirmationRef: reference, petId: 15, displayName: '赤纹狐', kind: 'rebirth', bloodline: 3, rank: 0, nextGrade: 4,
           effect: '喂养及吞噬修为倍率 110% → 115%',
-          cost: { materials: [{ itemId: 31, quantity: 2 }, { itemId: 35, quantity: 2 }], spiritStones: 1200 },
-          materialNames: { 31: '元灵果', 35: '玉髓芝' }
+          cost: { materials: [{ itemId: 901, quantity: 11 }], spiritStones: 0 },
+          materialNames: { 901: '血脉精华' }
         });
       case 'spirit-pet.growth-confirm':
         return businessEnvelope(request.bid, { pet: { id: 15, bloodline: 4, godRank: 0 } });
@@ -61,9 +62,8 @@ test('从 QQ 牧场详情进入返祖预览，完整凭据到达确认接口，4
   assert.ok(rebirth && play);
   const preview = await dispatch(rebirth);
   assert.match(preview.text, /血脉：珍 → 奇[\s\S]+收益：.*110% → 115%/);
-  assert.match(preview.text, /元灵果 ×2/);
-  assert.match(preview.text, /玉髓芝 ×2/);
-  assert.match(preview.text, /灵石 ×1,200/);
+  assert.match(preview.text, /血脉精华 ×11/);
+  assert.doesNotMatch(preview.text, /灵石 ×/);
   const confirm = preview.commands.find(command => command.startsWith('/确认灵宠进阶 '));
   assert.equal(confirm, `/确认灵宠进阶 ${reference}`);
   assert.ok(confirm && [...confirm].length <= 80);
@@ -166,18 +166,13 @@ test('持有详情打开待加入列表并保留目标，选择后加入灵宠�
 test('所有首发档位在真实 QQ 处理器展示服务器预览和实际扣料回执', async t => {
   const reference = `r1_${'z'.repeat(13)}_sp_${'a'.repeat(13)}_${'f'.repeat(24)}`;
   const steps = [
-    ['rebirth', 1, 0, 2, 4, 0, 0, 1200],
-    ['rebirth', 2, 0, 3, 3, 1, 0, 1800],
-    ['rebirth', 3, 0, 4, 2, 0, 2, 1200],
-    ['rebirth', 4, 0, 5, 2, 0, 3, 2400],
-    ['ascend', 5, 0, 1, 2, 1, 0, 1200],
-    ['ascend', 5, 1, 2, 2, 2, 0, 1800],
-    ['ascend', 5, 2, 3, 2, 0, 2, 2400],
-    ['ascend', 5, 3, 4, 2, 3, 0, 3000],
-    ['ascend', 5, 4, 5, 3, 0, 3, 3600],
-    ['extend-life', 5, 5, 0, 0, 0, 0, 400]
+    ['rebirth', 1, 2, 4],
+    ['rebirth', 2, 3, 7],
+    ['rebirth', 3, 4, 11],
+    ['rebirth', 4, 5, 16],
+    ['extend-life', 5, 0, 3]
   ] as const;
-  const names = { 31: '元灵果', 35: '玉髓芝', 37: '天灵果', 90: '凝气果' } as const;
+  const names = { 901: '血脉精华', 90: '凝气果' } as const;
   const bloodlines = ['', '凡', '灵', '珍', '奇', '神'];
   const life = { beforeSeconds: 450000, afterSeconds: 1054800, addedDays: 7 };
   let quote: Record<string, unknown> = {};
@@ -187,10 +182,16 @@ test('所有首发档位在真实 QQ 处理器展示服务器预览和实际扣�
       case 'spirit-pet.detail':
         return businessEnvelope(request.bid, {
           id: 15, displayName: '赤纹狐', state: 'storage', remainingSeconds: 450000, bloodline: 5,
-          rank: 5, godRankMax: 5, godRankBonusPercent: 10, cultivationGainPercent: 120,
+          rank: 2, godRankMax: 5, godRankPaused: true, godRankBonusPercent: 4, cultivationGainPercent: 120,
           affection: 0, relation: '陌生', canExtendLife: true
         });
       case 'spirit-pet.growth-preview':
+        if (record(request.body.arguments).kind === 'ascend') {
+          return businessEnvelope(request.bid, undefined, [{
+            title: '神阶暂未开放', heading: '', text: '神阶暂未开放，神脉精华暂无获取途径。',
+            buttons: [{ label: '返回灵宠', command: '/灵宠详情 15' }], advice: []
+          }]);
+        }
         return businessEnvelope(request.bid, { ...quote, confirmationRef: reference });
       case 'spirit-pet.growth-confirm':
         return businessEnvelope(request.bid, { pet: resultPet, growth: quote });
@@ -210,16 +211,21 @@ test('所有首发档位在真实 QQ 处理器展示服务器预览和实际扣�
 
   const detail = await dispatch('/灵宠详情 15');
   assert.ok(detail.commands.includes('/灵宠延寿 15'));
-  assert.match(detail.text, /血脉养成：神 · 神阶 5\/5[\s\S]+生命上限和双攻 \+10%/);
+  assert.match(detail.text, /血脉养成：神 · 神阶 2\/5[\s\S]+神阶提升：暂未开放[\s\S]+生命上限和双攻 \+4%/);
   assert.ok(!detail.commands.includes('/灵宠提升神阶 15'));
-  for (const [kind, bloodline, rank, nextGrade, essence, heaven, jade, spiritStones] of steps) {
+  for (const action of ['灵宠提升神阶', '灵宠升阶']) {
+    const paused = await dispatch(`/${action} 15`);
+    assert.match(paused.text, /神脉精华暂无获取途径/);
+    assert.ok(paused.commands.includes('/灵宠详情 15'));
+    assert.ok(!paused.commands.some(command => command.startsWith('/确认灵宠进阶')));
+  }
+  for (const [kind, bloodline, nextGrade, quantity] of steps) {
     const isLife = kind === 'extend-life';
-    const materials = ([[31, essence], [37, heaven], [35, jade], [90, isLife ? 3 : 0]] as const)
-      .filter(([, amount]) => amount > 0).map(([itemId, quantity]) => ({ itemId, quantity }));
-    const label = isLife ? '延寿' : kind === 'rebirth' ? '提升血脉' : '提升神阶';
-    quote = { petId: 15, displayName: '赤纹狐', kind, bloodline, rank, nextGrade, effect: '效果样本',
-      cost: { materials, spiritStones }, materialNames: names, ...(isLife ? { life } : {}) };
-    resultPet = { id: 15, bloodline: kind === 'rebirth' ? nextGrade : bloodline, godRank: kind === 'ascend' ? nextGrade : rank };
+    const materials = [{ itemId: isLife ? 90 as const : 901 as const, quantity }];
+    const label = isLife ? '延寿' : '提升血脉';
+    quote = { petId: 15, displayName: '赤纹狐', kind, bloodline, rank: 0, nextGrade, effect: '效果样本',
+      cost: { materials, spiritStones: isLife ? 400 : 0 }, materialNames: names, ...(isLife ? { life } : {}) };
+    resultPet = { id: 15, bloodline: isLife ? bloodline : nextGrade, godRank: 0 };
     const preview = await dispatch(`/灵宠${label} 15`);
     const command = `/${isLife ? '确认灵宠延寿' : '确认灵宠进阶'} ${reference}`;
     assert.ok(preview.commands.includes(command) && [...command].length <= 80);
@@ -229,24 +235,25 @@ test('所有首发档位在真实 QQ 处理器展示服务器预览和实际扣�
       assert.match((await dispatch(command.slice(0, -1))).text, /确认编号无效/);
     }
     assert.match(preview.text, new RegExp(`${label}预览`));
-    if (kind === 'ascend' && rank === 0) {
-      assert.equal((await dispatch('/灵宠升阶 15')).text, preview.text);
-    }
     const receipt = await dispatch(command);
     assert.deepEqual(requests.at(-1)?.body.arguments, { confirmationRef: reference });
     assert.ok(receipt.commands.includes('/灵宠详情 15'));
     const change = isLife ? '5 天 5 小时 → 12 天 5 小时（+7 天）'
-      : kind === 'rebirth' ? `${bloodlines[bloodline]} → ${bloodlines[nextGrade]}` : `神阶：${rank} → ${nextGrade}`;
+      : `${bloodlines[bloodline]} → ${bloodlines[nextGrade]}`;
     for (const bubble of [preview.text, receipt.text]) {
       assert.ok(bubble.includes(change), bubble);
-      assert.ok(bubble.includes(`灵石 ×${spiritStones.toLocaleString('zh-CN')}`), bubble);
+      if (isLife) {
+        assert.match(bubble, /灵石 ×400/);
+      } else {
+        assert.doesNotMatch(bubble, /灵石 ×|元灵果|天灵果|玉髓芝/);
+      }
       for (const { itemId, quantity } of materials) {
         assert.ok(bubble.includes(`${names[itemId]} ×${quantity}`), bubble);
       }
     }
     assert.match(receipt.text, /消耗：/);
     if (kind === 'rebirth' && nextGrade === 5) {
-      assert.match(receipt.text, /开启神阶，从 0 阶开始/);
+      assert.match(receipt.text, /达到神血脉 · 神阶 0/);
     }
     if (isLife) {
       assert.equal((await dispatch(command)).text, receipt.text);

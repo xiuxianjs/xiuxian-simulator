@@ -181,16 +181,18 @@ export default onResponse(selects, async event => {
         title: entry.name, id: entry.id,
         lines: [
           `槽位：${entry.slotName}`,
-          `状态：${row.fromPlayer === true ? '主角使用中' : '空闲'}${entry.requirement ? ` · 需要${entry.requirement}` : ''}`
+          ...(kind === 'equipment' ? (entry.requirement ? [`境界要求：${entry.requirement}`] : []) :
+            [`状态：${row.fromPlayer === true ? '主角使用中' : '空闲'}${entry.requirement ? ` · 需要${entry.requirement}` : ''}`])
         ],
-        actions: row.selectable === true ? [{ label: '配置', command: `/配置灵宠装备 ${label} ${entry.id}` }] : []
+        actions: row.selectable === true ? [{ label: kind === 'equipment' ? '佩戴' : '配置', command: `/配置灵宠装备 ${label} ${entry.id}` }] : []
       };
     });
 
     await message.send(listBubble({
       ...target, title: `灵宠选装 · ${label}`,
       items: items.length ? items : [{
-        lines: [`状态：当前没有可配置的${label}`, ...(label === '功法' ? ['条件：需为已学习的战技、被动或神通'] : [])],
+        lines: label === '装备' ? ['状态：当前没有可供灵宠佩戴的空闲装备'] :
+          ['状态：当前没有可配置的功法', '条件：需为已学习的战技、被动或神通'],
         actions: [{ label: `查看我的${label}`, command: `/我的${label}` }]
       }],
       nav: { current: number(data.page), total: number(data.pages), count: number(data.total), command: `/灵宠选装 ${label} {page}` },

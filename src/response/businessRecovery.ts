@@ -54,7 +54,8 @@ export function withBusinessRecovery(operation: RobotBusinessOperation, reply: R
   if (operation.startsWith('spirit-pet.loadout-') || reply.text.includes('实例配置在灵宠出战位')) {
     const command = '/灵宠配装';
 
-    return reply.buttons.some(button => button.command === command) ? reply : { ...reply, buttons: [...reply.buttons, { label: '查看灵宠配装', command }] };
+    return reply.buttons.some(button => button.command === command || button.command === '/灵宠选装 装备') ?
+      reply : { ...reply, buttons: [...reply.buttons, { label: '查看灵宠配装', command }] };
   }
   if (['spirit-pet.encounter-page', 'spirit-pet.claim', 'spirit-pet.claim-page', 'spirit-pet.abandon-preview', 'spirit-pet.abandon-confirm'].includes(operation)) {
     const command = '/秘境灵宠事件';

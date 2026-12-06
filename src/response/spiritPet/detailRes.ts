@@ -66,6 +66,7 @@ export function parsePet(input: unknown) {
     rank: number(pet.rank),
     cultivationGainPercent: typeof pet.cultivationGainPercent === 'number' ? pet.cultivationGainPercent : undefined,
     godRankMax: typeof pet.godRankMax === 'number' ? pet.godRankMax : undefined,
+    godRankPaused: pet.godRankPaused === true,
     godRankBonusPercent: typeof pet.godRankBonusPercent === 'number' ? pet.godRankBonusPercent : undefined,
     affection: number(pet.affection),
     relation: text(pet.relation),
@@ -101,7 +102,11 @@ function growthPresentation(quote: Record<string, unknown>) {
     return `${text(names[number(material.itemId)])} ×${number(material.quantity)}`;
   });
 
-  costs.push(`灵石 ×${number(cost.spiritStones).toLocaleString('zh-CN')}`);
+  const stones = number(cost.spiritStones);
+
+  if (stones > 0) {
+    costs.push(`灵石 ×${stones.toLocaleString('zh-CN')}`);
+  }
 
   if (quote.kind === 'extend-life') {
     const life = record(quote.life);
@@ -117,7 +122,7 @@ function growthPresentation(quote: Record<string, unknown>) {
   const lines = [change, `收益：${text(quote.effect)}`];
 
   if (quote.kind === 'rebirth' && next === 5) {
-    lines.push('进度：开启神阶，从 0 阶开始');
+    lines.push('进度：达到神血脉 · 神阶 0');
   }
 
   return { costs, lines };
@@ -444,6 +449,7 @@ export default onResponse(selects, async event => {
         `境界：${pet.realmName}`,
         pet.goal > 0 ? `修为：${pet.cultivation}/${pet.goal}` : '',
         `血脉养成：${bloodlines[pet.bloodline] ?? '未知'}${rank}`,
+        ...(pet.godRankPaused ? ['神阶提升：暂未开放'] : []),
         ...(bloodlineBenefits.length ? [`收益：${bloodlineBenefits.join(' · ')}`] : []),
         terminal ? (pet.endedAt ? `结束时间：${pet.endedAt}` : '') : `剩余寿命：${pet.life}`,
         pet.deathClearedSelection ? '出战：该灵宠的出战选择已清除，配装留在出战位' : '',

@@ -7,8 +7,9 @@ import { businessEnvelope, gameFixture } from './fixture';
 
 after(() => shutdownLogger());
 
-test('QQ 灵宠配装支持空槽直装、移装预览和按槽位解除', async t => {
+test('QQ 灵宠配装只佩戴空闲装备，保留功法移装预览和按槽位解除', async t => {
   const reference = `r1_${'z'.repeat(13)}_sl_${'a'.repeat(13)}_${'f'.repeat(24)}`;
+  const oldEquipmentReference = reference.replace(/f$/, 'e');
   const weapon = { slot: 'equipment:1', slotName: '武器', kind: 'equipment', assetId: 91, name: '青锋', requiredRealm: '筑基初期', active: true };
   const battle = { slot: 'battle', slotName: '战技', kind: 'skill_book', assetId: 71, name: '裂石斩', requiredRealm: '金丹初期', active: true };
   const preview = { entry: battle, fromPlayer: true, replacesId: 51, replacesName: '原战技', confirmationRef: reference };
@@ -19,6 +20,11 @@ test('QQ 灵宠配装支持空槽直装、移装预览和按槽位解除', async
   const unqualified = { ...pet, id: 16, displayName: '金甲兽', realmName: '金丹初期', battleBlockReason: '灵宠境界高于主角' };
   const { app, requests } = await gameFixture(t, request => {
     const operation = request.path.split('/').at(-1);
+    const args = record(request.body.arguments);
+    const equipmentInUse = () => businessEnvelope(request.bid, undefined, [{
+      title: '装备正在使用', heading: '', text: '烈阳斧 #13749 正由主角佩戴。请从空闲装备中重新选择。',
+      buttons: [{ label: '返回选装', command: '/灵宠选装 装备' }], advice: []
+    }]);
     switch (operation) {
       case 'spirit-pet.pasture':
         return businessEnvelope(request.bid, {
@@ -55,8 +61,10 @@ test('QQ 灵宠配装支持空槽直装、移装预览和按槽位解除', async
             : { ...battle, selectable: true, fromPlayer: true }]
         });
       case 'spirit-pet.loadout-begin':
-        return businessEnvelope(request.bid, { loadout: record(request.body.arguments).kind === 'equipment' ? { entry: weapon, fromPlayer: false } : preview });
+        if (args.kind === 'equipment' && args.assetId === 13749) return equipmentInUse();
+        return businessEnvelope(request.bid, { loadout: args.kind === 'equipment' ? { entry: weapon, fromPlayer: false } : preview });
       case 'spirit-pet.loadout-confirm':
+        if (args.confirmationRef === oldEquipmentReference) return equipmentInUse();
         return businessEnvelope(request.bid, { loadout: { entry: battle, fromPlayer: true } });
       case 'spirit-pet.loadout-clear':
         return businessEnvelope(request.bid, { loadout: { entry: { slot: 'equipment:1' }, replacesId: 91 } });
@@ -138,6 +146,9 @@ test('QQ 灵宠配装支持空槽直装、移装预览和按槽位解除', async
   const skills = panel.commands.find(command => command === '/灵宠选装 功法');
   assert.ok(gear && skills);
   const weaponPicker = await dispatch(gear);
+  assert.match(weaponPicker.text, /境界要求：筑基初期/);
+  assert.match(weaponPicker.text, /佩戴/);
+  assert.doesNotMatch(weaponPicker.text, /主角使用中|烈阳斧/);
   const equip = weaponPicker.commands.find(command => command === '/配置灵宠装备 装备 91');
   assert.ok(equip);
   const equipped = await dispatch(equip);
@@ -159,4 +170,10 @@ test('QQ 灵宠配装支持空槽直装、移装预览和按槽位解除', async
   assert.equal(requests.filter(request => request.path.endsWith('spirit-pet.loadout-confirm')).length, 0);
   assert.match((await dispatch(confirm)).text, /裂石斩 #71 已配置/);
   assert.deepEqual(requests.find(request => request.path.endsWith('spirit-pet.loadout-confirm'))?.body.arguments, { confirmationRef: reference });
+  for (const command of ['/配置灵宠装备 装备 13749', `/确认灵宠配装 ${oldEquipmentReference}`]) {
+    const refusal = await dispatch(command);
+    assert.match(refusal.text, /装备正在使用[\s\S]*烈阳斧 #13749 正由主角佩戴/);
+    assert.doesNotMatch(refusal.text, /代价|会空出|确认移装/);
+    assert.deepEqual(refusal.commands, ['/灵宠选装 装备', '/我', '/属性面板', '/查看主线', '/我的活动', '/商店']);
+  }
 });
