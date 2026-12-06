@@ -230,6 +230,9 @@ export default onResponse(selects, async e => {
     if (verb === '撤回岗位' && params.length === 2) {
       args = { action: 'revoke-role', guildId, objectId };
     }
+    if (verb === '公账' && params.length === 1) {
+      args = { action: 'cash-view', guildId };
+    }
     if (verb === '商报' && params.length === 1) {
       args = { action: 'report', guildId };
     }
@@ -318,6 +321,7 @@ export default onResponse(selects, async e => {
               '/商会 领取工钱 商会编号 工钱编号',
               '/商会 撤回工钱 商会编号 工钱编号',
               '/商会 商报 商会编号',
+              '/商会 公账 商会编号',
               '/商会 结账 商会编号 分红总额 周转留存',
               '/商会 分红 商会编号',
               '/商会 挂牌 商会编号',
@@ -370,6 +374,18 @@ export default onResponse(selects, async e => {
             ]
           }
         ],
+        footer: [{ label: '返回商会', command: '/商会' }]
+      })
+    );
+
+    return;
+  }
+  if (args.action === 'cash-view' && !ctx.isPrivate) {
+    await message.send(
+      buildBubble({
+        ...ctx,
+        title: '商会公账',
+        sections: [{ lines: [`会长可私聊机器人发送 /商会 公账 ${guildId}，查看余额和可用预算。`] }],
         footer: [{ label: '返回商会', command: '/商会' }]
       })
     );

@@ -64,7 +64,7 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
     return businessEnvelope(request.bid, reply.page);
   });
 
-  const read = async (actor: 'seller' | 'buyer' | 'investor', text: string, expected: RegExp, options: { group?: boolean; local?: boolean } = {}) => {
+  const read = async (actor: 'seller' | 'buyer' | 'investor' | 'manager', text: string, expected: RegExp, options: { group?: boolean; local?: boolean } = {}) => {
     const before = requests.length;
     const input = { text, userId: actor, platform: 'qq-bot' } as const;
     const result = await app.runHandler(handler, options.group ? app.events.groupMessage(input) : app.events.privateMessage(input));
@@ -144,6 +144,15 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
   await read('investor', dividend, /登记 4 股 · 实收 0 灵晶/);
 
   const quote = await read('investor', '/证券所 1', /窗口 #2 已结案，成交 0 股/, { group: true });
+  const report = await read('investor', button(quote, /^\/商会 商报 1$/), /独立买家 2 人 · 供货玩家 2 人/, { group: true });
+
+  assert.match(report.text, /上期 #1 · 净销售收入 900 · 税前盈亏 -200/);
+  assert.doesNotMatch(report.text, /98765|98504/);
+  const cashHint = await read('manager', '/商会 公账 1', /私聊机器人发送/, { group: true, local: true });
+
+  assert.doesNotMatch(cashHint.text, /98765|98504/);
+  await read('manager', '/商会 公账 1', /普通经营可用 98504 灵晶/);
+
   const personalOrder = button(quote, /^\/商会 委托 1$/);
   const hint = await read('investor', personalOrder, /私聊机器人发送/, { group: true, local: true });
 
