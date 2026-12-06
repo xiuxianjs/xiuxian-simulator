@@ -10,23 +10,15 @@ import { useMessage } from '@src/utils/useMessage';
 const confirmCommand = '/确认灵宠培养';
 const overRealmAck = '越境';
 const pasture = { label: '返回灵宠山', command: '/灵宠山' };
-const titles = new Map([
-  ['feed', '喂养'],
-  ['devour', '吞噬'],
-  ['breakthrough', '突破'],
-  ['expand', '扩建灵宠山']
-]);
+const titles = new Map([['feed', '喂养'], ['devour', '吞噬'], ['breakthrough', '突破'], ['expand', '扩建灵宠山']]);
 
 function positiveInt(value: string | undefined) {
   return value && /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : 0;
 }
 
 function validTrainingRef(value: unknown, acknowledgeOverRealm = false): value is string {
-  return (
-    typeof value === 'string' &&
-    /^r1_[a-z0-9]{1,13}_st_[a-z0-9]{1,13}_[a-f0-9]{24}$/.test(value) &&
-    [...trainingConfirmCommand(value, acknowledgeOverRealm)].length <= 80
-  );
+  return typeof value === 'string' && /^r1_[a-z0-9]{1,13}_st_[a-z0-9]{1,13}_[a-f0-9]{24}$/.test(value) &&
+    [...trainingConfirmCommand(value, acknowledgeOverRealm)].length <= 80;
 }
 
 function trainingConfirmCommand(ref: string, acknowledgeOverRealm: boolean) {
@@ -48,7 +40,9 @@ function trainingFacts(quote: Record<string, unknown>) {
     return [
       `境界：${text(quote.currentRealmName)} → ${text(quote.nextRealmName)}`,
       `剩余寿命：+${number(quote.lifeDaysAdded)} 天`,
-      ...(quote.canFightAfter === false ? [`出战：突破后暂缓出战。主角当前为${text(quote.ownerRealmName)}，达到${text(quote.nextRealmName)}后可出战`] : [])
+      ...(quote.canFightAfter === false ? [
+        `出战：突破后暂缓出战。主角当前为${text(quote.ownerRealmName)}，达到${text(quote.nextRealmName)}后可出战`
+      ] : [])
     ];
   }
   const before = number(quote.before);
@@ -104,9 +98,7 @@ export default onResponse(selects, async event => {
   const [, next] = useEvent();
   const [message] = useMessage();
   const target = { isPrivate: event.isPrivate ?? false, bid: event.UserId, bar: false as const };
-  const [requestedAction, ...args] = event.MessageText.trim()
-    .replace(/^[/!！#＃]/, '')
-    .split(/\s+/);
+  const [requestedAction, ...args] = event.MessageText.trim().replace(/^[/!！#＃]/, '').split(/\s+/);
   const action = requestedAction === '扩建牧场' ? '扩建灵宠山' : requestedAction;
   const invalid = async (reason: string, petId = 0) => {
     await message.send(errorBubble({ ...target, title: action, reason, footer: [trainingBack(petId)] }));
@@ -118,16 +110,10 @@ export default onResponse(selects, async event => {
     if ((args.length !== 1 && !acknowledgeOverRealm) || !validTrainingRef(args[0], acknowledgeOverRealm)) {
       return invalid('操作编号无效，请重新打开培养预览。');
     }
-    const result = await runRobotBusiness(
-      event,
-      'spirit-pet.training-confirm',
-      {
-        confirmationRef: args[0],
-        ...(acknowledgeOverRealm ? { acknowledgeOverRealm } : {})
-      },
-      record,
-      next
-    );
+    const result = await runRobotBusiness(event, 'spirit-pet.training-confirm', {
+      confirmationRef: args[0],
+      ...(acknowledgeOverRealm ? { acknowledgeOverRealm } : {})
+    }, record, next);
 
     if (!result.handled) {
       const quote = record(result.data.training);
@@ -138,14 +124,8 @@ export default onResponse(selects, async event => {
       const costs = trainingCosts(quote);
       const earnedExperience = typeof gained === 'number' && gained > 0;
       const nextExpansion = profession?.nextExpansion;
-      const expansion =
-        earnedExperience &&
-        profession &&
-        nextExpansion?.unlocked === true &&
-        typeof nextExpansion.requiredExperience === 'number' &&
-        profession.experience - gained < nextExpansion.requiredExperience
-          ? nextExpansion
-          : undefined;
+      const expansion = earnedExperience && profession && nextExpansion?.unlocked === true &&
+        typeof nextExpansion.requiredExperience === 'number' && profession.experience - gained < nextExpansion.requiredExperience ? nextExpansion : undefined;
       const petId = positiveInt(String(input.petId ?? ''));
       const lines = [
         ...(petId && typeof quote.petName === 'string' ? [`灵宠：${quote.petName} #${petId}`] : []),
@@ -160,19 +140,15 @@ export default onResponse(selects, async event => {
         }
       }
 
-      await message.send(
-        resultBubble({
-          ...target,
-          title: titles.get(text(input.kind)) ?? '灵宠培养',
-          status: 'done',
-          lines,
-          footer: [
-            trainingBack(petId),
-            ...(profession && earnedExperience ? [spiritPetProfessionButton] : []),
-            ...(expansion ? [spiritPetExpansionButton] : [])
-          ]
-        })
-      );
+      await message.send(resultBubble({
+        ...target, title: titles.get(text(input.kind)) ?? '灵宠培养', status: 'done',
+        lines,
+        footer: [
+          trainingBack(petId),
+          ...(profession && earnedExperience ? [spiritPetProfessionButton] : []),
+          ...(expansion ? [spiritPetExpansionButton] : [])
+        ]
+      }));
     }
 
     return;
@@ -185,18 +161,14 @@ export default onResponse(selects, async event => {
     const result = await runRobotBusiness(event, 'spirit-pet.feed-plan-save', { confirmationRef: args[0] }, record, next);
 
     if (!result.handled) {
-      await message.send(
-        resultBubble({
-          ...target,
-          title: '喂养方案',
-          status: 'done',
-          lines: ['结果：已保存本次填写的材料顺序和数量', ...feedPlanLines(result.data)],
-          footer: [
-            { label: '确认本次喂养', command: `${confirmCommand} ${args[0]}` },
-            trainingBack(typeof result.data.petId === 'number' ? result.data.petId : 0)
-          ]
-        })
-      );
+      await message.send(resultBubble({
+        ...target, title: '喂养方案', status: 'done',
+        lines: ['结果：已保存本次填写的材料顺序和数量', ...feedPlanLines(result.data)],
+        footer: [
+          { label: '确认本次喂养', command: `${confirmCommand} ${args[0]}` },
+          trainingBack(typeof result.data.petId === 'number' ? result.data.petId : 0)
+        ]
+      }));
     }
 
     return;
@@ -216,15 +188,12 @@ export default onResponse(selects, async event => {
     if (!result.handled) {
       const lines = feedPlanLines(result.data);
 
-      await message.send(
-        detailBubble({
-          ...target,
-          title: '喂养方案',
-          groups: [{ lines: lines.length ? lines : ['状态：尚未保存方案。可选择材料后从喂养预览保存。'] }],
-          header: lines.length ? [{ label: '预览喂养', command: `/按方案喂养 ${petId}` }] : undefined,
-          footer: [{ label: '返回喂养材料', command: `/灵宠培养 ${petId} 喂养` }]
-        })
-      );
+      await message.send(detailBubble({
+        ...target, title: '喂养方案',
+        groups: [{ lines: lines.length ? lines : ['状态：尚未保存方案。可选择材料后从喂养预览保存。'] }],
+        header: lines.length ? [{ label: '预览喂养', command: `/按方案喂养 ${petId}` }] : undefined,
+        footer: [{ label: '返回喂养材料', command: `/灵宠培养 ${petId} 喂养` }]
+      }));
     }
 
     return;
@@ -250,54 +219,37 @@ export default onResponse(selects, async event => {
       const selected = row.selected === true;
 
       return {
-        title: text(row.name),
-        id,
-        lines: feed
-          ? [`库存：${number(row.available)} · 单份修为 +${number(row.gain)}`]
-          : [`本次有效修为：+${number(row.gain)}`, ...(selected ? ['出战：当前已指定出战'] : [])],
-        actions: [
-          {
-            label: feed ? `预览喂养 ${qty} 份` : '预览吞噬',
-            command: feed ? `/灵宠喂养 ${petId} ${id} ${qty}` : `/灵宠吞噬 ${petId} ${id}${selected ? ' 解除出战' : ''}`
-          }
-        ]
+        title: text(row.name), id,
+        lines: feed ? [`库存：${number(row.available)} · 单份修为 +${number(row.gain)}`] : [
+          `本次有效修为：+${number(row.gain)}`,
+          ...(selected ? ['出战：当前已指定出战'] : [])
+        ],
+        actions: [{
+          label: feed ? `预览喂养 ${qty} 份` : '预览吞噬',
+          command: feed ? `/灵宠喂养 ${petId} ${id} ${qty}` : `/灵宠吞噬 ${petId} ${id}${selected ? ' 解除出战' : ''}`
+        }]
       };
     });
 
-    await message.send(
-      listBubble({
-        ...target,
-        title: `${text(data.name)} · ${feed ? '喂养材料' : '吞噬材料'}`,
-        items: [
-          { lines: [`修为：${number(data.before)}/${number(data.goal)}`] },
-          ...items,
-          ...(items.length
-            ? []
-            : [
-                {
-                  lines: [feed ? '状态：暂无可用的灵药或修为丹' : '状态：当前没有符合条件的材料灵宠'],
-                  actions: feed
-                    ? [
-                        { label: '前往灵药园', command: '/灵田' },
-                        { label: '查看草药', command: '/珍宝楼 筛选 材料 草药' }
-                      ]
-                    : [{ label: '改用喂养', command: `/灵宠培养 ${petId} 喂养` }]
-                }
-              ])
-        ],
-        header: [
-          ...(feed || items.length ? [{ label: feed ? '选吞噬材料' : '选喂养材料', command: `/灵宠培养 ${petId} ${feed ? '吞噬' : '喂养'}` }] : []),
-          ...(feed ? [{ label: '喂养方案', command: `/喂养方案 ${petId}` }] : [])
-        ],
-        nav: {
-          current: number(data.page),
-          total: number(data.pages),
-          count: number(data.total),
-          command: `/灵宠培养 ${petId} ${feed ? '喂养' : '吞噬'} {page}`
-        },
-        footer: [trainingBack(petId)]
-      })
-    );
+    await message.send(listBubble({
+      ...target,
+      title: `${text(data.name)} · ${feed ? '喂养材料' : '吞噬材料'}`,
+      items: [{ lines: [`修为：${number(data.before)}/${number(data.goal)}`] }, ...items,
+        ...(items.length ? [] : [{
+          lines: [feed ? '状态：暂无可用的灵药或修为丹' : '状态：当前没有符合条件的材料灵宠'],
+          actions: feed ? [
+            { label: '前往灵药园', command: '/灵田' },
+            { label: '查看草药', command: '/珍宝楼 筛选 材料 草药' }
+          ] : [{ label: '改用喂养', command: `/灵宠培养 ${petId} 喂养` }]
+        }])
+      ],
+      header: [
+        ...(feed || items.length ? [{ label: feed ? '选吞噬材料' : '选喂养材料', command: `/灵宠培养 ${petId} ${feed ? '吞噬' : '喂养'}` }] : []),
+        ...(feed ? [{ label: '喂养方案', command: `/喂养方案 ${petId}` }] : [])
+      ],
+      nav: { current: number(data.page), total: number(data.pages), count: number(data.total), command: `/灵宠培养 ${petId} ${feed ? '喂养' : '吞噬'} {page}` },
+      footer: [trainingBack(petId)]
+    }));
 
     return;
   }
@@ -314,11 +266,7 @@ export default onResponse(selects, async event => {
     if (!materials.length || materials.length % 2 || materials.length > 16 || materials.includes(0)) {
       return invalid('用法为 /灵宠喂养 灵宠编号 材料编号 数量，可按顺序填写多组。', petId);
     }
-    argsForPreview = {
-      kind: 'feed',
-      petId,
-      feeds: materials.filter((_, index) => index % 2 === 0).map((itemId, index) => ({ itemId, quantity: materials[index * 2 + 1] }))
-    };
+    argsForPreview = { kind: 'feed', petId, feeds: materials.filter((_, index) => index % 2 === 0).map((itemId, index) => ({ itemId, quantity: materials[index * 2 + 1] })) };
   } else if (action === '灵宠吞噬' && (args.length === 2 || (args.length === 3 && args[2] === '解除出战')) && positiveInt(args[1])) {
     argsForPreview = { kind: 'devour', petId, materialPetId: positiveInt(args[1]), ...(args[2] ? { clearMaterialSelection: true } : {}) };
   } else if (action === '灵宠突破' && args.length === 1) {
@@ -344,23 +292,16 @@ export default onResponse(selects, async event => {
   const title = titles.get(kind) ?? '灵宠培养';
   const costs = trainingCosts(quote);
 
-  await message.send(
-    confirmBubble({
-      ...target,
-      title: `${title}预览`,
-      target: [...(petId ? [`灵宠：${text(quote.petName)} #${petId}`] : []), ...trainingFacts(quote), '时限：预览有效 5 分钟'],
-      costs: costs.length ? [kind === 'devour' ? costs[0] : `消耗：${costs.join(' · ')}`] : [],
-      risks: kind === 'devour' ? ['吞噬后无法找回材料灵宠。'] : [],
-      actions: [
-        {
-          label: acknowledgeOverRealm ? '仍要突破' : kind === 'expand' ? '确认扩建' : `确认${title}`,
-          command: trainingConfirmCommand(ref, acknowledgeOverRealm)
-        },
-        ...(kind === 'feed' && operation === 'spirit-pet.training-preview' && [...`/保存喂养方案 ${ref}`].length <= 80
-          ? [{ label: '保存为喂养方案', command: `/保存喂养方案 ${ref}` }]
-          : [])
-      ],
-      back: exitSpiritPetPreview(ref)
-    })
-  );
+  await message.send(confirmBubble({
+    ...target, title: `${title}预览`,
+    target: [...(petId ? [`灵宠：${text(quote.petName)} #${petId}`] : []), ...trainingFacts(quote), '时限：预览有效 5 分钟'],
+    costs: costs.length ? [kind === 'devour' ? costs[0] : `消耗：${costs.join(' · ')}`] : [],
+    risks: kind === 'devour' ? ['吞噬后无法找回材料灵宠。'] : [],
+    actions: [
+      { label: acknowledgeOverRealm ? '仍要突破' : kind === 'expand' ? '确认扩建' : `确认${title}`, command: trainingConfirmCommand(ref, acknowledgeOverRealm) },
+      ...(kind === 'feed' && operation === 'spirit-pet.training-preview' && [...`/保存喂养方案 ${ref}`].length <= 80
+        ? [{ label: '保存为喂养方案', command: `/保存喂养方案 ${ref}` }] : [])
+    ],
+    back: exitSpiritPetPreview(ref)
+  }));
 });

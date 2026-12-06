@@ -27,11 +27,8 @@ function positiveId(arg: string) {
 }
 
 function validReference(command: string, reference: unknown, kind: 'se' | 'sa'): reference is string {
-  return (
-    typeof reference === 'string' &&
-    new RegExp(`^r1_[a-z0-9]{1,13}_${kind}_[a-z0-9]{1,13}_[a-f0-9]{24}$`).test(reference) &&
-    [...`${command} ${reference}`].length <= 80
-  );
+  return typeof reference === 'string' && new RegExp(`^r1_[a-z0-9]{1,13}_${kind}_[a-z0-9]{1,13}_[a-f0-9]{24}$`).test(reference) &&
+    [...`${command} ${reference}`].length <= 80;
 }
 
 function eventRows(value: unknown, key: 'events' | 'encounters') {
@@ -80,9 +77,7 @@ export default onResponse(selects, async event => {
   const [, next] = useEvent();
   const [message] = useMessage();
   const target = { isPrivate: event.isPrivate ?? false, bid: event.UserId, bar: false as const };
-  const [action, ...args] = event.MessageText.trim()
-    .replace(/^[/!！#＃]/, '')
-    .split(/\s+/);
+  const [action, ...args] = event.MessageText.trim().replace(/^[/!！#＃]/, '').split(/\s+/);
   const invalid = async (reason: string) => {
     await message.send(errorBubble({ ...target, title: '秘境灵宠事件', reason, footer: [back] }));
   };
@@ -147,13 +142,12 @@ export default onResponse(selects, async event => {
       const seconds = number(row.remainingSeconds);
 
       return {
-        title: text(row.speciesName),
-        id,
+        title: text(row.speciesName), id,
         lines: [
-          batchId ? `轮次：第 ${number(row.round)} 轮` : `来源：${text(row.dungeonName) || '秘境'} · 批次 #${number(row.batchId)} · 第 ${number(row.round)} 轮`,
+          batchId ? `轮次：第 ${number(row.round)} 轮`
+            : `来源：${text(row.dungeonName) || '秘境'} · 批次 #${number(row.batchId)} · 第 ${number(row.round)} 轮`,
           `境界：${text(row.realmName)} · ${bloodlines[number(row.bloodline)]}血脉`,
-          pending
-            ? `收取剩余：${seconds >= 60 ? `${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒` : `${seconds} 秒`}`
+          pending ? `收取剩余：${seconds >= 60 ? `${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒` : `${seconds} 秒`}`
             : `状态：${stateNames.get(state) ?? '已结算'}`
         ],
         actions: [{ label: '查看灵宠', command: `${listCommand} 查看 ${id} ${batchId} ${number(data.page)}` }]
@@ -162,24 +156,18 @@ export default onResponse(selects, async event => {
     const scope = batchId ? `${listCommand} 批次 ${batchId}` : listCommand;
     const ref = data.claimRef;
 
-    await message.send(
-      listBubble({
-        ...target,
-        title: batchId ? `秘境灵宠事件 · ${batchDungeon ? `${batchDungeon} · ` : ''}批次 #${batchId}` : '秘境灵宠事件',
-        items: items.length
-          ? items
-          : [{ lines: [batchId ? '状态：本批没有灵宠记录' : '状态：当前没有待处理的灵宠', '建议：扫荡命中后，从扫荡回执进入本批灵宠事件。'] }],
-        nav: { current: number(data.page), total: number(data.pages), count: number(data.total), command: `${scope} {page}` },
-        header:
-          items.length > 1 && validReference(claimPageCommand, ref, 'se')
-            ? [{ label: '收取本页', command: `${claimPageCommand} ${ref}${batchId ? ` ${batchMarker}` : ''}` }]
-            : undefined,
-        footer: [
-          ...(batchId ? [{ label: '全部待处理', command: listCommand }] : []),
-          { label: items.length === 0 ? '查看秘境' : batchId ? '返回秘境' : '稍后处理', command: '/查看秘境' }
-        ]
-      })
-    );
+    await message.send(listBubble({
+      ...target,
+      title: batchId ? `秘境灵宠事件 · ${batchDungeon ? `${batchDungeon} · ` : ''}批次 #${batchId}` : '秘境灵宠事件',
+      items: items.length ? items : [{ lines: [batchId ? '状态：本批没有灵宠记录' : '状态：当前没有待处理的灵宠',
+        '建议：扫荡命中后，从扫荡回执进入本批灵宠事件。'] }],
+      nav: { current: number(data.page), total: number(data.pages), count: number(data.total), command: `${scope} {page}` },
+      header: items.length > 1 && validReference(claimPageCommand, ref, 'se') ? [{ label: '收取本页', command: `${claimPageCommand} ${ref}${batchId ? ` ${batchMarker}` : ''}` }] : undefined,
+      footer: [
+        ...(batchId ? [{ label: '全部待处理', command: listCommand }] : []),
+        { label: items.length === 0 ? '查看秘境' : batchId ? '返回秘境' : '稍后处理', command: '/查看秘境' }
+      ]
+    }));
 
     return;
   }
@@ -201,16 +189,14 @@ export default onResponse(selects, async event => {
       const rows = eventRows(result.data, 'encounters');
       const names = record(result.data.names);
 
-      await message.send(
-        confirmBubble({
-          ...target,
-          title: '放弃灵宠',
-          target: [`灵宠：${rows.map(row => text(names[number(row.id)])).join('、')}`],
-          risks: ['确认后放弃所选灵宠，无法撤回。'],
-          actions: [{ label: '确认放弃', command: `${abandonConfirmCommand} ${ref}${batchSuffix}` }],
-          back: exitSpiritPetPreview(ref)
-        })
-      );
+      await message.send(confirmBubble({
+        ...target,
+        title: '放弃灵宠',
+        target: [`灵宠：${rows.map(row => text(names[number(row.id)])).join('、')}`],
+        risks: ['确认后放弃所选灵宠，无法撤回。'],
+        actions: [{ label: '确认放弃', command: `${abandonConfirmCommand} ${ref}${batchSuffix}` }],
+        back: exitSpiritPetPreview(ref)
+      }));
     }
 
     return;
@@ -225,11 +211,7 @@ export default onResponse(selects, async event => {
       return invalid('操作编号无效，请从灵宠事件列表重新操作。');
     }
     const result = await runRobotBusiness(
-      event,
-      abandon ? 'spirit-pet.abandon-confirm' : 'spirit-pet.claim-page',
-      { confirmationRef: reference },
-      receipt,
-      next
+      event, abandon ? 'spirit-pet.abandon-confirm' : 'spirit-pet.claim-page', { confirmationRef: reference }, receipt, next
     );
 
     if (!result.handled) {
@@ -262,59 +244,38 @@ export default onResponse(selects, async event => {
     const seconds = number(row.remainingSeconds);
     const petId = typeof row.petId === 'number' && Number.isSafeInteger(row.petId) && row.petId > 0 ? row.petId : 0;
     const suffix = inBatch ? ` ${batchMarker}` : '';
-    const choices = pending
-      ? [
-          { label: '收取', command: `/收取灵宠事件 ${id}${suffix}` },
-          { label: '放弃', command: `/放弃灵宠事件 ${id}${suffix}` }
-        ]
-      : petId && state === 'claimed'
-        ? [{ label: '查看灵宠', command: `/灵宠详情 ${petId}` }]
-        : [];
+    const choices = pending ? [
+      { label: '收取', command: `/收取灵宠事件 ${id}${suffix}` },
+      { label: '放弃', command: `/放弃灵宠事件 ${id}${suffix}` }
+    ] : petId && state === 'claimed' ? [{ label: '查看灵宠', command: `/灵宠详情 ${petId}` }] : [];
 
-    await message.send(
-      await spiritPetEncounterCard(
-        event,
-        {
-          title: '秘境灵宠事件',
-          name: text(row.speciesName),
-          species: row.species,
-          bloodline: number(row.bloodline),
-          animate: pending,
-          lines: [
-            `来源：${text(row.dungeonName) || '秘境'} · 第 ${number(row.round)} 轮`,
-            `境界：${text(row.realmName)}`,
-            pending
-              ? `收取剩余：${seconds >= 60 ? `${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒` : `${seconds} 秒`}`
-              : `状态：${stateNames.get(state) ?? '已结算'}`
-          ],
-          choices,
-          footer: [returnAction]
-        },
-        target.isPrivate
-      )
-    );
+    await message.send(await spiritPetEncounterCard(event, {
+      title: '秘境灵宠事件', name: text(row.speciesName), species: row.species, bloodline: number(row.bloodline), animate: pending,
+      lines: [
+        `来源：${text(row.dungeonName) || '秘境'} · 第 ${number(row.round)} 轮`,
+        `境界：${text(row.realmName)}`,
+        pending ? `收取剩余：${seconds >= 60 ? `${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒` : `${seconds} 秒`}`
+          : `状态：${stateNames.get(state) ?? '已结算'}`
+      ],
+      choices, footer: [returnAction]
+    }, target.isPrivate));
   }
 
   async function sendReceipt(data: ReturnType<typeof receipt>, abandon: boolean) {
     const [petId] = data.petIds;
-    const petActions =
-      data.petIds.length === 1
-        ? [
-            { label: '查看灵宠', command: `/灵宠详情 ${petId}` },
-            { label: '加入灵宠山', command: spiritPetAdmissionCommand('新增', petId) }
-          ]
-        : data.petIds.length > 1
-          ? [{ label: '我的灵宠', command: '/我的灵宠' }]
-          : [];
+    const petActions = data.petIds.length === 1
+      ? [
+          { label: '查看灵宠', command: `/灵宠详情 ${petId}` },
+          { label: '加入灵宠山', command: spiritPetAdmissionCommand('新增', petId) }
+        ]
+      : data.petIds.length > 1 ? [{ label: '我的灵宠', command: '/我的灵宠' }] : [];
 
-    await message.send(
-      resultBubble({
-        ...target,
-        title: abandon ? '灵宠放弃结果' : '灵宠收取结果',
-        status: data.escaped ? 'warn' : 'done',
-        lines: data.lines,
-        footer: [...petActions, fromBatch && data.batchId ? { label: '返回本批事件', command: `${listCommand} 批次 ${data.batchId}` } : back]
-      })
-    );
+    await message.send(resultBubble({
+      ...target,
+      title: abandon ? '灵宠放弃结果' : '灵宠收取结果',
+      status: data.escaped ? 'warn' : 'done',
+      lines: data.lines,
+      footer: [...petActions, fromBatch && data.batchId ? { label: '返回本批事件', command: `${listCommand} 批次 ${data.batchId}` } : back]
+    }));
   }
 });

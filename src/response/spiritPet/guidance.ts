@@ -19,5 +19,7 @@ export function petAvailability(value: unknown) {
   const data = record(value);
   const { pending, entered, listed } = data;
 
-  return typeof pending === 'boolean' && typeof entered === 'boolean' && typeof listed === 'boolean' ? { pending, entered, listed } : undefined;
+  return typeof pending === 'boolean' && typeof entered === 'boolean' && typeof listed === 'boolean'
+    ? { pending, entered, listed }
+    : undefined;
 }

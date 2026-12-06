@@ -19,7 +19,8 @@ function positive(value: string | undefined) {
 }
 
 function validReference(value: unknown): value is string {
-  return typeof value === 'string' && /^r1_[a-z0-9]{1,13}_pr_[a-z0-9]{1,13}_[a-f0-9]{24}$/.test(value) && [...`${confirmCommand} ${value}`].length <= 80;
+  return typeof value === 'string' && /^r1_[a-z0-9]{1,13}_pr_[a-z0-9]{1,13}_[a-f0-9]{24}$/.test(value) &&
+    [...`${confirmCommand} ${value}`].length <= 80;
 }
 
 function petLine(value: Record<string, unknown>) {
@@ -30,9 +31,7 @@ export default onResponse(selects, async event => {
   const [, next] = useEvent();
   const [message] = useMessage();
   const target = { isPrivate: event.isPrivate ?? false, bid: event.UserId, bar: false as const };
-  const [requestedAction, ...args] = event.MessageText.trim()
-    .replace(/^[/!！#＃]/, '')
-    .split(/\s+/);
+  const [requestedAction, ...args] = event.MessageText.trim().replace(/^[/!！#＃]/, '').split(/\s+/);
   const action = requestedAction.replace('牧场', '灵宠山');
   const invalid = async (reason: string) => {
     await message.send(errorBubble({ ...target, title: '灵宠山替换', reason, footer: [collection] }));
@@ -42,13 +41,7 @@ export default onResponse(selects, async event => {
     if (args.length !== 1 || !validReference(args[0])) {
       return invalid('确认编号无效，可从灵宠山的待加入列表重新选择。');
     }
-    const result = await runRobotBusiness(
-      event,
-      'spirit-pet.replacement-confirm',
-      { confirmationRef: args[0] },
-      value => record(record(value).replacement),
-      next
-    );
+    const result = await runRobotBusiness(event, 'spirit-pet.replacement-confirm', { confirmationRef: args[0] }, value => record(record(value).replacement), next);
 
     if (!result.handled) {
       const receipt = result.data;
@@ -66,15 +59,10 @@ export default onResponse(selects, async event => {
       if (receipt.clearedSelection === true) {
         lines.push('出战：原灵宠已解除出战，配装保存在出战位');
       }
-      await message.send(
-        resultBubble({
-          ...target,
-          title: '已加入灵宠山',
-          status: 'done',
-          lines,
-          footer: [{ label: '查看已入山灵宠', command: `/灵宠详情 ${number(incoming.id)}` }, pasture]
-        })
-      );
+      await message.send(resultBubble({
+        ...target, title: '已加入灵宠山', status: 'done', lines,
+        footer: [{ label: '查看已入山灵宠', command: `/灵宠详情 ${number(incoming.id)}` }, pasture]
+      }));
     }
 
     return;
@@ -99,20 +87,17 @@ export default onResponse(selects, async event => {
       const incoming = record(quote.incoming);
       const outgoing = record(quote.outgoing);
 
-      await message.send(
-        confirmBubble({
-          ...target,
-          title: '灵宠山替换预览',
-          target: [
-            `加入：${petLine(incoming)} · 剩余寿命 ${petLifeText(number(incoming.remainingSeconds))}`,
-            `移出：${petLine(outgoing)} · 剩余寿命 ${petLifeText(number(outgoing.remainingSeconds))}`,
-            '时限：预览有效 5 分钟'
-          ],
-          risks: outgoing.selected === true ? ['确认后解除原灵宠出战，配装保存在出战位。'] : [],
-          actions: [{ label: '确认替换', command: `${confirmCommand} ${ref}` }],
-          back: exitSpiritPetPreview(ref)
-        })
-      );
+      await message.send(confirmBubble({
+        ...target, title: '灵宠山替换预览',
+        target: [
+          `加入：${petLine(incoming)} · 剩余寿命 ${petLifeText(number(incoming.remainingSeconds))}`,
+          `移出：${petLine(outgoing)} · 剩余寿命 ${petLifeText(number(outgoing.remainingSeconds))}`,
+          '时限：预览有效 5 分钟'
+        ],
+        risks: outgoing.selected === true ? ['确认后解除原灵宠出战，配装保存在出战位。'] : [],
+        actions: [{ label: '确认替换', command: `${confirmCommand} ${ref}` }],
+        back: exitSpiritPetPreview(ref)
+      }));
     }
 
     return;
@@ -127,39 +112,28 @@ export default onResponse(selects, async event => {
   const incoming = record(data.incoming);
   const vacancy = data.hasVacancy === true;
   const profession = data.profession === undefined ? undefined : parseSpiritPetProfession(data.profession);
-  const candidates = Array.isArray(data.pets)
-    ? data.pets.map(value => {
-        const pet = record(value);
+  const candidates = Array.isArray(data.pets) ? data.pets.map(value => {
+    const pet = record(value);
 
-        return {
-          title: text(pet.name),
-          id: number(pet.id),
-          lines: [`剩余寿命：${petLifeText(number(pet.remainingSeconds))}`, ...(pet.selected === true ? ['出战：当前已指定'] : [])],
-          actions: [{ label: '选为移出对象', command: `/预览灵宠山替换 ${incomingId} ${number(pet.id)}` }]
-        };
-      })
-    : [];
-
-  await message.send(
-    listBubble({
-      ...target,
-      title: '灵宠山替换',
-      items: [
-        { lines: [`待入住：${petLine(incoming)}`, `灵宠山：${number(data.occupied)}/${number(data.capacity)} 只`] },
-        ...candidates,
-        ...(!vacancy && candidates.length === 0 ? [{ lines: ['状态：当前没有可移出的灵宠', '建议：若灵宠正在战斗，结算后可重新选择。'] }] : [])
+    return {
+      title: text(pet.name), id: number(pet.id),
+      lines: [
+        `剩余寿命：${petLifeText(number(pet.remainingSeconds))}`,
+        ...(pet.selected === true ? ['出战：当前已指定'] : [])
       ],
-      header: vacancy
-        ? [{ label: '直接入住', command: `/灵宠迁移 ${incomingId} 入住` }]
-        : profession
-          ? profession.nextExpansion?.unlocked
-            ? [expand]
-            : profession.nextExpansion
-              ? [spiritPetProfessionButton]
-              : []
-          : [expand],
-      nav: { current: number(data.page), total: number(data.pages), count: number(data.total), command: `/灵宠山替换 ${incomingId} {page}` },
-      footer: [{ ...collection, command: spiritPetAdmissionCommand('替换', incomingId) }, pasture]
-    })
-  );
+      actions: [{ label: '选为移出对象', command: `/预览灵宠山替换 ${incomingId} ${number(pet.id)}` }]
+    };
+  }) : [];
+
+  await message.send(listBubble({
+    ...target, title: '灵宠山替换',
+    items: [
+      { lines: [`待入住：${petLine(incoming)}`, `灵宠山：${number(data.occupied)}/${number(data.capacity)} 只`] },
+      ...candidates,
+      ...(!vacancy && candidates.length === 0 ? [{ lines: ['状态：当前没有可移出的灵宠', '建议：若灵宠正在战斗，结算后可重新选择。'] }] : [])
+    ],
+    header: vacancy ? [{ label: '直接入住', command: `/灵宠迁移 ${incomingId} 入住` }] : profession ? (profession.nextExpansion?.unlocked ? [expand] : profession.nextExpansion ? [spiritPetProfessionButton] : []) : [expand],
+    nav: { current: number(data.page), total: number(data.pages), count: number(data.total), command: `/灵宠山替换 ${incomingId} {page}` },
+    footer: [{ ...collection, command: spiritPetAdmissionCommand('替换', incomingId) }, pasture]
+  }));
 });

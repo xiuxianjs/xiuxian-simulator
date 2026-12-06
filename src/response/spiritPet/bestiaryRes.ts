@@ -12,9 +12,7 @@ export default onResponse(selects, async event => {
   const [, next] = useEvent();
   const [message] = useMessage();
   const target = { isPrivate: event.isPrivate ?? false, bid: event.UserId, bar: false as const };
-  const [, filterOrPage, pageArg, ...extra] = event.MessageText.trim()
-    .replace(/^[/!！#＃]/, '')
-    .split(/\s+/);
+  const [, filterOrPage, pageArg, ...extra] = event.MessageText.trim().replace(/^[/!！#＃]/, '').split(/\s+/);
   const discoveredOnly = filterOrPage === '已点亮';
   const filter = discoveredOnly || filterOrPage === '全部';
   const pageText = (filter ? pageArg : filterOrPage) ?? '1';
@@ -49,20 +47,18 @@ export default onResponse(selects, async event => {
     };
   });
 
-  await message.send(
-    listBubble({
-      ...target,
-      title: '万灵图',
-      items: [
-        { lines: [`收藏：已点亮 ${discovered.length} 种 · 有效 ${number(data.activeCount)} 种`, `生命上限：+${number(data.lifeBonusBps) / 100}% · 上限 2%`] },
-        ...items,
-        ...(items.length
-          ? []
-          : [{ lines: discoveredOnly ? ['状态：当前没有已点亮的灵宠种族', '建议：切换到全部种族，查看可掉落的秘境。'] : ['状态：当前没有可展示的灵宠种族'] }])
-      ],
-      header: [{ label: discoveredOnly ? '全部种族' : '已点亮', command: discoveredOnly ? command : `${command} 已点亮` }],
-      nav: { current: page, total: pages, count: visible.length, command: `${command}${discoveredOnly ? ' 已点亮' : ' 全部'} {page}` },
-      footer: [attributes]
-    })
-  );
+  await message.send(listBubble({
+    ...target, title: '万灵图',
+    items: [
+      { lines: [`收藏：已点亮 ${discovered.length} 种 · 有效 ${number(data.activeCount)} 种`,
+        `生命上限：+${number(data.lifeBonusBps) / 100}% · 上限 2%`] },
+      ...items,
+      ...(items.length ? [] : [{ lines: discoveredOnly
+        ? ['状态：当前没有已点亮的灵宠种族', '建议：切换到全部种族，查看可掉落的秘境。']
+        : ['状态：当前没有可展示的灵宠种族'] }])
+    ],
+    header: [{ label: discoveredOnly ? '全部种族' : '已点亮', command: discoveredOnly ? command : `${command} 已点亮` }],
+    nav: { current: page, total: pages, count: visible.length, command: `${command}${discoveredOnly ? ' 已点亮' : ' 全部'} {page}` },
+    footer: [attributes]
+  }));
 });
