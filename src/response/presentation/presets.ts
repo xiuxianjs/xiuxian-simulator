@@ -16,12 +16,13 @@ export const detailBubble = (input: Common & { groups: BubbleSection[]; header?:
   return buildBubble({ ...input, sections: input.groups });
 };
 
-/** 确认页：必须有「目标 / 代价」，确认与取消在同一引用块内，且必须可返回。 */
+/** 确认页：保留旧有代价样式，也支持用 risks 分开显示消耗与风险。 */
 export const confirmBubble = (
   input: Common & {
     target: string[];
     changes?: string[];
     costs?: string[];
+    risks?: string[];
     actions: BubbleAction[];
     back: BubbleAction;
   }
@@ -29,9 +30,10 @@ export const confirmBubble = (
   const sections: BubbleSection[] = [
     { title: '目标', lines: [...input.target, ...(input.changes ?? [])] },
     {
-      title: '代价',
-      // 风险符号放在具体风险行首，而不是对象行尾。
-      lines: (input.costs && input.costs.length > 0 ? input.costs : ['确认后立即结算，不可撤销']).map(line => `⚠️ ${line}`),
+      title: input.risks === undefined ? '代价' : '确认',
+      lines: input.risks === undefined
+        ? (input.costs?.length ? input.costs : ['确认后立即结算，不可撤销']).map(line => `⚠️ ${line}`)
+        : [...(input.costs ?? []), ...input.risks.map(line => `⚠️ ${line}`)],
       actions: input.actions
     }
   ];

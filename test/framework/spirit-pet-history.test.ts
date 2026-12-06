@@ -32,7 +32,8 @@ test('灵宠历史分页及只读详情保留寿尽和吞噬结果', async t => 
   };
 
   const history = await dispatch('/灵宠历史 2');
-  assert.match(history.text, /赤纹狐[\s\S]+已寿尽[\s\S]+出战选择已清除/);
+  assert.match(history.text, /赤纹狐[\s\S]+已寿尽/);
+  assert.doesNotMatch(history.text, /出战选择已清除/);
   assert.match(history.text, /金甲兽[\s\S]+已吞噬/);
   assert.ok(history.commands.includes('/灵宠历史 1'));
   assert.deepEqual(requests[0].body.arguments, { page: 2 });
@@ -41,6 +42,7 @@ test('灵宠历史分页及只读详情保留寿尽和吞噬结果', async t => 
   const detail = await dispatch(link);
   assert.match(detail.text, /状态：已寿尽/);
   assert.match(detail.text, /结束时间：/);
+  assert.match(detail.text, /出战选择已清除/);
   assert.doesNotMatch(detail.text, /剩余寿命/);
   assert.ok(detail.commands.includes('/灵宠历史 2'));
   assert.ok(detail.commands.every(command => !/灵宠(迁移|出战|培养|突破)/.test(command)));

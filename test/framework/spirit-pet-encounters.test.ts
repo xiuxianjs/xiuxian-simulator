@@ -75,22 +75,23 @@ test('QQ 扫荡回执可打开本批灵宠事件，收取当前页并区分逃�
   assert.match(pending.text, /赤纹狐/);
   assert.ok(pending.commands.includes('/查看秘境'));
   assert.ok(!pending.commands.includes('/灵宠山'));
-  assert.match(list.text, /23 分 50 秒/);
+  assert.match(list.text, /收取剩余：23 分 50 秒/);
+  assert.equal((list.text.match(/批次 #\d+/g) ?? []).length, 1);
   const claim = list.commands.find(command => command.startsWith('/收取本页灵宠 '));
   assert.ok(claim && [...claim].length <= 80);
   const invalid = await dispatch(claim.slice(0, -1));
   assert.match(invalid.text, /操作编号无效/);
   assert.equal(requests.filter(request => request.path.endsWith('spirit-pet.claim-page')).length, 0);
   const receipt = await dispatch(claim);
-  assert.match(receipt.text, /已收取：1 只 · 赤纹狐 #101/);
-  assert.match(receipt.text, /已逃跑：1 只 · 碧鳞蟾 #102/);
+  assert.match(receipt.text, /已收取：1 只 · 赤纹狐 #41/);
+  assert.match(receipt.text, /已逃跑：1 只 · 碧鳞蟾\s*（事件 #102）/);
   assert.ok(receipt.commands.includes('/灵宠详情 41'));
   assert.deepEqual(requests.find(request => request.path.endsWith('spirit-pet.claim-page'))?.body.arguments, { confirmationRef: claimRef });
 
   const abandon = list.commands.find(command => command === '/放弃灵宠事件 102');
   assert.ok(abandon);
   const preview = await dispatch(abandon);
-  assert.match(preview.text, /碧鳞蟾 #102/);
+  assert.match(preview.text, /灵宠：碧鳞蟾/);
   assert.ok(preview.commands.includes(`/取消灵宠预览 ${abandonRef}`));
   assert.equal(requests.filter(request => request.path.endsWith('spirit-pet.abandon-confirm')).length, 0);
   const confirm = preview.commands.find(command => command === `/确认放弃灵宠 ${abandonRef}`);

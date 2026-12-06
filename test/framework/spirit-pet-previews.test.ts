@@ -26,10 +26,10 @@ test('地渊详情只显示地渊螈的绝对概率和境界', async t => {
   assert.equal(requests[0].path, '/api/v2/robot/business/dungeon.detail');
   assert.equal(result.messages.length, 1);
   assert.match(result.messages[0].text, /每人每轮最多 1 只/);
-  assert.match(result.messages[0].text, /地渊螈[\s\S]*?境界：化神初期[\s\S]*?概率：10%/);
+  assert.match(result.messages[0].text, /地渊螈[\s\S]*?境界：化神初期[\s\S]*?每轮灵宠掉率：10%/);
   assert.doesNotMatch(result.messages[0].text, /裂岩兽/);
-  assert.match(result.messages[0].text, /主偏：生命 \+12% · 副偏：法防 \+9% · 其余 \+7%/);
-  assert.match(result.messages[0].text, /掉落后血脉：凡 39%.*奇 11%/);
+  assert.match(result.messages[0].text, /主偏：生命 \+12% · 副偏：法防 \+9% · 其余四项 \+7%/);
+  assert.match(result.messages[0].text, /掉出灵宠后的血脉分布：凡 39%.*奇 11%/);
   assert.ok(result.messages[0].commands.includes('/扫荡秘境 地渊'));
 });
 

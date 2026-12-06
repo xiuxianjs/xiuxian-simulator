@@ -102,7 +102,7 @@ export default onResponse(selects, async e => {
   }
 
   if (d.spiritPetBatch) {
-    contentMd.addText(`灵宠事件：本批命中 ${d.spiritPetBatch.count} 只 · 30 分钟内收取`).addNewline();
+    contentMd.addText(`灵宠事件：本批命中 ${d.spiritPetBatch.count} 只 · 收取期限见事件页`).addNewline();
   }
   appendTreasureEffects(contentMd, d.treasureEffects);
   contentMd.addNewline();

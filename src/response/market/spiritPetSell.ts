@@ -9,6 +9,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import type { GameEvent } from '@src/types/event';
 import { useMessage } from '@src/utils/useMessage';
 import { marketRemainingTime, marketSpiritPetLines } from './spiritPetFacts';
+import { petLifeText } from '@src/response/spiritPet/petLife';
 
 const listingCommand = '/交易上架 灵宠';
 const confirmCommand = '/确认灵宠上架';
@@ -74,7 +75,7 @@ export async function spiritPetSell(event: GameEvent, next: Next, args: string[]
 
           return {
             title: text(pet.displayName), id,
-            lines: [`状态：${pet.state === 'pasture' ? '已入山' : '未入山'}`, `剩余寿命：约 ${Math.ceil(number(pet.remainingSeconds) / 60)} 分钟`],
+            lines: [`状态：${pet.state === 'pasture' ? '已入山' : '未入山'}`, `剩余寿命：${petLifeText(number(pet.remainingSeconds))}`],
             actions: [{ label: '填写售价', command: `${listingCommand} ${id} `, autoEnter: false }]
           };
         }) : [{ lines: ['状态：当前没有符合上架条件的灵宠', '条件：灵宠存活、未交易托管、未锁定，剩余寿命超过 3 分钟'] }],
@@ -105,14 +106,14 @@ export async function spiritPetSell(event: GameEvent, next: Next, args: string[]
   }
   await message.send(confirmBubble({
     ...target, title: '灵宠上架预览',
-    target: [`灵宠：${text(quote.itemName)} #${petId}`, ...marketSpiritPetLines(readMarketSpiritPet(quote.pet)),
+    target: [`灵宠：${text(quote.itemName)} #${petId}`, ...marketSpiritPetLines(readMarketSpiritPet(quote.pet), true),
       `价格：${number(quote.price)} 灵晶 · 成交净得 ${number(quote.net)} 灵晶`,
       `挂单有效：${marketRemainingTime(text(quote.listingEndsAt))}，包含 3 分钟公示`
     ],
-    costs: [`预扣手续费：${number(quote.fee)} 灵晶`,
-      ...(quote.fromPasture === true ? ['上架后从灵宠山移出'] : []),
-      ...(quote.clearsSelected === true ? ['同时取消该灵宠的出战，配装留在出战位'] : []),
-      '成交交接灵宠本体及培养进度，剩余寿命继续计时'
+    costs: [`预扣手续费：${number(quote.fee)} 灵晶`, '成交：灵宠本体和培养进度随宠交接，余寿继续计时'],
+    risks: [
+      ...(quote.clearsSelected === true ? ['上架后移出灵宠山并取消出战，配装留在出战位'] :
+        quote.fromPasture === true ? ['上架后移出灵宠山'] : [])
     ],
     actions: [{ label: '确认上架', command: `${confirmCommand} ${reference}` }],
     back: exitSpiritPetPreview(reference)

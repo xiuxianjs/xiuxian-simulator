@@ -7,7 +7,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { useMessage } from '@src/utils/useMessage';
 import { spiritPetAdmissionCommand, showPendingSpiritPets } from './admission';
 import { petLifeText } from './petLife';
-import { spiritPetStatBreakdown, spiritPetStatLine } from './statPresentation';
+import { spiritPetBloodlineFacts, spiritPetBloodlineGrade, spiritPetStatLine } from './statPresentation';
 
 const pasture = { label: '返回灵宠山', command: '/灵宠山' };
 const history = { label: '灵宠历史', command: '/灵宠历史' };
@@ -67,8 +67,6 @@ export function parsePet(input: unknown) {
     bloodline: number(pet.bloodline),
     rank: number(pet.rank),
     cultivationGainPercent: typeof pet.cultivationGainPercent === 'number' ? pet.cultivationGainPercent : undefined,
-    statBreakdown: spiritPetStatBreakdown(pet.statBreakdown),
-    inbornBloodlinePercent: typeof pet.inbornBloodlinePercent === 'number' ? pet.inbornBloodlinePercent : undefined,
     bloodlineRefinement: typeof pet.bloodlineRefinement === 'number' ? pet.bloodlineRefinement : 0,
     bloodlineRefinementCap: typeof pet.bloodlineRefinementCap === 'number' ? pet.bloodlineRefinementCap : 0,
     affection: number(pet.affection),
@@ -93,10 +91,6 @@ function validRef(reference: string) {
   return referencePattern.test(reference) && [...`${confirmCommand} ${reference}`].length <= 80;
 }
 
-function bloodlineText(grade: number, level = 0) {
-  return `${bloodlines[grade] ?? '未知'}血脉${level > 0 ? ` +${level}` : ''}`;
-}
-
 function growthPresentation(quote: Record<string, unknown>) {
   const cost = record(quote.cost);
   const names = record(quote.materialNames);
@@ -119,7 +113,7 @@ function growthPresentation(quote: Record<string, unknown>) {
   if (quote.kind === 'revive') {
     const life = record(quote.life);
 
-    return { costs, lines: [`复活后余寿：${petLifeText(number(life.afterSeconds))}`, '复活后可在我的灵宠查看'] };
+    return { costs, lines: [`复活后余寿：${petLifeText(number(life.afterSeconds))}`, '位置：未入山'] };
   }
   if (quote.kind === 'extend-life') {
     const life = record(quote.life);
@@ -132,18 +126,23 @@ function growthPresentation(quote: Record<string, unknown>) {
     return { costs, lines: [`历史神阶：${number(quote.rank)} → ${number(quote.nextGrade)}`] };
   }
   const grade = number(quote.bloodline);
+
   if (typeof quote.nextRefinement === 'number' && quote.nextRefinement > 0) {
     const before = typeof quote.refinement === 'number' ? quote.refinement : 0;
     const lines = [
-      `${bloodlineText(grade, before)} → ${bloodlineText(grade, quote.nextRefinement)}`,
+      spiritPetBloodlineGrade(grade),
+      `强化等级：+${before} → +${quote.nextRefinement}`,
       spiritPetStatLine('提升收益（配装前）', quote.statGain) || `收益：${text(quote.effect)}`
     ];
+
     if (typeof quote.successPercent === 'number') {
-      lines.push(`成功率：${quote.successPercent}% · 第 ${number(quote.attempt)}/${number(quote.guaranteedAttempt)} 次尝试`);
+      lines.push(`成功率：${quote.successPercent}% · 本档第 ${number(quote.attempt)} 次，最迟第 ${number(quote.guaranteedAttempt)} 次成功`);
     }
+
     return { costs, lines };
   }
-  const lines = [`血脉：${bloodlines[grade]} → ${bloodlines[number(quote.nextGrade)]}`, `收益：${text(quote.effect)}`];
+  const lines = [`历史升品：${bloodlines[grade]} → ${bloodlines[number(quote.nextGrade)]}`, `收益：${text(quote.effect)}`];
+
   return { costs, lines };
 }
 
@@ -248,8 +247,7 @@ export default onResponse(selects, async event => {
           title: pet.name, id: pet.id,
           lines: [
             `状态：${states.get(pet.state) ?? '未知'}`,
-            ...(pet.endedAt ? [`结束时间：${pet.endedAt}`] : []),
-            ...(pet.deathClearedSelection ? ['出战：该灵宠的出战选择已清除，配装留在出战位'] : [])
+            ...(pet.endedAt ? [`结束时间：${pet.endedAt}`] : [])
           ],
           actions: [
             ...(pet.canRevive ? [{ label: '复活', command: `/灵宠复活 ${pet.id}` }] : []),
@@ -308,16 +306,24 @@ export default onResponse(selects, async event => {
       const details = quote ? growthPresentation(quote) : undefined;
       const kind = quote?.kind;
       const enhancement = data.enhancement ? record(data.enhancement) : undefined;
-      const title = kind === 'revive' ? '灵宠已复活' : kind === 'extend-life' ? '灵宠已延寿' : enhancement?.succeeded === false ? '血脉强化未成功' : '血脉强化完成';
+      let title = '历史养成回执';
+
+      if (kind === 'extend-life') {
+        title = '灵宠已延寿';
+      } else if (kind === 'revive') {
+        title = '灵宠已复活';
+      } else if (enhancement) {
+        title = enhancement.succeeded === false ? '血脉强化未成功' : '血脉强化完成';
+      }
 
       await message.send(resultBubble({
-        ...target, title, status: 'done',
+        ...target, title, status: enhancement?.succeeded === false ? 'warn' : 'done',
         lines: enhancement ? [
-          `当前：${bloodlineText(bloodline, number(enhancement.level))}`,
+          ...spiritPetBloodlineFacts(bloodline, number(enhancement.level)),
           ...(enhancement.succeeded === true ? [spiritPetStatLine('提升收益（配装前）', quote?.statGain) || `收益：${text(quote?.effect)}`]
             : [`保底进度：已失败 ${number(enhancement.failureCount)} 次，第 ${number(quote?.guaranteedAttempt)} 次必成`]),
           `消耗：${details?.costs.join(' · ')}`
-        ] : details ? [...details.lines, `消耗：${details.costs.join(' · ')}`] : [`当前：${bloodlineText(bloodline)}`],
+        ] : details ? [...details.lines, `消耗：${details.costs.join(' · ')}`] : [spiritPetBloodlineGrade(bloodline)],
         footer: [
           ...(enhancement?.succeeded === false ? [{ label: '再次强化', command: `/灵宠强化血脉 ${id}` }] : []),
           ...(kind === 'revive' ? [{ label: '我的灵宠', command: collectionCommand }] : []),
@@ -366,7 +372,7 @@ export default onResponse(selects, async event => {
             '状态：灵宠山 → 待加入',
             '时限：预览有效 5 分钟'
           ],
-          costs: [pet.selected === true ? '确认后解除该灵宠出战，配装保存在出战位。' : '出战：沿用当前设置。'],
+          risks: pet.selected === true ? ['确认后解除该灵宠出战，配装保存在出战位。'] : [],
           actions: [{ label: '确认移出', command: `${confirmMoveOutCommand} ${ref}` }],
           back: exitSpiritPetPreview(ref)
         }));
@@ -374,12 +380,16 @@ export default onResponse(selects, async event => {
 
       return;
     }
-    const result = await runRobotBusiness(event, 'spirit-pet.move', { petId, intoPasture: true }, input => record(record(input).pet), next);
+    const result = await runRobotBusiness(event, 'spirit-pet.move', { petId, intoPasture: true }, record, next);
 
     if (!result.handled) {
+      const view = result.data.pasture === undefined ? {} : record(result.data.pasture);
+      const joined = Array.isArray(view.pets) ? view.pets.map(record).find(pet => pet.id === petId) : undefined;
+      const name = typeof joined?.displayName === 'string' ? joined.displayName : undefined;
+
       await message.send(resultBubble({
         ...target, title: '已加入灵宠山', status: 'done',
-        lines: [`位置：${states.get(text(result.data.state)) ?? '未知'}`],
+        lines: [name ? `灵宠：${name} #${petId}` : `编号：#${petId}`],
         footer: [petDetailAction(petId), pasture]
       }));
     }
@@ -416,8 +426,9 @@ export default onResponse(selects, async event => {
       await message.send(confirmBubble({
         ...target, title: growthKind === 'revive' ? '灵宠复活预览' : `${label}预览`,
         target: [`灵宠：${name} #${id}`, ...lines, '时限：预览有效 5 分钟'],
-        costs: costs.concat('材料在确认后扣除，操作不可撤销。'),
-        actions: [{ label: `确认${label}`, command: `${confirmation} ${reference}` }],
+        costs: costs.length ? [`消耗：${costs.join(' · ')}`] : [],
+        risks: growthKind === 'rebirth' ? ['失败仍消耗本次精华，强化等级保留，累计保底。'] : [],
+        actions: [{ label: growthKind === 'rebirth' ? '确认强化' : `确认${label}`, command: `${confirmation} ${reference}` }],
         back: exitSpiritPetPreview(reference)
       }));
     }
@@ -475,16 +486,15 @@ export default onResponse(selects, async event => {
         ...(pet.battleBlockReason ? [`出战：${pet.battleBlockReason}`] : []),
         `境界：${pet.realmName}`,
         pet.goal > 0 ? `修为：${pet.cultivation}/${pet.goal}` : '',
-        `血脉：${bloodlineText(pet.bloodline, pet.bloodlineRefinement)}`,
-        ...(!pet.statBreakdown.length && pet.inbornBloodlinePercent !== undefined ? [`先天收益：境界参考加成的 ${pet.inbornBloodlinePercent}%`] : []),
+        ...spiritPetBloodlineFacts(pet.bloodline, pet.bloodlineRefinement),
         terminal ? (pet.endedAt ? `结束时间：${pet.endedAt}` : '') : `剩余寿命：${pet.life}`,
         pet.deathClearedSelection ? '出战：该灵宠的出战选择已清除，配装留在出战位' : '',
-        `好感：${pet.affection}/500 · ${pet.relation}`,
-        ...(pet.cultivationGainPercent ? [`好感收益：喂养和吞噬修为 ${pet.cultivationGainPercent}%`] : []),
+        `好感：${pet.affection}/500 · ${pet.relation}${pet.cultivationGainPercent && pet.cultivationGainPercent > 100
+          ? ` · 喂养和吞噬修为 +${pet.cultivationGainPercent - 100}%` : ''}`,
         pet.nextPlay
       ].filter(Boolean),
       actions
-    }, ...(pet.statBreakdown.length ? [{ title: '自身属性来源（配装前）', lines: pet.statBreakdown }] : [])],
+    }],
     footer: [[
       ...(pet.canExtendLife ? [{ label: '延寿', command: `/灵宠延寿 ${pet.id}` }] : []),
       ...(pet.canTrain ? [{ label: '喂养', command: `/灵宠培养 ${pet.id}` }] : []),

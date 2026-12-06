@@ -46,7 +46,8 @@ test('QQ 灵宠配装只佩戴空闲装备，保留功法移装预览和按槽�
           return businessEnvelope(request.bid, {
             remainingSeconds: 600,
             petId: 15, petName: '赤纹狐', petRealm: '筑基初期', life: 182, speed: 10,
-            physicalAttack: 20, magicAttack: 30, physicalDefense: 40, magicDefense: 50, battleSkill: '裂石斩'
+            physicalAttack: 20, magicAttack: 30, physicalDefense: 40, magicDefense: 50, battleSkill: '裂石斩',
+            statBreakdown: { realmBase: { life: 150 }, natural: { life: 2 }, bloodline: { life: 20 }, enhancement: { life: 10 } }
           });
         }
 
@@ -113,6 +114,11 @@ test('QQ 灵宠配装只佩戴空闲装备，保留功法移装预览和按槽�
   assert.equal((await dispatch('/战宠')).text, battlePanel.text);
   assert.equal((await dispatch('/战宠面板')).text, battlePanel.text);
   assert.match(battlePanel.text, /生命上限：182[\s\S]*物攻 20 · 法攻 30[\s\S]*物防 40 · 法防 50[\s\S]*战技：裂石斩/);
+  assert.doesNotMatch(battlePanel.text, /境界基础|血脉强化加成|未配置/);
+  assert.ok(battlePanel.commands.includes('/灵宠面板 明细'));
+  const breakdown = await dispatch('/灵宠面板 明细');
+  assert.match(breakdown.text, /灵宠属性明细（配装前）[\s\S]+境界基础：生命 150[\s\S]+血脉强化加成：生命 \+10/);
+  assert.ok(breakdown.commands.includes('/灵宠面板'));
   assert.ok(battlePanel.commands.includes('/灵宠出战 取消'));
   assert.ok(battlePanel.commands.includes('/灵宠详情 15 战宠'));
   const detail = await dispatch('/灵宠详情 15 战宠');
@@ -155,7 +161,7 @@ test('QQ 灵宠配装只佩戴空闲装备，保留功法移装预览和按槽�
   assert.match(equipped.text, /青锋 #91 已配置到武器/);
   const remove = equipped.commands.find(command => command === '/解除灵宠配置 equipment:1 91');
   assert.ok(remove);
-  assert.match((await dispatch(remove)).text, /资产 #91 已从该槽位解除/);
+  assert.match((await dispatch(remove)).text, /已解除出战位配置 #91/);
   assert.deepEqual(requests.find(request => request.path.endsWith('spirit-pet.loadout-clear'))?.body.arguments, { slot: 'equipment:1', assetId: 91 });
 
   const skillPicker = await dispatch(skills);

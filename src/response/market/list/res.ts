@@ -213,11 +213,11 @@ export default onResponse(selects, async e => {
     const canBuy = it.canPurchase;
     const typeLabel = it.itemCategoryLabel;
     const fish = it.itemCategory === 'fish';
-    const lines = [`【${it.listingId}】【${typeLabel}】 ${it.itemName}${fish ? '' : `×${it.quantity}`}`];
+    const lines = [`【${it.listingId}】【${typeLabel}】 ${it.itemName}${fish || it.spiritPet ? '' : `×${it.quantity}`}`];
     const mktBtns: { label: string; command: string; autoEnter?: boolean }[] = [];
 
     if (canBuy) {
-      mktBtns.push({ label: fish ? '购买1尾' : '购买', command: `/选购 ${it.listingId}${fish ? ' 1' : ''}`, autoEnter: false });
+      mktBtns.push({ label: fish ? '购买1尾' : it.spiritPet ? '购买预览' : '购买', command: `/选购 ${it.listingId}${fish ? ' 1' : ''}`, autoEnter: false });
     }
 
     const detailCN = CATEGORY_DETAIL_MAP[it.itemCategory];
@@ -227,7 +227,7 @@ export default onResponse(selects, async e => {
     }
 
     if (it.spiritPet) {
-      lines.push(...marketSpiritPetLines(it.spiritPet));
+      lines.push(...marketSpiritPetLines(it.spiritPet, true));
     } else if (fish) {
       if (Number.isSafeInteger(it.weightG) && it.weightG! > 0) {
         const weight = `${Math.trunc(it.weightG! / 1000)}.${String(it.weightG! % 1000).padStart(3, '0')} kg`;
@@ -246,7 +246,7 @@ export default onResponse(selects, async e => {
         lines.push(`提示：${it.upgradeHint}`);
       }
     }
-    lines.push(`${fish ? '整尾价格' : '单价'}：${it.unitPriceAmount} ${it.currencyName}  卖家：${it.sellerName}`);
+    lines.push(`${fish ? '整尾价格' : it.spiritPet ? '售价' : '单价'}：${it.unitPriceAmount} ${it.currencyName}  卖家：${it.sellerName}`);
     contentMd.addBlockquote(createQuoteMarkdown(lines, mktBtns));
   });
 

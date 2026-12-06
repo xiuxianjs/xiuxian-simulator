@@ -126,7 +126,9 @@ test('从灵宠详情选材并确认喂养，突破预览显示暂缓出战条�
   assert.ok(confirm && [...confirm].length <= 80);
   assert.match((await dispatch(confirm.slice(0, -1))).text, /操作编号无效/);
   assert.equal(requests.length, 3);
-  assert.match((await dispatch(confirm)).text, /590 → 600\/600（\+10）/);
+  const fed = await dispatch(confirm);
+  assert.match(fed.text, /590 → 600\/600（\+10）/);
+  assert.match(fed.text, /消耗：聚灵丹 ×1/);
   const breakthroughPreview = await dispatch('/灵宠突破 15');
   assert.match(breakthroughPreview.text, /筑基初期 → 筑基中期/);
   assert.match(breakthroughPreview.text, /剩余寿命：\+2 天/);

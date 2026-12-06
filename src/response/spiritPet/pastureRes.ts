@@ -22,14 +22,13 @@ function parsePasture(input: unknown) {
   }
 
   const selectionBlockReason = 'selectionBlockReason' in input && typeof input.selectionBlockReason === 'string' ? input.selectionBlockReason : '';
-  const experience = 'experience' in input && typeof input.experience === 'number' ? input.experience : undefined;
   const nextExpansion = 'nextExpansionExperience' in input && typeof input.nextExpansionExperience === 'number' ? input.nextExpansionExperience : 0;
 
   const profession = 'profession' in input ? parseSpiritPetProfession(input.profession) : undefined;
 
   const pets = 'pets' in input && Array.isArray(input.pets) ? input.pets.map(parsePet) : [];
 
-  return { level, capacity, occupied, selected, active, selectionBlockReason, experience, nextExpansion, profession, pets };
+  return { level, capacity, occupied, selected, active, selectionBlockReason, nextExpansion, profession, pets };
 }
 
 function parseSelection(input: unknown) {
@@ -152,7 +151,7 @@ export default onResponse(selects, async event => {
     return;
   }
 
-  const { level, occupied, capacity, selected, active, selectionBlockReason, experience, nextExpansion, profession, pets } = result.data;
+  const { level, occupied, capacity, selected, active, selectionBlockReason, nextExpansion, profession, pets } = result.data;
 
   if (selection) {
     const spar = selection[1] ? ' 比试' : '';
@@ -203,18 +202,11 @@ export default onResponse(selects, async event => {
       ],
       items: [{
         lines: [
-          `灵宠山：${level} 阶 · ${occupied}/${capacity} 位`,
-          ...(profession ? [`灵宠师经验：${profession.experience}/${profession.nextRankExperience || profession.maxExperience}`]
-            : experience === undefined ? [] : [`灵宠师经验：${experience}${nextExpansion ? `/${nextExpansion}` : ' · 灵宠山已达最高阶'}`])
+          `饲养位：${occupied}/${capacity} · ${level} 阶`
         ],
         actions: [
           { label: '加入灵宠', command: spiritPetAdmissionCommand('新增') },
-          { label: '替换饲养位', command: spiritPetAdmissionCommand('替换') }
-        ]
-      }, {
-        lines: [],
-        actions: [
-          { label: '查看战宠', command: '/灵宠面板' },
+          ...(pets.length ? [{ label: '替换饲养位', command: spiritPetAdmissionCommand('替换') }] : []),
           ...(canExpand ? [spiritPetExpansionButton] : [])
         ]
       }, ...pets.map(pet => ({
@@ -227,6 +219,7 @@ export default onResponse(selects, async event => {
         actions: [{ label: '查看灵宠', command: `/灵宠详情 ${pet.id}` }]
       })), ...(pets.length ? [] : [{ lines: ['状态：暂无已入山灵宠'] }])],
       footer: [
+        { label: '查看战宠', command: '/灵宠面板' },
         { label: '灵宠历史', command: '/灵宠历史' },
         { label: '返回洞府', command: '/我的洞府' }
       ]

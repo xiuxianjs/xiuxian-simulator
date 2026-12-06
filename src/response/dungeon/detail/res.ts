@@ -119,9 +119,9 @@ export default onResponse(selects, async e => {
     contentMd.addNewline();
     for (const drop of d.spiritPetDrops) {
       contentMd.addBlockquote(section({ title: drop.name, lines: [
-        `境界：${drop.realmName}`, `概率：${drop.dropRateBps / 100}%`, naturalTalentLine(drop.naturalTalent),
+        `境界：${drop.realmName}`, `每轮灵宠掉率：${drop.dropRateBps / 100}%`, naturalTalentLine(drop.naturalTalent),
         ...(drop.bloodlineWeights?.length === 4 ? [
-          `掉落后血脉：${drop.bloodlineWeights.map((weight, index) => `${['凡', '灵', '珍', '奇'][index]} ${weight / 100}%`).join(' · ')}`
+          `掉出灵宠后的血脉分布：${drop.bloodlineWeights.map((weight, index) => `${['凡', '灵', '珍', '奇'][index]} ${weight / 100}%`).join(' · ')}`
         ] : [])
       ].filter(Boolean) }));
     }

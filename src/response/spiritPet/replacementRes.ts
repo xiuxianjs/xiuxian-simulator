@@ -93,7 +93,7 @@ export default onResponse(selects, async event => {
           `移出：${petLine(outgoing)} · 剩余寿命 ${petLifeText(number(outgoing.remainingSeconds))}`,
           '时限：预览有效 5 分钟'
         ],
-        costs: [outgoing.selected === true ? '确认后解除原灵宠出战，配装保存在出战位。' : '出战：沿用当前设置。'],
+        risks: outgoing.selected === true ? ['确认后解除原灵宠出战，配装保存在出战位。'] : [],
         actions: [{ label: '确认替换', command: `${confirmCommand} ${ref}` }],
         back: exitSpiritPetPreview(ref)
       }));

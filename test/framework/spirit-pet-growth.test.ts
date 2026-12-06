@@ -64,24 +64,25 @@ test('从 QQ 牧场详情进入返祖预览，完整凭据到达确认接口，4
   const detail = await dispatch(detailCommand);
   assert.match(detail.text, /499\/500.*默契/);
   assert.match(detail.text, /1 天 1 小时/);
-  assert.match(detail.text, /血脉：珍血脉 \+2[\s\S]+好感收益：喂养和吞噬修为 120%/);
-  assert.match(detail.text, /主偏：法攻 \+7% · 副偏：生命 \+4% · 其余 \+2%/);
-  assert.match(detail.text, /境界基础：生命 2000[\s\S]+天生加成：生命 \+80[\s\S]+血脉加成：生命 \+455[\s\S]+强化加成：生命 \+130/);
+  assert.match(detail.text, /先天血脉：珍[\s\S]+强化等级：\+2[\s\S]+喂养和吞噬修为 \+20%/);
+  assert.doesNotMatch(detail.text, /自身属性来源|主偏|境界基础|天生加成|先天血脉加成|血脉强化加成/);
   const rebirth = detail.commands.find(command => command === '/灵宠强化血脉 15');
   const play = detail.commands.find(command => command === '/灵宠玩耍 15');
   assert.ok(rebirth && play);
   const preview = await dispatch(rebirth);
-  assert.match(preview.text, /珍血脉 \+2 → 珍血脉 \+3[\s\S]+成功率：55%/);
-  assert.match(preview.text, /血脉精华 ×12/);
+  assert.match(preview.text, /先天血脉：珍[\s\S]+强化等级：\+2 → \+3[\s\S]+成功率：55% · 本档第 1 次，最迟第 4 次成功/);
+  assert.match(preview.text, /消耗：血脉精华 ×12/);
+  assert.doesNotMatch(preview.text, /⚠️ 消耗|代价/);
   assert.match(preview.text, /提升收益（配装前）：生命 \+65 · 物攻 \+52/);
+  assert.match(preview.text, /失败仍消耗本次精华，强化等级保留，累计保底。/);
   assert.doesNotMatch(preview.text, /灵石 ×/);
   const confirm = preview.commands.find(command => command.startsWith('/确认灵宠进阶 '));
   assert.equal(confirm, `/确认灵宠进阶 ${reference}`);
   assert.ok(confirm && [...confirm].length <= 80);
   assert.match((await dispatch(confirm.slice(0, -1))).text, /确认编号无效/);
   assert.equal(requests.length, 3);
-  assert.match((await dispatch(confirm)).text, /珍血脉 \+3/);
-  assert.match((await dispatch(confirm)).text, /珍血脉 \+3/);
+  assert.match((await dispatch(confirm)).text, /先天血脉：珍[\s\S]+强化等级：\+3/);
+  assert.match((await dispatch(confirm)).text, /先天血脉：珍[\s\S]+强化等级：\+3/);
   assert.deepEqual(requests[3].body.arguments, { confirmationRef: reference });
   assert.deepEqual(requests[4].body.arguments, { confirmationRef: reference });
   assert.match((await dispatch(play)).text, /500\/500（\+1）.*羁绊/);
@@ -116,7 +117,7 @@ test('持有详情打开待加入列表并保留目标，选择后加入灵宠�
       case 'spirit-pet.detail':
         return businessEnvelope(request.bid, pet);
       case 'spirit-pet.move':
-        return businessEnvelope(request.bid, { pet: { id: 19, state: 'pasture' } });
+        return businessEnvelope(request.bid, { pet: { id: 19, state: 'pasture' }, pasture: { pets: [pet] } });
       default:
         throw new Error(`unexpected operation ${operation}`);
     }
@@ -152,13 +153,12 @@ test('持有详情打开待加入列表并保留目标，选择后加入灵宠�
   assert.ok(move);
   const receipt = await dispatch(move);
   assert.deepEqual(requests[3].body.arguments, { petId: 19, intoPasture: true });
-  assert.match(receipt.text, /位置：已入山/);
+  assert.match(receipt.text, /灵宠：赤纹狐 #19/);
   assert.ok(receipt.commands.includes('/灵宠山'));
   const mountain = await dispatch('/灵宠山');
-  for (const command of ['/灵宠山 新增', '/灵宠山 替换']) {
-    assert.ok(mountain.commands.includes(command));
-    assert.match((await dispatch(command)).text, /待加入灵宠/);
-  }
+  assert.ok(mountain.commands.includes('/灵宠山 新增'));
+  assert.ok(!mountain.commands.includes('/灵宠山 替换'));
+  assert.match((await dispatch('/灵宠山 新增')).text, /待加入灵宠/);
   for (const command of ['/灵宠出战 19', '/灵宠培养 19']) {
     const blocked = await dispatch(command);
     const back = blocked.commands.find(button => button === pendingLink);
@@ -193,7 +193,7 @@ test('所有首发档位在真实 QQ 处理器展示服务器预览和实际扣�
       case 'spirit-pet.growth-preview':
         if (record(request.body.arguments).kind === 'ascend') {
           return businessEnvelope(request.bid, undefined, [{
-            title: '神阶暂未开放', heading: '', text: '旧神阶入口已并入血脉强化，可返回灵宠详情。',
+            title: '灵宠血脉强化', heading: '', text: '神阶已停止升级。旧进度已计入强化等级，可在灵宠详情查看。',
             buttons: [{ label: '返回灵宠', command: '/灵宠详情 15' }], advice: []
           }]);
         }
@@ -216,8 +216,8 @@ test('所有首发档位在真实 QQ 处理器展示服务器预览和实际扣�
 
   const detail = await dispatch('/灵宠详情 15');
   assert.ok(detail.commands.includes('/灵宠延寿 15'));
-  assert.match(detail.text, /血脉：神血脉 \+2/);
-  assert.doesNotMatch(detail.text, /神阶/);
+  assert.match(detail.text, /先天血脉：神[\s\S]+强化等级：\+2/);
+  assert.doesNotMatch(detail.text, /神阶|取得境界参考属性/);
   for (const [level, quantity] of steps.entries()) {
     quote = { petId: 15, displayName: '赤纹狐', kind: 'rebirth', bloodline: 5, refinement: level, nextRefinement: level + 1,
       effect: '自身境界基础生命 +3.25%', successPercent: [90, 75, 55, 35][level], attempt: 1, guaranteedAttempt: level + 2,
@@ -229,11 +229,12 @@ test('所有首发档位在真实 QQ 处理器展示服务器预览和实际扣�
     assert.ok(preview.commands.includes(`/取消灵宠预览 ${reference}`));
     assert.match(preview.text, new RegExp(`血脉精华 ×${quantity}`));
     const receipt = await dispatch(command);
-    assert.match(receipt.text, /血脉强化未成功[\s\S]+保底进度：已失败 1 次/);
+    assert.match(receipt.text, /血脉强化未成功[\s\S]+先天血脉：神[\s\S]+保底进度：已失败 1 次/);
+    assert.ok(receipt.text.includes(`强化等级：+${level}`));
     assert.match(receipt.text, new RegExp(`消耗：血脉精华 ×${quantity}`));
     assert.ok(receipt.commands.includes('/灵宠强化血脉 15'));
     enhancement = { succeeded: true, level: level + 1, failureCount: 0 };
-    assert.ok((await dispatch(command)).text.includes(`当前：神血脉 +${level + 1}`));
+    assert.ok((await dispatch(command)).text.includes(`强化等级：+${level + 1}`));
   }
   enhancement = undefined;
   quote = { petId: 15, displayName: '赤纹狐', kind: 'extend-life', life,

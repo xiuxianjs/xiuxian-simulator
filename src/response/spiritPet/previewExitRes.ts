@@ -40,7 +40,12 @@ export default onResponse(selects, async event => {
   const [, ref, ...extra] = event.MessageText.trim().split(/\s+/);
 
   if (extra.length || !pattern.test(ref ?? '') || [...`${command} ${ref}`].length > 80) {
-    await message.send(errorBubble({ ...target, title: '灵宠预览', reason: '预览编号无效，可从灵宠山重新选择。', footer: [pasture] }));
+    const kind = /^r1_[a-z0-9]{1,13}_([a-z]{1,2})_/.exec(ref ?? '')?.[1];
+
+    await message.send(errorBubble({
+      ...target, title: '灵宠预览', reason: '预览编号无效，请返回重新操作。',
+      footer: [returnToPreviewSource({ kind })]
+    }));
 
     return;
   }

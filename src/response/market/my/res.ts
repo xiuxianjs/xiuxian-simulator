@@ -95,10 +95,10 @@ export default onResponse(selects, async e => {
     const fish = it.itemCategory === 'fish';
     // 显示到期时间（优先 expiresAt，回退 createdAt）
     const time = it.expiresAt ? formatGameTime(it.expiresAt) : formatGameTime(it.createdAt);
-    const lines = [`【${it.listingId}】【${typeLabel}】 ${it.itemName} ×${it.quantity}${lockTag}`];
+    const lines = [`【${it.listingId}】【${typeLabel}】 ${it.itemName}${it.spiritPet ? '' : ` ×${it.quantity}`}${lockTag}`];
 
     if (it.spiritPet) {
-      lines.push(...marketSpiritPetLines(it.spiritPet));
+      lines.push(...marketSpiritPetLines(it.spiritPet, true));
     } else if (fish) {
       const grams = it.weightG!;
 
@@ -106,7 +106,10 @@ export default onResponse(selects, async e => {
     } else if (it.attributeView?.attrText) {
       lines.push(`属性：${it.attributeView.attrText}`);
     }
-    lines.push(`单价：${it.unitPriceAmount} ${it.currencyName}  总价：${totalPrice} ${it.currencyName}`, `时间：${time}`);
+    const price = it.spiritPet ? `售价：${totalPrice} ${it.currencyName}`
+      : `单价：${it.unitPriceAmount} ${it.currencyName}  总价：${totalPrice} ${it.currencyName}`;
+
+    lines.push(price, `时间：${time}`);
     contentMd.addBlockquote(createQuoteMarkdown(lines, [{ label: '下架', command: `/交易下架 ${it.listingId}`, autoEnter: fish ? false : undefined }]));
   });
 

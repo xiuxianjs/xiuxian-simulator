@@ -10,7 +10,7 @@ import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
 import { withBusinessRecovery } from '@src/response/businessRecovery';
 import { assertMarketMutationResult } from '@src/api/schemas/market-trade';
 import { record } from '@src/api/schemas/ranking-values';
-import { confirmBubble, resultBubble } from '@src/response/presentation';
+import { confirmBubble, errorBubble, resultBubble } from '@src/response/presentation';
 import { marketRemainingTime, marketSpiritPetLines } from '../spiritPetFacts';
 
 const confirmCommand = '/确认选购';
@@ -107,7 +107,7 @@ export default onResponse(selects, async e => {
       const ref = loaded.data.reference;
 
       if (!ref || !marketReference.test(ref) || [...`${confirmCommand} ${ref}`].length > 80) {
-        await sendFailure('购买预览不可确认，请重新打开灵宠挂单。');
+        await message.send(errorBubble({ isPrivate, bid, title: '灵宠购买预览', reason: '购买预览已失效，请重新打开挂单。', footer: [petMarket] }));
 
         return;
       }
@@ -120,11 +120,10 @@ export default onResponse(selects, async e => {
           ...(data.listingEndsAt ? [`挂单剩余：${marketRemainingTime(data.listingEndsAt)}`] : []),
           ...(data.petCanFight === false ? [`出战：主角需达到${data.spiritPet.realmName ?? '灵宠当前境界'}`] : [])
         ],
-        costs: [
-          `实付：${data.totalPrice} ${data.currencyName}`,
-          ...(data.shortPetLife ? ['该灵宠剩余寿命少于 24 小时，成交后继续计时'] : []),
-          ...(data.overpriceWarning ? [data.overpriceWarning] : []),
-          '成交后可在「我的灵宠」查看，培养进度随灵宠交接'
+        costs: [`实付：${data.totalPrice} ${data.currencyName}`],
+        risks: [
+          ...(data.shortPetLife ? ['剩余寿命少于 24 小时，买入后继续计时'] : []),
+          ...(data.overpriceWarning ? [data.overpriceWarning] : [])
         ],
         actions: [{ label: '确认购买', command: `${confirmCommand} ${ref}` }],
         back: exitSpiritPetPreview(ref)

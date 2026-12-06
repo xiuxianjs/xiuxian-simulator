@@ -1,7 +1,5 @@
 import type { MarketSpiritPet } from '@src/api/schemas/market-spirit-pet';
-import { naturalTalentLine } from '../spiritPet/statPresentation';
-
-const bloodlines = ['', '凡', '灵', '珍', '奇', '神'];
+import { naturalTalentLine, spiritPetBloodlineFacts } from '../spiritPet/statPresentation';
 
 export function marketRemainingTime(expiresAt: string) {
   const expires = Date.parse(expiresAt);
@@ -24,14 +22,11 @@ export function marketRemainingTime(expiresAt: string) {
   return `${seconds} 秒`;
 }
 
-export function marketSpiritPetLines(pet: MarketSpiritPet) {
-  const bloodline = bloodlines[pet.bloodline];
-  const level = pet.bloodlineRefinement > 0 ? ` +${pet.bloodlineRefinement}` : '';
-
+export function marketSpiritPetLines(pet: MarketSpiritPet, summary = false) {
   return [
-    `境界：${pet.realmName ?? `境界 ${pet.realmLevel}`} · 修为 ${pet.cultivation}`,
-    `血脉：${bloodline}血脉${level}`,
-    naturalTalentLine(pet.naturalTalent),
+    `境界：${pet.realmName ?? `境界 ${pet.realmLevel}`}${summary ? '' : ` · 修为 ${pet.cultivation}`}`,
+    ...spiritPetBloodlineFacts(pet.bloodline, pet.bloodlineRefinement),
+    ...(summary ? [] : [naturalTalentLine(pet.naturalTalent)]),
     `剩余寿命：${marketRemainingTime(pet.expiresAt)}`
   ].filter(Boolean);
 }

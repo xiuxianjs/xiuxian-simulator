@@ -70,7 +70,9 @@ export default onResponse(selects, async event => {
   if (action === '战宠' || action === '灵宠面板' || action === '战宠面板') {
     const pasture = { label: '返回灵宠山', command: '/灵宠山' };
 
-    if (args.length) {
+    const showBreakdown = args.length === 1 && args[0] === '明细';
+
+    if (args.length && !showBreakdown) {
       await message.send(errorBubble({
         ...target, title: '灵宠面板', reason: '使用 /灵宠面板 查看当前战宠。', footer: [pasture]
       }));
@@ -89,15 +91,29 @@ export default onResponse(selects, async event => {
     const selectionBlock = typeof data.selectionBlockReason === 'string' ? data.selectionBlockReason : '';
     const life = typeof data.life === 'number' ? data.life : undefined;
     const breakdown = spiritPetStatBreakdown(data.statBreakdown);
-    const skillName = (value: unknown) => typeof value === 'string' && value ? value : '未配置';
+    const skills = ([
+      ['战技', data.battleSkill], ['神通', data.divineSkill], ['被动', data.passiveSkill]
+    ] as const).flatMap(([label, value]) => typeof value === 'string' && value ? [`${label}：${value}`] : []);
     const stats = life === undefined ? ['状态：当前服务版本尚未提供实战属性'] : [
       `生命上限：${life} · 速度 ${number(data.speed)}`,
       `攻击：物攻 ${number(data.physicalAttack)} · 法攻 ${number(data.magicAttack)}`,
       `防御：物防 ${number(data.physicalDefense)} · 法防 ${number(data.magicDefense)}`,
-      `战技：${skillName(data.battleSkill)}`,
-      `神通：${skillName(data.divineSkill)}`,
-      `被动：${skillName(data.passiveSkill)}`
+      ...(skills.length ? skills : ['功法技能：未配置'])
     ];
+
+    if (showBreakdown) {
+      await message.send(detailBubble({
+        ...target, title: '灵宠属性明细（配装前）',
+        groups: [{
+          ...(petId ? { title: text(data.petName), id: petId } : {}),
+          lines: petId ? (block ? [`原因：${selectionBlock || block}`] : breakdown.length ? breakdown : ['状态：暂无属性明细'])
+            : ['状态：未指定出战灵宠']
+        }],
+        footer: [battlePanel]
+      }));
+
+      return;
+    }
 
     const portrait = event.Platform === 'qq-bot' && petId && !block
       ? spiritPetPortraitPath(data.petSpecies, data.petBloodline)
@@ -135,9 +151,10 @@ export default onResponse(selects, async event => {
           ...(!selectionBlock ? [{ label: petId ? '更换战宠' : '选择战宠', command: '/选择战宠' }] : []),
           ...(petId && !selectionBlock ? [{ label: '取消出战', command: '/灵宠出战 取消' }] : [])
         ]
-      }, ...(petId && !block && breakdown.length ? [{ title: '自身属性来源（配装前）', lines: breakdown }] : [])],
+      }],
       footer: [
         ...(petId ? [{ label: '培养与寿命', command: `/灵宠详情 ${petId} 战宠` }] : []),
+        ...(petId && !block && breakdown.length ? [{ label: '属性明细', command: '/灵宠面板 明细' }] : []),
         { label: '灵宠配装', command: '/灵宠配装' },
         pasture
       ]
@@ -251,7 +268,7 @@ export default onResponse(selects, async event => {
 
     if (!result.handled) {
       await message.send(resultBubble({
-        ...target, title: '解除灵宠配置', status: 'done', lines: [`结果：资产 #${assetId} 已从该槽位解除`], footer: [overview, battlePanel]
+        ...target, title: '解除灵宠配置', status: 'done', lines: [`结果：已解除出战位配置 #${assetId}`], footer: [overview, battlePanel]
       }));
     }
 
@@ -295,10 +312,10 @@ export default onResponse(selects, async event => {
 
   await message.send(confirmBubble({
     ...target,
-    title: '灵宠移装预览',
-    target: [`资产：${entry.name} #${entry.id}`, `槽位：灵宠出战位 · ${entry.slotName}`, '时限：预览有效 5 分钟'],
-    costs: changes,
-    actions: [{ label: '确认移装', command: `${confirmCommand} ${reference}` }],
+    title: quote.fromPlayer === true ? '功法移用预览' : '灵宠配装替换预览',
+    target: [`配置：${entry.name} #${entry.id} · ${entry.slotName}`, '时限：预览有效 5 分钟'],
+    risks: changes,
+    actions: [{ label: quote.fromPlayer === true ? '确认移用' : '确认替换', command: `${confirmCommand} ${reference}` }],
     back: exitSpiritPetPreview(reference)
   }));
 

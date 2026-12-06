@@ -59,7 +59,7 @@ function trainingFacts(quote: Record<string, unknown>) {
 
 function trainingCosts(quote: Record<string, unknown>) {
   const input = record(quote.input);
-  const cost = record(quote.cost);
+  const cost = quote.cost === undefined ? {} : record(quote.cost);
 
   if (input.kind === 'devour') {
     return [`消耗灵宠：${text(quote.materialPetName)} #${number(input.materialPetId)}`];
@@ -75,8 +75,8 @@ function trainingCosts(quote: Record<string, unknown>) {
       costs.push(`${text(names[number(item.itemId)])} ×${number(item.quantity)}`);
     }
   }
-  if (number(cost.spiritStones) > 0) {
-    costs.push(`灵石 ×${number(cost.spiritStones).toLocaleString('zh-CN')}`);
+  if (typeof cost.spiritStones === 'number' && cost.spiritStones > 0) {
+    costs.push(`灵石 ×${cost.spiritStones.toLocaleString('zh-CN')}`);
   }
 
   return costs;
@@ -121,12 +121,22 @@ export default onResponse(selects, async event => {
       const gained = result.data.professionExperienceGained;
       const view = result.data.pasture === undefined ? {} : record(result.data.pasture);
       const profession = view.profession === undefined ? undefined : parseSpiritPetProfession(view.profession);
-      const lines = trainingFacts(quote).map(line => line.replace('（确认后）', ''));
+      const costs = trainingCosts(quote);
+      const earnedExperience = typeof gained === 'number' && gained > 0;
+      const nextExpansion = profession?.nextExpansion;
+      const expansion = earnedExperience && profession && nextExpansion?.unlocked === true &&
+        typeof nextExpansion.requiredExperience === 'number' && profession.experience - gained < nextExpansion.requiredExperience ? nextExpansion : undefined;
+      const petId = positiveInt(String(input.petId ?? ''));
+      const lines = [
+        ...(petId && typeof quote.petName === 'string' ? [`灵宠：${quote.petName} #${petId}`] : []),
+        ...trainingFacts(quote).map(line => line.replace('（确认后）', '')),
+        ...(costs.length ? [input.kind === 'devour' ? costs[0] : `消耗：${costs.join(' · ')}`] : [])
+      ];
 
-      if (profession && typeof gained === 'number') {
+      if (profession && earnedExperience) {
         lines.push(`灵宠师经验：+${gained} · ${profession.experience}/${profession.nextRankExperience || profession.maxExperience}`);
-        if (profession.nextExpansion?.unlocked === true) {
-          lines.push(`可扩建：${profession.capacity} 位 → ${number(profession.nextExpansion.capacity)} 位`);
+        if (expansion) {
+          lines.push(`可扩建：${profession.capacity} 位 → ${number(expansion.capacity)} 位`);
         }
       }
 
@@ -134,9 +144,9 @@ export default onResponse(selects, async event => {
         ...target, title: titles.get(text(input.kind)) ?? '灵宠培养', status: 'done',
         lines,
         footer: [
-          trainingBack(positiveInt(String(input.petId ?? ''))),
-          ...(profession && typeof gained === 'number' ? [spiritPetProfessionButton] : []),
-          ...(profession?.nextExpansion?.unlocked === true ? [spiritPetExpansionButton] : [])
+          trainingBack(petId),
+          ...(profession && earnedExperience ? [spiritPetProfessionButton] : []),
+          ...(expansion ? [spiritPetExpansionButton] : [])
         ]
       }));
     }
@@ -285,7 +295,8 @@ export default onResponse(selects, async event => {
   await message.send(confirmBubble({
     ...target, title: `${title}预览`,
     target: [...(petId ? [`灵宠：${text(quote.petName)} #${petId}`] : []), ...trainingFacts(quote), '时限：预览有效 5 分钟'],
-    costs: [...costs, '确认后立即结算，无法撤销。'],
+    costs: costs.length ? [kind === 'devour' ? costs[0] : `消耗：${costs.join(' · ')}`] : [],
+    risks: kind === 'devour' ? ['吞噬后无法找回材料灵宠。'] : [],
     actions: [
       { label: acknowledgeOverRealm ? '仍要突破' : kind === 'expand' ? '确认扩建' : `确认${title}`, command: trainingConfirmCommand(ref, acknowledgeOverRealm) },
       ...(kind === 'feed' && operation === 'spirit-pet.training-preview' && [...`/保存喂养方案 ${ref}`].length <= 80
