@@ -552,7 +552,7 @@ export interface DungeonDetailData {
   currencyDrops: { code: string; name: string; amount: number }[];
   skillDrops: { category: string; itemId: number; name: string; amount: number; probability: number }[];
   materialDrops: { category: string; itemId: number; name: string; amount: number; probability: number }[];
-  spiritPetDrops?: { name: string; realmName: string; dropRateBps: number }[];
+  spiritPetDrops?: { name: string; realmName: string; dropRateBps: number; bloodlineWeights?: number[]; naturalTalent?: unknown }[];
   hasCleared: boolean;
   firstClearReward: { parts: string[] } | null;
   outputMultiplier: number | null;

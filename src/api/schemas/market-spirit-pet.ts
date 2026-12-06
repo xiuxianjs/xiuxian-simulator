@@ -2,11 +2,12 @@ import { number, record, text } from './ranking-values';
 
 export type MarketSpiritPet = {
   species: string;
+  naturalTalent?: unknown;
   realmLevel: number;
   realmName?: string;
   cultivation: number;
   bloodline: number;
-  godRank: number;
+  bloodlineRefinement: number;
   ancestral: boolean;
   expiresAt: string;
 };
@@ -21,8 +22,8 @@ export function readMarketSpiritPet(value: unknown): MarketSpiritPet {
   }
 
   return {
-    species: text(row.species), realmLevel: number(row.realmLevel),
+    species: text(row.species), naturalTalent: row.naturalTalent, realmLevel: number(row.realmLevel),
     realmName: row.realmName === undefined ? undefined : text(row.realmName),
-    cultivation: number(row.cultivation), bloodline, godRank: number(row.godRank), ancestral: row.ancestral, expiresAt
+    cultivation: number(row.cultivation), bloodline, bloodlineRefinement: typeof row.bloodlineRefinement === 'number' ? number(row.bloodlineRefinement) : typeof row.godRank === 'number' ? Math.min(4, number(row.godRank)) : 0, ancestral: row.ancestral, expiresAt
   };
 }

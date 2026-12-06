@@ -7,6 +7,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { useMessage } from '@src/utils/useMessage';
 import { spiritPetAdmissionCommand, showPendingSpiritPets } from './admission';
 import { petLifeText } from './petLife';
+import { spiritPetStatBreakdown, spiritPetStatLine } from './statPresentation';
 
 const pasture = { label: '返回灵宠山', command: '/灵宠山' };
 const history = { label: '灵宠历史', command: '/灵宠历史' };
@@ -18,9 +19,9 @@ const collectionFilters = new Map([
   ['已上架', 'listed']
 ]);
 const bloodlines = ['', '凡', '灵', '珍', '奇', '神'];
-const growthLabels = { rebirth: '提升血脉', ascend: '提升神阶', 'extend-life': '延寿' };
+const growthLabels = { rebirth: '强化血脉', ascend: '血脉强化', 'extend-life': '延寿' };
 const growthActions = new Map<string, keyof typeof growthLabels>([
-  ['灵宠提升血脉', 'rebirth'], ['灵宠返祖', 'rebirth'],
+  ['灵宠强化血脉', 'rebirth'], ['灵宠提升血脉', 'rebirth'], ['灵宠返祖', 'rebirth'],
   ['灵宠提升神阶', 'ascend'], ['灵宠升阶', 'ascend'],
   ['灵宠延寿', 'extend-life']
 ] as const);
@@ -65,12 +66,10 @@ export function parsePet(input: unknown) {
     bloodline: number(pet.bloodline),
     rank: number(pet.rank),
     cultivationGainPercent: typeof pet.cultivationGainPercent === 'number' ? pet.cultivationGainPercent : undefined,
-    bloodlineAttributePercent: typeof pet.bloodlineAttributePercent === 'number' ? pet.bloodlineAttributePercent : undefined,
+    statBreakdown: spiritPetStatBreakdown(pet.statBreakdown),
+    inbornBloodlinePercent: typeof pet.inbornBloodlinePercent === 'number' ? pet.inbornBloodlinePercent : undefined,
     bloodlineRefinement: typeof pet.bloodlineRefinement === 'number' ? pet.bloodlineRefinement : 0,
     bloodlineRefinementCap: typeof pet.bloodlineRefinementCap === 'number' ? pet.bloodlineRefinementCap : 0,
-    godRankMax: typeof pet.godRankMax === 'number' ? pet.godRankMax : undefined,
-    godRankPaused: pet.godRankPaused === true,
-    godRankBonusPercent: typeof pet.godRankBonusPercent === 'number' ? pet.godRankBonusPercent : undefined,
     affection: number(pet.affection),
     relation: text(pet.relation),
     nextPlay: nextPlayTime(pet.nextPlayAt),
@@ -92,8 +91,8 @@ function validRef(reference: string) {
   return referencePattern.test(reference) && [...`${confirmCommand} ${reference}`].length <= 80;
 }
 
-function refinementText(steps: number) {
-  return `+${(steps / 4).toFixed(2)} 倍`;
+function bloodlineText(grade: number, level = 0) {
+  return `${bloodlines[grade] ?? '未知'}血脉${level > 0 ? ` +${level}` : ''}`;
 }
 
 function growthPresentation(quote: Record<string, unknown>) {
@@ -122,23 +121,22 @@ function growthPresentation(quote: Record<string, unknown>) {
 
     return { costs, lines: [`剩余寿命：${before} → ${after}（+${number(life.addedDays)} 天）`] };
   }
+  if (quote.kind === 'ascend') {
+    return { costs, lines: [`历史神阶：${number(quote.rank)} → ${number(quote.nextGrade)}`] };
+  }
+  const grade = number(quote.bloodline);
   if (typeof quote.nextRefinement === 'number' && quote.nextRefinement > 0) {
-    return { costs, lines: [
-      `血脉精修：${refinementText(typeof quote.refinement === 'number' ? quote.refinement : 0)} → ${refinementText(quote.nextRefinement)}`,
-      `收益：${text(quote.effect)}`
-    ] };
+    const before = typeof quote.refinement === 'number' ? quote.refinement : 0;
+    const lines = [
+      `${bloodlineText(grade, before)} → ${bloodlineText(grade, quote.nextRefinement)}`,
+      spiritPetStatLine('提升收益（配装前）', quote.statGain) || `收益：${text(quote.effect)}`
+    ];
+    if (typeof quote.successPercent === 'number') {
+      lines.push(`成功率：${quote.successPercent}% · 第 ${number(quote.attempt)}/${number(quote.guaranteedAttempt)} 次尝试`);
+    }
+    return { costs, lines };
   }
-
-  const next = number(quote.nextGrade);
-  const rank = number(quote.rank);
-  const bloodline = number(quote.bloodline);
-  const change = quote.kind === 'ascend' ? `神阶：${rank} → ${next}` : `血脉：${bloodlines[bloodline]} → ${bloodlines[next]}`;
-  const lines = [change, `收益：${text(quote.effect)}`];
-
-  if (quote.kind === 'rebirth' && next === 5) {
-    lines.push('进度：达到神血脉');
-  }
-
+  const lines = [`血脉：${bloodlines[grade]} → ${bloodlines[number(quote.nextGrade)]}`, `收益：${text(quote.effect)}`];
   return { costs, lines };
 }
 
@@ -299,15 +297,21 @@ export default onResponse(selects, async event => {
       const quote = data.growth ? record(data.growth) : undefined;
       const details = quote ? growthPresentation(quote) : undefined;
       const kind = quote?.kind;
-      const title = kind === 'extend-life' ? '灵宠已延寿' : kind === 'rebirth' ? '血脉已提升' : kind === 'ascend' ? '神阶已提升' : '血脉养成';
+      const enhancement = data.enhancement ? record(data.enhancement) : undefined;
+      const title = kind === 'extend-life' ? '灵宠已延寿' : enhancement?.succeeded === false ? '血脉强化未成功' : '血脉强化完成';
 
       await message.send(resultBubble({
         ...target, title, status: 'done',
-        lines: [
-          ...(details ? [...details.lines, `消耗：${details.costs.join(' · ')}`]
-            : [`结果：${bloodline === 5 ? `神血脉 · 神阶 ${number(pet.godRank)}` : `${bloodlines[bloodline]}血脉`}`])
-        ],
-        footer: [{ label: '返回灵宠', command: `/灵宠详情 ${id}` }]
+        lines: enhancement ? [
+          `当前：${bloodlineText(bloodline, number(enhancement.level))}`,
+          ...(enhancement.succeeded === true ? [spiritPetStatLine('提升收益（配装前）', quote?.statGain) || `收益：${text(quote?.effect)}`]
+            : [`保底进度：已失败 ${number(enhancement.failureCount)} 次，第 ${number(quote?.guaranteedAttempt)} 次必成`]),
+          `消耗：${details?.costs.join(' · ')}`
+        ] : details ? [...details.lines, `消耗：${details.costs.join(' · ')}`] : [`当前：${bloodlineText(bloodline)}`],
+        footer: [
+          ...(enhancement?.succeeded === false ? [{ label: '再次强化', command: `/灵宠强化血脉 ${id}` }] : []),
+          { label: '返回灵宠', command: `/灵宠详情 ${id}` }
+        ]
       }));
     }
 
@@ -445,11 +449,6 @@ export default onResponse(selects, async event => {
     actions.push({ label: '玩耍', command: `/灵宠玩耍 ${pet.id}` });
   }
 
-  const rank = pet.bloodline === 5 ? ` · 神阶 ${pet.rank}${pet.godRankMax ? `/${pet.godRankMax}` : ''}` : '';
-  const bloodlineBenefits = [
-    ...(pet.bloodlineAttributePercent !== undefined ? [`同境界五维属性上限 ${pet.bloodlineAttributePercent}%`] : []),
-    ...(pet.bloodline === 5 && pet.godRankBonusPercent ? [`神阶生命上限和双攻 +${pet.godRankBonusPercent}%`] : [])
-  ];
 
   await message.send(detailBubble({
     ...target,
@@ -462,10 +461,8 @@ export default onResponse(selects, async event => {
         ...(pet.battleBlockReason ? [`出战：${pet.battleBlockReason}`] : []),
         `境界：${pet.realmName}`,
         pet.goal > 0 ? `修为：${pet.cultivation}/${pet.goal}` : '',
-        `血脉养成：${bloodlines[pet.bloodline] ?? '未知'}${rank}`,
-        ...(pet.bloodlineRefinementCap > 0 ? [`血脉精修：${refinementText(pet.bloodlineRefinement)}／${refinementText(pet.bloodlineRefinementCap)}`] : []),
-        ...(pet.godRankPaused ? ['神阶提升：暂未开放'] : []),
-        ...(bloodlineBenefits.length ? [`收益：${bloodlineBenefits.join(' · ')}`] : []),
+        `血脉：${bloodlineText(pet.bloodline, pet.bloodlineRefinement)}`,
+        ...(!pet.statBreakdown.length && pet.inbornBloodlinePercent !== undefined ? [`先天收益：境界参考加成的 ${pet.inbornBloodlinePercent}%`] : []),
         terminal ? (pet.endedAt ? `结束时间：${pet.endedAt}` : '') : `剩余寿命：${pet.life}`,
         pet.deathClearedSelection ? '出战：该灵宠的出战选择已清除，配装留在出战位' : '',
         `好感：${pet.affection}/500 · ${pet.relation}`,
@@ -473,7 +470,7 @@ export default onResponse(selects, async event => {
         pet.nextPlay
       ].filter(Boolean),
       actions
-    }],
+    }, ...(pet.statBreakdown.length ? [{ title: '自身属性来源（配装前）', lines: pet.statBreakdown }] : [])],
     footer: [[
       ...(pet.canExtendLife ? [{ label: '延寿', command: `/灵宠延寿 ${pet.id}` }] : []),
       ...(pet.canTrain ? [{ label: '喂养', command: `/灵宠培养 ${pet.id}` }] : []),

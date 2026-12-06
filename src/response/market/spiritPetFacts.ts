@@ -1,4 +1,5 @@
 import type { MarketSpiritPet } from '@src/api/schemas/market-spirit-pet';
+import { naturalTalentLine } from '../spiritPet/statPresentation';
 
 const bloodlines = ['', '凡', '灵', '珍', '奇', '神'];
 
@@ -25,11 +26,12 @@ export function marketRemainingTime(expiresAt: string) {
 
 export function marketSpiritPetLines(pet: MarketSpiritPet) {
   const bloodline = bloodlines[pet.bloodline];
-  const rank = pet.bloodline === 5 ? ` · 神阶 ${pet.godRank}` : '';
+  const level = pet.bloodlineRefinement > 0 ? ` +${pet.bloodlineRefinement}` : '';
 
   return [
     `境界：${pet.realmName ?? `境界 ${pet.realmLevel}`} · 修为 ${pet.cultivation}`,
-    `血脉：${bloodline}${rank}${pet.ancestral ? ' · 返祖' : ''}`,
+    `血脉：${bloodline}血脉${level}`,
+    naturalTalentLine(pet.naturalTalent),
     `剩余寿命：${marketRemainingTime(pet.expiresAt)}`
-  ];
+  ].filter(Boolean);
 }

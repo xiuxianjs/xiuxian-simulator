@@ -1263,7 +1263,9 @@ export function parseBackendDungeonDetail(value: unknown) {
     skillDrops: parseDrop(data.skillDrops),
     materialDrops: parseDrop(data.materialDrops),
     spiritPetDrops: data.spiritPetDrops === undefined ? [] : rows(data.spiritPetDrops).map(drop => ({
-      name: text(drop.name), realmName: text(drop.realmName), dropRateBps: integer(drop.dropRateBps)
+      name: text(drop.name), realmName: text(drop.realmName), dropRateBps: integer(drop.dropRateBps),
+      ...(drop.naturalTalent ? { naturalTalent: record(drop.naturalTalent) } : {}),
+      ...(Array.isArray(drop.bloodlineWeights) ? { bloodlineWeights: drop.bloodlineWeights.map(value => integer(value)) } : {})
     })),
     hasCleared: boolean(data.hasCleared, '秘境接口缺少通关状态'),
     firstClearReward: reward,

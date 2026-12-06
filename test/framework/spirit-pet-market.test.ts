@@ -12,7 +12,7 @@ test('QQ 珍宝楼灵宠上架、选购和撤单沿用实名例及确认引用',
   const buyerRef = `r1_${'z'.repeat(13)}_m_${'a'.repeat(13)}_${'e'.repeat(24)}`;
   const now = Date.now();
   const date = (seconds: number) => new Date(now + seconds * 1000).toISOString();
-  const pet = { species: 'chiwenhu', realmLevel: 16, realmName: '金丹初期', cultivation: 121, bloodline: 5, godRank: 3, ancestral: true, expiresAt: date(3600) };
+  const pet = { species: 'chiwenhu', realmLevel: 16, realmName: '金丹初期', cultivation: 121, bloodline: 5, godRank: 3, naturalTalent: { primary: 'magicAttack', secondary: 'life', primaryPercent: 7, secondaryPercent: 4, generalPercent: 2 }, ancestral: true, expiresAt: date(3600) };
   const row = {
     listingId: 41, sellerUserId: 2, sellerName: '道友', itemCategory: 'spirit_pet', itemCategoryLabel: '灵宠', itemType: 'spirit_pet',
     itemSubtype: null, templateItemId: null, itemName: '返祖赤纹狐', quantity: 1, unitPriceAmount: 100, currencyCode: 'SPIRIT_CRYSTAL',
@@ -69,6 +69,7 @@ test('QQ 珍宝楼灵宠上架、选购和撤单沿用实名例及确认引用',
   const sell = await dispatch('/交易上架 灵宠 17 100');
   assert.match(sell.text, /成交净得 95 灵晶/);
   assert.match(sell.text, /配装留在出战位/);
+  assert.match(sell.text, /主偏：法攻 \+7% · 副偏：生命 \+4% · 其余 \+2%/);
   const confirmSell = sell.commands.find(command => command === `/确认灵宠上架 ${sellerRef}`);
   assert.ok(confirmSell && [...confirmSell].length <= 80);
   assert.match((await dispatch(confirmSell)).text, /挂单：返祖赤纹狐 #41/);

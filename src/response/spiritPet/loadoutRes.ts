@@ -10,6 +10,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { useMessage } from '@src/utils/useMessage';
 import { petLifeText } from './petLife';
 import { spiritPetPortraitPath } from './portraits';
+import { spiritPetStatBreakdown } from './statPresentation';
 
 const overview = { label: '返回灵宠配装', command: '/灵宠配装' };
 const battlePanel = { label: '返回灵宠面板', command: '/灵宠面板' };
@@ -87,6 +88,7 @@ export default onResponse(selects, async event => {
     const block = typeof data.blockReason === 'string' ? data.blockReason : '';
     const selectionBlock = typeof data.selectionBlockReason === 'string' ? data.selectionBlockReason : '';
     const life = typeof data.life === 'number' ? data.life : undefined;
+    const breakdown = spiritPetStatBreakdown(data.statBreakdown);
     const skillName = (value: unknown) => typeof value === 'string' && value ? value : '未配置';
     const stats = life === undefined ? ['状态：当前服务版本尚未提供实战属性'] : [
       `生命上限：${life} · 速度 ${number(data.speed)}`,
@@ -133,7 +135,7 @@ export default onResponse(selects, async event => {
           ...(!selectionBlock ? [{ label: petId ? '更换战宠' : '选择战宠', command: '/选择战宠' }] : []),
           ...(petId && !selectionBlock ? [{ label: '取消出战', command: '/灵宠出战 取消' }] : [])
         ]
-      }],
+      }, ...(petId && !block && breakdown.length ? [{ title: '自身属性来源（配装前）', lines: breakdown }] : [])],
       footer: [
         ...(petId ? [{ label: '培养与寿命', command: `/灵宠详情 ${petId} 战宠` }] : []),
         { label: '灵宠配装', command: '/灵宠配装' },

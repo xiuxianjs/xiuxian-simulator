@@ -22,7 +22,7 @@ export interface DetailData {
   mustGain: string;
   skillDrops: DropDetail[];
   materialDrops: DropDetail[];
-  spiritPetDrops: { name: string; realmName: string; dropRateBps: number }[];
+  spiritPetDrops: { name: string; realmName: string; dropRateBps: number; bloodlineWeights?: number[]; naturalTalent?: unknown }[];
   hasCleared: boolean;
   firstClearReward: { parts: string[] } | null;
   outputMultiplier: number | null;

@@ -6,7 +6,7 @@ import { businessEnvelope, gameFixture } from './fixture';
 
 after(() => shutdownLogger());
 
-test('秘境详情显示同池灵宠的绝对概率、境界和每人每轮上限', async t => {
+test('地渊详情只显示地渊螈的绝对概率和境界', async t => {
   const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, {
     outcome: 'result',
     data: {
@@ -15,8 +15,7 @@ test('秘境详情显示同池灵宠的绝对概率、境界和每人每轮上�
       currencyDrops: [], skillDrops: [], materialDrops: [], hasCleared: true, firstClearReward: null,
       outputMultiplier: null, outputAddPct: null, inTeam: false,
       spiritPetDrops: [
-        { name: '玄背螈', realmName: '化神初期', dropRateBps: 900 },
-        { name: '裂岩兽', realmName: '洞虚初期', dropRateBps: 300 }
+        { name: '地渊螈', realmName: '化神初期', dropRateBps: 1000, naturalTalent: { primary: 'life', secondary: 'magicDefense', primaryPercent: 12, secondaryPercent: 9, generalPercent: 7 }, bloodlineWeights: [3900, 3000, 2000, 1100] }
       ]
     }
   }));
@@ -27,8 +26,10 @@ test('秘境详情显示同池灵宠的绝对概率、境界和每人每轮上�
   assert.equal(requests[0].path, '/api/v2/robot/business/dungeon.detail');
   assert.equal(result.messages.length, 1);
   assert.match(result.messages[0].text, /每人每轮最多 1 只/);
-  assert.match(result.messages[0].text, /玄背螈[\s\S]*?境界：化神初期[\s\S]*?概率：9%/);
-  assert.match(result.messages[0].text, /裂岩兽[\s\S]*?境界：洞虚初期[\s\S]*?概率：3%/);
+  assert.match(result.messages[0].text, /地渊螈[\s\S]*?境界：化神初期[\s\S]*?概率：10%/);
+  assert.doesNotMatch(result.messages[0].text, /裂岩兽/);
+  assert.match(result.messages[0].text, /主偏：生命 \+12% · 副偏：法防 \+9% · 其余 \+7%/);
+  assert.match(result.messages[0].text, /掉落后血脉：凡 39%.*奇 11%/);
   assert.ok(result.messages[0].commands.includes('/扫荡秘境 地渊'));
 });
 

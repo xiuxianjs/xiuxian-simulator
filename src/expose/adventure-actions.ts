@@ -14,6 +14,7 @@ const positive = { type: 'integer' as const, minimum: 1, maximum: Number.MAX_SAF
 const dungeonName = { type: 'string' as const, minLength: 1 };
 const reward = object({ ...fields(text, 'category name'), amount: integer });
 const sweep = object({ dungeonName: text, ...fields(integer, 'times totalSpiritCost totalExp'), currency: list(reward), items: list(reward) });
+const naturalTalent = object({ primary: text, secondary: text, ...fields(integer, 'generalPercent primaryPercent secondaryPercent') });
 const dungeonDetail = object(
   {
     ...fields(integer, 'id spiritCost guildContributionCost minPlayers usedToday dailyLimit freeUsed freeLimit freeRemaining expReward'),
@@ -22,7 +23,7 @@ const dungeonDetail = object(
     currencyDrops: list(object({ ...fields(text, 'code name'), amount: integer })),
     skillDrops: list(object({ ...fields(text, 'category name'), ...fields(integer, 'itemId amount probability') })),
     materialDrops: list(object({ ...fields(text, 'category name'), ...fields(integer, 'itemId amount probability') })),
-    spiritPetDrops: list(object({ name: text, realmName: text, dropRateBps: integer })),
+    spiritPetDrops: list(object({ name: text, realmName: text, dropRateBps: integer, bloodlineWeights: list(integer), naturalTalent }, ['bloodlineWeights', 'naturalTalent'])),
     firstClearReward: object({ parts: list(text) }),
     outputMultiplier: number,
     outputAddPct: number

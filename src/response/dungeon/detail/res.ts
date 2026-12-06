@@ -1,3 +1,4 @@
+import { naturalTalentLine } from '@src/response/spiritPet/statPresentation';
 import { commandText } from '@src/utils/commandPrefix';
 import { dungeonDetailArguments, parseRobotDungeonDetail } from '@src/api/bot/dungeon-robot-query';
 import { withBusinessRecovery } from '@src/response/businessRecovery';
@@ -118,8 +119,11 @@ export default onResponse(selects, async e => {
     contentMd.addNewline();
     for (const drop of d.spiritPetDrops) {
       contentMd.addBlockquote(section({ title: drop.name, lines: [
-        `境界：${drop.realmName}`, `概率：${drop.dropRateBps / 100}%`
-      ] }));
+        `境界：${drop.realmName}`, `概率：${drop.dropRateBps / 100}%`, naturalTalentLine(drop.naturalTalent),
+        ...(drop.bloodlineWeights?.length === 4 ? [
+          `掉落后血脉：${drop.bloodlineWeights.map((weight, index) => `${['凡', '灵', '珍', '奇'][index]} ${weight / 100}%`).join(' · ')}`
+        ] : [])
+      ].filter(Boolean) }));
     }
     contentMd.addNewline();
   }
