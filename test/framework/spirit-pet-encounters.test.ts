@@ -18,6 +18,12 @@ test('QQ 扫荡回执可打开本批灵宠事件，收取当前页并区分逃�
   const { app, requests } = await gameFixture(t, request => {
     const operation = request.path.split('/').at(-1);
     switch (operation) {
+      case 'dungeon.catalog':
+        return businessEnvelope(request.bid, {
+          items: [], currentPage: 1, totalPages: 1, total: 0,
+          mentalValue: 250, inTeam: false, realmLevel: 14, realmStageLevel: 2,
+          canUseMeridian: true, canMatchDungeon: true, canUseSpiritPet: true
+        });
       case 'dungeon.sweep':
         return businessEnvelope(request.bid, { outcome: 'result', dungeonId: 3, data: sweep });
       case 'dungeon.sweep-free':
@@ -25,7 +31,9 @@ test('QQ 扫荡回执可打开本批灵宠事件，收取当前页并区分逃�
       case 'online-encounter.check':
         return businessEnvelope(request.bid, { triggered: false, pending: null, nextCheckAt: '2099-01-01T00:00:00Z', nextGameDayAt: '2099-01-01T16:00:00Z', quotaExhausted: false });
       case 'spirit-pet.encounter-page':
-        return businessEnvelope(request.bid, { batchId: 97, page: 1, pages: 1, total: 2, events, claimRef });
+        return businessEnvelope(request.bid, {
+          batchId: (request.body.arguments as { batchId?: number }).batchId ?? 0, page: 1, pages: 1, total: 2, events, claimRef
+        });
       case 'spirit-pet.claim-page':
         return businessEnvelope(request.bid, {
           encounters: [{ id: 101, state: 'claimed', petId: 41 }, { id: 102, state: 'escaped' }],
@@ -59,6 +67,14 @@ test('QQ 扫荡回执可打开本批灵宠事件，收取当前页并区分逃�
   const list = await dispatch(eventLink);
   assert.deepEqual(requests.find(request => request.path.endsWith('spirit-pet.encounter-page'))?.body.arguments, { batchId: 97, page: 1 });
   assert.match(list.text, /第 2 轮/);
+  assert.ok(list.commands.includes('/查看秘境'));
+  assert.ok(!list.commands.includes('/灵宠山'));
+  const catalog = await dispatch('/查看秘境');
+  assert.ok(catalog.commands.includes('/秘境灵宠事件'));
+  const pending = await dispatch('/秘境灵宠事件');
+  assert.match(pending.text, /赤纹狐/);
+  assert.ok(pending.commands.includes('/查看秘境'));
+  assert.ok(!pending.commands.includes('/灵宠山'));
   assert.match(list.text, /23 分 50 秒/);
   const claim = list.commands.find(command => command.startsWith('/收取本页灵宠 '));
   assert.ok(claim && [...claim].length <= 80);

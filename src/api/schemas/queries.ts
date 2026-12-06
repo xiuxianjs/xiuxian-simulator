@@ -567,6 +567,7 @@ export interface DungeonCatalogData {
   realmLevel: number;
   realmStageLevel: number;
   canUseMeridian: boolean;
+  canUseSpiritPet?: boolean;
   canMatchDungeon: boolean;
   currentPage: number;
   totalPages: number;

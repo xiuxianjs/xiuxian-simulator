@@ -1290,6 +1290,7 @@ export function parseBackendDungeonCatalog(value: unknown) {
     realmLevel: integer(data.realmLevel),
     realmStageLevel: integer(data.realmStageLevel),
     canUseMeridian: boolean(data.canUseMeridian, '秘境接口缺少经脉资格'),
+    ...(typeof data.canUseSpiritPet === 'boolean' ? { canUseSpiritPet: data.canUseSpiritPet } : {}),
     canMatchDungeon: boolean(data.canMatchDungeon, '秘境接口缺少匹配资格'),
     pagination: { currentPage: integer(data.currentPage), totalPages: integer(data.totalPages), total: integer(data.total) },
     items: rows(data.items).map(item => {

@@ -35,10 +35,16 @@ test('万灵图展示有效加成、停用收藏和来源，可筛选已点亮�
   assert.match(all.text, /青翎雀[\s\S]+未点亮/);
   assert.ok(all.commands.includes('/秘境详情 鳌山书院'));
   assert.ok(all.commands.includes('/万灵图 已点亮'));
+  assert.ok(all.commands.includes('/属性面板'));
+  assert.ok(!all.commands.includes('/灵宠山'));
 
   const collected = await dispatch('/万灵图 已点亮');
   assert.match(collected.text, /碧鳞蟾/);
   assert.doesNotMatch(collected.text, /青翎雀/);
   assert.ok(collected.commands.includes('/万灵图'));
-  assert.ok(collected.commands.includes('/灵宠山'));
+  assert.ok(collected.commands.includes('/属性面板'));
+  assert.ok(!collected.commands.includes('/灵宠山'));
+  const invalid = await dispatch('/万灵图 0');
+  assert.ok(invalid.commands.includes('/属性面板'));
+  assert.ok(!invalid.commands.includes('/灵宠山'));
 });

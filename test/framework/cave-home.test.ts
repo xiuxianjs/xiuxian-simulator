@@ -435,7 +435,7 @@ test('群聊从洞府进入灵宠山，区分在养、出战和全部灵宠', as
   assert.match(pasture.messages[0].text, /灵宠山/);
   assert.match(pasture.messages[0].text, /出战：灵宠 #15/);
   assert.match(pasture.messages[0].text, /赤纹狐 #15/);
-  for (const command of ['/灵宠师', '/战宠', '/灵宠详情 15', '/我的洞府', '/万灵图', '/灵宠山 新增', '/灵宠山 替换']) {
+  for (const command of ['/灵宠师', '/战宠', '/灵宠详情 15', '/我的洞府', '/灵宠山 新增', '/灵宠山 替换']) {
     assert.ok(pasture.messages[0].commands.includes(command), command);
   }
   assert.match(pasture.messages[0].text, /碧鳞蟾 #16/);

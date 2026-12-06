@@ -32,6 +32,8 @@ export default onResponse(selects, async e => {
     { label: '队伍', command: '/我的队伍' }
   ] as const;
 
+  const spiritPetButtons = result.data.canUseSpiritPet ? [{ label: '秘境灵宠事件', command: '/秘境灵宠事件' }] : [];
+
   if (result.code === 'EMPTY') {
     const md = Format.createMarkdown();
 
@@ -54,7 +56,7 @@ export default onResponse(selects, async e => {
         title: '副本 - 秘境列表',
         header: [...dungeonGroupButtons],
         content: md,
-        footer: [{ label: '查看开放条件', command: '/天书' }]
+        footer: [...spiritPetButtons, { label: '查看开放条件', command: '/天书' }]
       })
     );
 
@@ -142,6 +144,7 @@ export default onResponse(selects, async e => {
         command: '/查看秘境 {page}'
       },
       footer: [
+        ...spiritPetButtons,
         {
           label: '扫荡免费秘境',
           command: '/扫荡免费秘境'

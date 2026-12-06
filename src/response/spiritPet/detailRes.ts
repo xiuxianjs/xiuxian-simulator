@@ -11,7 +11,6 @@ import { petLifeText } from './petLife';
 const pasture = { label: '返回灵宠山', command: '/灵宠山' };
 const history = { label: '灵宠历史', command: '/灵宠历史' };
 const loadout = { label: '灵宠配装', command: '/灵宠配装' };
-const bestiary = { label: '万灵图', command: '/万灵图' };
 const collectionCommand = '/我的灵宠';
 const collectionFilters = new Map([
   ['全部', ''],
@@ -199,12 +198,7 @@ export default onResponse(selects, async event => {
         ...(items.length ? [] : [{ lines: [filter === '全部' ? '状态：暂无持有灵宠' : '状态：当前筛选没有灵宠'] }])
       ],
       nav: { current, total: number(data.pages), count: number(data.total), command: `${collectionCommand}${filter === '全部' ? '' : ` ${filter}`} {page}` },
-      footer: [
-        [bestiary, history, pasture],
-        ...(items.length ? [] : [[
-          { label: '秘境列表', command: '/秘境列表' }
-        ]])
-      ]
+      footer: [history, pasture]
     }));
 
     return;

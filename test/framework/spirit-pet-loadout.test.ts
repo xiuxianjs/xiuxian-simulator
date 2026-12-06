@@ -64,7 +64,9 @@ test('QQ 灵宠配装支持空槽直装、移装预览和按槽位解除', async
   assert.match(empty.text, /未指定出战灵宠/);
   assert.ok(empty.commands.includes('/灵宠配装'));
   const pasture = await dispatch('/灵宠山');
-  assert.ok(pasture.commands.includes('/秘境灵宠事件'));
+  for (const command of ['/秘境灵宠事件', '/秘境列表', '/查看秘境', '/万灵图']) {
+    assert.ok(!pasture.commands.includes(command), command);
+  }
   assert.ok(pasture.commands.includes('/灵宠出战 15'));
   selected = true;
   const warPet = await dispatch('/战宠');

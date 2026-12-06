@@ -61,6 +61,11 @@ export function withBusinessRecovery(operation: RobotBusinessOperation, reply: R
 
     return reply.buttons.some(button => button.command === command) ? reply : { ...reply, buttons: [...reply.buttons, { label: '返回灵宠事件', command }] };
   }
+  if (operation === 'spirit-pet.bestiary') {
+    const command = '/属性面板';
+
+    return reply.buttons.some(button => button.command === command) ? reply : { ...reply, buttons: [...reply.buttons, { label: '返回属性面板', command }] };
+  }
   if (operation.startsWith('spirit-pet.') && reply.text.includes('寿尽') && !reply.buttons.some(button => button.command === '/灵宠历史')) {
     return { ...reply, buttons: [...reply.buttons, { label: '查看灵宠历史', command: '/灵宠历史' }] };
   }

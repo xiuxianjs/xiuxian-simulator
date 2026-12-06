@@ -6,7 +6,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { useMessage } from '@src/utils/useMessage';
 
 const command = '/万灵图';
-const pasture = { label: '返回灵宠山', command: '/灵宠山' };
+const attributes = { label: '返回属性面板', command: '/属性面板' };
 
 export default onResponse(selects, async event => {
   const [, next] = useEvent();
@@ -19,7 +19,7 @@ export default onResponse(selects, async event => {
   const requested = Number(pageText);
 
   if ((!filter && pageArg !== undefined) || extra.length || !/^[1-9]\d*$/.test(pageText) || !Number.isSafeInteger(requested)) {
-    await message.send(errorBubble({ ...target, title: '万灵图', reason: '可用 /万灵图 或 /万灵图 已点亮 查看。', footer: [pasture] }));
+    await message.send(errorBubble({ ...target, title: '万灵图', reason: '可用 /万灵图 或 /万灵图 已点亮 查看。', footer: [attributes] }));
 
     return;
   }
@@ -57,6 +57,6 @@ export default onResponse(selects, async event => {
     ],
     header: [{ label: discoveredOnly ? '全部种族' : '已点亮', command: discoveredOnly ? command : `${command} 已点亮` }],
     nav: { current: page, total: pages, count: visible.length, command: `${command}${discoveredOnly ? ' 已点亮' : ' 全部'} {page}` },
-    footer: [pasture]
+    footer: [attributes]
   }));
 });

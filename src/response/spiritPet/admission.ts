@@ -58,8 +58,7 @@ export async function showPendingSpiritPets(event: GameEvent, next: Next, mode: 
         ...(data.focusMissing === true ? ['状态：这只灵宠已不在待加入列表，可重新选择'] : [])
       ]
     }, ...items, ...(!items.length ? [{
-      lines: ['状态：暂无可加入的灵宠'],
-      actions: [{ label: '秘境列表', command: '/秘境列表' }]
+      lines: ['状态：暂无可加入的灵宠']
     }] : [])],
     nav: {
       current: number(data.page), total: number(data.pages), count: number(data.total),
