@@ -39,7 +39,7 @@ const PERSONAL_ROWS = [
   { label: '新人狂欢', command: '/新人狂欢', introduction: '初入仙途，寻仙问道' },
   { label: '回归活动', command: '/回归活动', introduction: '查看回归资格与签到奖励' },
   { label: '邀请奖励', command: '/邀请奖励', introduction: '举杯，共饮天上水' },
-  { label: '稻草人', command: '/挑战稻草人', introduction: '我的剑，也未尝不利' },
+  { label: '稻草人', command: '/稻草人', introduction: '查看标准靶与配装试战' },
   { label: '悬赏', command: '/悬赏榜', introduction: '今日恩怨，今日了' },
   { label: '杀神榜', command: '/杀神榜', introduction: '管虾不管埋，以虾证道' },
   // { label: '小店', command: '/小店', introduction: '逛逛道友小店' }, // 小店下架

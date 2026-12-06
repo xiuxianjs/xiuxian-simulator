@@ -1366,7 +1366,8 @@ export function createGameRouter() {
               () => import('@src/response/spar/res')
             );
 
-            meditation.use('挑战稻草人', () => import('@src/response/scarecrow/res'));
+            meditation.use(['挑战稻草人', '稻草人配装挑战'], () => import('@src/response/scarecrow/res'));
+            meditation.use('稻草人', () => import('@src/response/scarecrow/loadoutRes'));
             meditation.use(['灵脉攻防战挑战', '秘境攻防挑战'], () => import('@src/response/guildSecretRealmWar/challenge/res'));
             // meditation.use('挑战宗门', () => import('@src/response/guildCompetition/challenge/res'));
             meditation.use(
