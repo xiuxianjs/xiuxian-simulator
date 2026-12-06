@@ -183,6 +183,7 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
   await read('investor', dividend, /登记 4 股 · 实收 0 灵晶/);
 
   const quote = await read('investor', '/证券所 1', /窗口 #2 已结案，成交 0 股/, { group: true });
+  assert.match(quote.text, /已知经营关联 5 股 · 双方无已知经营关联 0 股/);
   const report = await read('investor', button(quote, /^\/商会 商报 1$/), /独立买家 4 人 · 供货玩家 2 人/, { group: true });
 
   assert.match(report.text, /本期独立买家 3 人，上期 2 人中有 1 人本期复购/);
@@ -190,6 +191,7 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
   assert.match(loss.text, /本期结账时独立买家 3 人/);
   assert.ok(report.commands.includes('/商会 公告 1 结账 1'));
 
+  assert.match(report.text, /为早期成交，未记录经营关联/);
   assert.match(report.text, /上期 #1 · 净销售收入 900 · 税前盈亏 -200/);
   assert.doesNotMatch(report.text, /98765|98504/);
   const cashHint = await read('manager', '/商会 公账 1', /私聊机器人发送/, { group: true, local: true });
