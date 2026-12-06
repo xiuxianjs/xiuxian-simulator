@@ -73,6 +73,14 @@ export default onResponse(selects, async e => {
     args = { action: name === '证券所' ? 'exchange' : name === '商铺' ? 'shops' : 'home' };
   } else if (name === '商会' && verb === '创办') {
     args = { action: 'create', ...(params.length ? { name: params.join(' ') } : {}) };
+  } else if (name === '商会' && verb === '我的备货' && params.length === 0) {
+    args = { action: 'source-stock' };
+  } else if (name === '商会' && (verb === '备货' || verb === '取回备货') && params.length === 1 && Number.isSafeInteger(guildId)) {
+    args = { action: verb === '备货' ? 'source-preview' : 'source-reclaim', objectId: guildId };
+  } else if (name === '商会' && verb === '确认备货' && params.length === 1 && /^r1_[0-9a-z]+_mgx_[0-9a-z]+_[0-9a-f]{24}$/.test(params[0])) {
+    args = { action: 'source-confirm', reference: params[0] };
+  } else if (name === '商会' && verb === '确认取回' && params.length === 1 && /^r1_[0-9a-z]+_mgz_[0-9a-z]+_[0-9a-f]{24}$/.test(params[0])) {
+    args = { action: 'source-reclaim-confirm', reference: params[0] };
   } else if (name === '商会' && verb === '确认' && params.length === 1 && ref.test(params[0])) {
     args = { action: 'confirm', reference: params[0] };
   } else if (name === '证券所' && !params.length && Number.isSafeInteger(Number(verb)) && /^[1-9][0-9]*$/.test(verb)) {
@@ -235,7 +243,9 @@ export default onResponse(selects, async e => {
     if (verb === '专项求购' && params.length === 5) {
       args = { action: 'procure', guildId, fundingIssueId: objectId, objectId: quantity, quantity: unitPrice, unitPrice: numeric[4] };
     }
-    if (verb === '供货报价' && params.length === 3) { args = { action: 'offer-supply', guildId, objectId, quantity }; }
+    if (verb === '供货报价' && (params.length === 3 || params.length === 4)) {
+      args = { action: 'offer-supply', guildId, objectId, quantity, ...(params.length === 4 ? { lotId: unitPrice } : {}) };
+    }
     if (verb === '查看报价' && params.length === 2) { args = { action: 'supply-offers', guildId, objectId }; }
     if (verb === '交割报价' && params.length === 2) { args = { action: 'deliver-offer', guildId, objectId }; }
     if (verb === '撤回报价' && params.length === 2) { args = { action: 'withdraw-offer', guildId, objectId }; }
@@ -268,8 +278,8 @@ export default onResponse(selects, async e => {
     if (verb === '发布求购' && params.length === 4) {
       args = { action: 'procure', guildId, objectId, quantity, unitPrice };
     }
-    if (verb === '供货' && params.length === 3) {
-      args = { action: 'supply', guildId, objectId, quantity };
+    if (verb === '供货' && (params.length === 3 || params.length === 4)) {
+      args = { action: 'supply', guildId, objectId, quantity, ...(params.length === 4 ? { lotId: unitPrice } : {}) };
     }
     if (verb === '撤回求购' && params.length === 2) {
       args = { action: 'cancel-order', guildId, objectId };
@@ -286,9 +296,12 @@ export default onResponse(selects, async e => {
               '发送 /商会 查看经营入口。',
               '/商会 创办 [商号]',
               '/商会 求购 商会编号',
+              '/商会 备货 宗门商店栏位',
+              '/商会 我的备货',
+              '/商会 取回备货 批次编号',
               '/商会 发布求购 商会编号 物品编号 数量 单价',
-              '/商会 供货 商会编号 求购编号 数量',
-              '/商会 供货报价 商会编号 求购编号 数量',
+              '/商会 供货 商会编号 求购编号 数量 [备货批次]',
+              '/商会 供货报价 商会编号 求购编号 数量 [备货批次]',
               '/商会 查看报价 商会编号 求购编号',
               '/商会 复核报价 商会编号 报价编号 同意或反对',
               '/商会 交割报价 商会编号 报价编号',

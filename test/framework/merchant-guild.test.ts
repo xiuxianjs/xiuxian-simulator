@@ -14,6 +14,12 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
     if (args.action === 'create' && args.name) {
       assert.deepEqual(args, { action: 'create', name: '青禾丹房' });
     }
+    if (args.action === 'source-preview') {
+      assert.deepEqual(args, { action: 'source-preview', objectId: 3 });
+    }
+    if (args.action === 'source-reclaim') {
+      assert.deepEqual(args, { action: 'source-reclaim', objectId: 7 });
+    }
     if (args.action === 'confirm') { assert.equal(args.reference, ref); }
     if (args.action === 'invite-role') {
       assert.deepEqual(args, {action:'invite-role', guildId:12, objectId:37, period:'purchaser', unitPrice:200});
@@ -52,7 +58,9 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
       assert.deepEqual(args,{action:'place-preorder',guildId:12,objectId:37,quantity:2,unitPrice:120});
     }
     if (args.action === 'buy-lot') { assert.deepEqual(args,{action:'buy-lot',guildId:12,objectId:37,quantity:2}); }
-    if (args.action === 'supply') { assert.deepEqual(args, {action:'supply',guildId:12,objectId:37,quantity:3}); }
+    if (args.action === 'supply') {
+      assert.deepEqual(args, { action: 'supply', guildId: 12, objectId: 37, quantity: 3, ...(args.lotId ? { lotId: 7 } : {}) });
+    }
     return businessEnvelope(request.bid, {
       title: '商会',
       lines: [args.action === 'confirm' ? '结果：出资已入公账' : '状态：查看商会'],
@@ -62,6 +70,11 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
   await app.mount({responseRouter:app.run(createGameRouter).router});
   for (const text of ['/商会', '/商铺', '/商会 创办','/商会 供货 12 37 3',
     '/商会 创办 青禾丹房',
+    '/商会 备货 3',
+    '/商会 我的备货',
+    '/商会 取回备货 7',
+    '/商会 供货 12 37 3 7',
+    '/商会 供货报价 12 37 3 7',
     '/商会 供货报价 12 37 2',
     '/商会 复核报价 12 7 同意','/商会 邀请岗位 12 37 采购员 200','/商会 接受岗位 12',
     '/商会 结账 12 0 200',
