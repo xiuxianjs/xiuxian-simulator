@@ -24,7 +24,7 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
     if (args.action === 'trade-order') {
       assert.deepEqual(args,{action:'trade-order',guildId:12,objectId:2,quantity:4,unitPrice:12,period:'buy'});
     }
-    if (args.action === 'propose-resolution') {
+    if (args.action === 'propose-resolution' && args.period === 'delist') {
       assert.deepEqual(args,{action:'propose-resolution',guildId:12,period:'delist'});
     }
     if (args.action === 'retail-refund') {
@@ -32,6 +32,9 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
     }
     if (args.action === 'procure' && args.fundingIssueId) {
       assert.deepEqual(args,{action:'procure',guildId:12,fundingIssueId:4,objectId:37,quantity:2,unitPrice:80});
+    }
+    if (args.action === 'propose-resolution' && args.period === 'elect') {
+      assert.deepEqual(args,{action:'propose-resolution',guildId:12,objectId:37,period:'elect'});
     }
     if (args.action === 'buy-lot') { assert.deepEqual(args,{action:'buy-lot',guildId:12,objectId:37,quantity:2}); }
     if (args.action === 'supply') { assert.deepEqual(args, {action:'supply',guildId:12,objectId:37,quantity:3}); }
@@ -54,6 +57,8 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
     '/证券所',
     '/证券所 12',
     '/商会 提议处置 12 退市',
+    '/商会 提议换届 12 37',
+    '/商会 接任会长 12 2',
     '/商会 结业清算 12 2','/商铺 12','/商铺 购买 12 37 2',
     '/商铺 订单 12',
     '/商铺 退货 12 37 2','/商会 确认 '+ref]) {

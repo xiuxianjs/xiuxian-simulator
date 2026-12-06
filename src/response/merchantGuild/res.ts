@@ -105,6 +105,9 @@ export default onResponse(selects, async e => {
       args = { action: 'vote-resolution', guildId, objectId, period: vote };
     }
   } else if (name === '商会' && numeric.every(Number.isSafeInteger)) {
+    if (verb === '提议换届' && params.length === 2) { args = { action: 'propose-resolution', guildId, objectId, period: 'elect' }; }
+    if (verb === '接任会长' && params.length === 2) { args = { action: 'accept-manager', guildId, objectId }; }
+    if (verb === '关闭换届' && params.length === 2) { args = { action: 'cancel-election', guildId, objectId }; }
     if (verb === '处置' && params.length === 1) {
       args = { action: 'resolutions', guildId };
     }
@@ -238,6 +241,9 @@ export default onResponse(selects, async e => {
               '/商会 撤单 商会编号 窗口编号',
               '/商会 委托 商会编号',
               '/商会 处置 商会编号',
+              '/商会 提议换届 商会编号 候选人UID',
+              '/商会 接任会长 商会编号 议案编号',
+              '/商会 关闭换届 商会编号 议案编号',
               '/商会 停盘 商会编号 /商会 复牌 商会编号',
               '/商会 提议处置 商会编号 退市或结业',
               '/商会 表决处置 商会编号 议案编号 同意或反对',
