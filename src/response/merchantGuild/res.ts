@@ -157,7 +157,7 @@ export default onResponse(selects, async e => {
       args = { action: 'announcement', guildId, period: 'opening' };
     }
     if (params.length === 3 && Number.isSafeInteger(numeric[2])) {
-      const periods: Record<string, string> = { 发行: 'issue', 结账: 'settlement', 退市: 'delisting' };
+      const periods: Record<string, string> = { 发行: 'issue', 结账: 'settlement', 退市: 'delisting', 结业: 'liquidation' };
       const period = Object.hasOwn(periods, params[1]) ? periods[params[1]] : undefined;
 
       if (period) {
@@ -189,6 +189,9 @@ export default onResponse(selects, async e => {
     }
     if (verb === '核销库存' && params.length === 2) {
       args = { action: 'writeoff-lot', guildId, objectId };
+    }
+    if (verb === '清算回执' && params.length === 2) {
+      args = { action: 'liquidation-receipt', guildId, objectId };
     }
     if (verb === '结业清算' && params.length === 2) {
       args = { action: 'liquidate-guild', guildId, objectId };
@@ -318,7 +321,7 @@ export default onResponse(selects, async e => {
               '/商会 仓库 商会编号',
               '/商会 岗位 商会编号',
               '/商会 公告 商会编号 开张',
-              '/商会 公告 商会编号 发行、结账或退市 对应编号',
+              '/商会 公告 商会编号 发行、结账、退市或结业 对应编号',
               '/商会 工作回执 商会编号',
               '/商会 工钱 商会编号',
               '/商会 约定工钱 商会编号 工作回执编号 金额',
@@ -356,6 +359,7 @@ export default onResponse(selects, async e => {
               '/商会 完成退市 商会编号 议案编号',
               '/商会 核销库存 商会编号 批次编号',
               '/商会 结业清算 商会编号 议案编号',
+              '/商会 清算回执 商会编号 议案编号',
               '/商会 邀请岗位 商会编号 玩家UID 掌柜',
               '/商会 邀请岗位 商会编号 玩家UID 采购员 预算',
               '/商会 接受岗位 商会编号',
@@ -410,6 +414,18 @@ export default onResponse(selects, async e => {
 
     return;
   }
+  if (args.action === 'liquidation-receipt' && !ctx.isPrivate) {
+    await message.send(
+      buildBubble({
+        ...ctx,
+        title: '商会清算回执',
+        sections: [{ lines: [`私聊机器人发送 /商会 清算回执 ${guildId} ${objectId}，查看本人实收和注销股数。`] }],
+        footer: [{ label: '返回公告', command: `/商会 公告 ${guildId} 结业 ${objectId}` }]
+      })
+    );
+
+    return;
+  }
   if ((args.action === 'dividends' || args.action === 'issues') && args.objectId && !ctx.isPrivate) {
     const dividend = args.action === 'dividends';
     const command = `/商会 ${dividend ? '分红' : '发行'} ${guildId} ${objectId}`;
@@ -432,7 +448,7 @@ export default onResponse(selects, async e => {
     return;
   }
   const { title, lines, buttons, shopSearch } = result.data;
-  const isFooter = (button: BubbleAction) => ['返回商会', '返回商铺', '返回行情'].includes(button.label);
+  const isFooter = (button: BubbleAction) => ['返回商会', '返回商铺', '返回行情', '返回公告'].includes(button.label);
   const isSearchEntry = (button: BubbleAction) => button.command === '/商铺 搜货';
   const pageActions = buttons.filter(b => !isFooter(b) && !isSearchEntry(b));
 

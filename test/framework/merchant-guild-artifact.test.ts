@@ -187,4 +187,19 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
 
   await read('investor', button(completedDelisting, /^\/证券所 1 5$/), /成交 0 股/, { group: true });
 
+
+  const proposal = wire.find(entry => entry.args.period === 'liquidation')?.args.objectId;
+
+  assert.equal(typeof proposal, 'number');
+  const closureCommand = `/商会 公告 1 结业 ${proposal}`;
+  const closure = await read('investor', closureCommand, /清算中.*1 个库存批次待处置/, { group: true });
+  const settledClosure = await read('investor', button(closure, /^\/商会 公告 1 结业 /), /清算已完成，共分配 1000 灵晶，股份已注销/, { group: true });
+  const payout = button(settledClosure, /^\/商会 清算回执 1 /);
+  const clearanceHint = await read('investor', payout, /私聊机器人发送/, { group: true, local: true });
+
+  assert.doesNotMatch(settledClosure.text, /本人实收/);
+  assert.doesNotMatch(clearanceHint.text, /实收 50 灵晶/);
+  assert.ok(clearanceHint.commands.includes(closureCommand));
+  await read('investor', payout, /本人实收 50 灵晶，原登记 5 股已注销/);
+
 });
