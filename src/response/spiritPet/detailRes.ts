@@ -19,11 +19,11 @@ const collectionFilters = new Map([
   ['已上架', 'listed']
 ]);
 const bloodlines = ['', '凡', '灵', '珍', '奇', '神'];
-const growthLabels = { rebirth: '强化血脉', ascend: '血脉强化', 'extend-life': '延寿' };
+const growthLabels = { rebirth: '强化血脉', ascend: '血脉强化', 'extend-life': '延寿', revive: '复活' };
 const growthActions = new Map<string, keyof typeof growthLabels>([
   ['灵宠强化血脉', 'rebirth'], ['灵宠提升血脉', 'rebirth'], ['灵宠返祖', 'rebirth'],
   ['灵宠提升神阶', 'ascend'], ['灵宠升阶', 'ascend'],
-  ['灵宠延寿', 'extend-life']
+  ['灵宠延寿', 'extend-life'], ['灵宠复活', 'revive']
 ] as const);
 const states = new Map([
   ['pasture', '已入山'],
@@ -34,6 +34,7 @@ const states = new Map([
 ]);
 const confirmCommand = '/确认灵宠进阶';
 const confirmLifeCommand = '/确认灵宠延寿';
+const confirmReviveCommand = '/确认灵宠复活';
 const confirmMoveOutCommand = '/确认灵宠移出';
 const validMoveOutRef = (value: unknown): value is string => typeof value === 'string' &&
   /^r1_[a-z0-9]{1,13}_po_[a-z0-9]{1,13}_[a-f0-9]{24}$/.test(value) && [...`${confirmMoveOutCommand} ${value}`].length <= 80;
@@ -79,6 +80,7 @@ export function parsePet(input: unknown) {
     selectedForBattle: pet.selectedForBattle === true,
     battleBlockReason: typeof pet.battleBlockReason === 'string' ? pet.battleBlockReason : '',
     canExtendLife: pet.canExtendLife === true,
+    canRevive: pet.canRevive === true,
     growth: pet.growth,
     goal: typeof pet.goal === 'number' ? number(pet.goal) : 0,
     cultivation: typeof pet.cultivation === 'number' ? number(pet.cultivation) : 0,
@@ -114,6 +116,11 @@ function growthPresentation(quote: Record<string, unknown>) {
     costs.push(`灵石 ×${stones.toLocaleString('zh-CN')}`);
   }
 
+  if (quote.kind === 'revive') {
+    const life = record(quote.life);
+
+    return { costs, lines: [`复活后余寿：${petLifeText(number(life.afterSeconds))}`, '复活后可在我的灵宠查看'] };
+  }
   if (quote.kind === 'extend-life') {
     const life = record(quote.life);
     const before = petLifeText(number(life.beforeSeconds));
@@ -244,7 +251,10 @@ export default onResponse(selects, async event => {
             ...(pet.endedAt ? [`结束时间：${pet.endedAt}`] : []),
             ...(pet.deathClearedSelection ? ['出战：该灵宠的出战选择已清除，配装留在出战位'] : [])
           ],
-          actions: [{ label: '查看记录', command: `/灵宠详情 ${pet.id} 历史 ${current}` }]
+          actions: [
+            ...(pet.canRevive ? [{ label: '复活', command: `/灵宠复活 ${pet.id}` }] : []),
+            { label: '查看记录', command: `/灵宠详情 ${pet.id} 历史 ${current}` }
+          ]
         };
       }) : [];
 
@@ -283,7 +293,7 @@ export default onResponse(selects, async event => {
     return;
   }
 
-  if (action === '确认灵宠进阶' || action === '确认灵宠延寿') {
+  if (action === '确认灵宠进阶' || action === '确认灵宠延寿' || action === '确认灵宠复活') {
     if (direction !== undefined || !argument || !validRef(argument)) {
       return invalid('确认编号无效，请从灵宠详情重新预览。');
     }
@@ -298,7 +308,7 @@ export default onResponse(selects, async event => {
       const details = quote ? growthPresentation(quote) : undefined;
       const kind = quote?.kind;
       const enhancement = data.enhancement ? record(data.enhancement) : undefined;
-      const title = kind === 'extend-life' ? '灵宠已延寿' : enhancement?.succeeded === false ? '血脉强化未成功' : '血脉强化完成';
+      const title = kind === 'revive' ? '灵宠已复活' : kind === 'extend-life' ? '灵宠已延寿' : enhancement?.succeeded === false ? '血脉强化未成功' : '血脉强化完成';
 
       await message.send(resultBubble({
         ...target, title, status: 'done',
@@ -310,6 +320,7 @@ export default onResponse(selects, async event => {
         ] : details ? [...details.lines, `消耗：${details.costs.join(' · ')}`] : [`当前：${bloodlineText(bloodline)}`],
         footer: [
           ...(enhancement?.succeeded === false ? [{ label: '再次强化', command: `/灵宠强化血脉 ${id}` }] : []),
+          ...(kind === 'revive' ? [{ label: '我的灵宠', command: collectionCommand }] : []),
           { label: '返回灵宠', command: `/灵宠详情 ${id}` }
         ]
       }));
@@ -400,10 +411,10 @@ export default onResponse(selects, async event => {
     if (!result.handled) {
       const { name, id, lines, costs, reference } = result.data;
       const label = growthLabels[growthKind];
-      const confirmation = growthKind === 'extend-life' ? confirmLifeCommand : confirmCommand;
+      const confirmation = growthKind === 'revive' ? confirmReviveCommand : growthKind === 'extend-life' ? confirmLifeCommand : confirmCommand;
 
       await message.send(confirmBubble({
-        ...target, title: `${label}预览`,
+        ...target, title: growthKind === 'revive' ? '灵宠复活预览' : `${label}预览`,
         target: [`灵宠：${name} #${id}`, ...lines, '时限：预览有效 5 分钟'],
         costs: costs.concat('材料在确认后扣除，操作不可撤销。'),
         actions: [{ label: `确认${label}`, command: `${confirmation} ${reference}` }],
@@ -444,6 +455,9 @@ export default onResponse(selects, async event => {
     const label = growthLabels[pet.growth];
 
     actions.push({ label, command: `/灵宠${label} ${pet.id}` });
+  }
+  if (pet.canRevive) {
+    actions.push({ label: '复活', command: `/灵宠复活 ${pet.id}` });
   }
   if (pet.canPlay && !pet.nextPlay) {
     actions.push({ label: '玩耍', command: `/灵宠玩耍 ${pet.id}` });
