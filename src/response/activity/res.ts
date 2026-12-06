@@ -23,6 +23,7 @@ import { Format, onResponse, useEvent } from 'alemonjs';
 // 已开放入口保持原有优先级。
 const PERSONAL_ROWS = [
   { label: '万花坊', command: '/万花坊', introduction: '观玉骰，猜大小' },
+  { label: '怡红院', command: '/怡红院', introduction: '调息、勾栏与听曲' },
   { label: '我的奇遇', command: '/我的奇遇', introduction: '难道他才是主角' },
   { label: '活跃任务', command: '/日常活跃', introduction: '我修，这仙我修还不成嘛' },
   { label: '锻造委托', command: '/锻造委托', introduction: '查看发出的委托和待接的订单' },
