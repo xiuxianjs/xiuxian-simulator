@@ -16,8 +16,18 @@ export type BackendPromotion = {
   tribulation?: { name: string; totalLayers: number; passedLayers: number; summary: string };
   unlockedRecipes: string[];
   masterStageMessages: string[];
-  unlockedFeatures: { id: string; name: string; entries: string[] }[];
+  unlockedFeatures: { id: string; name: string; entries: string[]; command?: string }[];
 };
+
+/** 服务端指令是可选字段；旧服务端不返回时保持缺失，不做回落或推断。 */
+function optionalCommand(value: unknown): string | undefined {
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+  const command = value.trim();
+
+  return command.length > 0 ? command : undefined;
+}
 
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -52,9 +62,19 @@ export function parseBackendRealmPromotion(data: unknown): BackendPromotion {
   const unlockedRecipes = value.unlockedRecipes ?? [];
   const masterStageMessages = value.masterStageMessages ?? [];
   const unlockedFeatures = Array.isArray(value.unlockedFeatures)
-    ? (value.unlockedFeatures.filter(
-        item => item && typeof item === 'object' && typeof (item).name === 'string'
-      ) as BackendPromotion['unlockedFeatures'])
+    ? value.unlockedFeatures
+        .filter(item => item && typeof item === 'object' && typeof item.name === 'string')
+        .map(item => {
+          const feature = item as Record<string, unknown>;
+          const command = optionalCommand(feature.command);
+          const normalized: BackendPromotion['unlockedFeatures'][number] = {
+            id: feature.id as string,
+            name: feature.name as string,
+            entries: feature.entries as string[]
+          };
+
+          return command === undefined ? normalized : { ...normalized, command };
+        })
     : [];
 
   if (typeof value.success !== 'boolean' || typeof value.message !== 'string' || !stringList(unlockedRecipes) || !stringList(masterStageMessages)) {

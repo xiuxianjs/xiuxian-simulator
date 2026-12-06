@@ -25,7 +25,7 @@ type Result =
         isNewStage: boolean;
         newStageName: string | null;
         masterStageMessages?: string[];
-        unlockedFeatures: { id: string; name: string; entries: string[] }[];
+        unlockedFeatures: { id: string; name: string; entries: string[]; command?: string }[];
       };
     }
   | {

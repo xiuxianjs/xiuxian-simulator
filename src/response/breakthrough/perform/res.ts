@@ -11,6 +11,8 @@ import App from '@src/response-apps/breakthrough/perform/app';
 import { selects } from '@src/response/config';
 import { createBackendRequestContext } from '@src/api/bot/context';
 import { FormatGui, GuiButton } from '@src/utils/messageHelper';
+import { markdownButtonLabel } from '@src/utils/buttonLabel';
+import { commandText } from '@src/utils/commandPrefix';
 import { Format, onResponse } from 'alemonjs';
 import { sendOnboardingFollowup } from '@src/response/onboarding/followup';
 import { withBusinessRecovery } from '@src/response/businessRecovery';
@@ -81,9 +83,10 @@ export default onResponse(selects, async e => {
         md.addText('🔓 本次解锁：');
         unlockedFeatures.forEach(feature => {
           md.addNewline();
-          md.addText(feature.name);
-          if (feature.entries.length > 0) {
-            md.addText(` · 入口：${feature.entries.join('、')}`);
+          if (feature.command) {
+            md.addButton(markdownButtonLabel(feature.name), { data: commandText(feature.command) });
+          } else {
+            md.addText(feature.name);
           }
         });
       }

@@ -19,8 +19,18 @@ export type BackendRealmBreakthrough = {
   isNewStage: boolean;
   newStageName: string;
   masterStageMessages: string[];
-  unlockedFeatures: { id: string; name: string; entries: string[] }[];
+  unlockedFeatures: { id: string; name: string; entries: string[]; command?: string }[];
 };
+
+/** 服务端指令是可选字段；旧服务端不返回时保持缺失，不做回落或推断。 */
+function optionalCommand(value: unknown): string | undefined {
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+  const command = value.trim();
+
+  return command.length > 0 ? command : undefined;
+}
 
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -55,9 +65,19 @@ export function parseRealmBreakthrough(value: unknown): BackendRealmBreakthrough
   const unlockedRecipes = data.unlockedRecipes === undefined ? [] : data.unlockedRecipes;
   const newStageName = data.newStageName === undefined && data.isNewStage === false ? '' : data.newStageName;
   const unlockedFeatures = Array.isArray(data.unlockedFeatures)
-    ? (data.unlockedFeatures.filter(
-        value => value && typeof value === 'object' && typeof (value).name === 'string'
-      ) as BackendRealmBreakthrough['unlockedFeatures'])
+    ? data.unlockedFeatures
+        .filter(value => value && typeof value === 'object' && typeof value.name === 'string')
+        .map(value => {
+          const feature = value as Record<string, unknown>;
+          const command = optionalCommand(feature.command);
+          const normalized: BackendRealmBreakthrough['unlockedFeatures'][number] = {
+            id: feature.id as string,
+            name: feature.name as string,
+            entries: feature.entries as string[]
+          };
+
+          return command === undefined ? normalized : { ...normalized, command };
+        })
     : [];
   const numeric = ['level', 'spiritualPower', 'speed', 'magicAttack', 'physicalAttack', 'magicDefense', 'physicalDefense', 'experienceLimit'];
 

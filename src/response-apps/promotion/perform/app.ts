@@ -28,7 +28,7 @@ export type PromotionPerformResult =
         newRealm?: RealmData;
         unlockedRecipes: string[];
         masterStageMessages?: string[];
-        unlockedFeatures: { id: string; name: string; entries: string[] }[];
+        unlockedFeatures: { id: string; name: string; entries: string[]; command?: string }[];
       };
     }
   | { code: 'FAILED'; data: { message: string; tribulation?: TribulationData; requirementLines: string[] }; uid: number }

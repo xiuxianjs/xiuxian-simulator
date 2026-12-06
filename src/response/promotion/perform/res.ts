@@ -10,6 +10,8 @@ import { useMessage } from '@src/utils/useMessage';
 import App from '@src/response-apps/promotion/perform/app';
 import { selects } from '@src/response/config';
 import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
+import { markdownButtonLabel } from '@src/utils/buttonLabel';
+import { commandText } from '@src/utils/commandPrefix';
 import { createBackendRequestContext } from '@src/api/bot/context';
 import { Format, logger, onResponse } from 'alemonjs';
 import { renderTribulationPanel } from '@src/response/tribulation/render';
@@ -102,9 +104,10 @@ export default onResponse(selects, async e => {
         md.addText('🔓 本次解锁：');
         result.data.unlockedFeatures.forEach(feature => {
           md.addNewline();
-          md.addText(feature.name);
-          if (feature.entries.length > 0) {
-            md.addText(` · 入口：${feature.entries.join('、')}`);
+          if (feature.command) {
+            md.addButton(markdownButtonLabel(feature.name), { data: commandText(feature.command) });
+          } else {
+            md.addText(feature.name);
           }
         });
       }

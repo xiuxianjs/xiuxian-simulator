@@ -137,7 +137,7 @@ export const cultivationActions = {
       newRealm: object({ name: text, ...fields(number, 'level spiritualPower speed magicAttack physicalAttack magicDefense physicalDefense experienceLimit') }),
       message: text,
       unlockedRecipes: list(text),
-      unlockedFeatures: list(object({ id: text, name: text, entries: list(text) })),
+      unlockedFeatures: list(object({ id: text, name: text, entries: list(text), command: text }, ['command'])),
       isNewStage: boolean,
       newStageName: text,
       masterStageMessages: list(text)
