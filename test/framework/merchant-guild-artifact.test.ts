@@ -83,7 +83,7 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
     return businessEnvelope(request.bid, reply.page);
   });
 
-  const read = async (actor: 'seller' | 'buyer' | 'investor' | 'manager' | 'refresh-buyer' | 'refund-buyer' | 'supplier' | 'successor' | 'ticket-buyer' | 'directory-reader' | 'depth-reader' | CycleActor, text: string, expected: RegExp, options: { group?: boolean; local?: boolean } = {}) => {
+  const read = async (actor: 'owner' | 'seller' | 'buyer' | 'investor' | 'manager' | 'refresh-buyer' | 'refund-buyer' | 'supplier' | 'successor' | 'ticket-buyer' | 'directory-reader' | 'depth-reader' | CycleActor, text: string, expected: RegExp, options: { group?: boolean; local?: boolean } = {}) => {
     const before = requests.length;
     const input = { text, userId: actor, platform: 'qq-bot' } as const;
     const result = await app.runHandler(handler, options.group ? app.events.groupMessage(input) : app.events.privateMessage(input));
@@ -129,6 +129,20 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
 
   await read('seller', button(supply, /^\/商会 确认 r1_/), /实收 15 灵晶/);
 
+  const warehouseHint = await read('owner', '/商会 仓库 1', /私聊机器人发送/, { group: true, local: true });
+
+  assert.doesNotMatch(warehouseHint.text, /已拨柜/);
+  const gatedWarehouse = await read('owner', '/商会 仓库 1', /仓库实存 1 件 · 已拨柜 1 件/);
+
+  assert.match(gatedWarehouse.text, /采购许可未开放 · 售卖许可未开放/);
+  assert.equal(button(gatedWarehouse, /^\/商会 撤架 1 1 1$/), '/商会 撤架 1 1 1');
+  const olderWarehouse = await read('owner', '/商会 仓库 1 第2页', /本页暂无仓库实存/);
+
+  assert.equal(button(olderWarehouse, /^\/商会 仓库 1 第1页$/), '/商会 仓库 1 第1页');
+
+  const olderCounter = await read('buyer', '/商铺 1 第2页', /本页暂无可售货物/);
+
+  assert.equal(button(olderCounter, /^\/商铺 1 第1页$/), '/商铺 1 第1页');
   const counter = await read('buyer', '/商铺 1', /开放 1 件/);
   const purchase = await read('buyer', button(counter, /^\/商铺 购买 1 1 1$/), /20 灵晶/);
 

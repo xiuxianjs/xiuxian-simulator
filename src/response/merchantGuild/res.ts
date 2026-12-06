@@ -67,6 +67,7 @@ export default onResponse(selects, async e => {
   const ctx = { bid: e.UserId, isPrivate: isPrivateEvent(e) };
   const numeric = params.map(value => (/^[1-9][0-9]*$/.test(value) ? Number(value) : NaN));
   const [guildId, objectId, quantity, unitPrice] = numeric;
+  const pageToken = /^第([1-9][0-9]{0,3})页$/;
   let args: Record<string, unknown> | undefined;
 
   if (!verb) {
@@ -87,14 +88,18 @@ export default onResponse(selects, async e => {
     args = { action: 'exchange', page: Number(verb.slice(1, -1)) };
   } else if (name === '证券所' && params.length <= 1 && numeric.every(Number.isSafeInteger) && Number.isSafeInteger(Number(verb)) && /^[1-9][0-9]*$/.test(verb)) {
     args = { action: 'quote', guildId: Number(verb), ...(guildId ? { objectId: guildId } : {}) };
-  } else if (name === '商铺' && !params.length && Number.isSafeInteger(Number(verb)) && /^[1-9][0-9]*$/.test(verb)) {
-    args = { action: 'counter', guildId: Number(verb) };
+  } else if (name === '商铺' && Number.isSafeInteger(Number(verb)) && /^[1-9][0-9]*$/.test(verb) &&
+    (!params.length || (params.length === 1 && pageToken.test(params[0])))) {
+    args = { action: 'counter', guildId: Number(verb), ...(params.length ? { page: Number(params[0].slice(1, -1)) } : {}) };
+  } else if (name === '商会' && verb === '仓库' && Number.isSafeInteger(guildId) &&
+    (params.length === 1 || (params.length === 2 && pageToken.test(params[1])))) {
+    args = { action: 'warehouse', guildId, ...(params.length === 2 ? { page: Number(params[1].slice(1, -1)) } : {}) };
   } else if (name === '商铺' && verb === '搜货') {
-    const pageToken = /^第([1-9][0-9]{0,3})页$/.exec(params[0] ?? '');
-    const page = pageToken ? Number(pageToken[1]) : 1;
-    const query = (pageToken ? params.slice(1) : params).join(' ');
+    const searchPage = pageToken.exec(params[0] ?? '');
+    const page = searchPage ? Number(searchPage[1]) : 1;
+    const query = (searchPage ? params.slice(1) : params).join(' ');
 
-    args = pageToken && searchRef.test(query) ? { action: 'search-shops', reference: query, page } : { action: 'search-shops', query, page };
+    args = searchPage && searchRef.test(query) ? { action: 'search-shops', reference: query, page } : { action: 'search-shops', query, page };
   } else if (name === '商铺' && numeric.every(Number.isSafeInteger) && verb === '订货' && params.length === 4) {
     args = { action: 'place-preorder', guildId, objectId, quantity, unitPrice };
   } else if (name === '商铺' && numeric.every(Number.isSafeInteger) && verb === '我的订货' && params.length === 1) {
@@ -289,9 +294,6 @@ export default onResponse(selects, async e => {
     if (verb === '履约求购' && (params.length === 5 || params.length === 6)) {
       args = { action: 'procure', guildId, customerOrderId: objectId, objectId: quantity, quantity: unitPrice, unitPrice: numeric[4], ...(params.length === 6 ? { fundingIssueId: numeric[5] } : {}) };
     }
-    if (verb === '仓库' && params.length === 1) {
-      args = { action: 'warehouse', guildId };
-    }
     if (verb === '放货' && params.length === 4) {
       args = { action: 'open-lot', guildId, objectId, quantity, unitPrice };
     }
@@ -466,6 +468,18 @@ export default onResponse(selects, async e => {
 
     return;
   }
+  if (args.action === 'warehouse' && !ctx.isPrivate) {
+    await message.send(
+      buildBubble({
+        ...ctx,
+        title: '商会仓库',
+        sections: [{ lines: [`私聊机器人发送 /商会 仓库 ${guildId}，查看仓库实存和商品准入。`] }],
+        footer: [{ label: '返回商铺', command: `/商铺 ${guildId}` }]
+      })
+    );
+
+    return;
+  }
   if (args.action === 'my-trade' && !ctx.isPrivate) {
     const suffix = objectId ? ` ${objectId}` : '';
     await message.send(
@@ -515,7 +529,7 @@ export default onResponse(selects, async e => {
   const { title, lines, buttons, shopSearch } = result.data;
   const nav = result.data.nav ?? shopSearch;
   const entries = result.data.entries ?? shopSearch?.offers ?? [];
-  const isFooter = (button: BubbleAction) => ['返回商会', '返回商铺', '返回行情', '返回公告', '返回发行公告', '返回订单', '返回原单', '返回求购', '返回原求购', '返回本轮', '返回证券所'].includes(button.label);
+  const isFooter = (button: BubbleAction) => ['返回商会', '返回商铺', '返回仓库', '返回行情', '返回公告', '返回发行公告', '返回订单', '返回原单', '返回求购', '返回原求购', '返回本轮', '返回证券所'].includes(button.label);
   const isHeaderEntry = (button: BubbleAction) => button.command === '/商铺 搜货' || (args.action === 'quote' && button.label === '查看商报');
   const pageActions = [
     ...buttons.filter(b => !isFooter(b) && !isHeaderEntry(b)),
