@@ -36,6 +36,12 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
     if (args.action === 'propose-resolution' && args.period === 'elect') {
       assert.deepEqual(args,{action:'propose-resolution',guildId:12,objectId:37,period:'elect'});
     }
+    if (args.action === 'vote-wage') {
+      assert.deepEqual(args,{action:'vote-wage',guildId:12,objectId:7,period:'yes'});
+    }
+    if (args.action === 'propose-wage') {
+      assert.deepEqual(args,{action:'propose-wage',guildId:12,objectId:7,amount:25});
+    }
     if (args.action === 'review-supply') {
       assert.deepEqual(args,{action:'review-supply',guildId:12,objectId:7,period:'yes'});
     }
@@ -69,6 +75,12 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
     '/商会 接任会长 12 2',
     '/商会 结业清算 12 2','/商铺 12','/商铺 购买 12 37 2',
     '/商铺 订单 12',
+    '/商会 工作回执 12',
+    '/商会 工钱 12',
+    '/商会 约定工钱 12 7 25',
+    '/商会 复核工钱 12 7 同意',
+    '/商会 领取工钱 12 7',
+    '/商会 撤回工钱 12 7',
     '/商铺 订货 12 37 2 120',
     '/商会 交订货 12 8 37 1',
     '/商铺 退货 12 37 2','/商会 确认 '+ref]) {

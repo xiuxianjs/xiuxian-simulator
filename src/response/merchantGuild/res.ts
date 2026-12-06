@@ -110,10 +110,10 @@ export default onResponse(selects, async e => {
     if (vote) {
       args = { action: 'vote-resolution', guildId, objectId, period: vote };
     }
-  } else if (name === '商会' && verb === '复核报价' && params.length === 3 && numeric.slice(0, 2).every(Number.isSafeInteger)) {
+  } else if (name === '商会' && (verb === '复核报价' || verb === '复核工钱') && params.length === 3 && numeric.slice(0, 2).every(Number.isSafeInteger)) {
     const vote = params[2] === '同意' ? 'yes' : params[2] === '反对' ? 'no' : undefined;
 
-    if (vote) { args = { action: 'review-supply', guildId, objectId, period: vote }; }
+    if (vote) { args = { action: verb === '复核报价' ? 'review-supply' : 'vote-wage', guildId, objectId, period: vote }; }
   } else if (name === '商会' && numeric.every(Number.isSafeInteger)) {
     if (verb === '提议换届' && params.length === 2) { args = { action: 'propose-resolution', guildId, objectId, period: 'elect' }; }
     if (verb === '接任会长' && params.length === 2) { args = { action: 'accept-manager', guildId, objectId }; }
@@ -198,6 +198,11 @@ export default onResponse(selects, async e => {
     if (verb === '查看报价' && params.length === 2) { args = { action: 'supply-offers', guildId, objectId }; }
     if (verb === '交割报价' && params.length === 2) { args = { action: 'deliver-offer', guildId, objectId }; }
     if (verb === '撤回报价' && params.length === 2) { args = { action: 'withdraw-offer', guildId, objectId }; }
+    if (verb === '工作回执' && params.length === 1) { args = { action: 'wage-work', guildId }; }
+    if (verb === '工钱' && params.length === 1) { args = { action: 'wages', guildId }; }
+    if (verb === '约定工钱' && params.length === 3) { args = { action: 'propose-wage', guildId, objectId, amount: quantity }; }
+    if (verb === '领取工钱' && params.length === 2) { args = { action: 'claim-wage', guildId, objectId }; }
+    if (verb === '撤回工钱' && params.length === 2) { args = { action: 'cancel-wage', guildId, objectId }; }
     if (verb === '订货单' && params.length === 1) { args = { action: 'preorders', guildId }; }
     if (verb === '接订货' && params.length === 2) { args = { action: 'accept-preorder', guildId, objectId }; }
     if (verb === '撤订货' && params.length === 2) { args = { action: 'cancel-preorder', guildId, objectId }; }
@@ -249,6 +254,12 @@ export default onResponse(selects, async e => {
               '/商会 撤回求购 商会编号 求购编号',
               '/商会 仓库 商会编号',
               '/商会 岗位 商会编号',
+              '/商会 工作回执 商会编号',
+              '/商会 工钱 商会编号',
+              '/商会 约定工钱 商会编号 工作回执编号 金额',
+              '/商会 复核工钱 商会编号 工钱编号 同意或反对',
+              '/商会 领取工钱 商会编号 工钱编号',
+              '/商会 撤回工钱 商会编号 工钱编号',
               '/商会 商报 商会编号',
               '/商会 结账 商会编号 分红总额 周转留存',
               '/商会 分红 商会编号',
