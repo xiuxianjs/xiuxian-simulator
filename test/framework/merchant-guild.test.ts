@@ -39,6 +39,9 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
     if (args.action === 'review-supply') {
       assert.deepEqual(args,{action:'review-supply',guildId:12,objectId:7,period:'yes'});
     }
+    if (args.action === 'place-preorder') {
+      assert.deepEqual(args,{action:'place-preorder',guildId:12,objectId:37,quantity:2,unitPrice:120});
+    }
     if (args.action === 'buy-lot') { assert.deepEqual(args,{action:'buy-lot',guildId:12,objectId:37,quantity:2}); }
     if (args.action === 'supply') { assert.deepEqual(args, {action:'supply',guildId:12,objectId:37,quantity:3}); }
     return businessEnvelope(request.bid, {
@@ -66,6 +69,8 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
     '/商会 接任会长 12 2',
     '/商会 结业清算 12 2','/商铺 12','/商铺 购买 12 37 2',
     '/商铺 订单 12',
+    '/商铺 订货 12 37 2 120',
+    '/商会 交订货 12 8 37 1',
     '/商铺 退货 12 37 2','/商会 确认 '+ref]) {
     const result=await app.dispatch(app.events.groupMessage({text,platform:'qq-bot'}));
     assert.deepEqual(result.errors,[]);

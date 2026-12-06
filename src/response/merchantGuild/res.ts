@@ -51,6 +51,12 @@ export default onResponse(selects, async e => {
     args = { action: 'quote', guildId: Number(verb) };
   } else if (name === '商铺' && !params.length && Number.isSafeInteger(Number(verb)) && /^[1-9][0-9]*$/.test(verb)) {
     args = { action: 'counter', guildId: Number(verb) };
+  } else if (name === '商铺' && numeric.every(Number.isSafeInteger) && verb === '订货' && params.length === 4) {
+    args = { action: 'place-preorder', guildId, objectId, quantity, unitPrice };
+  } else if (name === '商铺' && numeric.every(Number.isSafeInteger) && verb === '我的订货' && params.length === 1) {
+    args = { action: 'my-preorders', guildId };
+  } else if (name === '商铺' && numeric.every(Number.isSafeInteger) && verb === '撤订货' && params.length === 2) {
+    args = { action: 'cancel-preorder', guildId, objectId };
   } else if (name === '商铺' && verb === '订单' && params.length === 1 && numeric.every(Number.isSafeInteger)) {
     args = { action: 'retail-orders', guildId };
   } else if (name === '商铺' && verb === '退货' && params.length === 3 && numeric.every(Number.isSafeInteger)) {
@@ -192,6 +198,15 @@ export default onResponse(selects, async e => {
     if (verb === '查看报价' && params.length === 2) { args = { action: 'supply-offers', guildId, objectId }; }
     if (verb === '交割报价' && params.length === 2) { args = { action: 'deliver-offer', guildId, objectId }; }
     if (verb === '撤回报价' && params.length === 2) { args = { action: 'withdraw-offer', guildId, objectId }; }
+    if (verb === '订货单' && params.length === 1) { args = { action: 'preorders', guildId }; }
+    if (verb === '接订货' && params.length === 2) { args = { action: 'accept-preorder', guildId, objectId }; }
+    if (verb === '撤订货' && params.length === 2) { args = { action: 'cancel-preorder', guildId, objectId }; }
+    if (verb === '交订货' && params.length === 4) {
+      args = { action: 'deliver-preorder', guildId, objectId, lotId: quantity, quantity: unitPrice };
+    }
+    if (verb === '履约求购' && (params.length === 5 || params.length === 6)) {
+      args = { action: 'procure', guildId, customerOrderId: objectId, objectId: quantity, quantity: unitPrice, unitPrice: numeric[4], ...(params.length === 6 ? { fundingIssueId: numeric[5] } : {}) };
+    }
     if (verb === '仓库' && params.length === 1) {
       args = { action: 'warehouse', guildId };
     }
@@ -274,6 +289,13 @@ export default onResponse(selects, async e => {
               '/商会 限购 商会编号 物品编号 日／周／月 数量，或指定不限',
               '/商铺 商会编号',
               '/商铺 购买 商会编号 批次编号 数量',
+              '/商铺 订货 商会编号 物品编号 数量 单价',
+              '/商铺 我的订货 商会编号',
+              '/商会 订货单 商会编号',
+              '/商会 接订货 商会编号 订货编号',
+              '/商会 交订货 商会编号 订货编号 批次编号 数量',
+              '/商铺 撤订货 商会编号 订货编号',
+              '/商会 履约求购 商会编号 订货编号 物品编号 数量 单价 [发行编号]',
               '/商铺 订单 商会编号',
               '/商铺 退货 商会编号 成交编号 数量'
             ]
