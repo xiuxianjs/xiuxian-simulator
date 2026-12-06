@@ -104,6 +104,10 @@ export default onResponse(selects, async e => {
     if (vote) {
       args = { action: 'vote-resolution', guildId, objectId, period: vote };
     }
+  } else if (name === '商会' && verb === '复核报价' && params.length === 3 && numeric.slice(0, 2).every(Number.isSafeInteger)) {
+    const vote = params[2] === '同意' ? 'yes' : params[2] === '反对' ? 'no' : undefined;
+
+    if (vote) { args = { action: 'review-supply', guildId, objectId, period: vote }; }
   } else if (name === '商会' && numeric.every(Number.isSafeInteger)) {
     if (verb === '提议换届' && params.length === 2) { args = { action: 'propose-resolution', guildId, objectId, period: 'elect' }; }
     if (verb === '接任会长' && params.length === 2) { args = { action: 'accept-manager', guildId, objectId }; }
@@ -184,6 +188,10 @@ export default onResponse(selects, async e => {
     if (verb === '专项求购' && params.length === 5) {
       args = { action: 'procure', guildId, fundingIssueId: objectId, objectId: quantity, quantity: unitPrice, unitPrice: numeric[4] };
     }
+    if (verb === '供货报价' && params.length === 3) { args = { action: 'offer-supply', guildId, objectId, quantity }; }
+    if (verb === '查看报价' && params.length === 2) { args = { action: 'supply-offers', guildId, objectId }; }
+    if (verb === '交割报价' && params.length === 2) { args = { action: 'deliver-offer', guildId, objectId }; }
+    if (verb === '撤回报价' && params.length === 2) { args = { action: 'withdraw-offer', guildId, objectId }; }
     if (verb === '仓库' && params.length === 1) {
       args = { action: 'warehouse', guildId };
     }
@@ -218,6 +226,11 @@ export default onResponse(selects, async e => {
               '/商会 求购 商会编号',
               '/商会 发布求购 商会编号 物品编号 数量 单价',
               '/商会 供货 商会编号 求购编号 数量',
+              '/商会 供货报价 商会编号 求购编号 数量',
+              '/商会 查看报价 商会编号 求购编号',
+              '/商会 复核报价 商会编号 报价编号 同意或反对',
+              '/商会 交割报价 商会编号 报价编号',
+              '/商会 撤回报价 商会编号 报价编号',
               '/商会 撤回求购 商会编号 求购编号',
               '/商会 仓库 商会编号',
               '/商会 岗位 商会编号',
