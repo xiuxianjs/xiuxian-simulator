@@ -228,7 +228,7 @@ export const showPlayerHome = (e: GameEvent) => measureTransportStage(
               const { balance, cap, recoverText } = data.cultivationVitality;
 
               contentMd.addText(`气血：${balance.toLocaleString('en-US')}／${cap.toLocaleString('en-US')} ${recoverText ? recoverText + ' ' : ''}`);
-              addOptions(contentMd, [{ label: '服用', command: '/服用 气血丹 1' }]);
+              addOptions(contentMd, [{ label: '✛', command: '/服用 气血丹 1' }]);
             }
 
             if (petImage) {

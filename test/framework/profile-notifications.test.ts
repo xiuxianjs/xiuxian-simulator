@@ -92,7 +92,7 @@ test('主页通知契约允许新增类型，同时保持旧顺序、非零计�
   assert.throws(() => validateHomeNotifications([items[1], items[1]]));
 });
 
-test('我的资料在气血同行展示回满时长和服用入口', async t => {
+test('我的资料在气血同行展示回满时长和加号服用按钮', async t => {
   const { app } = await gameFixture(t, r => businessEnvelope(r.bid, {
     profile: { ...profile, mental: { ...resource, current: 501, cap: 600 }, homeView: { ...profile.homeView, mentalRecoverText: '(8hMax)' } },
     cultivationVitality: { balance: 1680, cap: 1680, innAvailable: false, recoverText: '(0hMax)' },
@@ -107,7 +107,14 @@ test('我的资料在气血同行展示回满时长和服用入口', async t => 
   const view = inspectMessage(output.nodes);
   assert.match(view.text, /精力：501\/600 \(8hMax\)/);
   assert.match(view.text, /气血：1,680／1,680 \(0hMax\)/);
-  assert.ok(view.commands.includes('/服用 气血丹 1'));
+  const markdown = output.nodes.flatMap(node => node.type === 'Markdown' ? node.value : []);
+  const vitalityLine = markdown.findIndex(node => node.type === 'MD.text' && node.value.startsWith('气血：'));
+  assert.notEqual(vitalityLine, -1);
+  const vitalityButton = markdown.slice(vitalityLine + 1).find(node => node.type === 'MD.button' || node.type === 'MD.newline');
+  const mentalButton = markdown.find(node => node.type === 'MD.button' && node.options?.data === '/服用 精力丹 1');
+  assert.ok(vitalityButton?.type === 'MD.button' && mentalButton?.type === 'MD.button');
+  assert.equal(vitalityButton.value, mentalButton.value);
+  assert.equal(vitalityButton.options?.data, '/服用 气血丹 1');
   assert.ok(!view.commands.includes('/怡红院'));
 });
 
