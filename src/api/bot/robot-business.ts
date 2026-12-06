@@ -288,6 +288,7 @@ export type RobotBusinessOperation =
   | 'profile.loadout'
   | 'profession.replace-tool'
   | 'profession.dashboard'
+  | 'cave.overview'
   | 'profession.lingzhi-guide'
   | 'cave.logs'
   | 'cave.view'
@@ -321,6 +322,7 @@ export type RobotBusinessOperation =
   | 'companion.gift'
   | 'companion.shop-purchase'
   | 'companion.dual-cultivation'
+  | 'vitality.command'
   | 'companion.claim-daily'
   | 'companion.claim-month-card'
   | 'companion.oath-prepare-reference'
@@ -390,6 +392,9 @@ export type RobotBusinessOperation =
   | 'spirit-pet.abandon-preview'
   | 'spirit-pet.abandon-confirm'
   | 'scarecrow.challenge'
+  | 'scarecrow.loadout-view'
+  | 'scarecrow.loadout-save'
+  | 'scarecrow.loadout-challenge'
   | 'pvp.records'
   | 'pvp.pk-targets'
   | 'shop-raid.board'
@@ -681,7 +686,7 @@ export async function requestRobotBusiness<T>(
   if (suggestsTargets) {
     delete input.channelId;
   }
-  if (event.Target?.scope === 'group' && (suggestsTargets || operation === 'daily-fortune.claim')) {
+  if (event.Target?.scope === 'group' && (suggestsTargets || operation === 'daily-fortune.claim' || operation === 'wanhuafang.command')) {
     input.channelId = event.Target.targetId;
   }
   const parameters = {

@@ -135,12 +135,6 @@ function notificationActions(source: string, text: string): Action[] {
   if (source.startsWith('team.') || source.startsWith('team:')) {
     return [{ label: '我的队伍', command: '/我的队伍' }];
   }
-  if (source === 'guild.competition.reward') {
-    return [
-      { label: '领取大比奖励', command: '/领取宗门大比奖励' },
-      { label: '宗门大比', command: '/宗门大比' }
-    ];
-  }
   if (source === 'guild.application.rejected' || source === 'guild.member.kicked' || source === 'guild.dissolve') {
     return [{ label: '寻找宗门', command: '/宗门列表' }];
   }
@@ -428,6 +422,9 @@ function rememberGroupedNotice(data: DataEnums[], source: string, title: string,
 
 /** 兼容旧纯文本通知；已有 Markdown/图片等富内容保留原样，飞信继续使用专用展示。 */
 export function notificationNoticeData(data: DataEnums[], source = '', fishingReference?: unknown): DataEnums[] {
+  if (source.startsWith('guild.competition')) {
+    return [];
+  }
   if (source.startsWith('flymail.')) {
     return noticeBubble({
       title: '飞信',

@@ -38,7 +38,7 @@ async function render(name='hub',isPrivate=true,command='/我的活动'){
  } finally { await app.dispose(); }
 }
 const entryCommands=nodes=>commands(nodes.find(n=>n.type==='Markdown').value.filter(n=>n.type==='MD.blockquote'));
-const expectedCommands=['/日常活跃','/成就','/新人狂欢','/通天塔','/妖塔','/登天梯','/悬赏榜','/劫云榜','/挑战稻草人','/邀请奖励','/珍宝楼','/杀神榜','/人气排行榜'];
+const expectedCommands=['/日常活跃','/成就','/新人狂欢','/通天塔','/妖塔','/登天梯','/悬赏榜','/劫云榜','/稻草人','/邀请奖励','/珍宝楼','/杀神榜','/人气排行榜'];
 const guildCommands=['/宗门日常','/宗门挖矿','/祭祀祖师','/宗门主线','/宗门战备','/灵脉攻防战','/宗门商店'];
 async function present(data,isPrivate=true,command='/我的活动'){
  state.result={success:true,branch:'business',data};

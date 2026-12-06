@@ -76,7 +76,6 @@ export const MORE_CATEGORIES: MoreCategory[] = [
     description: '宗门日常与组织活动',
     entries: [
       { label: '我的宗门', command: '/我的宗门', description: '日常、建设与成员管理' },
-      { label: '宗门大比', command: '/宗门大比', description: '报名、阵容与挑战' },
       { label: '灵脉攻防战', command: '/灵脉攻防战', description: '查看战况与挑战' }
     ]
   },

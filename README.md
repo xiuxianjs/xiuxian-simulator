@@ -727,4 +727,6 @@ apps:
 
 定向验证：`node tools/run-framework-tests.mjs --offline --filter=native-command`。
 
+万花坊默认关闭。要在当前机器人开放，请在 AlemonJS 框架配置的 `xiuxian-game` 节点设置 `wanhuafang.enabled: true`。开启后，金丹初期及以上玩家可在 QQ 私聊参与。
+
 内部约定：按钮数据使用 `commandText()` 保留源指令，普通文字中的可执行提示使用 `displayCommandText()`；不要把按钮源数据当作已编码的展示文本。消息编辑与通知直发同样检查转换后 80 字符预算。Context 放行必须保留原始外部指令，以便后续 Router 继续执行相同前缀规则。

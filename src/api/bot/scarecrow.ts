@@ -22,7 +22,13 @@ export type BackendScarecrowSummary = {
   maxSingleDamageRound: number;
 };
 export type BackendScarecrowTarget = { realmName: string; hp: number | bigint; physicalDefense: number | bigint; magicDefense: number | bigint };
-export type BackendScarecrowResult = { target?: BackendScarecrowTarget; summary: BackendScarecrowSummary; logId: string; rounds: number };
+export type BackendScarecrowResult = {
+  target?: BackendScarecrowTarget;
+  summary: BackendScarecrowSummary;
+  logId: string;
+  rounds: number;
+  overrides?: ScarecrowOverride[];
+};
 
 function row(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -107,24 +113,11 @@ export function parseBackendScarecrow(value: unknown): BackendScarecrowResult {
     };
   });
 
-  let target: BackendScarecrowTarget | undefined;
-
-  if (data.target !== undefined) {
-    const value = row(data.target);
-
-    if (typeof value.realmName !== 'string') {
-      throw new Error('稻草人测试响应不完整');
-    }
-    target = {
-      realmName: value.realmName,
-      hp: exactInteger(value.hp),
-      physicalDefense: exactInteger(value.physicalDefense),
-      magicDefense: exactInteger(value.magicDefense)
-    };
-  }
+  const target = data.target === undefined ? undefined : parseScarecrowTarget(data.target);
 
   return {
     ...(target ? { target } : {}),
+    ...(data.overrides === undefined ? {} : { overrides: parseScarecrowOverrides(data.overrides) }),
     logId: data.logId,
     rounds: integerField(data.rounds),
     summary: {
@@ -145,5 +138,91 @@ export function parseBackendScarecrow(value: unknown): BackendScarecrowResult {
       maxSingleDamageSkill: summary.maxSingleDamageSkill,
       maxSingleDamageRound: integerField(summary.maxSingleDamageRound)
     }
+  };
+}
+
+export type ScarecrowKind = 'equipment' | 'skill' | 'artifact';
+type ScarecrowOption = { id: number; name: string };
+export type ScarecrowOverride = { kind: ScarecrowKind; slot: number; templateId: number; name: string; value?: number };
+
+function parseScarecrowTarget(input: unknown): BackendScarecrowTarget {
+  const target = row(input);
+
+  if (typeof target.realmName !== 'string') {
+    throw new Error('稻草人测试响应不完整');
+  }
+
+  return {
+    realmName: target.realmName,
+    hp: exactInteger(target.hp),
+    physicalDefense: exactInteger(target.physicalDefense),
+    magicDefense: exactInteger(target.magicDefense)
+  };
+}
+
+function nameField(value: unknown): string {
+  if (typeof value !== 'string' || !value) {
+    throw new Error('稻草人配装响应不完整');
+  }
+
+  return value;
+}
+
+export function isScarecrowKind(value: unknown): value is ScarecrowKind {
+  return value === 'equipment' || value === 'skill' || value === 'artifact';
+}
+
+function parseScarecrowOverrides(input: unknown): ScarecrowOverride[] {
+  if (!Array.isArray(input)) {
+    throw new Error('稻草人配装响应不完整');
+  }
+
+  return input.map(item => {
+    const value = row(item);
+
+    if (!isScarecrowKind(value.kind)) {
+      throw new Error('稻草人配装响应不完整');
+    }
+
+    return {
+      kind: value.kind,
+      slot: integerField(value.slot),
+      templateId: integerField(value.templateId),
+      name: nameField(value.name),
+      ...(value.value === undefined ? {} : { value: integerField(value.value) })
+    };
+  });
+}
+
+export function parseScarecrowLoadout(input: unknown) {
+  const data = row(input);
+  const options = (input: unknown): ScarecrowOption[] => {
+    if (input === undefined) {
+      return [];
+    }
+    if (!Array.isArray(input)) {
+      throw new Error('稻草人配装响应不完整');
+    }
+
+    return input.map(item => {
+      const option = row(item);
+      const id = integerField(option.id);
+
+      if (id < 1) {
+        throw new Error('稻草人配装响应不完整');
+      }
+
+      return { id, name: nameField(option.name) };
+    });
+  };
+
+  return {
+    target: parseScarecrowTarget(data.target),
+    overrides: parseScarecrowOverrides(data.overrides),
+    slots: options(data.slots),
+    choices: options(data.choices),
+    page: data.page === undefined ? 1 : integerField(data.page),
+    total: data.total === undefined ? 1 : integerField(data.total),
+    maxValue: data.maxValue === undefined ? undefined : integerField(data.maxValue)
   };
 }

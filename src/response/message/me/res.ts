@@ -145,7 +145,10 @@ export const showPlayerHome = (e: GameEvent) => measureTransportStage(
 
             // QQ 官方 Markdown 不支持 LaTeX 公式，月卡彩色道号会原样显示为 $\color{...}$ 乱码，统一按普通文本展示。
             contentMd.addText(`道号：${data.profile.name} `);
-            addOptions(contentMd, [{ label: '改名', command: '/改名 ', autoEnter: false }]);
+            addOptions(contentMd, [
+              { label: '改名', command: '/改名 ', autoEnter: false },
+              { label: '状态', command: '/我的状态' }
+            ]);
 
             contentMd.addText(data.profile.mid ? `MID：${data.profile.mid} ` : `UID：${data.profile.uid} `);
 
@@ -217,6 +220,13 @@ export const showPlayerHome = (e: GameEvent) => measureTransportStage(
             contentMd.addText(`精力：${data.stats.mental.current}/${data.stats.mental.cap} ${data.stats.mental.recoverText} `);
 
             addOptions(contentMd, [{ label: '✛', command: '/服用 精力丹 1' }]);
+
+            if (data.cultivationVitality) {
+              const { balance, cap, recoverText } = data.cultivationVitality;
+
+              contentMd.addText(`气血：${balance.toLocaleString('en-US')}／${cap.toLocaleString('en-US')} ${recoverText ? recoverText + ' ' : ''}`);
+              addOptions(contentMd, [{ label: '服用', command: '/服用 气血丹 1' }]);
+            }
 
             const header = [
               { label: '签到', command: '/签到' },

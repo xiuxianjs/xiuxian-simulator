@@ -13,7 +13,6 @@ import { PushMessageTask } from '../../src/task/pushMessageTask';
 import { NOTIFICATION_BUFFER_MS } from '../../src/notification/flymailBuffer';
 import companionAccept from '../../src/response/companion/accept/res';
 import teamApplications from '../../src/response/team/applications/res';
-import competitionReward from '../../src/response/guildCompetition/claimReward/res';
 import marketListings from '../../src/response/market/my/res';
 import { parseTribulationCommand } from '../../src/response-apps/tribulation/app';
 import { businessEnvelope, gameFixture } from './fixture';
@@ -66,7 +65,6 @@ test('纯文本通知实际发送 Markdown，业务入口与原文保留在同�
     ['guild.application.rejected', '入宗申请已拒绝', '/宗门列表'],
     ['guild.member.kicked', '你已被移出宗门', '/宗门列表'],
     ['guild.leadership.transfer', '你现在是新宗主', '/我的宗门 管理'],
-    ['guild.competition.reward', '宗门大比奖励待领取', '/领取宗门大比奖励'],
     ['market.listing.expired', '挂单到期，物品已返还', '/我的上架'],
     ['scheduled.email.sent', '收到新邮件', '/我的邮件'],
     ['bounty.expired.reward', '赏金已自动发放', '/我'],
@@ -105,6 +103,12 @@ test('纯文本通知实际发送 Markdown，业务入口与原文保留在同�
   }
 });
 
+test('下架赛事通知不再生成玩家可见内容', () => {
+  const notice = notificationNoticeData([{ type: 'Text', value: '奖励待领取' }], 'guild.competition.reward');
+
+  assert.deepEqual(notice, []);
+});
+
 test('点击通知入口运行真实业务处理器，申请列表继续提供同意拒绝，领奖提交现有接口', async t => {
   const cases = [
     { source: 'companion.proposal.created', text: '收到道侣申请', handler: companionAccept,
@@ -115,10 +119,6 @@ test('点击通知入口运行真实业务处理器，申请列表继续提供�
       operation: 'teams.applications', args: {},
       data: { leaderName: '队长', applications: [{ id: 9, userId: 2, teamId: 12, userName: '申请道友' }] },
       expected: '申请道友', commands: ['/队伍同意 9', '/队伍拒绝 9'] },
-    { source: 'guild.competition.reward', text: '奖励待领取', handler: competitionReward,
-      operation: 'competition.reward-claim', args: {},
-      data: { message: '大比奖励已领取', receipt: { code: 'SPIRIT_CRYSTAL', changeAmount: 5, beforeAmount: 10, afterAmount: 15, detail: '大比奖励' } },
-      expected: '大比奖励已领取', commands: ['/宗门大比'] },
     { source: 'market.listing.expired', text: '物品已返还', handler: marketListings,
       operation: 'market.my-listings', args: { page: 1 },
       data: { items: [], pagination: { currentPage: 1, totalPages: 0, total: 0 } },

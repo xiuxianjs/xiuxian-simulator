@@ -11,11 +11,12 @@ import { MSG_PVP } from '@src/constants/messages';
 import { selects } from '@src/response/config';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
+import { isPrivateEvent } from '@src/utils/privateEvent';
 import { Format, onResponse, useEvent } from 'alemonjs';
 export default onResponse(selects, async e => {
   const [message] = useMessage();
   const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
+  const isPrivate = isPrivateEvent(e);
 
   const [, next] = useEvent();
   const sendFailure = async (text: string) => {
@@ -44,7 +45,7 @@ export default onResponse(selects, async e => {
   const pkNavigation = [
     { label: '可打劫道友', command: '/可打劫道友' },
     { label: '争夺历史', command: '/争夺历史' },
-    { label: '隐藏物品', command: '/隐藏物品' }
+    ...(isPrivate ? [{ label: '洞府仓库', command: '/洞府仓库' }] : [])
   ];
   const md = Format.createMarkdown();
 

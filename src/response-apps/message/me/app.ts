@@ -12,6 +12,7 @@ export type MeHomeResource = {
 
 export type MeHomeData = {
   bodyTrainingRealm?: string;
+  cultivationVitality?: HomeOverviewData['cultivationVitality'];
   bannerImageUrl?: string;
   guildId?: number;
   guildName?: string | null;
@@ -97,6 +98,7 @@ export default function App(overview: HomeOverviewData): MeHomeResult {
       code: 'OK',
       data: {
         bodyTrainingRealm: overview.bodyTrainingRealm,
+        cultivationVitality: overview.cultivationVitality,
         bannerImageUrl,
         guildId: overview.guildId,
         guildName: overview.guildName,

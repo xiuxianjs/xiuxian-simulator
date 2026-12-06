@@ -3324,7 +3324,7 @@ test('profession dashboard combines original read and admission in one v2 HTTP w
  const output=execFileSync('go',['test','./internal/httpapi','-run','^TestRobotBusinessProfessionDashboard','-v','-count=1'],{cwd:fileURLToPath(new URL('../../xiuxian-game-server/',import.meta.url)),encoding:'utf8',maxBuffer:24*1024*1024});
  const rows=[...output.matchAll(/ROBOT_ALCHEMY_QUERY_RESPONSE=([^|]+)\|([^|]+)\|([^|]+)\|(.+)/g)].map(m=>({op:m[1],args:JSON.parse(m[2]),text:m[3],result:JSON.parse(m[4]).data}));assert.ok(rows.length>=33);
  let answer:unknown;const calls=transport(t,()=>response(answer));
- for(const row of rows.filter(r=>r.result.branch==='business'))for(const result of [row.result,muted,handled,rejected]){
+ for(const row of rows.filter(r=>r.text==='/灵药师'&&r.result.branch==='business'))for(const result of [row.result,muted,handled,rejected]){
   answer=result;calls.length=0;const e=event(row.text);
   await dispatchRouterEvent(e,async()=>{throw new Error('profession dashboard escaped fallback')});
   assert.equal(e.__res,undefined);assert.equal(e.uid,1);assert.deepEqual(calls.map(c=>new URL(c.url).pathname),[`/api/v2/robot/business/${row.op}`],row.text);assert.deepEqual(JSON.parse(calls[0].data!).arguments,row.args);

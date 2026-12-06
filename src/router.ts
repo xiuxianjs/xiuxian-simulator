@@ -405,6 +405,7 @@ export function createGameRouter() {
       '赠礼记录',
       withAccessFacts(['social'], () => import('@src/response/companion/giftRecords/res'))
     );
+    xiuxian.use({ path: '怡红院', schema: { args: [{ name: '操作', rules: [{ type: 'rest' }] }], usage: '/怡红院 [调息|勾栏|听曲]' } }, () => import('@src/response/vitality/res'));
     xiuxian.use(['我的洞府', '洞府'], () => import('@src/response/profession/myProfession/res'));
     xiuxian.use(
       { path: '百脉淬身', schema: { args: [{ name: '操作', rules: [{ type: 'rest' }] }], usage: '/百脉淬身 [操作]' }, description: '淬炼、转化药力与突破。' },
@@ -1122,7 +1123,7 @@ export function createGameRouter() {
 
           seclusion.use('打劫记录', () => import('@src/response/robberyRecord/res'));
           seclusion.use('可打劫道友', () => import('@src/response/pkTargets/res'));
-          seclusion.use('隐藏物品', () => import('@src/response/pkHiding/res'));
+          seclusion.use(['洞府仓库', '隐藏物品'], () => import('@src/response/pkHiding/res'));
           seclusion.use('设置隐藏', () => import('@src/response/pkHide/res'));
           seclusion.use('争夺历史', () => import('@src/response/pkHistory/res'));
           seclusion.use('争夺战报', () => import('@src/response/pkReport/res'));
@@ -1204,7 +1205,7 @@ export function createGameRouter() {
           seclusion.use('领取日常活跃奖励', () => import('@src/response/activityPoints/claimDaily/res'));
           seclusion.use(['领取全部日常活跃奖励', '一键领取日常活跃奖励'], () => import('@src/response/activityPoints/claimAll/res'));
           seclusion.use(
-            '双修',
+            { path: '双修', schema: { args: [{ name: '操作', rules: [{ type: 'rest' }] }], usage: '/双修 [60|120|240|确认|记录]' } },
             withAccessFacts(['social'], () => import('@src/response/companion/dualCultivation/res'))
           );
           seclusion.use(['月卡领取', '月卡签到', '一键领取', '一键领取月卡'], () => import('@src/response/monthCard/claim/res'));
@@ -1381,7 +1382,8 @@ export function createGameRouter() {
             meditation.use(['灵宠培养', '灵宠喂养', '灵宠吞噬', '灵宠突破', '扩建灵宠山', '扩建牧场', '确认灵宠培养', '喂养方案', '保存喂养方案', '按方案喂养'], () => import('@src/response/spiritPet/trainingRes'));
             meditation.use(['灵宠配装', '战宠', '灵宠面板', '战宠面板', '灵宠选装', '配置灵宠装备', '确认灵宠配装', '解除灵宠配置'], () => import('@src/response/spiritPet/loadoutRes')
             );
-            meditation.use('挑战稻草人', () => import('@src/response/scarecrow/res'));
+            meditation.use(['挑战稻草人', '稻草人配装挑战'], () => import('@src/response/scarecrow/res'));
+            meditation.use('稻草人', () => import('@src/response/scarecrow/loadoutRes'));
             meditation.use(['灵脉攻防战挑战', '秘境攻防挑战'], () => import('@src/response/guildSecretRealmWar/challenge/res'));
             // meditation.use('挑战宗门', () => import('@src/response/guildCompetition/challenge/res'));
             meditation.use(

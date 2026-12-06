@@ -3,6 +3,7 @@ import { parseNotificationHistory } from '@src/api/bot/notification-history-quer
 import { requestRobotBusiness } from '@src/api/bot/robot-business';
 import { fishingBossNoticeCommand, fishingNotificationLayout, notificationTextLayout, pkHistoryReportLayout } from '@src/notification/presentation';
 import { selects } from '@src/response/config';
+import { mentionsRetiredFeature } from '@src/response/retiredFeatures';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { commandText } from '@src/utils/commandPrefix';
@@ -50,6 +51,9 @@ export default onResponse(selects, async e => {
       md.addText('本页暂无通知');
     }
     for (const [index, item] of result.items.entries()) {
+      if (item.id.startsWith('guild.competition.') || mentionsRetiredFeature(item.text)) {
+        continue;
+      }
       if (item.id.startsWith('flymail.subscription.required:')) {
         md.addBlockquote(createQuoteMarkdown(['旧飞信转发提醒已停用，飞信仅向实际收件人私聊投递。']));
         continue;

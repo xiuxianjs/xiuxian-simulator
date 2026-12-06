@@ -91,6 +91,25 @@ test('主页通知契约允许新增类型，同时保持旧顺序、非零计�
   assert.throws(() => validateHomeNotifications([items[1], items[1]]));
 });
 
+test('我的资料在气血同行展示回满时长和服用入口', async t => {
+  const { app } = await gameFixture(t, r => businessEnvelope(r.bid, {
+    profile: { ...profile, mental: { ...resource, current: 501, cap: 600 }, homeView: { ...profile.homeView, mentalRecoverText: '(8hMax)' } },
+    cultivationVitality: { balance: 1680, cap: 1680, innAvailable: false, recoverText: '(0hMax)' },
+    notifications: [],
+    atmosphere: { text: null, kind: 'none' }
+  }));
+  const result = await app.runHandler(handler, app.events.groupMessage({ text: '/我的资料', platform: 'qq-bot' }));
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.messages.length, 1);
+  const output = result.messages[0];
+  assert.equal(result.actions[output.actionIndex].results?.[0].code, ResultCode.Ok);
+  const view = inspectMessage(output.nodes);
+  assert.match(view.text, /精力：501\/600 \(8hMax\)/);
+  assert.match(view.text, /气血：1,680／1,680 \(0hMax\)/);
+  assert.ok(view.commands.includes('/服用 气血丹 1'));
+  assert.ok(!view.commands.includes('/怡红院'));
+});
+
 test('仅开放队伍飞信时，未读入口直接进入队伍，避免落到未开放的好友页', async t => {
   const { app } = await gameFixture(t, r => businessEnvelope(r.bid, {
     profile: { ...profile, access: { ...access, canUseFifthLayerFeature: false } },
@@ -172,13 +191,21 @@ for (const privateChat of [false, true]) {
   }
 }
 
-test('道号按普通文本展示，改名按钮等待输入新道号', async t => {
+test('道号按普通文本展示，同行提供改名和状态查询入口', async t => {
   const name = 'A$\\{👩‍🚀';
-  const { app } = await gameFixture(t, r => businessEnvelope(r.bid, {
-    profile: { ...profile, user: { ...profile.user, name }, homeView: { ...profile.homeView, hasMonthCard: true } },
-    notifications: [], atmosphere: { text: null, kind: 'none' }
-  }));
-  const result = await app.runHandler(handler, app.events.groupMessage({ text: '/我的资料', platform: 'qq-bot' }));
+  const { app, requests } = await gameFixture(t, r => {
+    if (r.path.endsWith('/status-effects.list')) {
+      return businessEnvelope(r.bid, { items: [] });
+    }
+
+    return businessEnvelope(r.bid, {
+      profile: { ...profile, user: { ...profile.user, name }, homeView: { ...profile.homeView, hasMonthCard: true } },
+      notifications: [], atmosphere: { text: null, kind: 'none' }
+    });
+  });
+  await app.mount({ responseRouter: router });
+  const dispatch = (text: string) => app.dispatch(app.events.groupMessage({ text, platform: 'qq-bot' }));
+  const result = await dispatch('/我的资料');
   assert.equal(result.messages.length, 1);
   assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   const view = inspectMessage(result.messages[0].nodes);
@@ -186,7 +213,17 @@ test('道号按普通文本展示，改名按钮等待输入新道号', async t 
   assert.ok(view.text.includes(name));
   assert.ok(view.commands.includes('/改名 '));
   const markdown = result.messages[0].nodes.flatMap(node => node.type === 'Markdown' ? node.value : []);
-  assert.ok(markdown.some(node => node.type === 'MD.button' && node.options?.data === '/改名 ' && node.options.autoEnter === false));
+  const renameIndex = markdown.findIndex(node => node.type === 'MD.button' && node.options?.data === '/改名 ' && node.options.autoEnter === false);
+  assert.ok(renameIndex >= 0);
+  const status = markdown.slice(renameIndex + 1).find(node => node.type === 'MD.button' || node.type === 'MD.newline');
+  assert.ok(status?.type === 'MD.button');
+  assert.equal(status.options?.data, '/我的状态');
+
+  const statusResult = await dispatch(status.options.data);
+  assert.deepEqual(statusResult.errors, []);
+  assert.equal(statusResult.messages.length, 1);
+  assert.match(inspectMessage(statusResult.messages[0].nodes).text, /我的状态/);
+  assert.ok(requests.some(request => request.path.endsWith('/status-effects.list')));
 });
 
 test('改名确认气泡的真实按钮可提交原引用，取消返回我的资料', async t => {

@@ -12,6 +12,9 @@ apps:
         replacement: ''
 
 xiuxian-game:
+  # 万花坊默认关闭。设为 true 后，金丹初期及以上玩家可在 QQ 私聊免费观象。
+  wanhuafang:
+    enabled: false
   # 以下为旧版兼容项；配置 apps.xiuxian-game.command 后以新版规则为准，禁止裸指令。
   # 旧指令前缀，支持多字符（如 '**'）；修改后重启。默认 '/'。
   # 自定义时默认只接受该前缀；消息按钮及全局导航跟随配置。

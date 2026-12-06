@@ -95,6 +95,21 @@ export async function getBackendProfessionDashboard(bid: string | undefined, uid
   return parseProfessionDashboard(await requestBackend(bid, 'get_players_id_professions_dashboard', { path: { id: uid } }));
 }
 
+export function parseCaveOverview(value: unknown) {
+  const data = record(value);
+
+  const features = parseFeatureAccess(data.features);
+
+  if (!features.profile || !features.pvp) {
+    throw new Error('洞府开放条件不完整');
+  }
+
+  return {
+    features,
+    meditationAutoBoost: data.meditationAutoBoost === undefined ? undefined : boolean(data.meditationAutoBoost)
+  };
+}
+
 export function parseProfessionDashboard(value: unknown): ProfessionDashboardQueryData {
   const data = record(value);
   const access = record(data.access);
