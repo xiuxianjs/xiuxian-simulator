@@ -72,7 +72,7 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
     return businessEnvelope(request.bid, reply.page);
   });
 
-  const read = async (actor: 'seller' | 'buyer' | 'investor' | 'manager' | 'refresh-buyer' | 'refund-buyer' | 'supplier' | 'successor', text: string, expected: RegExp, options: { group?: boolean; local?: boolean } = {}) => {
+  const read = async (actor: 'seller' | 'buyer' | 'investor' | 'manager' | 'refresh-buyer' | 'refund-buyer' | 'supplier' | 'successor' | 'ticket-buyer', text: string, expected: RegExp, options: { group?: boolean; local?: boolean } = {}) => {
     const before = requests.length;
     const input = { text, userId: actor, platform: 'qq-bot' } as const;
     const result = await app.runHandler(handler, options.group ? app.events.groupMessage(input) : app.events.privateMessage(input));
@@ -94,7 +94,7 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
     assert.match(rendered.text, expected, text);
     assert.ok(rendered.commands.every(command => [...command].length <= 80), text);
 
-    return rendered;
+    return { ...rendered, nodes: message.nodes };
   };
 
   const button = (rendered: Awaited<ReturnType<typeof read>>, pattern: RegExp) => {
@@ -270,5 +270,40 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
 
   assert.match(shift.text, /本人采购预算余 100 灵晶/);
   assert.match(shift.text, /由会长处理撤回/);
+
+
+  const openWindow = await read('ticket-buyer', '/证券所 1 2', /接受限价委托/, { group: true });
+  const fillOrder = button(openWindow, /^\/商会 填委托 1 2$/);
+  const fillHint = await read('ticket-buyer', fillOrder, /私聊机器人发送/, { group: true, local: true });
+
+  assert.doesNotMatch(fillHint.text, /可用灵晶 60|可卖 4 股/);
+  const draft = await read('ticket-buyer', fillOrder, /可用灵晶 60/);
+
+  assert.match(draft.text, /可卖 4 股/);
+  const draftBuy = button(draft, /^\/商会 买股 1 2$/);
+  const draftSell = button(draft, /^\/商会 卖股 1 2$/);
+  const format = JSON.stringify(draft.nodes);
+
+  const draftButtons = draft.nodes
+    .flatMap(node => node.type === 'Markdown' ? node.value : [])
+    .flatMap(node => node.type === 'MD.blockquote' && Array.isArray(node.value) ? node.value : [node]);
+
+  for (const command of [draftBuy, draftSell]) {
+    const buttonNode = draftButtons.find(node => node.type === 'MD.button' && node.options?.data === command);
+
+    assert.ok(buttonNode?.type === 'MD.button' && buttonNode.options?.autoEnter === false, format);
+  }
+  const tradePreview = await read('ticket-buyer', `${draftBuy} 1 10`, /共锁 10 灵晶/);
+  await read('ticket-buyer', button(tradePreview, /^\/商会 确认 r1_/), /股份委托已受理/);
+  const locked = await read('ticket-buyer', fillOrder, /已锁 10 灵晶/);
+
+  assert.match(locked.text, /可用灵晶 50/);
+  assert.ok(!locked.commands.includes(draftBuy));
+  const cancelQuote = await read('ticket-buyer', button(locked, /^\/商会 撤单 1 2$/), /解锁 10 灵晶/);
+  const cancelled = await read('ticket-buyer', button(cancelQuote, /^\/商会 确认 r1_/), /委托已撤回/);
+  const reopened = await read('ticket-buyer', button(cancelled, /^\/商会 填委托 1 2$/), /可用灵晶 60/);
+
+  assert.ok(reopened.commands.includes(draftBuy));
+  assert.ok(!reopened.commands.includes(draftSell));
 
 });

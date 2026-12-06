@@ -9,7 +9,7 @@ type PageNav = { current: number; hasNext: boolean; command: string };
 type ShopSearch = PageNav & {
   offers: { title: string; id: number; lines: string[]; button: BubbleAction }[];
 };
-type Page = { title: string; lines: string[]; buttons: BubbleAction[]; shopSearch?: ShopSearch; nav?: PageNav };
+type Page = { title: string; lines: string[]; buttons: BubbleAction[]; shopSearch?: ShopSearch; nav?: PageNav; inputs?: BubbleAction[] };
 const ref = /^r1_[0-9a-z]+_mg_[0-9a-z]+_[0-9a-f]{24}$/;
 const searchRef = /^r1_[0-9a-z]+_mgs_[0-9a-z]+_[0-9a-f]{24}$/;
 
@@ -22,7 +22,8 @@ function decode(value: unknown): Page {
     !Array.isArray(page.lines) ||
     !page.lines.every(line => typeof line === 'string') ||
     !Array.isArray(page.buttons) ||
-    !page.buttons.every(b => b && typeof b.label === 'string' && typeof b.command === 'string')
+    !page.buttons.every(b => b && typeof b.label === 'string' && typeof b.command === 'string') ||
+    (page.inputs !== undefined && (!Array.isArray(page.inputs) || !page.inputs.every(b => b && typeof b.label === 'string' && typeof b.command === 'string')))
   ) {
     throw new Error('商会回执格式有误');
   }
@@ -209,6 +210,9 @@ export default onResponse(selects, async e => {
     if (verb === '行情' && params.length === 1) {
       args = { action: 'quote', guildId };
     }
+    if (verb === '填委托' && params.length === 2) {
+      args = { action: 'trade-ticket', guildId, objectId };
+    }
     if (verb === '委托' && (params.length === 1 || params.length === 2)) {
       args = { action: 'my-trade', guildId, ...(objectId ? { objectId } : {}) };
     }
@@ -364,6 +368,7 @@ export default onResponse(selects, async e => {
               '/商会 结案发行 商会编号 议案编号',
               '/商会 开市 商会编号',
               '/商会 行情 商会编号',
+              '/商会 填委托 商会编号 窗口编号',
               '/商会 买股 商会编号 窗口编号 股数 最高单价',
               '/商会 卖股 商会编号 窗口编号 股数 最低单价',
               '/商会 撤单 商会编号 窗口编号',
@@ -450,6 +455,18 @@ export default onResponse(selects, async e => {
 
     return;
   }
+  if (args.action === 'trade-ticket' && !ctx.isPrivate) {
+    await message.send(
+      buildBubble({
+        ...ctx,
+        title: '填写股份委托',
+        sections: [{ lines: [`私聊机器人发送 /商会 填委托 ${guildId} ${objectId}，查看本人可用灵晶和股份。`] }],
+        footer: [{ label: '返回本轮', command: `/证券所 ${guildId} ${objectId}` }]
+      })
+    );
+
+    return;
+  }
   if (args.action === 'my-trade' && !ctx.isPrivate) {
     const suffix = objectId ? ` ${objectId}` : '';
     await message.send(
@@ -498,15 +515,18 @@ export default onResponse(selects, async e => {
   }
   const { title, lines, buttons, shopSearch } = result.data;
   const nav = result.data.nav ?? shopSearch;
-  const isFooter = (button: BubbleAction) => ['返回商会', '返回商铺', '返回行情', '返回公告', '返回发行公告', '返回订单', '返回原单', '返回求购', '返回原求购'].includes(button.label);
-  const isSearchEntry = (button: BubbleAction) => button.command === '/商铺 搜货';
-  const pageActions = buttons.filter(b => !isFooter(b) && !isSearchEntry(b));
+  const isFooter = (button: BubbleAction) => ['返回商会', '返回商铺', '返回行情', '返回公告', '返回发行公告', '返回订单', '返回原单', '返回求购', '返回原求购', '返回本轮'].includes(button.label);
+  const isHeaderEntry = (button: BubbleAction) => button.command === '/商铺 搜货' || (args.action === 'quote' && button.label === '查看商报');
+  const pageActions = [
+    ...buttons.filter(b => !isFooter(b) && !isHeaderEntry(b)),
+    ...(result.data.inputs ?? []).map(input => ({ ...input, autoEnter: false }))
+  ];
 
   await message.send(
     buildBubble({
       ...ctx,
       title,
-      header: buttons.filter(isSearchEntry),
+      header: buttons.filter(isHeaderEntry),
       sections: [
         ...(lines.length || pageActions.length ? [{ lines, actions: pageActions }] : []),
         ...(shopSearch?.offers.map(({ title: offerTitle, id, lines: offerLines, button }) => ({
