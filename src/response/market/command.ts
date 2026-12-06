@@ -414,6 +414,10 @@ export const getMarketEmptyText = (parsed: ParsedMarketCommand): string => {
   }
 
   if (parsed.mode === 'filter' && parsed.categoryCN) {
+    if (parsed.categoryCN === '灵宠') {
+      return '暂无灵宠挂单';
+    }
+
     return parsed.categoryCN === '全部' ? '当前没有可展示的上架物品' : `${parsed.categoryCN}分类暂无上架物品`;
   }
 

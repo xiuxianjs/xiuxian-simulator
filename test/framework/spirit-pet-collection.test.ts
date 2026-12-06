@@ -1,6 +1,8 @@
 import { record } from '../../src/api/schemas/ranking-values';
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { shutdownLogger } from 'alemonjs';
 import router from '../../src/router';
 import { businessEnvelope, gameFixture } from './fixture';
@@ -46,7 +48,9 @@ test('我的灵宠筛选分页、详情返回及空页入口', async t => {
   assert.ok(!detail.commands.includes('/我的上架'));
   assert.deepEqual(requests[1].body.arguments, { petId: 15 });
   const empty = await dispatch('/灵宠');
-  assert.match(empty.text, /暂无持有灵宠/);
+  assert.match(empty.text, /你还没有灵宠/);
+  assert.ok(empty.commands.includes('/查看秘境'));
+  assert.ok(empty.commands.includes('/秘境灵宠事件'));
   assert.ok(!empty.commands.includes('/珍宝楼'));
   assert.ok(empty.commands.includes('/灵宠山'));
   for (const message of [listed, empty]) {
@@ -54,7 +58,7 @@ test('我的灵宠筛选分页、详情返回及空页入口', async t => {
     for (const entry of ['/灵宠山', '/灵宠面板', '/灵宠历史']) {
       assert.ok(message.commands.includes(entry), entry);
     }
-    for (const entry of ['/我的灵宠 未入山', '/秘境列表', '/查看秘境', '/秘境灵宠事件', '/万灵图']) {
+    for (const entry of ['/我的灵宠 未入山', '/秘境列表', '/万灵图']) {
       assert.ok(!message.commands.includes(entry), entry);
     }
     assert.ok(!message.commands.includes('/珍宝楼'));
@@ -66,4 +70,39 @@ test('我的灵宠筛选分页、详情返回及空页入口', async t => {
   const inMountain = await dispatch('/我的灵宠 灵宠山');
   assert.match(inMountain.text, /赤纹狐 #4[\s\S]*已入山 · 暂缓出战/);
   assert.ok(listed.commands.every(command => [...command].length <= 80));
+});
+
+test('零持有、未入山、已上架和已入山各自给出可用操作', async t => {
+  const artifact = process.env.SPIRIT_PET_GUIDANCE_ARTIFACT;
+  const wirePath = process.env.SPIRIT_PET_GUIDANCE_WIRE_OUTPUT;
+  const wire = wirePath ? JSON.parse(readFileSync(wirePath, 'utf8')) : undefined;
+  const responseRouter = artifact ? (await import(pathToFileURL(artifact).href)).default : router;
+  for (const [state, availability, expected] of [
+    ['empty', { pending: false, entered: false, listed: false }, '/查看秘境'],
+    ['pending', { pending: true, entered: false, listed: false }, '/灵宠山 新增'],
+    ['listed', { pending: false, entered: false, listed: true }, '/我的上架'],
+    ['entered', { pending: false, entered: true, listed: false }, '/选择战宠']
+  ] as const) {
+    await t.test(state, async subtest => {
+      const { app } = await gameFixture(subtest, request => {
+        const operation = request.path.split('.').at(-1) ?? '';
+
+        return businessEnvelope(request.bid, wire?.[`${state}-${operation}`] ?? {
+          availability, level: 1, capacity: 4, occupied: 0, page: 1, pages: 1, total: 0, pets: []
+        });
+      });
+      await app.mount({ responseRouter });
+      const run = await app.dispatch(app.events.privateMessage({ text: '/战宠', platform: 'qq-bot' }));
+
+      assert.deepEqual(run.errors, []);
+      assert.equal(run.messages.length, 1);
+      assert.ok(run.messages[0].commands.includes(expected), run.messages[0].text);
+      if (state !== 'entered') {
+        assert.ok(!run.messages[0].commands.includes('/选择战宠'));
+      }
+      if (state !== 'empty') {
+        assert.doesNotMatch(run.messages[0].text, /你还没有灵宠/);
+      }
+    });
+  }
 });
