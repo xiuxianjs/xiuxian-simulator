@@ -80,7 +80,7 @@ const promotion = object(
     ...fields(boolean, 'success capReached'),
     ...fields(text, 'message capRealmName'),
     unlockedRecipes: list(text),
-    unlockedFeatures: list(object({ id: text, name: text, entries: list(text) })),
+    unlockedFeatures: list(object({ id: text, name: text, entries: list(text), command: text }, ['command'])),
     masterStageMessages: list(text),
     newRealm: object({ name: text, ...fields(number, 'spiritualPower speed magicAttack physicalAttack magicDefense physicalDefense experienceLimit') }),
     tribulation: object({ name: text, totalLayers: integer, passedLayers: integer, summary: text })
