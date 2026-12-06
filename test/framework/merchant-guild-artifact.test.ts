@@ -130,7 +130,8 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
   await read('seller', confirmReclaim, /备货已取回/);
   await read('seller', confirmReclaim, /3 件货物进入储物袋/);
 
-  const issue = await read('investor', '/商会 公告 1 发行 1', /已退款/, { group: true });
+  const awaitingIssue = await read('investor', '/商会 公告 1 发行 1', /窗口已截止，等候结案/, { group: true });
+  const issue = await read('investor', button(awaitingIssue, /^\/商会 公告 1 发行 1$/), /已退款/, { group: true });
   const issueReceipt = button(issue, /^\/商会 发行 1 1$/);
 
   assert.doesNotMatch(issue.text, /本人：/);
