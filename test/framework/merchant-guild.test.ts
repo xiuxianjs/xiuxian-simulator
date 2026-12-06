@@ -30,6 +30,9 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
     if (args.action === 'retail-refund') {
       assert.deepEqual(args,{action:'retail-refund',guildId:12,objectId:37,quantity:2});
     }
+    if (args.action === 'procure' && args.fundingIssueId) {
+      assert.deepEqual(args,{action:'procure',guildId:12,fundingIssueId:4,objectId:37,quantity:2,unitPrice:80});
+    }
     if (args.action === 'buy-lot') { assert.deepEqual(args,{action:'buy-lot',guildId:12,objectId:37,quantity:2}); }
     if (args.action === 'supply') { assert.deepEqual(args, {action:'supply',guildId:12,objectId:37,quantity:3}); }
     return businessEnvelope(request.bid, {
@@ -43,6 +46,8 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
     '/商会 结账 12 0 200',
     '/商会 分红 12',
     '/商会 提议发行 12 40 8 40 采购',
+    '/商会 专项求购 12 4 37 2 80',
+    '/商会 用款 12 4',
     '/商会 认购 12 1 30',
     '/商会 买股 12 2 4 12',
     '/商会 行情 12',

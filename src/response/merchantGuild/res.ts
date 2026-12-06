@@ -80,11 +80,11 @@ export default onResponse(selects, async e => {
     if (Number.isSafeInteger(guildId) && amounts.every(Number.isSafeInteger)) {
       args = { action: 'close-books', guildId, amount: amounts[0], reserveCash: amounts[1] };
     }
-  } else if (name === '商会' && verb === '提议发行' && params.length === 5) {
+  } else if (name === '商会' && verb === '提议发行' && (params.length === 5 || params.length === 6)) {
     const purpose = params[4] === '采购' ? 'procurement' : params[4] === '履约' ? 'fulfillment' : undefined;
 
-    if (purpose && numeric.slice(0, 4).every(Number.isSafeInteger)) {
-      args = { action: 'propose-issue', guildId, quantity: objectId, unitPrice: quantity, amount: unitPrice, period: purpose };
+    if (purpose && numeric.slice(0, 4).every(Number.isSafeInteger) && (params.length === 5 || Number.isSafeInteger(numeric[5]))) {
+      args = { action: 'propose-issue', guildId, quantity: objectId, unitPrice: quantity, amount: unitPrice, period: purpose, ...(params.length === 6 ? { objectId: numeric[5] } : {}) };
     }
   } else if (name === '商会' && verb === '表决发行' && params.length === 3 && numeric.slice(0, 2).every(Number.isSafeInteger)) {
     const vote = params[2] === '同意' ? 'yes' : params[2] === '反对' ? 'no' : undefined;
@@ -177,6 +177,10 @@ export default onResponse(selects, async e => {
     if (verb === '岗位' && params.length === 1) {
       args = { action: 'staff', guildId };
     }
+    if (verb === '用款' && params.length === 2) { args = { action: 'issue-funding', guildId, objectId }; }
+    if (verb === '专项求购' && params.length === 5) {
+      args = { action: 'procure', guildId, fundingIssueId: objectId, objectId: quantity, quantity: unitPrice, unitPrice: numeric[4] };
+    }
     if (verb === '仓库' && params.length === 1) {
       args = { action: 'warehouse', guildId };
     }
@@ -219,7 +223,9 @@ export default onResponse(selects, async e => {
               '/商会 分红 商会编号',
               '/商会 挂牌 商会编号',
               '/商会 发行 商会编号',
-              '/商会 提议发行 商会编号 股数 单价 最低股数 采购或履约',
+              '/商会 提议发行 商会编号 股数 单价 最低股数 采购或履约 [物品编号]',
+              '/商会 专项求购 商会编号 议案编号 物品编号 数量 单价',
+              '/商会 用款 商会编号 议案编号',
               '/商会 表决发行 商会编号 议案编号 同意或反对',
               '/商会 结案表决 商会编号 议案编号',
               '/商会 认购 商会编号 议案编号 股数',
