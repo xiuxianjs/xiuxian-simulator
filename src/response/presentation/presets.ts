@@ -4,7 +4,7 @@ import type { BubbleAction, BubbleSection } from './sections';
 import type { BubbleStatus } from './tokens';
 import type { GuiFooter } from '@src/utils/messageHelper';
 
-type Common = Pick<BubbleInput, 'isPrivate' | 'bid' | 'mention'> & { title: string };
+type Common = Pick<BubbleInput, 'isPrivate' | 'bid' | 'mention' | 'bar'> & { title: string };
 
 /** 列表页：每个条目一个引用块，页面级分页与页脚由调用方给出。 */
 export const listBubble = (input: Common & { items: BubbleSection[]; header?: BubbleAction[]; nav?: GuiNav; footer?: GuiFooter }) => {
@@ -38,7 +38,9 @@ export const confirmBubble = (
     }
   ];
 
-  return buildBubble({ isPrivate: input.isPrivate, bid: input.bid, mention: input.mention, title: input.title, sections, footer: [input.back] });
+  return buildBubble({
+    isPrivate: input.isPrivate, bid: input.bid, mention: input.mention, title: input.title, sections, footer: [input.back], bar: input.bar
+  });
 };
 
 /** 结果页：状态徽章放标题，所得统一 `🎁 获得：` 行。 */
@@ -60,7 +62,8 @@ export const resultBubble = (
     title: input.title,
     status: input.status,
     sections: [{ lines, actions: input.actions }],
-    footer: input.footer
+    footer: input.footer,
+    bar: input.bar
   });
 };
 
@@ -72,7 +75,8 @@ export const errorBubble = (input: Common & { reason: string; actions?: BubbleAc
     title: input.title,
     status: 'fail',
     sections: [{ lines: [input.reason], actions: input.actions }],
-    footer: input.footer
+    footer: input.footer,
+    bar: input.bar
   });
 
 /** 主动通知：正文原样，来源按钮 + 我的通知；不挂全局键盘。 */

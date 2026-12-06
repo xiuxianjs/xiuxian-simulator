@@ -1,4 +1,5 @@
-import { spiritPetAdmissionLink } from '@src/response/spiritPet/admission';
+import { spiritPetAdmissionCommand } from '@src/response/spiritPet/admission';
+import { spiritPetEncounterCard } from '@src/response/spiritPet/encounterCard';
 import { BattleFormatGui } from '@src/utils/battleMemoryMessage';
 import { useMessage } from '@src/utils/useMessage';
 import { displayCurrencyText } from '@src/constants/currency';
@@ -90,12 +91,6 @@ export default onResponse(selects, async e => {
       }
     }
   }
-  if (pet) {
-    const bloodline = ['', '凡', '灵', '珍', '奇', '神'][pet.bloodline] ?? '未知';
-
-    md.addNewline().addText(`灵宠：${pet.name} #${pet.petId} · ${pet.realmName} · ${bloodline}血脉`);
-    md.addNewline().addText(`剩余寿命：${pet.lifeDays} 天`);
-  }
   appendTreasureEffects(md, ownReward?.treasureEffects);
   if (!data.won || !ownReward?.eligible) {
     const reason = data.won ? (ownReward?.noRewardReason ?? '') : '战斗结果：未获胜';
@@ -112,15 +107,11 @@ export default onResponse(selects, async e => {
     );
   }
   const footer = [
-    ...(pet ? [
-      { label: '查看灵宠', command: `/灵宠详情 ${pet.petId}` },
-      spiritPetAdmissionLink(pet.petId)
-    ] : []),
     ...(data.logId ? [{ label: '文字记录', command: `/查看战斗过程 ${data.logId}` }] : []),
     ...(data.won && ownReward?.eligible && data.dungeonId > 0 ? [{ label: '继续挑战', command: `/秘境挑战 #${data.dungeonId}` }] : [])
   ];
 
-  void message.send(
+  const battleReceipt = message.send(
     await BattleFormatGui(
       {
         isPrivate,
@@ -136,4 +127,18 @@ export default onResponse(selects, async e => {
       [{ id: data.logId }]
     )
   );
+
+  if (pet) {
+    await battleReceipt;
+    await message.send(await spiritPetEncounterCard(e, {
+      title: '秘境获得灵宠', name: pet.name, species: pet.species, bloodline: pet.bloodline, id: pet.petId,
+      lines: [`境界：${pet.realmName}`, `剩余寿命：${pet.lifeDays} 天`],
+      choices: [
+        { label: '查看灵宠', command: `/灵宠详情 ${pet.petId}` },
+        { label: '加入灵宠山', command: spiritPetAdmissionCommand('新增', pet.petId) }
+      ]
+    }, isPrivate));
+  } else {
+    void battleReceipt;
+  }
 });

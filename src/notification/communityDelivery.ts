@@ -21,12 +21,17 @@ import { notificationChannel, NotificationProbeDeferredError, readNotificationDe
 import { requireCommunityBotAdministrator } from './community';
 import { notificationDeliveryReceipt } from './deliveryReceipt';
 import { platformObservationOutbox } from './platformObservationOutbox';
+import { parseSpiritPetPresence } from '@src/api/schemas/spirit-pet-presence';
+import { uploadSpiritPetPortrait } from '@src/response/spiritPet/portraitMedia';
+import { section } from '@src/response/presentation/sections';
 
 const memberAvailabilityConcurrency = 8;
 const welcomeScenes = ['山门风铃轻响，又有道友踏云而来。', '云间传来脚步声，仙途又添一位同行人。', '洞府外清风拂过，一段新的相逢就此开始。'];
 
 /** 平台事件批次不进入玩家游戏历史，不猜测成员的私聊目标。 */
-export function buildCommunityBatch(batch: CommunityBatch) {
+type WelcomePortraits = ReadonlyMap<string, NonNullable<Awaited<ReturnType<typeof uploadSpiritPetPortrait>>>>;
+
+export function buildCommunityBatch(batch: CommunityBatch, portraits?: WelcomePortraits) {
   if (batch.kind === 'shop-raid') {
     const { id, departureAt, nextGuardSeat, noPaidGuard, manifest } = batch.convoy;
     const quote = Format.createMarkdown();
@@ -61,16 +66,20 @@ export function buildCommunityBatch(batch: CommunityBatch) {
   const count = members.length;
   const quote = Format.createMarkdown();
 
+  const singleProfile = batch.kind === 'welcome' && count === 1 ? batch.welcomeProfiles?.[members[0]] : undefined;
+  const hasSingleProfile = !!parseSpiritPetPresence(singleProfile?.pet);
+  const welcomeActions = [
+    { label: '玩法大厅', command: '/我的活动' },
+    { label: '关闭', command: '/配置群欢迎 关闭' }
+  ];
+
   if (batch.kind === 'welcome') {
-    // A member joining the group may already have a character. Welcome the
-    // actual members without guessing their game identity or character gender.
     // Event-based selection stays stable across retries and Redis set ordering.
     const scene = createHash('sha256').update(batch.eventId).digest().readUInt32BE(0) % welcomeScenes.length;
 
-    quote
-      .addText(count === 1 ? welcomeScenes[scene] : `今日山门热闹，迎来 ${count} 位道友。`)
-      .addNewline()
-      .addNewline();
+    if (!hasSingleProfile) {
+      quote.addText(count === 1 ? welcomeScenes[scene] : `今日山门热闹，迎来 ${count} 位道友。`).addNewline().addNewline();
+    }
     if (count === 1) {
       quote.addText('欢迎 ');
     }
@@ -80,28 +89,56 @@ export function buildCommunityBatch(batch: CommunityBatch) {
       }
       quote.addMention(id);
     });
-    quote.addText(count === 1 ? '，愿你在此结识同道，共赴仙途。' : '').addNewline();
+    quote.addText(hasSingleProfile ? ' 入群' : count === 1 ? '，愿你在此结识同道，共赴仙途。' : '').addNewline();
     if (count > 1) {
       quote.addNewline().addText('仙途漫漫，往后便有同道同行。').addNewline();
     }
-    quote.addNewline();
-    addOptions(quote, [
-      { label: '踏入仙途', command: '/踏入仙途' },
-      { label: '玩法大厅', command: '/我的活动' }
-    ]);
-    quote.addNewline();
-    addOptions(quote, [{ label: '关闭', command: '/配置群欢迎 关闭' }]);
+    if (!hasSingleProfile) {
+      quote.addNewline();
+      addOptions(quote, [{ label: '踏入仙途', command: '/踏入仙途' }, welcomeActions[0]]);
+      quote.addNewline();
+      addOptions(quote, [welcomeActions[1]]);
+    }
   } else {
     quote.addText(`收到 ${count} 条加群申请事件，请管理员在 QQ 群管理中核实与处理。`).addNewline();
     quote.addText('事件记录不代表申请仍待审核；不会自动审批。').addNewline();
     quote.addButton(markdownButtonLabel('申请记录'), { data: commandText('加群申请记录') });
   }
 
+  const content = Format.createMarkdown().addBlockquote(quote);
+
+  if (batch.kind === 'welcome') {
+    for (const id of members) {
+      const profile = batch.welcomeProfiles?.[id];
+      const pet = parseSpiritPetPresence(profile?.pet);
+
+      if (!pet || typeof profile?.name !== 'string' || typeof profile.realm !== 'string') { continue; }
+      const image = portraits?.get(id);
+
+      if (hasSingleProfile && typeof profile.bannerImageUrl === 'string' && profile.bannerImageUrl) {
+        content.addNewline().addImage(profile.bannerImageUrl, { width: 430, height: 100 }).addNewline();
+      } else if (!hasSingleProfile && image) {
+        content.addNewline().addImage(image.url, { width: image.width, height: image.height }).addNewline();
+      }
+      content.addBlockquote(section({
+        title: profile.name,
+        lines: [`境界：${profile.realm}`, `同行灵宠：${pet.name} · ${pet.realm}`]
+      }));
+      if (hasSingleProfile && image) {
+        content.addNewline().addImage(image.url, { width: image.width, height: image.height }).addNewline();
+      }
+    }
+    if (hasSingleProfile) {
+      content.addNewline();
+      addOptions(content, welcomeActions);
+    }
+  }
+
   return FormatGui({
     mention: false,
     bar: false,
     title: batch.kind === 'welcome' ? (count === 1 ? '仙途来客' : '同道相逢') : '修仙 · 加群申请',
-    content: Format.createMarkdown().addBlockquote(quote)
+    content
   }).format.value;
 }
 
@@ -177,8 +214,25 @@ async function deliverBatch(batch: CommunityBatch, consumer: string) {
   if (expired()) {
     return false;
   }
+  const portraits = new Map<string, NonNullable<Awaited<ReturnType<typeof uploadSpiritPetPortrait>>>>();
+
+  if (batch.kind === 'welcome' && batch.welcomeProfiles) {
+    const context = { Platform: batch.target.platform, BotId: batch.target.BotId, Target: batch.target };
+
+    for (let offset = 0; offset < items.length; offset += memberAvailabilityConcurrency) {
+      await Promise.all(items.slice(offset, offset + memberAvailabilityConcurrency).map(async id => {
+        const pet = parseSpiritPetPresence(batch.welcomeProfiles?.[id]?.pet);
+
+        if (!pet) { return; }
+        const portrait = await uploadSpiritPetPortrait(context, pet.species, pet.bloodline, 'animated');
+
+        if (portrait) { portraits.set(id, portrait); }
+      }));
+    }
+  }
+
   try {
-    await notificationChannel.send(batch.target, buildCommunityBatch({ ...batch, items }), permission);
+    await notificationChannel.send(batch.target, buildCommunityBatch({ ...batch, items }, portraits), permission);
   } catch (error) {
     if (!isRetryableNotificationRequestError(error)) {
       await notificationChannel.recordFailure(batch.target).catch(cacheError => logger.error('群平台通知失败状态保存失败', cacheError));

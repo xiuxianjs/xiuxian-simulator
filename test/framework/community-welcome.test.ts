@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 import axios, { AxiosError } from 'axios';
 import { createResult, ResultCode, shutdownLogger } from 'alemonjs';
 import { createTestApp, inspectMessage } from 'alemonjs/testing';
+import { createMarkdownText } from '../../node_modules/@alemonjs/qq-bot/lib/format.js';
 import community from '../../src/response/notification/community/res';
 import * as communityDeliverySource from '../../src/notification/communityDelivery';
 import type { CommunityBatch } from '../../src/api/bot/notification-cache';
@@ -589,4 +590,53 @@ test('欢迎按钮往返：普通成员拒绝，群管理关闭指定群，重�
   }
   const stopped = await run(batch('after-disable', ['another-member']));
   assert.equal(stopped.messages.length, 0);
+});
+
+test('群欢迎同一消息展示已核验成员的道友和灵宠信息，离群成员与照料状态不公开', async t => {
+  const { app, run, batch, absent } = fixture(t);
+  const { eventId, target, items } = batch('welcome-with-pet', ['present', 'without-pet', 'left']);
+  absent.add('left');
+  const pet = { name: '冥羽鸦', species: 'mingyuya', bloodline: 3, realm: '洞虚初期', status: '已入山', remainingSeconds: 86400 };
+  const uploads: string[] = [];
+  let uploadFails = false;
+  app.actions.on('media.resource.upload', request => {
+    const { source } = request.payload.params as { source: { name: string } };
+    uploads.push(source.name);
+    assert.equal(request.payload.target?.targetId, 'welcome-group');
+    if (uploadFails) return [createResult(ResultCode.Fail, 'offline material failure')];
+    return [createResult(ResultCode.Ok, 'ok', {
+      kind: 'media-resource', type: 'image', usage: 'markdown', id: 'welcome-pet',
+      reference: 'qqbot-media://image/v1/welcome-pet', owner: { platform: 'qq-bot', botId: 'community-bot' }
+    })];
+  });
+  const result = await run({
+    eventId, target, items, kind: 'welcome',
+    welcomeProfiles: { present: { name: '青山', realm: '元婴初期', pet }, left: { name: '已经离群', realm: '元婴初期', pet } }
+  });
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.messages.length, 1);
+  assert.deepEqual(uploads, ['mingyuya-zhen.gif']);
+  const message = result.messages[0];
+  const markup = message.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []).join('\n');
+  assert.match(markup, /qqbot-media:\/\/image\/v1\/welcome-pet[\s\S]+青山[\s\S]+元婴初期[\s\S]+同行灵宠：冥羽鸦 · 洞虚初期/);
+  assert.doesNotMatch(markup, /已经离群|余寿|已入山/);
+
+  const bannerImageUrl = 'https://example.test/title.png';
+  const single = await run({ ...batch('welcome-single-with-title', ['present']), kind: 'welcome',
+    welcomeProfiles: { present: { name: '青山', realm: '元婴初期', pet, bannerImageUrl } } });
+  assert.deepEqual(single.errors, []);
+  assert.equal(single.messages.length, 1);
+  const singleCard = single.messages[0];
+  const singleMarkup = singleCard.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []).join('\n');
+  assert.match(decodeURIComponent(singleMarkup), /欢迎[\s\S]*入群[\s\S]*title\.png[\s\S]*青山[\s\S]*同行灵宠：冥羽鸦[\s\S]*welcome-pet[\s\S]*玩法大厅[\s\S]*关闭/);
+  assert.deepEqual(singleCard.commands, ['/我的活动', '/配置群欢迎 关闭']);
+  assert.deepEqual(uploads, ['mingyuya-zhen.gif', 'mingyuya-zhen.gif']);
+
+  uploadFails = true;
+  const fallback = await run({ ...batch('welcome-without-image', ['present']), kind: 'welcome',
+    welcomeProfiles: { present: { name: '青山', realm: '元婴初期', pet } } });
+  assert.deepEqual(fallback.errors, []);
+  assert.equal(fallback.messages.length, 1);
+  assert.match(fallback.messages[0].text, /青山[\s\S]+同行灵宠：冥羽鸦/);
+  assert.doesNotMatch(fallback.messages[0].text, /welcome-pet|踏入仙途/);
 });

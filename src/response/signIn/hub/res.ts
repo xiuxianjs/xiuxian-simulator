@@ -2,6 +2,9 @@ import { checkEncounterAfterPanel } from '@src/response/onlineEncounter/afterPan
 import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseCheckInHub } from '@src/api/bot/checkin-robot-query';
+import { parseSpiritPetPresence } from '@src/api/schemas/spirit-pet-presence';
+import { petLifeText } from '@src/response/spiritPet/petLife';
+import { uploadSpiritPetPortrait } from '@src/response/spiritPet/portraitMedia';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { section } from '@src/response/presentation/sections';
@@ -33,7 +36,10 @@ export default onResponse(selects, async e => {
   let settled = false;
 
   try {
-    const loaded = await runRobotBusiness(e, 'checkin.hub', {}, parseCheckInHub, next, async reply => {
+    const loaded = await runRobotBusiness(e, 'checkin.hub', {}, data => ({
+      results: parseCheckInHub(data),
+      pet: parseSpiritPetPresence((data as { pet?: unknown }).pet)
+    }), next, async reply => {
       await message.send(
         FormatGui({
           isPrivate: e.isPrivate ?? false,
@@ -53,7 +59,7 @@ export default onResponse(selects, async e => {
     if (loaded.handled) {
       return;
     }
-    const results = loaded.data;
+    const { results, pet } = loaded.data;
 
     settled = results.some(item => item.status === 'done' || item.status === 'skip');
 
@@ -74,6 +80,22 @@ export default onResponse(selects, async e => {
           actions: buttons
         })
       );
+    }
+    if (pet) {
+      const image = await uploadSpiritPetPortrait(e, pet.species, pet.bloodline, 'animated');
+
+      if (image) {
+        md.addNewline().addImage(image.url, { width: image.width, height: image.height }).addNewline();
+      }
+      const status = [pet.status, pet.remainingSeconds === undefined ? '' : `余寿 ${petLifeText(pet.remainingSeconds)}`].filter(Boolean);
+
+      md.addBlockquote(section({
+        title: pet.name,
+        lines: [`境界：${pet.realm}`, ...(status.length ? [`状态：${status.join(' · ')}`] : [])],
+        actions: pet.status === '已设为出战' || pet.status === '暂缓出战' || pet.status === '战斗中'
+          ? [{ label: '灵宠面板', command: '/灵宠面板' }]
+          : [{ label: '我的灵宠', command: '/我的灵宠' }]
+      }));
     }
   } catch (error) {
     md.addText(`❌ 签到结果暂未确认，请先查看签到概览核对：${error instanceof Error ? error.message : '请稍后再试'}`);
