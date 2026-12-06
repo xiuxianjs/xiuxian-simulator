@@ -176,18 +176,29 @@ test('持有详情打开待加入列表并保留目标，选择后加入灵宠�
 
 test('所有首发档位在真实 QQ 处理器展示服务器预览和实际扣料回执', async t => {
   const reference = `r1_${'z'.repeat(13)}_sp_${'a'.repeat(13)}_${'f'.repeat(24)}`;
-  const steps = [6, 8, 12, 16] as const;
+  const steps = [
+    { quantity: 2, successPercent: 100, guaranteedAttempt: 1 },
+    { quantity: 6, successPercent: 90, guaranteedAttempt: 2 },
+    { quantity: 10, successPercent: 80, guaranteedAttempt: 3 },
+    { quantity: 14, successPercent: 65, guaranteedAttempt: 4 },
+    { quantity: 22, successPercent: 60, guaranteedAttempt: 4 },
+    { quantity: 30, successPercent: 50, guaranteedAttempt: 4 },
+    { quantity: 40, successPercent: 35, guaranteedAttempt: 5 },
+    { quantity: 48, successPercent: 30, guaranteedAttempt: 6 }
+  ] as const;
   const names = { 901: '血脉精华', 90: '凝气果' } as const;
   const life = { beforeSeconds: 450000, afterSeconds: 1054800, addedDays: 7 };
   let quote: Record<string, unknown> = {};
   const resultPet = { id: 15, bloodline: 5 };
-  let enhancement: { succeeded: boolean; level: number; failureCount: number } | undefined;
+  let displayedRefinement = 2;
+  let enhancement: { succeeded: boolean; level: number; failureCount: number; attemptsUntilGuarantee?: number } | undefined;
   const { app, requests } = await gameFixture(t, request => {
     switch (request.path.split('/').at(-1)) {
       case 'spirit-pet.detail':
         return businessEnvelope(request.bid, {
           id: 15, displayName: '赤纹狐', state: 'storage', remainingSeconds: 450000, bloodline: 5,
-          rank: 2, bloodlineRefinement: 2, inbornBloodlinePercent: 85, growth: 'rebirth', cultivationGainPercent: 100,
+          rank: 2, bloodlineRefinement: displayedRefinement, bloodlineRefinementCap: 8, inbornBloodlinePercent: 85,
+          growth: displayedRefinement < 8 ? 'rebirth' : undefined, cultivationGainPercent: 100,
           affection: 0, relation: '陌生', canExtendLife: true
         });
       case 'spirit-pet.growth-preview':
@@ -216,26 +227,33 @@ test('所有首发档位在真实 QQ 处理器展示服务器预览和实际扣�
 
   const detail = await dispatch('/灵宠详情 15');
   assert.ok(detail.commands.includes('/灵宠延寿 15'));
-  assert.match(detail.text, /先天血脉：神[\s\S]+强化等级：\+2/);
+  assert.match(detail.text, /先天血脉：神[\s\S]+强化等级：\+2 \/ \+8/);
   assert.doesNotMatch(detail.text, /神阶|取得境界参考属性/);
-  for (const [level, quantity] of steps.entries()) {
+  for (const [level, { quantity, successPercent, guaranteedAttempt }] of steps.entries()) {
     quote = { petId: 15, displayName: '赤纹狐', kind: 'rebirth', bloodline: 5, refinement: level, nextRefinement: level + 1,
-      effect: '自身境界基础生命 +3.25%', successPercent: [90, 75, 55, 35][level], attempt: 1, guaranteedAttempt: level + 2,
+      effect: '自身境界基础生命 +3.25%', successPercent, attempt: 1, guaranteedAttempt,
       cost: { materials: [{ itemId: 901, quantity }], spiritStones: 0 }, materialNames: names };
-    enhancement = { succeeded: false, level, failureCount: 1 };
+    enhancement = { succeeded: false, level, failureCount: 1, attemptsUntilGuarantee: guaranteedAttempt - 1 };
     const preview = await dispatch('/灵宠强化血脉 15');
     const command = `/确认灵宠进阶 ${reference}`;
     assert.ok(preview.commands.includes(command) && [...command].length <= 80);
     assert.ok(preview.commands.includes(`/取消灵宠预览 ${reference}`));
     assert.match(preview.text, new RegExp(`血脉精华 ×${quantity}`));
-    const receipt = await dispatch(command);
-    assert.match(receipt.text, /血脉强化未成功[\s\S]+先天血脉：神[\s\S]+保底进度：已失败 1 次/);
-    assert.ok(receipt.text.includes(`强化等级：+${level}`));
-    assert.match(receipt.text, new RegExp(`消耗：血脉精华 ×${quantity}`));
-    assert.ok(receipt.commands.includes('/灵宠强化血脉 15'));
+    if (level > 0) {
+      const receipt = await dispatch(command);
+      assert.match(receipt.text, /血脉强化未成功[\s\S]+先天血脉：神[\s\S]+保底进度：已失败 1 次/);
+      assert.ok(receipt.text.includes(`强化等级：+${level}`));
+      assert.match(receipt.text, new RegExp(`消耗：血脉精华 ×${quantity}`));
+      assert.ok(receipt.commands.includes('/灵宠强化血脉 15'));
+      assert.ok(receipt.text.includes(`再试最多 ${guaranteedAttempt - 1} 次必成`));
+    }
     enhancement = { succeeded: true, level: level + 1, failureCount: 0 };
     assert.ok((await dispatch(command)).text.includes(`强化等级：+${level + 1}`));
   }
+  displayedRefinement = 8;
+  const maxed = await dispatch('/灵宠详情 15');
+  assert.ok(maxed.text.includes('强化等级：+8 / +8'));
+  assert.ok(!maxed.commands.includes('/灵宠强化血脉 15'));
   enhancement = undefined;
   quote = { petId: 15, displayName: '赤纹狐', kind: 'extend-life', life,
     cost: { materials: [{ itemId: 90, quantity: 3 }], spiritStones: 400 }, materialNames: names };

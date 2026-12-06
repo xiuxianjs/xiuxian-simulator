@@ -305,6 +305,7 @@ export default onResponse(selects, async event => {
       const details = quote ? growthPresentation(quote) : undefined;
       const kind = quote?.kind;
       const enhancement = data.enhancement ? record(data.enhancement) : undefined;
+      const remaining = enhancement?.attemptsUntilGuarantee;
       let title = '历史养成回执';
 
       if (kind === 'extend-life') {
@@ -320,7 +321,9 @@ export default onResponse(selects, async event => {
         lines: enhancement ? [
           ...spiritPetBloodlineFacts(bloodline, number(enhancement.level)),
           ...(enhancement.succeeded === true ? [spiritPetStatLine('提升收益（配装前）', quote?.statGain) || `收益：${text(quote?.effect)}`]
-            : [`保底进度：已失败 ${number(enhancement.failureCount)} 次，第 ${number(quote?.guaranteedAttempt)} 次必成`]),
+            : [typeof remaining === 'number' && Number.isSafeInteger(remaining) && remaining > 0
+              ? `保底进度：已失败 ${number(enhancement.failureCount)} 次，再试最多 ${remaining} 次必成`
+              : `保底进度：已失败 ${number(enhancement.failureCount)} 次，第 ${number(quote?.guaranteedAttempt)} 次必成`]),
           `消耗：${details?.costs.join(' · ')}`
         ] : details ? [...details.lines, `消耗：${details.costs.join(' · ')}`] : [spiritPetBloodlineGrade(bloodline)],
         footer: [
@@ -497,7 +500,7 @@ export default onResponse(selects, async event => {
         ...(pet.battleBlockReason ? [`出战：${pet.battleBlockReason}`] : []),
         `境界：${pet.realmName}`,
         pet.goal > 0 ? `修为：${pet.cultivation}/${pet.goal}` : '',
-        ...spiritPetBloodlineFacts(pet.bloodline, pet.bloodlineRefinement),
+        ...spiritPetBloodlineFacts(pet.bloodline, pet.bloodlineRefinement, pet.bloodlineRefinementCap),
         `剩余寿命：${pet.life}`,
         `好感：${pet.affection}/500 · ${pet.relation}${pet.cultivationGainPercent && pet.cultivationGainPercent > 100
           ? ` · 喂养和吞噬修为 +${pet.cultivationGainPercent - 100}%` : ''}`,

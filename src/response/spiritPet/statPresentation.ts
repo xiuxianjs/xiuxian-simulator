@@ -11,8 +11,10 @@ export function spiritPetBloodlineGrade(grade: number) {
   return `先天血脉：${bloodlines[grade] || '未知'}`;
 }
 
-export function spiritPetBloodlineFacts(grade: number, level: number) {
-  return [spiritPetBloodlineGrade(grade), `强化等级：+${level}`];
+export function spiritPetBloodlineFacts(grade: number, level: number, cap = 0) {
+  const progress = cap > 0 ? ` / +${cap}` : '';
+
+  return [spiritPetBloodlineGrade(grade), `强化等级：+${level}${progress}`];
 }
 
 function asRow(input: unknown) {
