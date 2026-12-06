@@ -24,6 +24,9 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
     if (args.action === 'trade-order') {
       assert.deepEqual(args,{action:'trade-order',guildId:12,objectId:2,quantity:4,unitPrice:12,period:'buy'});
     }
+    if (args.action === 'propose-resolution') {
+      assert.deepEqual(args,{action:'propose-resolution',guildId:12,period:'delist'});
+    }
     if (args.action === 'buy-lot') { assert.deepEqual(args,{action:'buy-lot',guildId:12,objectId:37,quantity:2}); }
     if (args.action === 'supply') { assert.deepEqual(args, {action:'supply',guildId:12,objectId:37,quantity:3}); }
     return businessEnvelope(request.bid, {
@@ -41,7 +44,9 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
     '/商会 买股 12 2 4 12',
     '/商会 行情 12',
     '/证券所',
-    '/证券所 12','/商铺 12','/商铺 购买 12 37 2','/商会 确认 '+ref]) {
+    '/证券所 12',
+    '/商会 提议处置 12 退市',
+    '/商会 结业清算 12 2','/商铺 12','/商铺 购买 12 37 2','/商会 确认 '+ref]) {
     const result=await app.dispatch(app.events.groupMessage({text,platform:'qq-bot'}));
     assert.deepEqual(result.errors,[]);
     assert.match(result.messages[0].text,text.includes('确认')?/出资已入公账/:/查看商会/);

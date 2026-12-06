@@ -88,7 +88,40 @@ export default onResponse(selects, async e => {
     if (vote) {
       args = { action: 'vote-issue', guildId, objectId, period: vote };
     }
+  } else if (name === '商会' && verb === '提议处置' && params.length === 2 && Number.isSafeInteger(guildId)) {
+    const kind = params[1] === '退市' ? 'delist' : params[1] === '结业' ? 'dissolve' : undefined;
+
+    if (kind) {
+      args = { action: 'propose-resolution', guildId, period: kind };
+    }
+  } else if (name === '商会' && verb === '表决处置' && params.length === 3 && numeric.slice(0, 2).every(Number.isSafeInteger)) {
+    const vote = params[2] === '同意' ? 'yes' : params[2] === '反对' ? 'no' : undefined;
+
+    if (vote) {
+      args = { action: 'vote-resolution', guildId, objectId, period: vote };
+    }
   } else if (name === '商会' && numeric.every(Number.isSafeInteger)) {
+    if (verb === '处置' && params.length === 1) {
+      args = { action: 'resolutions', guildId };
+    }
+    if (verb === '停盘' && params.length === 1) {
+      args = { action: 'pause-market', guildId };
+    }
+    if (verb === '复牌' && params.length === 1) {
+      args = { action: 'resume-market', guildId };
+    }
+    if (verb === '结案处置' && params.length === 2) {
+      args = { action: 'apply-resolution', guildId, objectId };
+    }
+    if (verb === '完成退市' && params.length === 2) {
+      args = { action: 'finish-delisting', guildId, objectId };
+    }
+    if (verb === '核销库存' && params.length === 2) {
+      args = { action: 'writeoff-lot', guildId, objectId };
+    }
+    if (verb === '结业清算' && params.length === 2) {
+      args = { action: 'liquidate-guild', guildId, objectId };
+    }
     if (verb === '行情' && params.length === 1) {
       args = { action: 'quote', guildId };
     }
@@ -194,6 +227,14 @@ export default onResponse(selects, async e => {
               '/商会 卖股 商会编号 窗口编号 股数 最低单价',
               '/商会 撤单 商会编号 窗口编号',
               '/商会 委托 商会编号',
+              '/商会 处置 商会编号',
+              '/商会 停盘 商会编号 /商会 复牌 商会编号',
+              '/商会 提议处置 商会编号 退市或结业',
+              '/商会 表决处置 商会编号 议案编号 同意或反对',
+              '/商会 结案处置 商会编号 议案编号',
+              '/商会 完成退市 商会编号 议案编号',
+              '/商会 核销库存 商会编号 批次编号',
+              '/商会 结业清算 商会编号 议案编号',
               '/商会 邀请岗位 商会编号 玩家UID 掌柜',
               '/商会 邀请岗位 商会编号 玩家UID 采购员 预算',
               '/商会 接受岗位 商会编号',
