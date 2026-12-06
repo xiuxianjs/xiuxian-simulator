@@ -13,6 +13,7 @@ type ShopSearch = {
 };
 type Page = { title: string; lines: string[]; buttons: BubbleAction[]; shopSearch?: ShopSearch };
 const ref = /^r1_[0-9a-z]+_mg_[0-9a-z]+_[0-9a-f]{24}$/;
+const searchRef = /^r1_[0-9a-z]+_mgs_[0-9a-z]+_[0-9a-f]{24}$/;
 
 function decode(value: unknown): Page {
   const page = value as Partial<Page> | null;
@@ -70,8 +71,8 @@ export default onResponse(selects, async e => {
 
   if (!verb) {
     args = { action: name === '证券所' ? 'exchange' : name === '商铺' ? 'shops' : 'home' };
-  } else if (name === '商会' && verb === '创办' && params.length === 0) {
-    args = { action: 'create' };
+  } else if (name === '商会' && verb === '创办') {
+    args = { action: 'create', ...(params.length ? { name: params.join(' ') } : {}) };
   } else if (name === '商会' && verb === '确认' && params.length === 1 && ref.test(params[0])) {
     args = { action: 'confirm', reference: params[0] };
   } else if (name === '证券所' && !params.length && Number.isSafeInteger(Number(verb)) && /^[1-9][0-9]*$/.test(verb)) {
@@ -83,7 +84,7 @@ export default onResponse(selects, async e => {
     const page = pageToken ? Number(pageToken[1]) : 1;
     const query = (pageToken ? params.slice(1) : params).join(' ');
 
-    args = { action: 'search-shops', query, page };
+    args = pageToken && searchRef.test(query) ? { action: 'search-shops', reference: query, page } : { action: 'search-shops', query, page };
   } else if (name === '商铺' && numeric.every(Number.isSafeInteger) && verb === '订货' && params.length === 4) {
     args = { action: 'place-preorder', guildId, objectId, quantity, unitPrice };
   } else if (name === '商铺' && numeric.every(Number.isSafeInteger) && verb === '我的订货' && params.length === 1) {
@@ -283,6 +284,7 @@ export default onResponse(selects, async e => {
           {
             lines: [
               '发送 /商会 查看经营入口。',
+              '/商会 创办 [商号]',
               '/商会 求购 商会编号',
               '/商会 发布求购 商会编号 物品编号 数量 单价',
               '/商会 供货 商会编号 求购编号 数量',
@@ -385,6 +387,7 @@ export default onResponse(selects, async e => {
   const { title, lines, buttons, shopSearch } = result.data;
   const isFooter = (button: BubbleAction) => ['返回商会', '返回商铺'].includes(button.label);
   const isSearchEntry = (button: BubbleAction) => button.command === '/商铺 搜货';
+  const pageActions = buttons.filter(b => !isFooter(b) && !isSearchEntry(b));
 
   await message.send(
     buildBubble({
@@ -392,7 +395,7 @@ export default onResponse(selects, async e => {
       title,
       header: buttons.filter(isSearchEntry),
       sections: [
-        { lines, actions: buttons.filter(b => !isFooter(b) && !isSearchEntry(b)) },
+        ...(lines.length || pageActions.length ? [{ lines, actions: pageActions }] : []),
         ...(shopSearch?.offers.map(({ title: offerTitle, id, lines: offerLines, button }) => ({
           title: offerTitle,
           id,
@@ -400,7 +403,7 @@ export default onResponse(selects, async e => {
           actions: [button]
         })) ?? [])
       ],
-      nav: shopSearch && (shopSearch.current > 1 || shopSearch.hasNext)
+      nav: shopSearch?.command && (shopSearch.current > 1 || shopSearch.hasNext)
         ? { current: shopSearch.current, hasNext: shopSearch.hasNext, command: shopSearch.command }
         : undefined,
       footer: buttons.filter(isFooter)

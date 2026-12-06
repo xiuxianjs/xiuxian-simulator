@@ -11,6 +11,9 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
   const { app } = await gameFixture(t, request => {
     assert.match(request.path, /merchant\.command$/);
     const args = request.body.arguments as Record<string, unknown>;
+    if (args.action === 'create' && args.name) {
+      assert.deepEqual(args, { action: 'create', name: '青禾丹房' });
+    }
     if (args.action === 'confirm') { assert.equal(args.reference, ref); }
     if (args.action === 'invite-role') {
       assert.deepEqual(args, {action:'invite-role', guildId:12, objectId:37, period:'purchaser', unitPrice:200});
@@ -58,6 +61,7 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
   });
   await app.mount({responseRouter:app.run(createGameRouter).router});
   for (const text of ['/商会', '/商铺', '/商会 创办','/商会 供货 12 37 3',
+    '/商会 创办 青禾丹房',
     '/商会 供货报价 12 37 2',
     '/商会 复核报价 12 7 同意','/商会 邀请岗位 12 37 采购员 200','/商会 接受岗位 12',
     '/商会 结账 12 0 200',
@@ -121,6 +125,7 @@ test('公告卡可在群里打开，结账卡的个人回执由私聊获取', as
 });
 
 test('商铺搜索按服务端报价打开购买入口并按原关键词翻页', async t => {
+  const searchRef = 'r1_1_mgs_myp9kc10_00aabbccddeeff1122334455';
   const requests: Record<string, unknown>[] = [];
   const { app } = await gameFixture(t, request => {
     const args = request.body.arguments as Record<string, unknown>;
@@ -128,12 +133,12 @@ test('商铺搜索按服务端报价打开购买入口并按原关键词翻页',
 
     return businessEnvelope(request.bid, {
       title: '商铺 · 搜货',
-      lines: ['搜索：培元草'],
+      lines: [],
       buttons: [{ label: '返回商铺', command: '/商铺' }],
       shopSearch: {
         current: args.page,
         hasNext: args.page === 1,
-        command: '/商铺 搜货 第{page}页 培元草',
+        command: `/商铺 搜货 第{page}页 ${searchRef}`,
         offers: [
           {
             title: '培元草 · 青禾丹房',
@@ -150,12 +155,12 @@ test('商铺搜索按服务端报价打开购买入口并按原关键词翻页',
   assert.deepEqual(first.errors, []);
   assert.match(first.messages[0].text, /现货 2 件/);
   assert.ok(first.messages[0].commands.includes('/商铺 购买 12 17 1'));
-  assert.ok(first.messages[0].commands.includes('/商铺 搜货 第2页 培元草'));
-  const next = await app.dispatch(app.events.groupMessage({ text: '/商铺 搜货 第2页 培元草', platform: 'qq-bot' }));
+  assert.ok(first.messages[0].commands.includes(`/商铺 搜货 第2页 ${searchRef}`));
+  const next = await app.dispatch(app.events.groupMessage({ text: `/商铺 搜货 第2页 ${searchRef}`, platform: 'qq-bot' }));
   assert.deepEqual(next.errors, []);
-  assert.ok(next.messages[0].commands.includes('/商铺 搜货 第1页 培元草'));
+  assert.ok(next.messages[0].commands.includes(`/商铺 搜货 第1页 ${searchRef}`));
   assert.deepEqual(requests, [
     { action: 'search-shops', query: '培元草', page: 1 },
-    { action: 'search-shops', query: '培元草', page: 2 }
+    { action: 'search-shops', reference: searchRef, page: 2 }
   ]);
 });
