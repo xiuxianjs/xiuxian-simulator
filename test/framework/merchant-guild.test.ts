@@ -11,6 +11,7 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
   const { app } = await gameFixture(t, request => {
     assert.match(request.path, /merchant\.command$/);
     const args = request.body.arguments as Record<string, unknown>;
+    const { reference, period, fundingIssueId, lotId } = args;
     if (args.action === 'create' && args.name) {
       assert.deepEqual(args, { action: 'create', name: '青禾丹房' });
     }
@@ -20,7 +21,7 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
     if (args.action === 'source-reclaim') {
       assert.deepEqual(args, { action: 'source-reclaim', objectId: 7 });
     }
-    if (args.action === 'confirm') { assert.equal(args.reference, ref); }
+    if (args.action === 'confirm') { assert.equal(reference, ref); }
     if (args.action === 'invite-role') {
       assert.deepEqual(args, {action:'invite-role', guildId:12, objectId:37, period:'purchaser', unitPrice:200});
     }
@@ -33,16 +34,16 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
     if (args.action === 'trade-order') {
       assert.deepEqual(args,{action:'trade-order',guildId:12,objectId:2,quantity:4,unitPrice:12,period:'buy'});
     }
-    if (args.action === 'propose-resolution' && args.period === 'delist') {
+    if (args.action === 'propose-resolution' && period === 'delist') {
       assert.deepEqual(args,{action:'propose-resolution',guildId:12,period:'delist'});
     }
     if (args.action === 'retail-refund') {
       assert.deepEqual(args,{action:'retail-refund',guildId:12,objectId:37,quantity:2});
     }
-    if (args.action === 'procure' && args.fundingIssueId) {
+    if (args.action === 'procure' && fundingIssueId) {
       assert.deepEqual(args,{action:'procure',guildId:12,fundingIssueId:4,objectId:37,quantity:2,unitPrice:80});
     }
-    if (args.action === 'propose-resolution' && args.period === 'elect') {
+    if (args.action === 'propose-resolution' && period === 'elect') {
       assert.deepEqual(args,{action:'propose-resolution',guildId:12,objectId:37,period:'elect'});
     }
     if (args.action === 'vote-wage') {
@@ -59,7 +60,7 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
     }
     if (args.action === 'buy-lot') { assert.deepEqual(args,{action:'buy-lot',guildId:12,objectId:37,quantity:2}); }
     if (args.action === 'supply') {
-      assert.deepEqual(args, { action: 'supply', guildId: 12, objectId: 37, quantity: 3, ...(args.lotId ? { lotId: 7 } : {}) });
+      assert.deepEqual(args, { action: 'supply', guildId: 12, objectId: 37, quantity: 3, ...(lotId ? { lotId: 7 } : {}) });
     }
     return businessEnvelope(request.bid, {
       title: '商会',

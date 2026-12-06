@@ -112,9 +112,9 @@ export default onResponse(selects, async e => {
     } else if (Number.isSafeInteger(guildId)) {
       const pageToken = /^第([1-9][0-9]{0,3})页$/.exec(params[1] ?? '');
 
-      if (params.length === 1) args = { action: 'retail-orders', guildId };
-      if (params.length === 2 && pageToken) args = { action: 'retail-orders', guildId, page: Number(pageToken[1]) };
-      if (params.length === 2 && Number.isSafeInteger(objectId)) args = { action: 'retail-orders', guildId, objectId };
+      if (params.length === 1) { args = { action: 'retail-orders', guildId }; }
+      if (params.length === 2 && pageToken) { args = { action: 'retail-orders', guildId, page: Number(pageToken[1]) }; }
+      if (params.length === 2 && Number.isSafeInteger(objectId)) { args = { action: 'retail-orders', guildId, objectId }; }
     }
   } else if (name === '商铺' && verb === '退货' && params.length === 3 && numeric.every(Number.isSafeInteger)) {
     args = { action: 'retail-refund', guildId, objectId, quantity };
@@ -482,6 +482,7 @@ export default onResponse(selects, async e => {
   }
   if (args.action === 'my-trade' && !ctx.isPrivate) {
     const suffix = objectId ? ` ${objectId}` : '';
+
     await message.send(
       buildBubble({
         ...ctx,
