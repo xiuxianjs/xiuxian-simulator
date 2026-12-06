@@ -51,6 +51,10 @@ export default onResponse(selects, async e => {
     args = { action: 'quote', guildId: Number(verb) };
   } else if (name === '商铺' && !params.length && Number.isSafeInteger(Number(verb)) && /^[1-9][0-9]*$/.test(verb)) {
     args = { action: 'counter', guildId: Number(verb) };
+  } else if (name === '商铺' && verb === '订单' && params.length === 1 && numeric.every(Number.isSafeInteger)) {
+    args = { action: 'retail-orders', guildId };
+  } else if (name === '商铺' && verb === '退货' && params.length === 3 && numeric.every(Number.isSafeInteger)) {
+    args = { action: 'retail-refund', guildId, objectId, quantity };
   } else if (name === '商铺' && verb === '购买' && params.length === 3 && numeric.every(Number.isSafeInteger)) {
     args = { action: 'buy-lot', guildId, objectId, quantity };
   } else if (name === '商会' && verb === '限购' && numeric.slice(0, 2).every(Number.isSafeInteger)) {
@@ -244,7 +248,9 @@ export default onResponse(selects, async e => {
               '/商会 撤架 商会编号 批次编号 数量',
               '/商会 限购 商会编号 物品编号 日／周／月 数量，或指定不限',
               '/商铺 商会编号',
-              '/商铺 购买 商会编号 批次编号 数量'
+              '/商铺 购买 商会编号 批次编号 数量',
+              '/商铺 订单 商会编号',
+              '/商铺 退货 商会编号 成交编号 数量'
             ]
           }
         ],
