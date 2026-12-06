@@ -75,8 +75,9 @@ test('通知设置在启用功能过滤时仍提供每类独立的手动开关',
         .flatMap(node => node.type === 'MD.blockquote' && Array.isArray(node.value) ? node.value : [])
         .filter(node => node.type === 'MD.button');
 
-      assert.equal(buttons.length, 14);
-      for (const [index, item] of categories.filter(category => category.id !== 'black-box').entries()) {
+      const visibleCategories = categories.filter(category => category.id !== 'black-box');
+      assert.equal(buttons.length, visibleCategories.length);
+      for (const [index, item] of visibleCategories.entries()) {
         // team 是本轮唯一被指令切换的分类；market 保持默认关闭，其余维持默认开启。
         const enabled = item.id === 'team' ? !text.endsWith('关闭') : item.enabled;
         const action = enabled ? '关闭' : '开启';
