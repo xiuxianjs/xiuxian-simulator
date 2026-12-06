@@ -415,6 +415,34 @@ export default onResponse(selects, async e => {
 
     return;
   }
+  if (!ctx.isPrivate && typeof args.action === 'string') {
+    const privateReadTitles: Record<string, string> = {
+      'source-stock': '我的备货',
+      staff: '商会经营岗位',
+      'wage-work': '商会工作回执',
+      wages: '商会岗位工钱',
+      preorders: '待履约订货',
+      'my-preorders': '我的订货'
+    };
+    const title = privateReadTitles[args.action];
+
+    if (title) {
+      const command = ['/' + name, verb, ...params].join(' ');
+
+      await message.send(
+        buildBubble({
+          ...ctx,
+          title,
+          sections: [{ lines: [`私聊机器人发送 ${command}，查看${title}。`] }],
+          footer: args.action === 'my-preorders'
+            ? [{ label: '返回商铺', command: `/商铺 ${guildId}` }]
+            : [{ label: '返回商会', command: '/商会' }]
+        })
+      );
+
+      return;
+    }
+  }
   if (args.action === 'cash-view' && !ctx.isPrivate) {
     await message.send(
       buildBubble({
@@ -506,9 +534,10 @@ export default onResponse(selects, async e => {
 
     return;
   }
-  if ((args.action === 'dividends' || args.action === 'issues') && args.objectId && !ctx.isPrivate) {
+  if ((args.action === 'dividends' || (args.action === 'issues' && args.objectId)) && !ctx.isPrivate) {
     const dividend = args.action === 'dividends';
-    const command = `/商会 ${dividend ? '分红' : '发行'} ${guildId} ${objectId}`;
+    const suffix = args.objectId ? ` ${objectId}` : '';
+    const command = `/商会 ${dividend ? '分红' : '发行'} ${guildId}${suffix}`;
     const detail = dividend ? '本人登记股数和实收金额' : '原议案与本人认购结果';
 
     await message.send(
@@ -516,7 +545,9 @@ export default onResponse(selects, async e => {
         ...ctx,
         title: dividend ? '商会分红回执' : '商会发行详情',
         sections: [{ lines: [`私聊机器人发送 ${command}，查看${detail}。`] }],
-        footer: [{ label: '返回公告', command: `/商会 公告 ${guildId} ${dividend ? '结账' : '发行'} ${objectId}` }]
+        footer: args.objectId
+          ? [{ label: '返回公告', command: `/商会 公告 ${guildId} ${dividend ? '结账' : '发行'} ${objectId}` }]
+          : [{ label: '返回商会', command: '/商会' }]
       })
     );
 

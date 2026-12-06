@@ -103,7 +103,8 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
     '/商会 交订货 12 8 37 1',
     '/商铺 退货 12 37 2','/商会 确认 '+ref]) {
     const input = { text, platform: 'qq-bot' };
-    const event = text.startsWith('/商铺 订单 ') ? app.events.privateMessage(input) : app.events.groupMessage(input);
+    const personal = ['/商铺 订单 ', '/商会 分红 ', '/商会 工钱 ', '/商会 工作回执 ', '/商会 我的备货'].some(prefix => text.startsWith(prefix));
+    const event = personal ? app.events.privateMessage(input) : app.events.groupMessage(input);
     const result = await app.dispatch(event);
     assert.deepEqual(result.errors,[]);
     assert.match(result.messages[0].text,text.includes('确认')?/出资已入公账/:/查看商会/);
@@ -138,6 +139,44 @@ test('公告卡可在群里打开，结账卡的个人回执由私聊获取', as
     { action: 'announcement', guildId: 12, period: 'settlement', objectId: 4 },
     { action: 'dividends', guildId: 12, objectId: 4 }
   ]);
+});
+
+test('个人商会明细在群里提示私聊并保留对应指令', async t => {
+  const requests: Record<string, unknown>[] = [];
+  const { app } = await gameFixture(t, request => {
+    requests.push(request.body.arguments as Record<string, unknown>);
+    return businessEnvelope(request.bid, {
+      title: '个人明细',
+      lines: ['个人持有 37 股'],
+      buttons: []
+    });
+  });
+  await app.mount({ responseRouter: app.run(createGameRouter).router });
+  const cases = [
+    ['/商会 分红 12', 'dividends'],
+    ['/商会 工钱 12', 'wages'],
+    ['/商会 工作回执 12', 'wage-work'],
+    ['/商会 我的备货', 'source-stock'],
+    ['/商会 岗位 12', 'staff'],
+    ['/商会 订货单 12', 'preorders'],
+    ['/商铺 我的订货 12', 'my-preorders']
+  ] as const;
+  for (const [text, action] of cases) {
+    const before = requests.length;
+    const input = { text, platform: 'qq-bot' };
+    const group = await app.dispatch(app.events.groupMessage(input));
+
+    assert.deepEqual(group.errors, [], text);
+    assert.equal(requests.length, before, text);
+    assert.ok(group.messages[0].text.includes(`私聊机器人发送 ${text}`), text);
+    assert.ok(group.messages[0].commands.includes(action === 'my-preorders' ? '/商铺 12' : '/商会'), text);
+
+    const privateView = await app.dispatch(app.events.privateMessage(input));
+
+    assert.deepEqual(privateView.errors, [], text);
+    assert.equal(requests.at(-1)?.action, action);
+    assert.match(privateView.messages[0].text, /个人持有 37 股/);
+  }
 });
 
 test('商铺搜索按服务端报价打开购买入口并按原关键词翻页', async t => {
