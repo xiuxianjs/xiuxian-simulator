@@ -119,3 +119,43 @@ test('公告卡可在群里打开，结账卡的个人回执由私聊获取', as
     { action: 'dividends', guildId: 12, objectId: 4 }
   ]);
 });
+
+test('商铺搜索按服务端报价打开购买入口并按原关键词翻页', async t => {
+  const requests: Record<string, unknown>[] = [];
+  const { app } = await gameFixture(t, request => {
+    const args = request.body.arguments as Record<string, unknown>;
+    requests.push(args);
+
+    return businessEnvelope(request.bid, {
+      title: '商铺 · 搜货',
+      lines: ['搜索：培元草'],
+      buttons: [{ label: '返回商铺', command: '/商铺' }],
+      shopSearch: {
+        current: args.page,
+        hasNext: args.page === 1,
+        command: '/商铺 搜货 第{page}页 培元草',
+        offers: [
+          {
+            title: '培元草 · 青禾丹房',
+            id: 17,
+            lines: ['现货 2 件 · 单价 13 灵晶'],
+            button: { label: '查看购买', command: '/商铺 购买 12 17 1' }
+          }
+        ]
+      }
+    });
+  });
+  await app.mount({ responseRouter: app.run(createGameRouter).router });
+  const first = await app.dispatch(app.events.groupMessage({ text: '/商铺 搜货 培元草', platform: 'qq-bot' }));
+  assert.deepEqual(first.errors, []);
+  assert.match(first.messages[0].text, /现货 2 件/);
+  assert.ok(first.messages[0].commands.includes('/商铺 购买 12 17 1'));
+  assert.ok(first.messages[0].commands.includes('/商铺 搜货 第2页 培元草'));
+  const next = await app.dispatch(app.events.groupMessage({ text: '/商铺 搜货 第2页 培元草', platform: 'qq-bot' }));
+  assert.deepEqual(next.errors, []);
+  assert.ok(next.messages[0].commands.includes('/商铺 搜货 第1页 培元草'));
+  assert.deepEqual(requests, [
+    { action: 'search-shops', query: '培元草', page: 1 },
+    { action: 'search-shops', query: '培元草', page: 2 }
+  ]);
+});

@@ -5,7 +5,13 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { isPrivateEvent } from '@src/utils/privateEvent';
 import { useMessage } from '@src/utils/useMessage';
 
-type Page = { title: string; lines: string[]; buttons: BubbleAction[] };
+type ShopSearch = {
+  current: number;
+  hasNext: boolean;
+  command: string;
+  offers: { title: string; id: number; lines: string[]; button: BubbleAction }[];
+};
+type Page = { title: string; lines: string[]; buttons: BubbleAction[]; shopSearch?: ShopSearch };
 const ref = /^r1_[0-9a-z]+_mg_[0-9a-z]+_[0-9a-f]{24}$/;
 
 function decode(value: unknown): Page {
@@ -20,6 +26,27 @@ function decode(value: unknown): Page {
     !page.buttons.every(b => b && typeof b.label === 'string' && typeof b.command === 'string')
   ) {
     throw new Error('商会回执格式有误');
+  }
+
+  const { shopSearch } = page;
+
+  if (
+    shopSearch &&
+    (!Number.isSafeInteger(shopSearch.current) ||
+      typeof shopSearch.hasNext !== 'boolean' ||
+      typeof shopSearch.command !== 'string' ||
+      !Array.isArray(shopSearch.offers) ||
+      !shopSearch.offers.every(
+        offer => offer &&
+          typeof offer.title === 'string' &&
+          Number.isSafeInteger(offer.id) &&
+          Array.isArray(offer.lines) &&
+          offer.lines.every(line => typeof line === 'string') &&
+          typeof offer.button?.label === 'string' &&
+          typeof offer.button?.command === 'string'
+      ))
+  ) {
+    throw new Error('商铺搜索回执格式有误');
   }
 
   return page as Page;
@@ -51,6 +78,12 @@ export default onResponse(selects, async e => {
     args = { action: 'quote', guildId: Number(verb) };
   } else if (name === '商铺' && !params.length && Number.isSafeInteger(Number(verb)) && /^[1-9][0-9]*$/.test(verb)) {
     args = { action: 'counter', guildId: Number(verb) };
+  } else if (name === '商铺' && verb === '搜货') {
+    const pageToken = /^第([1-9][0-9]{0,3})页$/.exec(params[0] ?? '');
+    const page = pageToken ? Number(pageToken[1]) : 1;
+    const query = (pageToken ? params.slice(1) : params).join(' ');
+
+    args = { action: 'search-shops', query, page };
   } else if (name === '商铺' && numeric.every(Number.isSafeInteger) && verb === '订货' && params.length === 4) {
     args = { action: 'place-preorder', guildId, objectId, quantity, unitPrice };
   } else if (name === '商铺' && numeric.every(Number.isSafeInteger) && verb === '我的订货' && params.length === 1) {
@@ -308,6 +341,7 @@ export default onResponse(selects, async e => {
               '/商会 撤架 商会编号 批次编号 数量',
               '/商会 限购 商会编号 物品编号 日／周／月 数量，或指定不限',
               '/商铺 商会编号',
+              '/商铺 搜货 商品名或编号',
               '/商铺 购买 商会编号 批次编号 数量',
               '/商铺 订货 商会编号 物品编号 数量 单价',
               '/商铺 我的订货 商会编号',
@@ -348,14 +382,28 @@ export default onResponse(selects, async e => {
   if (result.handled) {
     return;
   }
-  const { title, lines, buttons } = result.data;
+  const { title, lines, buttons, shopSearch } = result.data;
+  const isFooter = (button: BubbleAction) => ['返回商会', '返回商铺'].includes(button.label);
+  const isSearchEntry = (button: BubbleAction) => button.command === '/商铺 搜货';
 
   await message.send(
     buildBubble({
       ...ctx,
       title,
-      sections: [{ lines, actions: buttons.filter(b => b.label !== '返回商会') }],
-      footer: buttons.filter(b => b.label === '返回商会')
+      header: buttons.filter(isSearchEntry),
+      sections: [
+        { lines, actions: buttons.filter(b => !isFooter(b) && !isSearchEntry(b)) },
+        ...(shopSearch?.offers.map(({ title: offerTitle, id, lines: offerLines, button }) => ({
+          title: offerTitle,
+          id,
+          lines: offerLines,
+          actions: [button]
+        })) ?? [])
+      ],
+      nav: shopSearch && (shopSearch.current > 1 || shopSearch.hasNext)
+        ? { current: shopSearch.current, hasNext: shopSearch.hasNext, command: shopSearch.command }
+        : undefined,
+      footer: buttons.filter(isFooter)
     })
   );
 });
