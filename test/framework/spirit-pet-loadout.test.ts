@@ -17,7 +17,7 @@ test('QQ 灵宠配装只佩戴空闲装备，保留功法移装预览和按槽�
   let hasPets = false;
   let selectionBlockReason = '';
   const pet = { id: 15, displayName: '赤纹狐', state: 'pasture', realmName: '筑基初期', remainingSeconds: 600, bloodline: 1, rank: 0, affection: 0, relation: '陌生', canMove: true };
-  const unqualified = { ...pet, id: 16, displayName: '金甲兽', realmName: '金丹初期', battleBlockReason: '灵宠境界高于主角' };
+  const unqualified = { ...pet, id: 16, displayName: '金甲鹿', realmName: '金丹初期', battleBlockReason: '灵宠境界高于主角' };
   const { app, requests } = await gameFixture(t, request => {
     const operation = request.path.split('/').at(-1);
     const args = record(request.body.arguments);
@@ -100,7 +100,7 @@ test('QQ 灵宠配装只佩戴空闲装备，保留功法移装预览和按槽�
   }
   assert.ok(pasture.commands.includes('/灵宠面板'));
   const choice = await dispatch('/选择战宠');
-  assert.match(choice.text, /金甲兽 #16[\s\S]*暂不可出战[\s\S]*灵宠境界高于主角/);
+  assert.match(choice.text, /金甲鹿 #16[\s\S]*暂不可出战[\s\S]*灵宠境界高于主角/);
   assert.ok(choice.commands.includes('/灵宠出战 15'));
   assert.ok(!choice.commands.includes('/灵宠出战 16'));
   assert.ok(!choice.commands.includes('/灵宠山 新增'));

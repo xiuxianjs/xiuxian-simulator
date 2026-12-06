@@ -15,7 +15,7 @@ test('灵宠历史分页及只读详情保留寿尽和吞噬结果', async t => 
     switch (request.path.split('/').at(-1)) {
       case 'spirit-pet.history':
         return businessEnvelope(request.bid, {
-          page: 2, pages: 2, total: 8, pets: [pet, { ...pet, id: 16, displayName: '金甲兽', state: 'devoured', deathClearedSelection: false }]
+          page: 2, pages: 2, total: 8, pets: [pet, { ...pet, id: 16, displayName: '金甲鹿', state: 'devoured', deathClearedSelection: false }]
         });
       case 'spirit-pet.detail':
         return businessEnvelope(request.bid, pet);
@@ -34,7 +34,7 @@ test('灵宠历史分页及只读详情保留寿尽和吞噬结果', async t => 
   const history = await dispatch('/灵宠历史 2');
   assert.match(history.text, /赤纹狐[\s\S]+已寿尽/);
   assert.doesNotMatch(history.text, /出战选择已清除/);
-  assert.match(history.text, /金甲兽[\s\S]+已吞噬/);
+  assert.match(history.text, /金甲鹿[\s\S]+已吞噬/);
   assert.ok(history.commands.includes('/灵宠历史 1'));
   assert.deepEqual(requests[0].body.arguments, { page: 2 });
   const link = '/灵宠详情 15 历史 2';

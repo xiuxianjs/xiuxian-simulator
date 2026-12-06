@@ -6,7 +6,7 @@ import { businessEnvelope, gameFixture } from './fixture';
 
 after(() => shutdownLogger());
 
-test('地渊详情只显示地渊螈的绝对概率和境界', async t => {
+test('地渊详情只显示地渊岩猿的绝对概率和境界', async t => {
   const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, {
     outcome: 'result',
     data: {
@@ -15,7 +15,7 @@ test('地渊详情只显示地渊螈的绝对概率和境界', async t => {
       currencyDrops: [], skillDrops: [], materialDrops: [], hasCleared: true, firstClearReward: null,
       outputMultiplier: null, outputAddPct: null, inTeam: false,
       spiritPetDrops: [
-        { name: '地渊螈', realmName: '化神初期', dropRateBps: 1000, naturalTalent: { primary: 'life', secondary: 'magicDefense', primaryPercent: 12, secondaryPercent: 9, generalPercent: 7 }, bloodlineWeights: [3900, 3000, 2000, 1100] }
+        { name: '地渊岩猿', realmName: '化神初期', dropRateBps: 1000, naturalTalent: { primary: 'life', secondary: 'magicDefense', primaryPercent: 12, secondaryPercent: 9, generalPercent: 7 }, bloodlineWeights: [3900, 3000, 2000, 1100] }
       ]
     }
   }));
@@ -26,7 +26,7 @@ test('地渊详情只显示地渊螈的绝对概率和境界', async t => {
   assert.equal(requests[0].path, '/api/v2/robot/business/dungeon.detail');
   assert.equal(result.messages.length, 1);
   assert.match(result.messages[0].text, /每人每轮最多 1 只/);
-  assert.match(result.messages[0].text, /地渊螈[\s\S]*?境界：化神初期[\s\S]*?每轮灵宠掉率：10%/);
+  assert.match(result.messages[0].text, /地渊岩猿[\s\S]*?境界：化神初期[\s\S]*?每轮灵宠掉率：10%/);
   assert.doesNotMatch(result.messages[0].text, /裂岩兽/);
   assert.match(result.messages[0].text, /主偏：生命 \+12% · 副偏：法防 \+9% · 其余四项 \+7%/);
   assert.match(result.messages[0].text, /掉出灵宠后的血脉分布：凡 39%.*奇 11%/);

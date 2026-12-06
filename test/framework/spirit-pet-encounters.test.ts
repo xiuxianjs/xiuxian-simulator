@@ -129,7 +129,7 @@ test('扫荡批次保留已收取、已放弃和已逃跑记录', async t => {
     batchId: 97, page: 2, pages: 2, total: 6, events: [
       { ...event, id: 101, round: 2, speciesName: '赤纹狐', state: 'claimed' },
       { ...event, id: 102, round: 3, speciesName: '碧鳞蟾', state: 'abandoned' },
-      { ...event, id: 103, round: 5, speciesName: '金甲兽', state: 'escaped' }
+      { ...event, id: 103, round: 5, speciesName: '金甲鹿', state: 'escaped' }
     ]
   }));
   await app.mount({ responseRouter: router });
@@ -137,7 +137,7 @@ test('扫荡批次保留已收取、已放弃和已逃跑记录', async t => {
   assert.deepEqual(result.errors, []);
   assert.equal(result.messages.length, 1);
   const message = result.messages[0];
-  assert.match(message.text, /赤纹狐[\s\S]+已收取[\s\S]+碧鳞蟾[\s\S]+已放弃[\s\S]+金甲兽[\s\S]+已逃跑/);
+  assert.match(message.text, /赤纹狐[\s\S]+已收取[\s\S]+碧鳞蟾[\s\S]+已放弃[\s\S]+金甲鹿[\s\S]+已逃跑/);
   assert.doesNotMatch(message.text, /剩余时间/);
   assert.ok(message.commands.includes('/秘境灵宠事件 批次 97 1'));
   assert.ok(message.commands.every(command => !/^\/(收取|放弃)/.test(command)));

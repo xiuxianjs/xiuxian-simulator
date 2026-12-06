@@ -8,7 +8,7 @@ after(() => shutdownLogger());
 
 test('还魂灯从历史复活寿尽灵宠，显示30天和万宝楼入口', async t => {
   const ref = 'r1_1_sp_abc_123456789012345678901234';
-  const pet = { id: 9, displayName: '万毒蟾', state: 'dead', realmName: '筑基初期', remainingSeconds: 0, bloodline: 1, rank: 0, affection: 0, relation: '陌生', canRevive: true };
+  const pet = { id: 9, displayName: '万毒貂', state: 'dead', realmName: '筑基初期', remainingSeconds: 0, bloodline: 1, rank: 0, affection: 0, relation: '陌生', canRevive: true };
   const quote = {
     petId: 9, displayName: pet.displayName, kind: 'revive', confirmationRef: ref,
     cost: { materials: [{ itemId: 902, quantity: 1 }], spiritStones: 0 },
