@@ -54,6 +54,28 @@ test('怡红院听曲由服务端报价，原确认按钮往返后可看残谱',
   }
 });
 
+test('我的活动在个人页提供怡红院入口', async t => {
+  const { app } = await gameFixture(t, request => {
+    assert.equal(request.path, '/api/v2/robot/business/activity.hub');
+    return businessEnvelope(request.bid, {
+      limitedEvent: { activeCount: 0 },
+      access: { hasGuild: false, canAccessOverseasIsland: false },
+      newcomerVisible: false,
+      giftCodesVisible: false,
+      guildSecretRealmWar: { phase: 'LOCKED', activeStartAt: '', activeEndAt: '', maxAttackPerWeek: 0, remainingAttackCount: 0 }
+    });
+  });
+  await app.mount({ responseRouter: router });
+  const result = await app.dispatch(app.events.privateMessage({ text: '/我的活动', platform: 'qq-bot' }));
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.messages.length, 1);
+  const output = result.messages[0];
+  assert.equal(result.actions[output.actionIndex].results?.[0].code, ResultCode.Ok);
+  const view = inspectMessage(output.nodes);
+  assert.ok(view.commands.includes('/怡红院'));
+  assert.match(view.text, /调息、勾栏与听曲/);
+});
+
 test('Go 服务真实响应通过机器人构建产物渲染，重复确认只提示已结算', {
   skip: !process.env.XIUXIAN_VITALITY_WIRE_FIXTURE || !process.env.XIUXIAN_VITALITY_BOT_ARTIFACT
 }, async t => {
