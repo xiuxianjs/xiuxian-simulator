@@ -41,19 +41,20 @@ test('我的灵宠筛选分页、详情返回及空页入口', async t => {
   assert.ok(listed.commands.includes(link));
   const detail = await dispatch(link);
   assert.ok(detail.commands.includes('/我的灵宠 已上架 2'));
-  assert.ok(detail.commands.includes('/我的上架'));
+  assert.ok(!detail.commands.includes('/我的上架'));
   assert.deepEqual(requests[1].body.arguments, { petId: 15 });
   const empty = await dispatch('/灵宠');
   assert.match(empty.text, /暂无持有灵宠/);
   assert.ok(empty.commands.includes('/秘境列表'));
-  assert.ok(empty.commands.includes('/珍宝楼'));
-  assert.ok(empty.commands.includes('/我的资料'));
+  assert.ok(!empty.commands.includes('/珍宝楼'));
+  assert.ok(empty.commands.includes('/灵宠山'));
   for (const message of [listed, empty]) {
     assert.doesNotMatch(message.text, /储物袋/);
-    for (const entry of ['/灵宠山', '/战宠', '/灵宠配装', '/灵宠图鉴', '/灵宠历史']) {
+    for (const entry of ['/灵宠山', '/战宠', '/灵宠配装', '/万灵图', '/灵宠历史']) {
       assert.ok(message.commands.includes(entry), entry);
     }
-    assert.ok(message.commands.includes('/我的灵宠 未入山'));
+    assert.ok(!message.commands.includes('/我的灵宠 未入山'));
+    assert.ok(!message.commands.includes('/珍宝楼'));
     assert.ok(message.commands.every(command => !command.includes('储物袋')));
     const keyboard = message.nodes.flatMap(node => node.type === 'ButtonGroup' || node.type === 'BT.group'
       ? node.value.map(row => row.value.map(button => button.options?.data)) : []);

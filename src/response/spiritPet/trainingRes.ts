@@ -228,8 +228,7 @@ export default onResponse(selects, async event => {
             { label: '前往灵药园', command: '/灵田' },
             { label: '查看草药', command: '/珍宝楼 筛选 材料 草药' }
           ] : [
-            { label: '秘境列表', command: '/秘境列表' },
-            { label: '珍宝楼灵宠', command: '/珍宝楼 筛选 灵宠' }
+            { label: '秘境列表', command: '/秘境列表' }
           ]
         }])
       ],

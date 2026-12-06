@@ -5,22 +5,23 @@ import { selects } from '@src/response/config';
 import { buildBubble, confirmBubble, detailBubble, errorBubble, listBubble, resultBubble, type BubbleAction } from '@src/response/presentation';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { useMessage } from '@src/utils/useMessage';
+import { spiritPetAdmissionCommand, showPendingSpiritPets } from './admission';
+import { petLifeText } from './petLife';
 
 const pasture = { label: '返回灵宠山', command: '/灵宠山' };
 const history = { label: '灵宠历史', command: '/灵宠历史' };
 const loadout = { label: '灵宠配装', command: '/灵宠配装' };
-const bestiary = { label: '灵宠图鉴', command: '/灵宠图鉴' };
+const bestiary = { label: '万灵图', command: '/万灵图' };
 const collectionCommand = '/我的灵宠';
 const collectionFilters = new Map([
   ['全部', ''],
   ['灵宠山', 'pasture'],
-  ['未入山', 'storage'],
   ['已上架', 'listed']
 ]);
 const bloodlines = ['', '凡', '灵', '珍', '奇', '神'];
 const states = new Map([
   ['pasture', '灵宠山'],
-  ['storage', '未入山'],
+  ['storage', '待加入'],
   ['listed', '交易托管'],
   ['dead', '已寿尽'],
   ['devoured', '已吞噬']
@@ -36,20 +37,6 @@ const ownerDateTime = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shangha
 
 function petDetailAction(petId: number) {
   return { label: '查看灵宠', command: `/灵宠详情 ${petId}` };
-}
-
-export function petLifeText(seconds: number) {
-  if (seconds <= 0) {
-    return '0 秒';
-  }
-  if (seconds >= 86400) {
-    return `${Math.floor(seconds / 86400)} 天 ${Math.floor((seconds % 86400) / 3600)} 小时`;
-  }
-  if (seconds >= 60) {
-    return `${Math.floor(seconds / 3600)} 小时 ${Math.floor((seconds % 3600) / 60)} 分钟`;
-  }
-
-  return `${seconds} 秒`;
 }
 
 function nextPlayTime(value: unknown) {
@@ -76,7 +63,6 @@ function parsePet(input: unknown) {
     relation: text(pet.relation),
     nextPlay: nextPlayTime(pet.nextPlayAt),
     canPlay: pet.canPlay === true,
-    canName: pet.canName === true,
     canMove: pet.canMove === true,
     canSelect: pet.canSelect === true,
     canExtendLife: pet.canExtendLife === true,
@@ -156,6 +142,18 @@ export default onResponse(selects, async event => {
   };
 
   if (action === '灵宠' || action === '我的灵宠') {
+    // Old links from the collection open the mountain queue.
+    if (argument === '未入山') {
+      const legacyPage = Number(direction ?? '1');
+
+      if (extra.length || !/^[1-9]\d*$/.test(direction ?? '1') || !Number.isSafeInteger(legacyPage)) {
+        return invalid('可从灵宠山打开待加入列表。');
+      }
+
+      await showPendingSpiritPets(event, next, '新增', legacyPage);
+
+      return;
+    }
     const filterName = argument === '牧场' ? '灵宠山' : argument;
     const hasFilter = filterName !== undefined && collectionFilters.has(filterName);
     const filter = hasFilter ? filterName : '全部';
@@ -164,7 +162,7 @@ export default onResponse(selects, async event => {
 
     if (extra.length || (!hasFilter && direction !== undefined) ||
       !/^[1-9]\d*$/.test(pageText) || !Number.isSafeInteger(page)) {
-      return invalid('可用 /我的灵宠 查看全部，或用 /我的灵宠 未入山 筛选。');
+      return invalid('可用 /我的灵宠 查看持有灵宠。');
     }
     const result = await runRobotBusiness(event, 'spirit-pet.collection', { state: collectionFilters.get(filter), page }, record, next);
 
@@ -188,7 +186,6 @@ export default onResponse(selects, async event => {
         actions: [{ label: '查看灵宠', command: `/灵宠详情 ${pet.id} 持有 ${filter} ${current}` }]
       };
     }) : [];
-    const back = { label: '返回资料', command: '/我的资料' };
 
     await message.send(buildBubble({
       ...target,
@@ -203,10 +200,9 @@ export default onResponse(selects, async event => {
       ],
       nav: { current, total: number(data.pages), count: number(data.total), command: `${collectionCommand}${filter === '全部' ? '' : ` ${filter}`} {page}` },
       footer: [
-        [bestiary, history, back],
+        [bestiary, history, pasture],
         ...(items.length ? [] : [[
-          { label: '秘境列表', command: '/秘境列表' },
-          { label: '珍宝楼', command: '/珍宝楼' }
+          { label: '秘境列表', command: '/秘境列表' }
         ]])
       ]
     }));
@@ -307,7 +303,7 @@ export default onResponse(selects, async event => {
   const historyPage = action === '灵宠详情' && direction === '历史' && extra.length === 1 &&
     /^[1-9]\d*$/.test(extra[0]) && Number.isSafeInteger(Number(extra[0])) ? Number(extra[0]) : 0;
 
-  const collectionFilter = extra[0] === '牧场' ? '灵宠山' : extra[0];
+  const collectionFilter = extra[0] === '牧场' ? '灵宠山' : extra[0] === '未入山' ? '全部' : extra[0];
   const collectionPage = action === '灵宠详情' && direction === '持有' && extra.length === 2 && collectionFilters.has(collectionFilter) &&
     /^[1-9]\d*$/.test(extra[1]) && Number.isSafeInteger(Number(extra[1])) ? Number(extra[1]) : 0;
 
@@ -318,7 +314,7 @@ export default onResponse(selects, async event => {
 
   if (action === '灵宠迁移') {
     if (direction !== '入住' && direction !== '移出') {
-      return invalid('可以从灵宠详情送入或移出灵宠山。');
+      return invalid('可从灵宠山加入灵宠，或从已入山灵宠的详情移出。');
     }
     if (direction === '移出') {
       const result = await runRobotBusiness(event, 'spirit-pet.move-out-preview', { petId }, record, next);
@@ -336,7 +332,7 @@ export default onResponse(selects, async event => {
           target: [
             `灵宠：${text(pet.name)} #${number(pet.id)}`,
             `剩余寿命：${petLifeText(number(pet.remainingSeconds))}`,
-            '状态：灵宠山 → 未入山',
+            '状态：灵宠山 → 待加入',
             '时限：预览有效 5 分钟'
           ],
           costs: [pet.selected === true ? '确认后解除该灵宠出战，配装保存在出战位。' : '出战：沿用当前设置。'],
@@ -371,10 +367,7 @@ export default onResponse(selects, async event => {
       await message.send(resultBubble({
         ...target, title: '灵宠玩耍', status: gain || !playTime ? 'done' : 'skip',
         lines: [`好感：${number(affection)}/500${gain ? `（+${gain}）` : ''} · ${text(stage)}`, playTime].filter(Boolean),
-        footer: [
-          ...(result.data.canName === true ? [{ label: '命名', command: `/灵宠命名 ${petId} `, autoEnter: false }] : []),
-          petDetailAction(petId), pasture
-        ]
+        footer: [petDetailAction(petId), pasture]
       }));
     }
 
@@ -419,8 +412,8 @@ export default onResponse(selects, async event => {
     const intoPasture = pet.state === 'storage';
 
     actions.push({
-      label: intoPasture ? '送入灵宠山' : '移出灵宠山',
-      command: `/灵宠迁移 ${pet.id} ${intoPasture ? '入住' : '移出'}`
+      label: intoPasture ? '查看待加入灵宠' : '移出灵宠山',
+      command: intoPasture ? spiritPetAdmissionCommand('新增', pet.id) : `/灵宠迁移 ${pet.id} 移出`
     });
   }
   if (pet.growth === 'rebirth' || pet.growth === 'ascend') {
@@ -453,12 +446,9 @@ export default onResponse(selects, async event => {
     footer: [[
       ...(pet.canExtendLife ? [{ label: '延寿', command: `/灵宠延寿 ${pet.id}` }] : []),
       ...(pet.canTrain ? [{ label: '培养', command: `/灵宠培养 ${pet.id}` }] : []),
-      ...(pet.canBreakthrough ? [{ label: '突破', command: `/灵宠突破 ${pet.id}` }] : []),
-      ...(pet.canName ? [{ label: '命名', command: `/灵宠命名 ${pet.id} `, autoEnter: false }] : [])
+      ...(pet.canBreakthrough ? [{ label: '突破', command: `/灵宠突破 ${pet.id}` }] : [])
     ], [
       ...(pet.canMove && pet.state === 'pasture' ? [{ label: '设为出战', command: `/灵宠出战 ${pet.id}` }] : []),
-      ...(pet.canMove ? [{ label: '填写售价', command: `/交易上架 灵宠 ${pet.id} `, autoEnter: false }] : []),
-      ...(pet.state === 'listed' ? [{ label: '我的上架', command: '/我的上架' }] : []),
       ...(terminal ? [{ label: '返回灵宠历史', command: historyPage ? `/灵宠历史 ${historyPage}` : history.command }] : []),
       collectionPage ? { label: '返回我的灵宠', command: `${collectionCommand}${collectionFilter === '全部' ? '' : ` ${collectionFilter}`} ${collectionPage}` } : pasture
     ]]

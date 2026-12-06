@@ -6,7 +6,7 @@ import { businessEnvelope, gameFixture } from './fixture';
 
 after(() => shutdownLogger());
 
-test('灵宠图鉴展示有效加成、停用收藏和来源，可筛选已点亮种族', async t => {
+test('万灵图展示有效加成、停用收藏和来源，可筛选已点亮种族', async t => {
   const { app } = await gameFixture(t, request => {
     assert.equal(request.path.split('/').at(-1), 'spirit-pet.bestiary');
     return businessEnvelope(request.bid, {
@@ -27,17 +27,18 @@ test('灵宠图鉴展示有效加成、停用收藏和来源，可筛选已点�
     return run.messages[0];
   };
 
-  const all = await dispatch('/灵宠图鉴');
+  const all = await dispatch('/万灵图');
+  assert.equal((await dispatch('/灵宠图鉴')).text, all.text);
   assert.match(all.text, /已点亮 2 种 · 有效 1 种/);
   assert.match(all.text, /生命上限：\+0\.1%/);
   assert.match(all.text, /赤纹狐[\s\S]+碧鳞蟾[\s\S]+已点亮 · 种族停用/);
   assert.match(all.text, /青翎雀[\s\S]+未点亮/);
   assert.ok(all.commands.includes('/秘境详情 鳌山书院'));
-  assert.ok(all.commands.includes('/灵宠图鉴 已点亮'));
+  assert.ok(all.commands.includes('/万灵图 已点亮'));
 
-  const collected = await dispatch('/灵宠图鉴 已点亮');
+  const collected = await dispatch('/万灵图 已点亮');
   assert.match(collected.text, /碧鳞蟾/);
   assert.doesNotMatch(collected.text, /青翎雀/);
-  assert.ok(collected.commands.includes('/灵宠图鉴'));
+  assert.ok(collected.commands.includes('/万灵图'));
   assert.ok(collected.commands.includes('/灵宠山'));
 });

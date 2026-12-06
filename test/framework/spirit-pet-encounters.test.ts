@@ -103,7 +103,7 @@ test('QQ 手动秘境奖励显示自己的灵宠并带查看和入住入口', as
   assert.match(message.text, /剩余寿命：90 天/);
   assert.doesNotMatch(message.text, /碧鳞蟾/);
   assert.ok(message.commands.includes('/灵宠详情 41'));
-  assert.ok(message.commands.includes('/灵宠迁移 41 入住'));
+  assert.ok(message.commands.includes('/灵宠山 新增 灵宠 41'));
 });
 
 test('扫荡批次保留已收取、已放弃和已逃跑记录', async t => {

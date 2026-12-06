@@ -73,7 +73,7 @@ export async function spiritPetSell(event: GameEvent, next: Next, args: string[]
 
           return {
             title: text(pet.displayName), id,
-            lines: [`状态：${pet.state === 'pasture' ? '灵宠山' : '未入山'}`, `剩余寿命：约 ${Math.ceil(number(pet.remainingSeconds) / 60)} 分钟`],
+            lines: [`状态：${pet.state === 'pasture' ? '灵宠山' : '待加入'}`, `剩余寿命：约 ${Math.ceil(number(pet.remainingSeconds) / 60)} 分钟`],
             actions: [{ label: '填写售价', command: `${listingCommand} ${id} `, autoEnter: false }]
           };
         }) : [{ lines: ['状态：当前没有符合上架条件的灵宠', '条件：灵宠存活、未交易托管、未锁定，剩余寿命超过 3 分钟'] }],

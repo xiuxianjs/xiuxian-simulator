@@ -5,6 +5,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { detailBubble, errorBubble, listBubble, resultBubble } from '@src/response/presentation';
 import { useMessage } from '@src/utils/useMessage';
 import { pasturePetSections } from './detailRes';
+import { showPendingSpiritPets, spiritPetAdmissionCommand } from './admission';
 import { parseSpiritPetProfession, spiritPetExpansionButton, spiritPetProfessionButton } from './professionRes';
 
 function parsePasture(input: unknown) {
@@ -77,10 +78,26 @@ export default onResponse(selects, async event => {
   const loadout = { label: '灵宠配装', command: '/灵宠配装' };
   const pasture = { label: '返回灵宠山', command: '/灵宠山' };
   const encounters = { label: '秘境灵宠事件', command: '/秘境灵宠事件' };
-  const acquire = [
-    { label: '秘境列表', command: '/秘境列表' },
-    { label: '珍宝楼灵宠', command: '/珍宝楼 筛选 灵宠' }
-  ];
+  const acquire = [{ label: '秘境列表', command: '/秘境列表' }];
+
+  const admission = /^(?:灵宠山|牧场|灵宠牧场)\s+(新增|替换)(?:\s+(?:灵宠\s+([1-9]\d*)(?:\s+([1-9]\d*))?|([1-9]\d*)))?$/.exec(command);
+  const mode = admission?.[1];
+
+  if (mode === '新增' || mode === '替换') {
+    const focus = Number(admission?.[2] ?? 0);
+    const page = Number(admission?.[3] ?? admission?.[4] ?? 1);
+
+    if (Number.isSafeInteger(focus) && Number.isSafeInteger(page)) {
+      await showPendingSpiritPets(event, next, mode, page, focus);
+
+      return;
+    }
+  }
+  if (/^(?:灵宠山|牧场|灵宠牧场)\s+(?:新增|替换)(?:\s|$)/.test(command)) {
+    await message.send(errorBubble({ ...target, title: '待加入灵宠', reason: '可从灵宠山选择「新增」或「替换」。', footer: [pasture] }));
+
+    return;
+  }
 
   if (command.startsWith('灵宠出战')) {
     const value = /^灵宠出战\s+(取消|\d+)$/.exec(command)?.[1];
@@ -176,13 +193,19 @@ export default onResponse(selects, async event => {
           selected ? `出战：灵宠 #${selected}${active ? '' : ' · 暂缓出战'}` : '出战：空置'
         ],
         actions: [
+          { label: '新增', command: spiritPetAdmissionCommand('新增') },
+          { label: '替换', command: spiritPetAdmissionCommand('替换') }
+        ]
+      }, {
+        lines: [],
+        actions: [
           { label: '查看战宠', command: '/战宠' },
           ...(selected ? [{ label: '取消出战', command: '/灵宠出战 取消' }] : []),
           ...(canExpand ? [spiritPetExpansionButton] : [])
         ]
       }, ...pets, ...(pets.length ? [] : [{ lines: ['状态：暂无已入山灵宠'], actions: acquire }])],
       footer: [
-        [encounters, { label: '灵宠图鉴', command: '/灵宠图鉴' }, { label: '灵宠历史', command: '/灵宠历史' }],
+        [encounters, { label: '万灵图', command: '/万灵图' }, { label: '灵宠历史', command: '/灵宠历史' }],
         [{ label: '返回洞府', command: '/我的洞府' }]
       ]
     })

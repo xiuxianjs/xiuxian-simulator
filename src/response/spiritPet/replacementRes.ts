@@ -5,10 +5,11 @@ import { selects } from '@src/response/config';
 import { confirmBubble, errorBubble, listBubble, resultBubble } from '@src/response/presentation';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { useMessage } from '@src/utils/useMessage';
-import { petLifeText } from './detailRes';
+import { spiritPetAdmissionCommand } from './admission';
+import { petLifeText } from './petLife';
 
 const confirmCommand = '/确认灵宠山替换';
-const collection = { label: '返回我的灵宠', command: '/我的灵宠' };
+const collection = { label: '返回待加入列表', command: spiritPetAdmissionCommand('替换') };
 const pasture = { label: '返回灵宠山', command: '/灵宠山' };
 const expand = { label: '扩建灵宠山', command: '/扩建灵宠山' };
 
@@ -37,7 +38,7 @@ export default onResponse(selects, async event => {
 
   if (action === '确认灵宠山替换') {
     if (args.length !== 1 || !validReference(args[0])) {
-      return invalid('确认编号无效，可从我的灵宠重新选择。');
+      return invalid('确认编号无效，可从灵宠山的待加入列表重新选择。');
     }
     const result = await runRobotBusiness(event, 'spirit-pet.replacement-confirm', { confirmationRef: args[0] }, value => record(record(value).replacement), next);
 
@@ -70,7 +71,7 @@ export default onResponse(selects, async event => {
   const second = positive(args[1] ?? '1');
 
   if (!incomingId || !second || args.length > 2 || (action === '预览灵宠山替换' && args.length !== 2)) {
-    return invalid('可从灵宠详情的入住提示打开替换。');
+    return invalid('可从灵宠山的待加入列表选择要加入的灵宠。');
   }
   if (action === '预览灵宠山替换') {
     const result = await runRobotBusiness(event, 'spirit-pet.replacement-preview', { incomingId, outgoingId: second }, record, next);
@@ -80,7 +81,7 @@ export default onResponse(selects, async event => {
       const ref = quote.confirmationRef;
 
       if (!validReference(ref)) {
-        return invalid('预览暂不可用，可从我的灵宠重新选择。');
+        return invalid('预览暂不可用，可从灵宠山的待加入列表重新选择。');
       }
       const incoming = record(quote.incoming);
       const outgoing = record(quote.outgoing);
@@ -131,6 +132,6 @@ export default onResponse(selects, async event => {
     ],
     header: vacancy ? [{ label: '直接入住', command: `/灵宠迁移 ${incomingId} 入住` }] : [expand],
     nav: { current: number(data.page), total: number(data.pages), count: number(data.total), command: `/灵宠山替换 ${incomingId} {page}` },
-    footer: [collection]
+    footer: [{ ...collection, command: spiritPetAdmissionCommand('替换', incomingId) }, pasture]
   }));
 });

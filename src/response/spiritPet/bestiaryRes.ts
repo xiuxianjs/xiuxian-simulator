@@ -5,7 +5,7 @@ import { errorBubble, listBubble } from '@src/response/presentation';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { useMessage } from '@src/utils/useMessage';
 
-const command = '/灵宠图鉴';
+const command = '/万灵图';
 const pasture = { label: '返回灵宠山', command: '/灵宠山' };
 
 export default onResponse(selects, async event => {
@@ -19,7 +19,7 @@ export default onResponse(selects, async event => {
   const requested = Number(pageText);
 
   if ((!filter && pageArg !== undefined) || extra.length || !/^[1-9]\d*$/.test(pageText) || !Number.isSafeInteger(requested)) {
-    await message.send(errorBubble({ ...target, title: '灵宠图鉴', reason: '可用 /灵宠图鉴 或 /灵宠图鉴 已点亮 查看。', footer: [pasture] }));
+    await message.send(errorBubble({ ...target, title: '万灵图', reason: '可用 /万灵图 或 /万灵图 已点亮 查看。', footer: [pasture] }));
 
     return;
   }
@@ -48,7 +48,7 @@ export default onResponse(selects, async event => {
   });
 
   await message.send(listBubble({
-    ...target, title: '灵宠图鉴',
+    ...target, title: '万灵图',
     items: [
       { lines: [`收藏：已点亮 ${discovered.length} 种 · 有效 ${number(data.activeCount)} 种`,
         `生命上限：+${number(data.lifeBonusBps) / 100}% · 上限 2%`] },

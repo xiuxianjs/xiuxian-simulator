@@ -86,7 +86,7 @@ test('QQ 珍宝楼灵宠上架、选购和撤单沿用实名例及确认引用',
   assert.equal(requests.length, beforeInvalid);
   const bought = await dispatch(confirmBuy);
   assert.ok(bought.commands.includes('/灵宠详情 17'));
-  assert.ok(bought.commands.includes('/灵宠迁移 17 入住'));
+  assert.ok(bought.commands.includes('/灵宠山 新增 灵宠 17'));
   assert.deepEqual(requests.at(-1)?.body.arguments, { reference: buyerRef });
 
   const cancelled = await dispatch('/交易下架 42');

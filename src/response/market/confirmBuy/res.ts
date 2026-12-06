@@ -1,3 +1,4 @@
+import { spiritPetAdmissionLink } from '@src/response/spiritPet/admission';
 import { exitSpiritPetPreview } from '@src/response/spiritPet/previewExitRes';
 import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
@@ -66,7 +67,7 @@ export default onResponse(selects, async e => {
       await message.send(resultBubble({
         isPrivate, bid, title: id ? '灵宠成交' : '珍宝楼', status: 'done',
         lines: [`结果：${id ? '灵宠已成交，可在「我的灵宠」查看' : data.message}`, ...(id ? [`灵宠：${data.itemName ?? '灵宠'} #${id}`, `实付：${data.totalPrice} 灵晶`] : [])],
-        actions: id ? [{ label: '查看灵宠', command: `/灵宠详情 ${id}` }, { label: '送入灵宠山', command: `/灵宠迁移 ${id} 入住` }] : [],
+        actions: id ? [{ label: '查看灵宠', command: `/灵宠详情 ${id}` }, spiritPetAdmissionLink(id)] : [],
         footer: [id ? petMarket : { label: '返回珍宝楼', command: '/珍宝楼' }, { label: '交易记录', command: '/我的交易记录' }]
       }));
     }

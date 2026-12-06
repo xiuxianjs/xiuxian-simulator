@@ -25,7 +25,7 @@ function returnToPreviewSource(data: Record<string, unknown>) {
     case 'pr':
       return petId > 0 && Number.isSafeInteger(petId)
         ? { label: '返回替换选择', command: `/灵宠山替换 ${petId}` }
-        : { label: '返回我的灵宠', command: '/我的灵宠' };
+        : { label: '返回待加入列表', command: '/灵宠山 替换' };
     default:
       return petId > 0 && Number.isSafeInteger(petId)
         ? { label: '返回灵宠', command: `/灵宠详情 ${petId}` }

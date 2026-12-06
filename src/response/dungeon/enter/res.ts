@@ -1,3 +1,4 @@
+import { spiritPetAdmissionLink } from '@src/response/spiritPet/admission';
 import { BattleFormatGui } from '@src/utils/battleMemoryMessage';
 import { useMessage } from '@src/utils/useMessage';
 import { displayCurrencyText } from '@src/constants/currency';
@@ -113,7 +114,7 @@ export default onResponse(selects, async e => {
   const footer = [
     ...(pet ? [
       { label: '查看灵宠', command: `/灵宠详情 ${pet.petId}` },
-      { label: '送入灵宠山', command: `/灵宠迁移 ${pet.petId} 入住` }
+      spiritPetAdmissionLink(pet.petId)
     ] : []),
     ...(data.logId ? [{ label: '文字记录', command: `/查看战斗过程 ${data.logId}` }] : []),
     ...(data.won && ownReward?.eligible && data.dungeonId > 0 ? [{ label: '继续挑战', command: `/秘境挑战 #${data.dungeonId}` }] : [])
