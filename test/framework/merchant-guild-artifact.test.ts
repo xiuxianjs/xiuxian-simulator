@@ -26,7 +26,8 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
   const wirePath = join(scratch, 'merchant.json');
   const announcementPath = join(scratch, 'announcement.json');
   const tradePath = join(scratch, 'trade.json');
-  const fixtures = ['TestMerchantVerifiedGuildSourceKeepsCustodyThroughSaleAndReclaim', 'TestMerchantAnnouncementShowsPublicSummaryAndKeepsOriginalRecord', 'TestMerchantTrading'];
+  const requotePath = join(scratch, 'requote.json');
+  const fixtures = ['TestMerchantVerifiedGuildSourceKeepsCustodyThroughSaleAndReclaim', 'TestMerchantAnnouncementShowsPublicSummaryAndKeepsOriginalRecord', 'TestMerchantTrading', 'TestMerchantProcurement'];
   const integrationPackage = './' + join('internal', 'service', 'merchantintegration');
   goTestFixture(
     ['test', '-ldflags=-s -w', '-p=1', integrationPackage, '-run', `^(${fixtures.join('|')})$`, '-count=1'],
@@ -36,11 +37,12 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
         ...process.env,
         XIUXIAN_MERCHANT_SOURCE_WIRE_OUTPUT: wirePath,
         XIUXIAN_MERCHANT_ANNOUNCEMENT_WIRE_OUTPUT: announcementPath,
-        XIUXIAN_MERCHANT_TRADE_WIRE_OUTPUT: tradePath
+        XIUXIAN_MERCHANT_TRADE_WIRE_OUTPUT: tradePath,
+        XIUXIAN_MERCHANT_REQUOTE_WIRE_OUTPUT: requotePath
       }
     }
   );
-  const wire = [wirePath, announcementPath, tradePath].flatMap(path => JSON.parse(readFileSync(path, 'utf8')) as WireReply[]);
+  const wire = [wirePath, announcementPath, tradePath, requotePath].flatMap(path => JSON.parse(readFileSync(path, 'utf8')) as WireReply[]);
   const output = join(scratch, 'lib');
   execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `
     import { initConfig, getOptions, buildAndRun } from 'lvyjs';
@@ -64,7 +66,7 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
     return businessEnvelope(request.bid, reply.page);
   });
 
-  const read = async (actor: 'seller' | 'buyer' | 'investor' | 'manager', text: string, expected: RegExp, options: { group?: boolean; local?: boolean } = {}) => {
+  const read = async (actor: 'seller' | 'buyer' | 'investor' | 'manager' | 'refresh-buyer', text: string, expected: RegExp, options: { group?: boolean; local?: boolean } = {}) => {
     const before = requests.length;
     const input = { text, userId: actor, platform: 'qq-bot' } as const;
     const result = await app.runHandler(handler, options.group ? app.events.groupMessage(input) : app.events.privateMessage(input));
@@ -114,6 +116,17 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
   const purchase = await read('buyer', button(counter, /^\/商铺 购买 1 1 1$/), /20 灵晶/);
 
   await read('buyer', button(purchase, /^\/商会 确认 r1_/), /精力增加 30 点/);
+
+  const requoteArgs = wire.find(entry => entry.actor === 'refresh-buyer' && entry.args.action === 'buy-lot')?.args;
+
+  assert.ok(requoteArgs);
+  const beforeRefresh = await read('refresh-buyer', `/商铺 购买 ${requoteArgs.guildId} ${requoteArgs.objectId} 2`, /共 40 灵晶/);
+  const refreshed = await read('refresh-buyer', button(beforeRefresh, /^\/商会 确认 r1_/), /原选 2 件，现可确认 1 件/);
+
+  assert.match(refreshed.text, /今[日天]精力可再购 30 点/);
+  assert.match(refreshed.text, /共 20 灵晶/);
+  assert.ok(refreshed.commands.includes(`/商铺 ${requoteArgs.guildId}`));
+  await read('refresh-buyer', button(refreshed, /^\/商会 确认 r1_/), /精力增加 30 点/);
 
   const offer = await read('seller', '/商会 供货报价 1 1 1 1', /托管精力丹 1 件/);
 
