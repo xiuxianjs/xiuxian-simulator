@@ -55,16 +55,53 @@ export default onResponse(selects, async e => {
     const periods: Record<string, string> = { 日: 'day', 周: 'week', 月: 'month', 不限: 'unlimited' };
     const period = Object.hasOwn(periods, params[2]) ? periods[params[2]] : undefined;
 
-    if (period === 'unlimited' && params.length === 3) { args = { action: 'shop-limit', guildId, objectId, period, quantity: 0 }; }
-    if (period && period !== 'unlimited' && params.length === 4 && Number.isSafeInteger(unitPrice)) { args = { action: 'shop-limit', guildId, objectId, period, quantity: unitPrice }; }
+    if (period === 'unlimited' && params.length === 3) {
+      args = { action: 'shop-limit', guildId, objectId, period, quantity: 0 };
+    }
+    if (period && period !== 'unlimited' && params.length === 4 && Number.isSafeInteger(unitPrice)) {
+      args = { action: 'shop-limit', guildId, objectId, period, quantity: unitPrice };
+    }
+  } else if (name === '商会' && verb === '邀请岗位' && numeric.slice(0, 2).every(Number.isSafeInteger)) {
+    if (params.length === 3 && params[2] === '掌柜') {
+      args = { action: 'invite-role', guildId, objectId, period: 'keeper' };
+    }
+    if (params.length === 4 && params[2] === '采购员' && Number.isSafeInteger(unitPrice)) {
+      args = { action: 'invite-role', guildId, objectId, period: 'purchaser', unitPrice };
+    }
   } else if (name === '商会' && numeric.every(Number.isSafeInteger)) {
-    if (verb === '仓库' && params.length === 1) { args = { action: 'warehouse', guildId }; }
-    if (verb === '放货' && params.length === 4) { args = { action: 'open-lot', guildId, objectId, quantity, unitPrice }; }
-    if (verb === '撤架' && params.length === 3) { args = { action: 'withdraw-lot', guildId, objectId, quantity }; }
-    if (verb === '求购' && params.length === 1) { args = { action: 'orders', guildId }; }
-    if (verb === '发布求购' && params.length === 4) { args = { action: 'procure', guildId, objectId, quantity, unitPrice }; }
-    if (verb === '供货' && params.length === 3) { args = { action: 'supply', guildId, objectId, quantity }; }
-    if (verb === '撤回求购' && params.length === 2) { args = { action: 'cancel-order', guildId, objectId }; }
+    if (verb === '接受岗位' && params.length === 1) {
+      args = { action: 'accept-role', guildId };
+    }
+    if (verb === '退出岗位' && params.length === 1) {
+      args = { action: 'resign-role', guildId };
+    }
+    if (verb === '撤回岗位' && params.length === 2) {
+      args = { action: 'revoke-role', guildId, objectId };
+    }
+    if (verb === '岗位' && params.length === 1) {
+      args = { action: 'staff', guildId };
+    }
+    if (verb === '仓库' && params.length === 1) {
+      args = { action: 'warehouse', guildId };
+    }
+    if (verb === '放货' && params.length === 4) {
+      args = { action: 'open-lot', guildId, objectId, quantity, unitPrice };
+    }
+    if (verb === '撤架' && params.length === 3) {
+      args = { action: 'withdraw-lot', guildId, objectId, quantity };
+    }
+    if (verb === '求购' && params.length === 1) {
+      args = { action: 'orders', guildId };
+    }
+    if (verb === '发布求购' && params.length === 4) {
+      args = { action: 'procure', guildId, objectId, quantity, unitPrice };
+    }
+    if (verb === '供货' && params.length === 3) {
+      args = { action: 'supply', guildId, objectId, quantity };
+    }
+    if (verb === '撤回求购' && params.length === 2) {
+      args = { action: 'cancel-order', guildId, objectId };
+    }
   }
   if (!args) {
     await message.send(
@@ -79,12 +116,18 @@ export default onResponse(selects, async e => {
               '/商会 发布求购 商会编号 物品编号 数量 单价',
               '/商会 供货 商会编号 求购编号 数量',
               '/商会 撤回求购 商会编号 求购编号',
-          '/商会 仓库 商会编号',
-          '/商会 放货 商会编号 批次编号 数量 单价',
-          '/商会 撤架 商会编号 批次编号 数量',
-          '/商会 限购 商会编号 物品编号 日／周／月 数量，或指定不限',
-          '/商铺 商会编号',
-          '/商铺 购买 商会编号 批次编号 数量'
+              '/商会 仓库 商会编号',
+              '/商会 岗位 商会编号',
+              '/商会 邀请岗位 商会编号 玩家UID 掌柜',
+              '/商会 邀请岗位 商会编号 玩家UID 采购员 预算',
+              '/商会 接受岗位 商会编号',
+              '/商会 退出岗位 商会编号',
+              '/商会 撤回岗位 商会编号 玩家UID',
+              '/商会 放货 商会编号 批次编号 数量 单价',
+              '/商会 撤架 商会编号 批次编号 数量',
+              '/商会 限购 商会编号 物品编号 日／周／月 数量，或指定不限',
+              '/商铺 商会编号',
+              '/商铺 购买 商会编号 批次编号 数量'
             ]
           }
         ],
