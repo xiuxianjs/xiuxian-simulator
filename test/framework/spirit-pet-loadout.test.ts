@@ -23,6 +23,8 @@ test('QQ 灵宠配装支持空槽直装、移装预览和按槽位解除', async
         });
       case 'spirit-pet.loadout-overview':
         if (record(request.body.arguments).panel === true) {
+          if (!selected) return businessEnvelope(request.bid, {});
+
           return businessEnvelope(request.bid, {
             petId: 15, petName: '赤纹狐', petRealm: '筑基初期', life: 182, speed: 10,
             physicalAttack: 20, magicAttack: 30, physicalDefense: 40, magicDefense: 50, battleSkill: '裂石斩'
@@ -63,6 +65,9 @@ test('QQ 灵宠配装支持空槽直装、移装预览和按槽位解除', async
   const empty = await dispatch('/战宠');
   assert.match(empty.text, /未指定出战灵宠/);
   assert.ok(empty.commands.includes('/灵宠配装'));
+  const emptyPanel = await dispatch('/灵宠面板');
+  assert.match(emptyPanel.text, /未指定出战灵宠/);
+  assert.ok(emptyPanel.commands.includes('/灵宠山'));
   const pasture = await dispatch('/灵宠山');
   for (const command of ['/秘境灵宠事件', '/秘境列表', '/查看秘境', '/万灵图']) {
     assert.ok(!pasture.commands.includes(command), command);
@@ -70,8 +75,10 @@ test('QQ 灵宠配装支持空槽直装、移装预览和按槽位解除', async
   assert.ok(pasture.commands.includes('/灵宠出战 15'));
   selected = true;
   const warPet = await dispatch('/战宠');
-  assert.ok(warPet.commands.includes('/战宠面板'));
-  const battlePanel = await dispatch('/战宠面板');
+  assert.ok(warPet.commands.includes('/灵宠面板'));
+  const battlePanel = await dispatch('/灵宠面板');
+  assert.match(battlePanel.text, /灵宠面板/);
+  assert.equal((await dispatch('/战宠面板')).text, battlePanel.text);
   assert.match(battlePanel.text, /生命上限：182[\s\S]*物攻 20 · 法攻 30[\s\S]*物防 40 · 法防 50[\s\S]*战技：裂石斩/);
   assert.ok(battlePanel.commands.includes('/战宠'));
   const entry = pasture.commands.find(command => command === '/灵宠配装');

@@ -164,7 +164,7 @@ export default onResponse(selects, async event => {
           ]
         }],
         footer: [
-          ...(active && pet ? [{ label: '实战面板', command: '/战宠面板' }] : []),
+          ...(active && pet ? [{ label: '灵宠面板', command: '/灵宠面板' }] : []),
           loadout, pasture
         ]
       })

@@ -1379,7 +1379,7 @@ export function createGameRouter() {
             meditation.use(['秘境灵宠事件', '收取灵宠事件', '收取本页灵宠', '放弃灵宠事件', '确认放弃灵宠'], () => import('@src/response/spiritPet/encounterRes')
             );
             meditation.use(['灵宠培养', '灵宠喂养', '灵宠吞噬', '灵宠突破', '扩建灵宠山', '扩建牧场', '确认灵宠培养', '喂养方案', '保存喂养方案', '按方案喂养'], () => import('@src/response/spiritPet/trainingRes'));
-            meditation.use(['灵宠配装', '战宠面板', '灵宠选装', '配置灵宠装备', '确认灵宠配装', '解除灵宠配置'], () => import('@src/response/spiritPet/loadoutRes')
+            meditation.use(['灵宠配装', '灵宠面板', '战宠面板', '灵宠选装', '配置灵宠装备', '确认灵宠配装', '解除灵宠配置'], () => import('@src/response/spiritPet/loadoutRes')
             );
             meditation.use('挑战稻草人', () => import('@src/response/scarecrow/res'));
             meditation.use(['灵脉攻防战挑战', '秘境攻防挑战'], () => import('@src/response/guildSecretRealmWar/challenge/res'));

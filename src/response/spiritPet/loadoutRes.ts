@@ -62,11 +62,19 @@ export default onResponse(selects, async event => {
     await message.send(errorBubble({ ...target, title: '灵宠配装', reason, footer: [overview] }));
   };
 
-  if (action === '战宠面板') {
+  if (action === '灵宠面板' || action === '战宠面板') {
+    const footer = [{ label: '灵宠配装', command: '/灵宠配装' }, { label: '返回战宠', command: '/战宠' }];
+
     if (args.length) {
-      return invalid('使用 /战宠面板。');
+      await message.send(errorBubble({
+        ...target, title: '灵宠面板', reason: '使用 /灵宠面板 查看当前战宠。', footer
+      }));
+
+      return;
     }
+
     const result = await runRobotBusiness(event, 'spirit-pet.loadout-overview', { panel: true }, record, next);
+
     if (result.handled) {
       return;
     }
@@ -74,23 +82,25 @@ export default onResponse(selects, async event => {
     const petId = typeof data.petId === 'number' ? data.petId : 0;
     const block = typeof data.blockReason === 'string' ? data.blockReason : '';
     const life = typeof data.life === 'number' ? data.life : undefined;
+    const skillName = (value: unknown) => typeof value === 'string' && value ? value : '未配置';
     const stats = life === undefined ? ['状态：当前服务版本尚未提供实战属性'] : [
       `生命上限：${life} · 速度 ${number(data.speed)}`,
       `攻击：物攻 ${number(data.physicalAttack)} · 法攻 ${number(data.magicAttack)}`,
       `防御：物防 ${number(data.physicalDefense)} · 法防 ${number(data.magicDefense)}`,
-      `战技：${data.battleSkill || '未配置'}`,
-      `神通：${data.divineSkill || '未配置'}`,
-      `被动：${data.passiveSkill || '未配置'}`
+      `战技：${skillName(data.battleSkill)}`,
+      `神通：${skillName(data.divineSkill)}`,
+      `被动：${skillName(data.passiveSkill)}`
     ];
+
     await message.send(detailBubble({
       ...target,
-      title: '战宠面板',
+      title: '灵宠面板',
       groups: [{
         ...(petId ? { title: text(data.petName), id: petId } : {}),
         lines: petId ? [`境界：${text(data.petRealm)}`, ...(block ? [`状态：暂缓出战 · ${block}`] : stats)] : ['状态：未指定出战灵宠'],
         actions: petId ? [] : [{ label: '选择战宠', command: '/灵宠山' }]
       }],
-      footer: [{ label: '灵宠配装', command: '/灵宠配装' }, { label: '返回战宠', command: '/战宠' }]
+      footer
     }));
 
     return;
