@@ -12,6 +12,8 @@ import { businessEnvelope, gameFixture } from './fixture';
 
 after(() => shutdownLogger());
 
+type CycleActor = 'cycle-owner' | 'cycle-clerk' | 'cycle-supplier' | 'cycle-customer' | 'cycle-investor';
+
 type WireReply = {
   actor: string;
   args: Record<string, unknown>;
@@ -31,7 +33,8 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
   const refundPath = join(scratch, 'refund.json');
   const procurementPath = join(scratch, 'procurement.json');
   const exchangePath = join(scratch, 'exchange.json');
-  const fixtures = ['TestMerchantVerifiedGuildSourceKeepsCustodyThroughSaleAndReclaim', 'TestMerchantAnnouncementShowsPublicSummaryAndKeepsOriginalRecord', 'TestMerchantTrading', 'TestMerchantProcurement', 'TestMerchantRetailRefund', 'TestMerchantExchangePaginatesEligibleGuilds'];
+  const cyclePath = join(scratch, 'cycle.json');
+  const fixtures = ['TestMerchantVerifiedGuildSourceKeepsCustodyThroughSaleAndReclaim', 'TestMerchantAnnouncementShowsPublicSummaryAndKeepsOriginalRecord', 'TestMerchantTrading', 'TestMerchantProcurement', 'TestMerchantRetailRefund', 'TestMerchantExchangePaginatesEligibleGuilds', 'TestMerchantFullCycle'];
   const integrationPackage = './' + join('internal', 'service', 'merchantintegration');
   goTestFixture(
     ['test', '-ldflags=-s -w', '-p=1', integrationPackage, '-run', `^(${fixtures.join('|')})$`, '-count=1'],
@@ -46,11 +49,12 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
         XIUXIAN_MERCHANT_FUNDING_WIRE_OUTPUT: fundingPath,
         XIUXIAN_MERCHANT_REFUND_WIRE_OUTPUT: refundPath,
         XIUXIAN_MERCHANT_PROCUREMENT_WIRE_OUTPUT: procurementPath,
-        XIUXIAN_MERCHANT_EXCHANGE_WIRE_OUTPUT: exchangePath
+        XIUXIAN_MERCHANT_EXCHANGE_WIRE_OUTPUT: exchangePath,
+        XIUXIAN_MERCHANT_CYCLE_WIRE_OUTPUT: cyclePath
       }
     }
   );
-  const wire = [wirePath, announcementPath, tradePath, requotePath, fundingPath, refundPath, procurementPath, exchangePath].flatMap(path => JSON.parse(readFileSync(path, 'utf8')) as WireReply[]);
+  const wire = [wirePath, announcementPath, tradePath, requotePath, fundingPath, refundPath, procurementPath, exchangePath, cyclePath].flatMap(path => JSON.parse(readFileSync(path, 'utf8')) as WireReply[]);
   const output = join(scratch, 'lib');
   execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `
     import { initConfig, getOptions, buildAndRun } from 'lvyjs';
@@ -61,7 +65,12 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
   const { default: handler } = await import(pathToFileURL(join(output, 'response/merchantGuild/res.js')).href);
   const unmatched: Array<{ bid: string; arguments: unknown }> = [];
   const { app, requests } = await gameFixture(t, request => {
-    const index = wire.findIndex(entry => entry.actor === request.bid && isDeepStrictEqual(entry.args, request.body.arguments));
+    const index = wire.findIndex(entry => {
+      // Go's wire fixture omits zero fields, while QQ submits both book-closing amounts.
+      const args = entry.args.action === 'close-books' ? { amount: 0, reserveCash: 0, ...entry.args } : entry.args;
+
+      return entry.actor === request.bid && isDeepStrictEqual(args, request.body.arguments);
+    });
 
     if (index < 0) {
       unmatched.push({ bid: request.bid, arguments: request.body.arguments });
@@ -74,7 +83,7 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
     return businessEnvelope(request.bid, reply.page);
   });
 
-  const read = async (actor: 'seller' | 'buyer' | 'investor' | 'manager' | 'refresh-buyer' | 'refund-buyer' | 'supplier' | 'successor' | 'ticket-buyer' | 'directory-reader' | 'depth-reader', text: string, expected: RegExp, options: { group?: boolean; local?: boolean } = {}) => {
+  const read = async (actor: 'seller' | 'buyer' | 'investor' | 'manager' | 'refresh-buyer' | 'refund-buyer' | 'supplier' | 'successor' | 'ticket-buyer' | 'directory-reader' | 'depth-reader' | CycleActor, text: string, expected: RegExp, options: { group?: boolean; local?: boolean } = {}) => {
     const before = requests.length;
     const input = { text, userId: actor, platform: 'qq-bot' } as const;
     const result = await app.runHandler(handler, options.group ? app.events.groupMessage(input) : app.events.privateMessage(input));
@@ -324,5 +333,94 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
 
   assert.match(orderBook.text, /卖方.*1 笔，共 5 股/);
   assert.doesNotMatch(orderBook.text, /25 灵晶|盘口买家/);
+
+
+  const cycleInput = (actor: CycleActor, action: string) => {
+    const entry = wire.find(row => row.actor === actor && row.args.action === action);
+
+    assert.ok(entry, `missing full-cycle response for ${actor} ${action}`);
+
+    return entry.args;
+  };
+  const cycleConfirm = async (actor: CycleActor, command: string, receipt: RegExp, preview = /\S/) => {
+    const prepared = await read(actor, command, preview);
+
+    return read(actor, button(prepared, /^\/商会 确认 r1_/), receipt);
+  };
+
+  await read('cycle-clerk', '/商会 创办', /还差：500 灵晶/);
+  const founded = await cycleConfirm('cycle-owner', '/商会 创办 青禾丹房', /500 灵晶已入公账，持股 100 股/);
+  const launch = button(founded, /^\/商会 公告 .* 开张$/);
+  const cycleGuild = Number(launch.split(' ')[2]);
+
+  assert.ok(Number.isSafeInteger(cycleGuild));
+  await read('cycle-investor', launch, /正常营业/, { group: true });
+  const employee = cycleInput('cycle-owner', 'invite-role').objectId;
+
+  await cycleConfirm('cycle-owner', `/商会 邀请岗位 ${cycleGuild} ${employee} 采购员 130`, /已发出岗位邀请/);
+  await cycleConfirm('cycle-clerk', `/商会 接受岗位 ${cycleGuild}`, /已成为采购员/);
+
+  const saleCycle = async (buyer: 'cycle-owner' | 'cycle-clerk', quantity: number, cost: number, price: number) => {
+    const procurement = cycleInput(buyer, 'procure');
+    const request = procurement.fundingIssueId
+      ? `/商会 专项求购 ${cycleGuild} ${procurement.fundingIssueId} ${procurement.objectId} ${quantity} ${cost}`
+      : `/商会 发布求购 ${cycleGuild} ${procurement.objectId} ${quantity} ${cost}`;
+
+    await cycleConfirm(buyer, request, /公账已预留/);
+    const order = cycleInput('cycle-supplier', 'supply').objectId;
+
+    await cycleConfirm('cycle-supplier', `/商会 供货 ${cycleGuild} ${order} ${quantity}`, new RegExp(`实收 ${quantity * cost} 灵晶`));
+    const lot = cycleInput('cycle-owner', 'open-lot').objectId;
+
+    await cycleConfirm('cycle-owner', `/商会 放货 ${cycleGuild} ${lot} ${quantity} ${price}`, /放货完成/);
+    await cycleConfirm('cycle-customer', `/商铺 购买 ${cycleGuild} ${lot} ${quantity}`, new RegExp(`实付 ${quantity * price} 灵晶`));
+  };
+
+  await saleCycle('cycle-clerk', 4, 30, 50);
+  await cycleConfirm('cycle-owner', `/商会 结账 ${cycleGuild} 40 0`, /实付分红 40 灵晶/, /经营税：8 灵晶/);
+  const firstPeriod = cycleInput('cycle-owner', 'dividends').objectId;
+
+  await read('cycle-owner', `/商会 分红 ${cycleGuild} ${firstPeriod}`, /登记 100 股 · 实收 40 灵晶/);
+  await cycleConfirm('cycle-owner', `/商会 挂牌 ${cycleGuild}`, /挂牌已生效/);
+  const issueTarget = cycleInput('cycle-owner', 'propose-issue').objectId;
+
+  await cycleConfirm('cycle-owner', `/商会 提议发行 ${cycleGuild} 20 5 20 采购 ${issueTarget}`, /发行/);
+  const cycleIssue = cycleInput('cycle-owner', 'vote-issue').objectId;
+
+  await cycleConfirm('cycle-owner', `/商会 表决发行 ${cycleGuild} ${cycleIssue} 同意`, /同意/);
+  await cycleConfirm('cycle-owner', `/商会 结案表决 ${cycleGuild} ${cycleIssue}`, /认购/);
+  await cycleConfirm('cycle-investor', `/商会 认购 ${cycleGuild} ${cycleIssue} 20`, /锁定 100 灵晶/);
+  const fundedCycle = await read('cycle-investor', `/商会 公告 ${cycleGuild} 发行 ${cycleIssue}`, /公账实收：100 灵晶/, { group: true });
+
+  await saleCycle('cycle-owner', 2, 45, 20);
+  const cycleLoss = await cycleConfirm('cycle-owner', `/商会 结账 ${cycleGuild} 0 0`, /结转亏损 50/, /经营税：0 灵晶/);
+
+  await read('cycle-investor', `/商会 商报 ${cycleGuild}`, /本期税前盈亏 -50/, { group: true });
+  const cycleClosing = await read('cycle-investor', button(cycleLoss, /^\/商会 公告 .* 结账 /), /累计亏损 50 · 分红 0 灵晶/, { group: true });
+
+  await read('cycle-investor', button(cycleClosing, /^\/商会 分红 /), /登记 20 股 · 实收 0 灵晶/);
+  await read('cycle-investor', button(fundedCycle, /^\/商会 用款 /), /已支付 90，可用 10/, { group: true });
+
+  await cycleConfirm('cycle-owner', `/商会 开市 ${cycleGuild}`, /窗口已开放/);
+  const saleRound = cycleInput('cycle-investor', 'trade-order').objectId;
+
+  await cycleConfirm('cycle-investor', `/商会 卖股 ${cycleGuild} ${saleRound} 4 8`, /股份委托已受理/);
+  await cycleConfirm('cycle-customer', `/商会 买股 ${cycleGuild} ${saleRound} 4 10`, /股份委托已受理/);
+  await read('cycle-investor', `/商会 委托 ${cycleGuild} ${saleRound}`, /成交 4 股，到账 32 灵晶/);
+  await cycleConfirm('cycle-owner', `/商会 开市 ${cycleGuild}`, /窗口已开放/);
+  const exitRound = cycleInput('cycle-investor', 'trade-order').objectId;
+
+  await cycleConfirm('cycle-investor', `/商会 卖股 ${cycleGuild} ${exitRound} 4 8`, /股份委托已受理/);
+  await read('cycle-investor', `/商会 委托 ${cycleGuild} ${exitRound}`, /成交 0 股，到账 0 灵晶，余 4 股已解锁/);
+
+  await cycleConfirm('cycle-owner', `/商会 提议处置 ${cycleGuild} 结业`, /议案已登记/);
+  const cycleResolution = cycleInput('cycle-owner', 'vote-resolution').objectId;
+
+  await cycleConfirm('cycle-owner', `/商会 表决处置 ${cycleGuild} ${cycleResolution} 同意`, /同意/);
+  await cycleConfirm('cycle-owner', `/商会 结案处置 ${cycleGuild} ${cycleResolution}`, /进入结业处置/);
+  const cycleLiquidated = await cycleConfirm('cycle-owner', `/商会 结业清算 ${cycleGuild} ${cycleResolution}`, /共分配 582 灵晶/);
+  const cycleFinalNotice = await read('cycle-investor', button(cycleLiquidated, /^\/商会 公告 .* 结业 /), /股份已注销/, { group: true });
+
+  await read('cycle-investor', button(cycleFinalNotice, /^\/商会 清算回执 /), /本人实收 78 灵晶，原登记 16 股已注销/);
 
 });
