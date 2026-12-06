@@ -6,9 +6,10 @@ import { formatSetEffectLine } from '@src/response/equipment/setEffectFormat';
 import { confirmBubble, detailBubble, errorBubble, listBubble, resultBubble } from '@src/response/presentation';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { useMessage } from '@src/utils/useMessage';
+import { petLifeText } from './petLife';
 
 const overview = { label: '返回灵宠配装', command: '/灵宠配装' };
-const pasture = { label: '返回灵宠山', command: '/灵宠山' };
+const battlePanel = { label: '返回灵宠面板', command: '/灵宠面板' };
 const confirmCommand = '/确认灵宠配装';
 const assetKinds = new Map([['装备', 'equipment'], ['功法', 'skill_book']]);
 const referencePattern = /^r1_[a-z0-9]{1,13}_sl_[a-z0-9]{1,13}_[a-f0-9]{24}$/;
@@ -62,12 +63,12 @@ export default onResponse(selects, async event => {
     await message.send(errorBubble({ ...target, title: '灵宠配装', reason, footer: [overview] }));
   };
 
-  if (action === '灵宠面板' || action === '战宠面板') {
-    const footer = [{ label: '灵宠配装', command: '/灵宠配装' }, { label: '返回战宠', command: '/战宠' }];
+  if (action === '战宠' || action === '灵宠面板' || action === '战宠面板') {
+    const pasture = { label: '返回灵宠山', command: '/灵宠山' };
 
     if (args.length) {
       await message.send(errorBubble({
-        ...target, title: '灵宠面板', reason: '使用 /灵宠面板 查看当前战宠。', footer
+        ...target, title: '灵宠面板', reason: '使用 /灵宠面板 查看当前战宠。', footer: [pasture]
       }));
 
       return;
@@ -81,6 +82,7 @@ export default onResponse(selects, async event => {
     const data = result.data;
     const petId = typeof data.petId === 'number' ? data.petId : 0;
     const block = typeof data.blockReason === 'string' ? data.blockReason : '';
+    const selectionBlock = typeof data.selectionBlockReason === 'string' ? data.selectionBlockReason : '';
     const life = typeof data.life === 'number' ? data.life : undefined;
     const skillName = (value: unknown) => typeof value === 'string' && value ? value : '未配置';
     const stats = life === undefined ? ['状态：当前服务版本尚未提供实战属性'] : [
@@ -97,10 +99,22 @@ export default onResponse(selects, async event => {
       title: '灵宠面板',
       groups: [{
         ...(petId ? { title: text(data.petName), id: petId } : {}),
-        lines: petId ? [`境界：${text(data.petRealm)}`, ...(block ? [`状态：暂缓出战 · ${block}`] : stats)] : ['状态：未指定出战灵宠'],
-        actions: petId ? [] : [{ label: '选择战宠', command: '/灵宠山' }]
+        lines: petId ? [
+          `状态：${block ? '暂缓出战' : '出战中'}`,
+          `境界：${text(data.petRealm)}`,
+          ...(typeof data.remainingSeconds === 'number' ? [`剩余寿命：${petLifeText(data.remainingSeconds)}`] : []),
+          ...(block ? [`原因：${selectionBlock || block}`] : stats)
+        ] : ['状态：未指定出战灵宠'],
+        actions: [
+          ...(!selectionBlock ? [{ label: petId ? '更换战宠' : '选择战宠', command: '/选择战宠' }] : []),
+          ...(petId && !selectionBlock ? [{ label: '取消出战', command: '/灵宠出战 取消' }] : [])
+        ]
       }],
-      footer
+      footer: [
+        ...(petId ? [{ label: '培养与寿命', command: `/灵宠详情 ${petId} 战宠` }] : []),
+        { label: '灵宠配装', command: '/灵宠配装' },
+        pasture
+      ]
     }));
 
     return;
@@ -131,7 +145,7 @@ export default onResponse(selects, async event => {
       title: '灵宠配装',
       header: [...assetKinds.keys()].map(label => ({ label: `选${label}`, command: `/灵宠选装 ${label}` })),
       items: [
-        { lines: [`出战：${activePet}`, ...setLines(data.sets), ...(rows.length ? [] : ['配置：当前没有已配置的资产'])] },
+        { lines: [`出战：${activePet}`, '配装：保存在出战位', ...setLines(data.sets), ...(rows.length ? [] : ['配置：当前没有已配置的资产'])] },
         ...rows.slice((current - 1) * pageSize, current * pageSize).map(row => ({
           title: row.name, id: row.id,
           lines: [`槽位：${row.slotName} · ${row.active ? '已生效' : '暂未生效'}`, ...(row.requirement ? [`境界要求：${row.requirement}`] : [])],
@@ -139,7 +153,7 @@ export default onResponse(selects, async event => {
         }))
       ],
       nav: { current, total, count: rows.length, command: '/灵宠配装 {page}' },
-      footer: [pasture]
+      footer: [battlePanel]
     }));
 
     return;
@@ -209,7 +223,7 @@ export default onResponse(selects, async event => {
 
     if (!result.handled) {
       await message.send(resultBubble({
-        ...target, title: '解除灵宠配置', status: 'done', lines: [`结果：资产 #${assetId} 已从该槽位解除`], footer: [overview, pasture]
+        ...target, title: '解除灵宠配置', status: 'done', lines: [`结果：资产 #${assetId} 已从该槽位解除`], footer: [overview, battlePanel]
       }));
     }
 

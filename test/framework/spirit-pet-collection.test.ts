@@ -17,7 +17,9 @@ test('我的灵宠筛选分页、详情返回及空页入口', async t => {
       case 'spirit-pet.collection':
         return businessEnvelope(request.bid, record(request.body.arguments).state === 'listed'
           ? { page: 2, pages: 2, total: 8, selectedPetId: 4, selectedActive: false, pets: [pet] }
-          : { page: 1, pages: 1, total: 0, pets: [] });
+          : record(request.body.arguments).state === 'pasture'
+            ? { page: 1, pages: 1, total: 1, selectedPetId: 4, selectedActive: false, pets: [{ ...pet, id: 4, state: 'pasture' }] }
+            : { page: 1, pages: 1, total: 0, pets: [] });
       case 'spirit-pet.detail':
         return businessEnvelope(request.bid, pet);
       default:
@@ -33,7 +35,7 @@ test('我的灵宠筛选分页、详情返回及空页入口', async t => {
   };
 
   const listed = await dispatch('/我的灵宠 已上架 9');
-  assert.match(listed.text, /出战：灵宠 #4 · 暂缓出战/);
+  assert.doesNotMatch(listed.text, /灵宠 #4/);
   assert.match(listed.text, /赤纹狐[\s\S]+已上架[\s\S]+筑基初期/);
   assert.ok(listed.commands.includes('/我的灵宠 已上架 1'));
   assert.deepEqual(requests[0].body.arguments, { state: 'listed', page: 9 });
@@ -49,7 +51,7 @@ test('我的灵宠筛选分页、详情返回及空页入口', async t => {
   assert.ok(empty.commands.includes('/灵宠山'));
   for (const message of [listed, empty]) {
     assert.doesNotMatch(message.text, /储物袋/);
-    for (const entry of ['/灵宠山', '/战宠', '/灵宠配装', '/灵宠历史']) {
+    for (const entry of ['/灵宠山', '/灵宠面板', '/灵宠历史']) {
       assert.ok(message.commands.includes(entry), entry);
     }
     for (const entry of ['/我的灵宠 未入山', '/秘境列表', '/查看秘境', '/秘境灵宠事件', '/万灵图']) {
@@ -61,5 +63,7 @@ test('我的灵宠筛选分页、详情返回及空页入口', async t => {
       ? node.value.map(row => row.value.map(button => button.options?.data)) : []);
     assert.deepEqual(keyboard, [['/我', '/属性面板', '/查看主线', '/我的活动', '/商店']]);
   }
+  const inMountain = await dispatch('/我的灵宠 灵宠山');
+  assert.match(inMountain.text, /赤纹狐 #4[\s\S]*已入山 · 暂缓出战/);
   assert.ok(listed.commands.every(command => [...command].length <= 80));
 });

@@ -154,7 +154,10 @@ export default onResponse(selects, async event => {
       await message.send(resultBubble({
         ...target, title: '喂养方案', status: 'done',
         lines: ['结果：已保存本次填写的材料顺序和数量', ...feedPlanLines(result.data)],
-        footer: [{ label: '确认本次喂养', command: `${confirmCommand} ${args[0]}` }, pasture]
+        footer: [
+          { label: '确认本次喂养', command: `${confirmCommand} ${args[0]}` },
+          trainingBack(typeof result.data.petId === 'number' ? result.data.petId : 0)
+        ]
       }));
     }
 

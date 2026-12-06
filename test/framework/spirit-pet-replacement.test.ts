@@ -47,14 +47,14 @@ test('满位入住提示可直接选择替换，确认展示实际移出与取�
   assert.ok(full.commands.includes('/扩建灵宠山'));
   assert.ok(full.commands.includes('/灵宠山 替换 灵宠 15'));
   const pending = await dispatch('/灵宠山 替换 灵宠 15');
-  assert.match(pending.text, /待加入灵宠[\s\S]*灵宠山已满[\s\S]*金甲兽 #15/);
+  assert.match(pending.text, /待加入灵宠[\s\S]*饲养位已满[\s\S]*金甲兽 #15/);
   const select = pending.commands.find(command => command === '/灵宠山替换 15');
   assert.ok(select);
   const candidates = await dispatch(select);
   assert.match(candidates.text, /赤纹狐[\s\S]*?当前已指定/);
   assert.ok(candidates.commands.includes('/预览灵宠山替换 15 16'));
   const preview = await dispatch('/预览灵宠山替换 15 16');
-  assert.match(preview.text, /入住：金甲兽 #15 · 剩余寿命 2 小时/);
+  assert.match(preview.text, /加入：金甲兽 #15 · 剩余寿命 2 小时/);
   assert.match(preview.text, /移出：赤纹狐 #16 · 剩余寿命 1 天 1 小时/);
   assert.match(preview.text, /确认后解除原灵宠出战/);
   assert.deepEqual(requests[3].body.arguments, { incomingId: 15, outgoingId: 16 });

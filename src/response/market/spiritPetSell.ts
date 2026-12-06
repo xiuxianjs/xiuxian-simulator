@@ -14,6 +14,7 @@ const listingCommand = '/交易上架 灵宠';
 const confirmCommand = '/确认灵宠上架';
 const back = { label: '返回灵宠上架', command: listingCommand };
 const myListings = { label: '我的上架', command: '/我的上架' };
+const spiritPetMarket = { label: '返回珍宝楼灵宠', command: '/珍宝楼 筛选 灵宠' };
 const referencePattern = /^r1_[a-z0-9]{1,13}_sm_[a-z0-9]{1,13}_[a-f0-9]{24}$/;
 const amount = (value: string | undefined) => value && /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : 0;
 
@@ -47,7 +48,7 @@ export async function spiritPetSell(event: GameEvent, next: Next, args: string[]
           `手续费：已预扣 ${data.feeAmount ?? 0} 灵晶`,
           time ? `状态：公示剩余 ${time}` : `结果：${data.message}`
         ],
-        footer: [myListings, { label: '灵宠分类', command: '/珍宝楼 筛选 灵宠' }]
+        footer: [myListings, spiritPetMarket]
       }));
     }
 
@@ -73,12 +74,12 @@ export async function spiritPetSell(event: GameEvent, next: Next, args: string[]
 
           return {
             title: text(pet.displayName), id,
-            lines: [`状态：${pet.state === 'pasture' ? '灵宠山' : '待加入'}`, `剩余寿命：约 ${Math.ceil(number(pet.remainingSeconds) / 60)} 分钟`],
+            lines: [`状态：${pet.state === 'pasture' ? '已入山' : '未入山'}`, `剩余寿命：约 ${Math.ceil(number(pet.remainingSeconds) / 60)} 分钟`],
             actions: [{ label: '填写售价', command: `${listingCommand} ${id} `, autoEnter: false }]
           };
         }) : [{ lines: ['状态：当前没有符合上架条件的灵宠', '条件：灵宠存活、未交易托管、未锁定，剩余寿命超过 3 分钟'] }],
         nav: { current: number(data.page), total: number(data.pages), count: number(data.total), command: `${listingCommand} 列表 {page}` },
-        footer: [myListings, { label: '返回灵宠山', command: '/灵宠山' }]
+        footer: [myListings, spiritPetMarket]
       }));
     }
 

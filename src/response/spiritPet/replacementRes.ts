@@ -46,7 +46,7 @@ export default onResponse(selects, async event => {
       const receipt = result.data;
       const incoming = record(receipt.incoming);
       const outgoing = record(receipt.outgoing);
-      const lines = [`入住：${petLine(incoming)}`];
+      const lines = [`加入：${petLine(incoming)}`];
 
       if (receipt.movedOut === true) {
         lines.push(`移出：${petLine(outgoing)} · 已移出灵宠山`);
@@ -59,8 +59,8 @@ export default onResponse(selects, async event => {
         lines.push('出战：原灵宠已解除出战，配装保存在出战位');
       }
       await message.send(resultBubble({
-        ...target, title: '灵宠山入住', status: 'done', lines,
-        footer: [{ label: '查看入住灵宠', command: `/灵宠详情 ${number(incoming.id)}` }, pasture]
+        ...target, title: '已加入灵宠山', status: 'done', lines,
+        footer: [{ label: '查看已入山灵宠', command: `/灵宠详情 ${number(incoming.id)}` }, pasture]
       }));
     }
 
@@ -89,11 +89,11 @@ export default onResponse(selects, async event => {
       await message.send(confirmBubble({
         ...target, title: '灵宠山替换预览',
         target: [
-          `入住：${petLine(incoming)} · 剩余寿命 ${petLifeText(number(incoming.remainingSeconds))}`,
+          `加入：${petLine(incoming)} · 剩余寿命 ${petLifeText(number(incoming.remainingSeconds))}`,
           `移出：${petLine(outgoing)} · 剩余寿命 ${petLifeText(number(outgoing.remainingSeconds))}`,
           '时限：预览有效 5 分钟'
         ],
-        costs: [outgoing.selected === true ? '确认后解除原灵宠出战，配装保存在出战位。' : '确认后将原灵宠移出灵宠山。'],
+        costs: [outgoing.selected === true ? '确认后解除原灵宠出战，配装保存在出战位。' : '出战：沿用当前设置。'],
         actions: [{ label: '确认替换', command: `${confirmCommand} ${ref}` }],
         back: exitSpiritPetPreview(ref)
       }));

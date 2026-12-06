@@ -10,7 +10,7 @@ import { petLifeText } from './petLife';
 
 const pasture = { label: '返回灵宠山', command: '/灵宠山' };
 const history = { label: '灵宠历史', command: '/灵宠历史' };
-const loadout = { label: '灵宠配装', command: '/灵宠配装' };
+const battlePanel = { label: '灵宠面板', command: '/灵宠面板' };
 const collectionCommand = '/我的灵宠';
 const collectionFilters = new Map([
   ['全部', ''],
@@ -18,10 +18,16 @@ const collectionFilters = new Map([
   ['已上架', 'listed']
 ]);
 const bloodlines = ['', '凡', '灵', '珍', '奇', '神'];
+const growthLabels = { rebirth: '提升血脉', ascend: '提升神阶', 'extend-life': '延寿' };
+const growthActions = new Map<string, keyof typeof growthLabels>([
+  ['灵宠提升血脉', 'rebirth'], ['灵宠返祖', 'rebirth'],
+  ['灵宠提升神阶', 'ascend'], ['灵宠升阶', 'ascend'],
+  ['灵宠延寿', 'extend-life']
+] as const);
 const states = new Map([
-  ['pasture', '灵宠山'],
-  ['storage', '待加入'],
-  ['listed', '交易托管'],
+  ['pasture', '已入山'],
+  ['storage', '未入山'],
+  ['listed', '已上架'],
   ['dead', '已寿尽'],
   ['devoured', '已吞噬']
 ]);
@@ -44,7 +50,7 @@ function nextPlayTime(value: unknown) {
   return Number.isFinite(time.getTime()) ? `时间：${ownerTime.format(time)} 可再次玩耍` : '';
 }
 
-function parsePet(input: unknown) {
+export function parsePet(input: unknown) {
   const pet = record(input);
   const endedAt = new Date(typeof pet.endedAt === 'string' ? pet.endedAt : '');
 
@@ -58,12 +64,17 @@ function parsePet(input: unknown) {
     deathClearedSelection: pet.deathClearedSelection === true,
     bloodline: number(pet.bloodline),
     rank: number(pet.rank),
+    cultivationGainPercent: typeof pet.cultivationGainPercent === 'number' ? pet.cultivationGainPercent : undefined,
+    godRankMax: typeof pet.godRankMax === 'number' ? pet.godRankMax : undefined,
+    godRankBonusPercent: typeof pet.godRankBonusPercent === 'number' ? pet.godRankBonusPercent : undefined,
     affection: number(pet.affection),
     relation: text(pet.relation),
     nextPlay: nextPlayTime(pet.nextPlayAt),
     canPlay: pet.canPlay === true,
     canMove: pet.canMove === true,
     canSelect: pet.canSelect === true,
+    selectedForBattle: pet.selectedForBattle === true,
+    battleBlockReason: typeof pet.battleBlockReason === 'string' ? pet.battleBlockReason : '',
     canExtendLife: pet.canExtendLife === true,
     growth: pet.growth,
     goal: typeof pet.goal === 'number' ? number(pet.goal) : 0,
@@ -71,19 +82,6 @@ function parsePet(input: unknown) {
     canTrain: pet.canTrain === true,
     canBreakthrough: pet.canBreakthrough === true
   };
-}
-
-export function pasturePetSections(value: unknown) {
-  return Array.isArray(value)
-    ? value.map(input => {
-        const pet = parsePet(input);
-
-        return {
-          title: pet.name, id: pet.id, lines: [`剩余寿命：${pet.life}`],
-          actions: [petDetailAction(pet.id), ...(pet.canSelect ? [{ label: '设为出战', command: `/灵宠出战 ${pet.id}` }] : [])]
-        };
-      })
-    : [];
 }
 
 function validRef(reference: string) {
@@ -110,14 +108,19 @@ function growthPresentation(quote: Record<string, unknown>) {
     const before = petLifeText(number(life.beforeSeconds));
     const after = petLifeText(number(life.afterSeconds));
 
-    return { costs, change: `剩余寿命：${before} → ${after}（+${number(life.addedDays)} 天）` };
+    return { costs, lines: [`剩余寿命：${before} → ${after}（+${number(life.addedDays)} 天）`] };
   }
   const next = number(quote.nextGrade);
   const rank = number(quote.rank);
   const bloodline = number(quote.bloodline);
-  const change = quote.kind === 'ascend' ? `神阶 ${rank} → ${next}` : `${bloodlines[bloodline]} → ${bloodlines[next]}`;
+  const change = quote.kind === 'ascend' ? `神阶：${rank} → ${next}` : `血脉：${bloodlines[bloodline]} → ${bloodlines[next]}`;
+  const lines = [change, `收益：${text(quote.effect)}`];
 
-  return { costs, change: `变化：${change} · ${text(quote.effect)}` };
+  if (quote.kind === 'rebirth' && next === 5) {
+    lines.push('进度：开启神阶，从 0 阶开始');
+  }
+
+  return { costs, lines };
 }
 
 function parseGrowth(input: unknown) {
@@ -136,8 +139,9 @@ export default onResponse(selects, async event => {
   const [message] = useMessage();
   const target = { isPrivate: event.isPrivate ?? false, bid: event.UserId };
   const [action, argument, direction, ...extra] = event.MessageText.trim().replace(/^[/!！#＃]/, '').split(/\s+/);
+  const growthKind = growthActions.get(action);
   const invalid = async (reason: string) => {
-    await message.send(errorBubble({ ...target, title: action, reason, footer: [pasture] }));
+    await message.send(errorBubble({ ...target, title: growthKind ? growthLabels[growthKind] : action, reason, footer: [pasture] }));
   };
 
   if (action === '灵宠' || action === '我的灵宠') {
@@ -178,7 +182,7 @@ export default onResponse(selects, async event => {
         title: pet.name,
         id: pet.id,
         lines: [
-          `状态：${pet.state === 'listed' ? '已上架' : states.get(pet.state) ?? '未知'}`,
+          `状态：${states.get(pet.state) ?? '未知'}${pet.id === selected ? (data.selectedActive === true ? ' · 出战中' : ' · 暂缓出战') : ''}`,
           ...(pet.realmName ? [`境界：${pet.realmName}`] : []),
           `剩余寿命：${pet.life}`
         ],
@@ -191,14 +195,12 @@ export default onResponse(selects, async event => {
       title: '我的灵宠',
       header: [...collectionFilters.keys()].filter(name => name !== filter).map(name => ({ label: name, command: name === '全部' ? collectionCommand : `${collectionCommand} ${name}` })),
       sections: [
-        { lines: [`筛选：${filter}`, `出战：${selected ? `灵宠 #${selected}${data.selectedActive === true ? '' : ' · 暂缓出战'}` : '空置'}`],
-          actions: [{ label: '前往灵宠山', command: '/灵宠山' }, { label: '战宠', command: '/战宠' }, loadout]
-        },
+        { lines: [`筛选：${filter}`] },
         ...items,
         ...(items.length ? [] : [{ lines: [filter === '全部' ? '状态：暂无持有灵宠' : '状态：当前筛选没有灵宠'] }])
       ],
       nav: { current, total: number(data.pages), count: number(data.total), command: `${collectionCommand}${filter === '全部' ? '' : ` ${filter}`} {page}` },
-      footer: [history, pasture]
+      footer: [battlePanel, history, { label: '前往灵宠山', command: '/灵宠山' }]
     }));
 
     return;
@@ -278,15 +280,15 @@ export default onResponse(selects, async event => {
       const quote = data.growth ? record(data.growth) : undefined;
       const details = quote ? growthPresentation(quote) : undefined;
       const kind = quote?.kind;
-      const title = kind === 'extend-life' ? '灵宠已延寿' : kind === 'rebirth' ? '灵宠已返祖' : kind === 'ascend' ? '灵宠已升阶' : '灵宠进阶';
+      const title = kind === 'extend-life' ? '灵宠已延寿' : kind === 'rebirth' ? '血脉已提升' : kind === 'ascend' ? '神阶已提升' : '血脉养成';
 
       await message.send(resultBubble({
         ...target, title, status: 'done',
         lines: [
-          ...(kind === 'extend-life' ? [] : [`结果：${bloodline === 5 ? `神血脉 · 神阶 ${number(pet.godRank)}` : `${bloodlines[bloodline]}血脉`}`]),
-          ...(details ? [details.change, `消耗：${details.costs.join(' · ')}`] : [])
+          ...(details ? [...details.lines, `消耗：${details.costs.join(' · ')}`]
+            : [`结果：${bloodline === 5 ? `神血脉 · 神阶 ${number(pet.godRank)}` : `${bloodlines[bloodline]}血脉`}`])
         ],
-        footer: [petDetailAction(id), pasture]
+        footer: [{ label: '返回灵宠', command: `/灵宠详情 ${id}` }]
       }));
     }
 
@@ -297,12 +299,13 @@ export default onResponse(selects, async event => {
   const historyPage = action === '灵宠详情' && direction === '历史' && extra.length === 1 &&
     /^[1-9]\d*$/.test(extra[0]) && Number.isSafeInteger(Number(extra[0])) ? Number(extra[0]) : 0;
 
+  const fromBattlePanel = action === '灵宠详情' && direction === '战宠' && !extra.length;
   const collectionFilter = extra[0] === '牧场' ? '灵宠山' : extra[0] === '未入山' ? '全部' : extra[0];
   const collectionPage = action === '灵宠详情' && direction === '持有' && extra.length === 2 && collectionFilters.has(collectionFilter) &&
     /^[1-9]\d*$/.test(extra[1]) && Number.isSafeInteger(Number(extra[1])) ? Number(extra[1]) : 0;
 
   if (!/^\d+$/.test(argument ?? '') || !Number.isSafeInteger(petId) || petId < 1 ||
-    (!historyPage && !collectionPage && (extra.length > 0 || (direction !== undefined && action !== '灵宠迁移')))) {
+    (!historyPage && !collectionPage && !fromBattlePanel && (extra.length > 0 || (direction !== undefined && action !== '灵宠迁移')))) {
     return invalid('可从我的灵宠选择灵宠，或在指令后填写灵宠编号。');
   }
 
@@ -341,7 +344,7 @@ export default onResponse(selects, async event => {
 
     if (!result.handled) {
       await message.send(resultBubble({
-        ...target, title: '灵宠迁移', status: 'done',
+        ...target, title: '已加入灵宠山', status: 'done',
         lines: [`位置：${states.get(text(result.data.state)) ?? '未知'}`],
         footer: [petDetailAction(petId), pasture]
       }));
@@ -368,19 +371,19 @@ export default onResponse(selects, async event => {
     return;
   }
 
-  if (action === '灵宠返祖' || action === '灵宠升阶' || action === '灵宠延寿') {
-    const kind = action === '灵宠延寿' ? 'extend-life' : action === '灵宠返祖' ? 'rebirth' : 'ascend';
-    const result = await runRobotBusiness(event, 'spirit-pet.growth-preview', { petId, kind }, parseGrowth, next);
+  if (growthKind) {
+    const result = await runRobotBusiness(event, 'spirit-pet.growth-preview', { petId, kind: growthKind }, parseGrowth, next);
 
     if (!result.handled) {
-      const { name, id, change, costs, reference } = result.data;
-      const confirmation = kind === 'extend-life' ? confirmLifeCommand : confirmCommand;
+      const { name, id, lines, costs, reference } = result.data;
+      const label = growthLabels[growthKind];
+      const confirmation = growthKind === 'extend-life' ? confirmLifeCommand : confirmCommand;
 
       await message.send(confirmBubble({
-        ...target, title: `${action}预览`,
-        target: [`灵宠：${name} #${id}`, change, '时限：预览有效 5 分钟'],
+        ...target, title: `${label}预览`,
+        target: [`灵宠：${name} #${id}`, ...lines, '时限：预览有效 5 分钟'],
         costs: costs.concat('材料在确认后扣除，操作不可撤销。'),
-        actions: [{ label: kind === 'extend-life' ? '确认延寿' : kind === 'rebirth' ? '确认返祖' : '确认升阶', command: `${confirmation} ${reference}` }],
+        actions: [{ label: `确认${label}`, command: `${confirmation} ${reference}` }],
         back: exitSpiritPetPreview(reference)
       }));
     }
@@ -400,24 +403,34 @@ export default onResponse(selects, async event => {
   }
   const pet = result.data;
   const terminal = pet.state === 'dead' || pet.state === 'devoured';
+  const back = historyPage ? { label: '返回灵宠历史', command: `/灵宠历史 ${historyPage}` }
+    : collectionPage ? { label: '返回我的灵宠', command: `${collectionCommand}${collectionFilter === '全部' ? '' : ` ${collectionFilter}`} ${collectionPage}` }
+    : fromBattlePanel ? { ...battlePanel, label: '返回灵宠面板' }
+    : terminal ? { ...history, label: '返回灵宠历史' } : pasture;
   const actions: BubbleAction[] = [];
 
   if (pet.canMove) {
     const intoPasture = pet.state === 'storage';
 
     actions.push({
-      label: intoPasture ? '查看待加入灵宠' : '移出灵宠山',
+      label: intoPasture ? '加入灵宠山' : '移出灵宠山',
       command: intoPasture ? spiritPetAdmissionCommand('新增', pet.id) : `/灵宠迁移 ${pet.id} 移出`
     });
   }
   if (pet.growth === 'rebirth' || pet.growth === 'ascend') {
-    const label = pet.growth === 'rebirth' ? '返祖' : '升阶';
+    const label = growthLabels[pet.growth];
 
     actions.push({ label, command: `/灵宠${label} ${pet.id}` });
   }
   if (pet.canPlay && !pet.nextPlay) {
     actions.push({ label: '玩耍', command: `/灵宠玩耍 ${pet.id}` });
   }
+
+  const rank = pet.bloodline === 5 ? ` · 神阶 ${pet.rank}${pet.godRankMax ? `/${pet.godRankMax}` : ''}` : '';
+  const bloodlineBenefits = [
+    ...(pet.cultivationGainPercent ? [`喂养和吞噬修为 ${pet.cultivationGainPercent}%`] : []),
+    ...(pet.bloodline === 5 && pet.godRankBonusPercent !== undefined ? [`生命上限和双攻 +${pet.godRankBonusPercent}%`] : [])
+  ];
 
   await message.send(detailBubble({
     ...target,
@@ -426,10 +439,12 @@ export default onResponse(selects, async event => {
       title: pet.name,
       id: pet.id,
       lines: [
-        `状态：${states.get(pet.state) ?? '未知'}`,
+        `状态：${states.get(pet.state) ?? '未知'}${pet.selectedForBattle ? (pet.battleBlockReason ? ' · 暂缓出战' : ' · 出战中') : ''}`,
+        ...(pet.battleBlockReason ? [`出战：${pet.battleBlockReason}`] : []),
         `境界：${pet.realmName}`,
         pet.goal > 0 ? `修为：${pet.cultivation}/${pet.goal}` : '',
-        `血脉：${bloodlines[pet.bloodline] ?? '未知'}${pet.bloodline === 5 ? ` · 神阶 ${pet.rank}` : ''}`,
+        `血脉养成：${bloodlines[pet.bloodline] ?? '未知'}${rank}`,
+        ...(bloodlineBenefits.length ? [`收益：${bloodlineBenefits.join(' · ')}`] : []),
         terminal ? (pet.endedAt ? `结束时间：${pet.endedAt}` : '') : `剩余寿命：${pet.life}`,
         pet.deathClearedSelection ? '出战：该灵宠的出战选择已清除，配装留在出战位' : '',
         `好感：${pet.affection}/500 · ${pet.relation}`,
@@ -439,12 +454,12 @@ export default onResponse(selects, async event => {
     }],
     footer: [[
       ...(pet.canExtendLife ? [{ label: '延寿', command: `/灵宠延寿 ${pet.id}` }] : []),
-      ...(pet.canTrain ? [{ label: '培养', command: `/灵宠培养 ${pet.id}` }] : []),
+      ...(pet.canTrain ? [{ label: '喂养', command: `/灵宠培养 ${pet.id}` }] : []),
       ...(pet.canBreakthrough ? [{ label: '突破', command: `/灵宠突破 ${pet.id}` }] : [])
     ], [
-      ...(pet.canMove && pet.state === 'pasture' ? [{ label: '设为出战', command: `/灵宠出战 ${pet.id}` }] : []),
-      ...(terminal ? [{ label: '返回灵宠历史', command: historyPage ? `/灵宠历史 ${historyPage}` : history.command }] : []),
-      collectionPage ? { label: '返回我的灵宠', command: `${collectionCommand}${collectionFilter === '全部' ? '' : ` ${collectionFilter}`} ${collectionPage}` } : pasture
+      ...(pet.canSelect && !pet.selectedForBattle ? [{ label: '设为出战', command: `/灵宠出战 ${pet.id}` }] : []),
+      ...(pet.selectedForBattle && !fromBattlePanel ? [battlePanel] : []),
+      back
     ]]
   }));
 });

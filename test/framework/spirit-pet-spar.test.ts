@@ -55,7 +55,7 @@ test('灵宠比试接受按钮进入比试回执并显示双方灵宠', async t 
   assert.ok(message.commands.includes('/查看战斗过程 spirit-pet-spar-log'));
 });
 
-test('从比试返回牧场后指令可以取消灵宠出战', async t => {
+test('从比试进入战宠候选后可取消出战并重新邀请', async t => {
   const { app, requests } = await gameFixture(t, request =>
     businessEnvelope(request.bid, request.path.endsWith('spirit-pet.select')
       ? { pasture: { level: 1, occupied: 1, capacity: 4 } }
@@ -63,10 +63,10 @@ test('从比试返回牧场后指令可以取消灵宠出战', async t => {
   );
   await app.mount({ responseRouter: router });
 
-  const view = await app.dispatch(app.events.privateMessage({ text: '/灵宠牧场', platform: 'qq-bot' }));
+  const view = await app.dispatch(app.events.privateMessage({ text: '/选择战宠 比试', platform: 'qq-bot' }));
   assert.deepEqual(view.errors, []);
   assert.equal(view.actions[view.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
-  const command = view.messages[0].commands.find(item => item === '/灵宠出战 取消');
+  const command = view.messages[0].commands.find(item => item === '/灵宠出战 取消 比试');
   assert.ok(command);
 
   const changed = await app.dispatch(app.events.privateMessage({ text: command, platform: 'qq-bot' }));
@@ -75,6 +75,8 @@ test('从比试返回牧场后指令可以取消灵宠出战', async t => {
   assert.deepEqual(requests[1].body.arguments, { petId: 0 });
   assert.equal(changed.actions[changed.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   assert.match(changed.messages[0].text, /已取消灵宠出战/);
+  assert.ok(changed.messages[0].commands.includes('/比试'));
+  assert.ok(changed.messages[0].commands.includes('/灵宠面板'));
 });
 
 test('换宠回执展示两只同名灵宠、暂未生效的配置和切回入口', async t => {
@@ -99,4 +101,6 @@ test('换宠回执展示两只同名灵宠、暂未生效的配置和切回入�
   assert.match(message.text, /暂未生效：衣服 · 青羽衣 #20 · 需要金丹初期/);
   assert.match(message.text, /套装：青羽 · 生效 1 件 · 2 件效果暂未生效/);
   assert.ok(message.commands.includes('/灵宠出战 15'));
+  assert.ok(message.commands.includes('/灵宠面板'));
+  assert.ok(!message.commands.includes('/比试'));
 });

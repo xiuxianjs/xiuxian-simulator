@@ -63,6 +63,8 @@ test('QQ 珍宝楼灵宠上架、选购和撤单沿用实名例及确认引用',
   };
 
   const candidates = await dispatch('/交易上架 灵宠');
+  assert.ok(candidates.commands.includes('/珍宝楼 筛选 灵宠'));
+  assert.ok(!candidates.commands.includes('/灵宠山'));
   assert.match(candidates.text, /返祖赤纹狐.*#17/);
   const sell = await dispatch('/交易上架 灵宠 17 100');
   assert.match(sell.text, /成交净得 95 灵晶/);

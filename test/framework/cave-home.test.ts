@@ -419,6 +419,12 @@ test('群聊从洞府进入灵宠山，区分在养、出战和全部灵宠', as
     if (request.path.endsWith('/spirit-pet.collection')) {
       return businessEnvelope(request.bid, { page: 1, pages: 1, total: 3, pets: [pet, second, stored], selectedPetId: 15, selectedActive: true });
     }
+    if (request.path.endsWith('/spirit-pet.loadout-overview')) {
+      return businessEnvelope(request.bid, {
+        petId: 15, petName: pet.displayName, petRealm: pet.realmName, remainingSeconds: pet.remainingSeconds,
+        life: 182, speed: 10, physicalAttack: 20, magicAttack: 30, physicalDefense: 40, magicDefense: 50
+      });
+    }
     assert.ok(request.path.endsWith('/spirit-pet.pasture'), request.path);
     return businessEnvelope(request.bid, { level: 1, occupied: 2, capacity: 4, pets: [pet, second], selectedPetId: 15, selectedActive: true });
   });
@@ -433,9 +439,9 @@ test('群聊从洞府进入灵宠山，区分在养、出战和全部灵宠', as
   assert.deepEqual(pasture.errors, []);
   assert.equal(requests[1].path, '/api/v2/robot/business/spirit-pet.pasture');
   assert.match(pasture.messages[0].text, /灵宠山/);
-  assert.match(pasture.messages[0].text, /出战：灵宠 #15/);
+  assert.match(pasture.messages[0].text, /赤纹狐 #15[\s\S]+状态：出战中/);
   assert.match(pasture.messages[0].text, /赤纹狐 #15/);
-  for (const command of ['/灵宠师', '/战宠', '/灵宠详情 15', '/我的洞府', '/灵宠山 新增', '/灵宠山 替换']) {
+  for (const command of ['/灵宠师', '/灵宠面板', '/灵宠详情 15', '/我的洞府', '/灵宠山 新增', '/灵宠山 替换']) {
     assert.ok(pasture.messages[0].commands.includes(command), command);
   }
   assert.match(pasture.messages[0].text, /碧鳞蟾 #16/);
@@ -445,7 +451,7 @@ test('群聊从洞府进入灵宠山，区分在养、出战和全部灵宠', as
   assert.deepEqual(selected.errors, []);
   assert.ok(selected.messages[0].commands.includes('/灵宠山'));
   assert.match(selected.messages[0].text, /赤纹狐 #15/);
-  assert.match(selected.messages[0].text, /状态：已设为出战/);
+  assert.match(selected.messages[0].text, /状态：出战中/);
   assert.doesNotMatch(selected.messages[0].text, /碧鳞蟾|金甲兽/);
 
   const collection = await app.dispatch(app.events.groupMessage({ text: '/我的灵宠', platform: 'qq-bot' }));

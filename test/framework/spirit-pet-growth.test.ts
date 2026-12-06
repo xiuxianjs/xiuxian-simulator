@@ -11,7 +11,7 @@ test('从 QQ 牧场详情进入返祖预览，完整凭据到达确认接口，4
   const pet = {
     id: 15, displayName: '赤纹狐', state: 'pasture', realmName: '筑基初期',
     remainingSeconds: 90000, bloodline: 3, rank: 0, affection: 499, relation: '默契',
-    canPlay: true, canMove: true, growth: 'rebirth'
+    canPlay: true, canMove: true, growth: 'rebirth', cultivationGainPercent: 110
   };
   const { app, requests } = await gameFixture(t, request => {
     const operation = request.path.split('/').at(-1);
@@ -55,11 +55,12 @@ test('从 QQ 牧场详情进入返祖预览，完整凭据到达确认接口，4
   const detail = await dispatch(detailCommand);
   assert.match(detail.text, /499\/500.*默契/);
   assert.match(detail.text, /1 天 1 小时/);
-  const rebirth = detail.commands.find(command => command === '/灵宠返祖 15');
+  assert.match(detail.text, /血脉养成：珍[\s\S]+喂养和吞噬修为 110%/);
+  const rebirth = detail.commands.find(command => command === '/灵宠提升血脉 15');
   const play = detail.commands.find(command => command === '/灵宠玩耍 15');
   assert.ok(rebirth && play);
   const preview = await dispatch(rebirth);
-  assert.match(preview.text, /珍 → 奇.*110% → 115%/);
+  assert.match(preview.text, /血脉：珍 → 奇[\s\S]+收益：.*110% → 115%/);
   assert.match(preview.text, /元灵果 ×2/);
   assert.match(preview.text, /玉髓芝 ×2/);
   assert.match(preview.text, /灵石 ×1,200/);
@@ -74,13 +75,14 @@ test('从 QQ 牧场详情进入返祖预览，完整凭据到达确认接口，4
   assert.deepEqual(requests[4].body.arguments, { confirmationRef: reference });
   assert.match((await dispatch(play)).text, /500\/500（\+1）.*羁绊/);
   assert.deepEqual(requests[5].body.arguments, { petId: 15 });
+  assert.equal((await dispatch('/灵宠返祖 15')).text, preview.text);
 });
 
 test('持有详情打开待加入列表并保留目标，选择后加入灵宠山', async t => {
   const pet = {
     id: 19, displayName: '赤纹狐', state: 'storage', realmName: '筑基初期',
     remainingSeconds: 55, bloodline: 1, rank: 0, affection: 0, relation: '陌生',
-    canPlay: true, canMove: true, growth: 'rebirth'
+    canPlay: true, canMove: true, growth: 'rebirth', cultivationGainPercent: 110
   };
   let hideFocus = false;
   const { app, requests } = await gameFixture(t, request => {
@@ -121,7 +123,7 @@ test('持有详情打开待加入列表并保留目标，选择后加入灵宠�
 
   const collection = await dispatch('/我的灵宠 2');
   assert.deepEqual(requests[0].body.arguments, { state: '', page: 2 });
-  assert.match(collection.text, /状态：待加入[\s\S]+55 秒/);
+  assert.match(collection.text, /状态：未入山[\s\S]+55 秒/);
   assert.doesNotMatch(collection.text, /储物袋/);
   assert.ok(!collection.commands.some(command => command.includes('未入山')));
   const detailCommand = collection.commands.find(command => command === '/灵宠详情 19 持有 全部 2');
@@ -139,7 +141,7 @@ test('持有详情打开待加入列表并保留目标，选择后加入灵宠�
   assert.ok(move);
   const receipt = await dispatch(move);
   assert.deepEqual(requests[3].body.arguments, { petId: 19, intoPasture: true });
-  assert.match(receipt.text, /位置：灵宠山/);
+  assert.match(receipt.text, /位置：已入山/);
   assert.ok(receipt.commands.includes('/灵宠山'));
   const mountain = await dispatch('/灵宠山');
   for (const command of ['/灵宠山 新增', '/灵宠山 替换']) {
@@ -185,7 +187,8 @@ test('所有首发档位在真实 QQ 处理器展示服务器预览和实际扣�
       case 'spirit-pet.detail':
         return businessEnvelope(request.bid, {
           id: 15, displayName: '赤纹狐', state: 'storage', remainingSeconds: 450000, bloodline: 5,
-          rank: 5, affection: 0, relation: '陌生', canExtendLife: true
+          rank: 5, godRankMax: 5, godRankBonusPercent: 10, cultivationGainPercent: 120,
+          affection: 0, relation: '陌生', canExtendLife: true
         });
       case 'spirit-pet.growth-preview':
         return businessEnvelope(request.bid, { ...quote, confirmationRef: reference });
@@ -207,11 +210,13 @@ test('所有首发档位在真实 QQ 处理器展示服务器预览和实际扣�
 
   const detail = await dispatch('/灵宠详情 15');
   assert.ok(detail.commands.includes('/灵宠延寿 15'));
+  assert.match(detail.text, /血脉养成：神 · 神阶 5\/5[\s\S]+生命上限和双攻 \+10%/);
+  assert.ok(!detail.commands.includes('/灵宠提升神阶 15'));
   for (const [kind, bloodline, rank, nextGrade, essence, heaven, jade, spiritStones] of steps) {
     const isLife = kind === 'extend-life';
     const materials = ([[31, essence], [37, heaven], [35, jade], [90, isLife ? 3 : 0]] as const)
       .filter(([, amount]) => amount > 0).map(([itemId, quantity]) => ({ itemId, quantity }));
-    const label = isLife ? '延寿' : kind === 'rebirth' ? '返祖' : '升阶';
+    const label = isLife ? '延寿' : kind === 'rebirth' ? '提升血脉' : '提升神阶';
     quote = { petId: 15, displayName: '赤纹狐', kind, bloodline, rank, nextGrade, effect: '效果样本',
       cost: { materials, spiritStones }, materialNames: names, ...(isLife ? { life } : {}) };
     resultPet = { id: 15, bloodline: kind === 'rebirth' ? nextGrade : bloodline, godRank: kind === 'ascend' ? nextGrade : rank };
@@ -223,11 +228,15 @@ test('所有首发档位在真实 QQ 处理器展示服务器预览和实际扣�
     if (isLife) {
       assert.match((await dispatch(command.slice(0, -1))).text, /确认编号无效/);
     }
+    assert.match(preview.text, new RegExp(`${label}预览`));
+    if (kind === 'ascend' && rank === 0) {
+      assert.equal((await dispatch('/灵宠升阶 15')).text, preview.text);
+    }
     const receipt = await dispatch(command);
     assert.deepEqual(requests.at(-1)?.body.arguments, { confirmationRef: reference });
     assert.ok(receipt.commands.includes('/灵宠详情 15'));
     const change = isLife ? '5 天 5 小时 → 12 天 5 小时（+7 天）'
-      : kind === 'rebirth' ? `${bloodlines[bloodline]} → ${bloodlines[nextGrade]}` : `神阶 ${rank} → ${nextGrade}`;
+      : kind === 'rebirth' ? `${bloodlines[bloodline]} → ${bloodlines[nextGrade]}` : `神阶：${rank} → ${nextGrade}`;
     for (const bubble of [preview.text, receipt.text]) {
       assert.ok(bubble.includes(change), bubble);
       assert.ok(bubble.includes(`灵石 ×${spiritStones.toLocaleString('zh-CN')}`), bubble);
@@ -236,6 +245,9 @@ test('所有首发档位在真实 QQ 处理器展示服务器预览和实际扣�
       }
     }
     assert.match(receipt.text, /消耗：/);
+    if (kind === 'rebirth' && nextGrade === 5) {
+      assert.match(receipt.text, /开启神阶，从 0 阶开始/);
+    }
     if (isLife) {
       assert.equal((await dispatch(command)).text, receipt.text);
     }

@@ -2,9 +2,9 @@ import { onResponse, useEvent } from 'alemonjs';
 import { number, record } from '@src/api/schemas/ranking-values';
 import { selects } from '@src/response/config';
 import { runRobotBusiness } from '@src/response/robotBusiness';
-import { detailBubble, errorBubble, listBubble, resultBubble } from '@src/response/presentation';
+import { errorBubble, listBubble, resultBubble } from '@src/response/presentation';
 import { useMessage } from '@src/utils/useMessage';
-import { pasturePetSections } from './detailRes';
+import { parsePet } from './detailRes';
 import { showPendingSpiritPets, spiritPetAdmissionCommand } from './admission';
 import { parseSpiritPetProfession, spiritPetExpansionButton, spiritPetProfessionButton } from './professionRes';
 
@@ -21,13 +21,15 @@ function parsePasture(input: unknown) {
     throw new Error('灵宠山响应不完整');
   }
 
-  const blockReason = 'selectedBlockReason' in input && typeof input.selectedBlockReason === 'string' ? input.selectedBlockReason : '';
+  const selectionBlockReason = 'selectionBlockReason' in input && typeof input.selectionBlockReason === 'string' ? input.selectionBlockReason : '';
   const experience = 'experience' in input && typeof input.experience === 'number' ? input.experience : undefined;
   const nextExpansion = 'nextExpansionExperience' in input && typeof input.nextExpansionExperience === 'number' ? input.nextExpansionExperience : 0;
 
   const profession = 'profession' in input ? parseSpiritPetProfession(input.profession) : undefined;
 
-  return { level, capacity, occupied, selected, active, blockReason, experience, nextExpansion, profession, pets: pasturePetSections('pets' in input ? input.pets : undefined) };
+  const pets = 'pets' in input && Array.isArray(input.pets) ? input.pets.map(parsePet) : [];
+
+  return { level, capacity, occupied, selected, active, selectionBlockReason, experience, nextExpansion, profession, pets };
 }
 
 function parseSelection(input: unknown) {
@@ -75,7 +77,7 @@ export default onResponse(selects, async event => {
   const [message] = useMessage();
   const command = event.MessageText.trim().replace(/^[/!！#＃]/, '');
   const target = { isPrivate: event.isPrivate ?? false, bid: event.UserId };
-  const loadout = { label: '灵宠配装', command: '/灵宠配装' };
+  const battlePanel = { label: '返回灵宠面板', command: '/灵宠面板' };
   const pasture = { label: '返回灵宠山', command: '/灵宠山' };
 
   const admission = /^(?:灵宠山|牧场|灵宠牧场)\s+(新增|替换)(?:\s+(?:灵宠\s+([1-9]\d*)(?:\s+([1-9]\d*))?|([1-9]\d*)))?$/.exec(command);
@@ -92,19 +94,20 @@ export default onResponse(selects, async event => {
     }
   }
   if (/^(?:灵宠山|牧场|灵宠牧场)\s+(?:新增|替换)(?:\s|$)/.test(command)) {
-    await message.send(errorBubble({ ...target, title: '待加入灵宠', reason: '可从灵宠山选择「新增」或「替换」。', footer: [pasture] }));
+    await message.send(errorBubble({ ...target, title: '待加入灵宠', reason: '可从灵宠山选择「加入灵宠」或「替换饲养位」。', footer: [pasture] }));
 
     return;
   }
 
   if (command.startsWith('灵宠出战')) {
-    const value = /^灵宠出战\s+(取消|\d+)$/.exec(command)?.[1];
-    const petId = value === '取消' ? 0 : Number(value);
+    const select = /^灵宠出战\s+(取消|\d+)(?:\s+(比试))?$/.exec(command);
+    const petId = select?.[1] === '取消' ? 0 : Number(select?.[1]);
+    const spar = select?.[2] === '比试' ? ' 比试' : '';
 
     if (!Number.isSafeInteger(petId)) {
       await message.send(errorBubble({
         ...target, title: '灵宠出战', reason: '使用 /灵宠出战 取消 或 /灵宠出战 灵宠编号。',
-        footer: [{ label: '返回灵宠山', command: '/灵宠山' }]
+        footer: [battlePanel]
       }));
 
       return;
@@ -127,48 +130,64 @@ export default onResponse(selects, async event => {
         title: '灵宠出战',
         status: 'done',
         lines: changed.data.lines,
-        actions: changed.data.restoreId ? [{ label: '切回原灵宠', command: `/灵宠出战 ${changed.data.restoreId}` }] : [],
-        footer: [{ label: '查看灵宠配装', command: '/灵宠配装' }, { label: '返回灵宠山', command: '/灵宠山' }, { label: '重新邀请', command: '/比试' }]
+        actions: changed.data.restoreId ? [{ label: '切回原灵宠', command: `/灵宠出战 ${changed.data.restoreId}${spar}` }] : [],
+        footer: [battlePanel, ...(spar ? [{ label: '重新邀请', command: '/比试' }] : [])]
       })
     );
 
     return;
   }
 
+  const selection = /^选择战宠(?:\s+(比试))?(?:\s+([1-9]\d*))?$/.exec(command);
+  const page = Number(selection?.[2] ?? 1);
+
+  if (command.startsWith('选择战宠') && (!selection || !Number.isSafeInteger(page))) {
+    await message.send(errorBubble({ ...target, title: '选择战宠', reason: '可从灵宠面板打开战宠列表。', footer: [battlePanel] }));
+
+    return;
+  }
   const result = await runRobotBusiness(event, 'spirit-pet.pasture', {}, parsePasture, next);
 
   if (result.handled) {
     return;
   }
 
-  const { level, occupied, capacity, selected, active, blockReason, experience, nextExpansion, profession, pets } = result.data;
+  const { level, occupied, capacity, selected, active, selectionBlockReason, experience, nextExpansion, profession, pets } = result.data;
 
-  if (command === '战宠') {
-    const pet = pets.find(candidate => candidate.id === selected);
+  if (selection) {
+    const spar = selection[1] ? ' 比试' : '';
+    const pageSize = 4;
+    const total = Math.max(1, Math.ceil(pets.length / pageSize));
+    const current = Math.min(page, total);
+    const selectedPet = pets.find(pet => pet.id === selected);
+    const currentLabel = selectedPet ? `${selectedPet.name} #${selectedPet.id}` : '空置';
 
-    await message.send(
-      detailBubble({
-        ...target,
-        title: '战宠',
-        groups: [{
-          ...(pet ? { title: pet.title, id: pet.id } : {}),
+    await message.send(listBubble({
+      ...target,
+      title: '选择战宠',
+      items: [
+        { lines: [`当前出战：${currentLabel}`, ...(selectionBlockReason ? [`原因：${selectionBlockReason}`] : [])] },
+        ...pets.slice((current - 1) * pageSize, current * pageSize).map(pet => ({
+          title: pet.name, id: pet.id,
           lines: [
-            `状态：${active && pet ? '已设为出战' : selected ? '暂缓出战' : '未指定出战灵宠'}`,
-            ...(blockReason ? [`原因：${blockReason}`] : []),
-            ...(pet?.lines ?? [])
+            ...(pet.realmName ? [`境界：${pet.realmName}`] : []),
+            `状态：${pet.id === selected ? (active ? '出战中' : '暂缓出战') : pet.canSelect ? '可出战' : '暂不可出战'}`,
+            ...(pet.battleBlockReason ? [`原因：${pet.battleBlockReason}`] : [])
           ],
-          actions: [
-            ...(pet?.actions ?? []),
-            { label: '选择战宠', command: '/灵宠山' },
-            ...(selected ? [{ label: '取消出战', command: '/灵宠出战 取消' }] : [])
-          ]
-        }],
-        footer: [
-          ...(active && pet ? [{ label: '灵宠面板', command: '/灵宠面板' }] : []),
-          loadout, pasture
-        ]
-      })
-    );
+          actions: pet.id !== selected && pet.canSelect && !selectionBlockReason
+            ? [{ label: '设为出战', command: `/灵宠出战 ${pet.id}${spar}` }] : []
+        })),
+        ...(pets.length ? [] : [{
+          lines: ['状态：灵宠山没有已入山的灵宠'],
+          actions: [{ label: '加入灵宠', command: spiritPetAdmissionCommand('新增') }]
+        }])
+      ],
+      nav: pets.length > pageSize ? { current, total, count: pets.length, command: `/选择战宠${spar} {page}` } : undefined,
+      footer: [
+        ...(spar && selected && !selectionBlockReason ? [{ label: '取消出战', command: '/灵宠出战 取消 比试' }] : []),
+        battlePanel
+      ]
+    }));
 
     return;
   }
@@ -180,28 +199,33 @@ export default onResponse(selects, async event => {
       title: '灵宠山',
       header: [
         { label: '我的灵宠', command: '/我的灵宠' },
-        loadout,
         spiritPetProfessionButton
       ],
       items: [{
         lines: [
           `灵宠山：${level} 阶 · ${occupied}/${capacity} 位`,
           ...(profession ? [`灵宠师经验：${profession.experience}/${profession.nextRankExperience || profession.maxExperience}`]
-            : experience === undefined ? [] : [`灵宠师经验：${experience}${nextExpansion ? `/${nextExpansion}` : ' · 灵宠山已达最高阶'}`]),
-          selected ? `出战：灵宠 #${selected}${active ? '' : ' · 暂缓出战'}` : '出战：空置'
+            : experience === undefined ? [] : [`灵宠师经验：${experience}${nextExpansion ? `/${nextExpansion}` : ' · 灵宠山已达最高阶'}`])
         ],
         actions: [
-          { label: '新增', command: spiritPetAdmissionCommand('新增') },
-          { label: '替换', command: spiritPetAdmissionCommand('替换') }
+          { label: '加入灵宠', command: spiritPetAdmissionCommand('新增') },
+          { label: '替换饲养位', command: spiritPetAdmissionCommand('替换') }
         ]
       }, {
         lines: [],
         actions: [
-          { label: '查看战宠', command: '/战宠' },
-          ...(selected ? [{ label: '取消出战', command: '/灵宠出战 取消' }] : []),
+          { label: '查看战宠', command: '/灵宠面板' },
           ...(canExpand ? [spiritPetExpansionButton] : [])
         ]
-      }, ...pets, ...(pets.length ? [] : [{ lines: ['状态：暂无已入山灵宠'] }])],
+      }, ...pets.map(pet => ({
+        title: pet.name, id: pet.id,
+        lines: [
+          ...(pet.id === selected ? [`状态：${active ? '出战中' : '暂缓出战'}`] : []),
+          ...(pet.realmName ? [`境界：${pet.realmName}`] : []),
+          `剩余寿命：${pet.life}`
+        ],
+        actions: [{ label: '查看灵宠', command: `/灵宠详情 ${pet.id}` }]
+      })), ...(pets.length ? [] : [{ lines: ['状态：暂无已入山灵宠'] }])],
       footer: [
         { label: '灵宠历史', command: '/灵宠历史' },
         { label: '返回洞府', command: '/我的洞府' }
