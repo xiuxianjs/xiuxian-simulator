@@ -83,8 +83,8 @@ export default onResponse(selects, async e => {
     args = { action: 'source-reclaim-confirm', reference: params[0] };
   } else if (name === '商会' && verb === '确认' && params.length === 1 && ref.test(params[0])) {
     args = { action: 'confirm', reference: params[0] };
-  } else if (name === '证券所' && !params.length && Number.isSafeInteger(Number(verb)) && /^[1-9][0-9]*$/.test(verb)) {
-    args = { action: 'quote', guildId: Number(verb) };
+  } else if (name === '证券所' && params.length <= 1 && numeric.every(Number.isSafeInteger) && Number.isSafeInteger(Number(verb)) && /^[1-9][0-9]*$/.test(verb)) {
+    args = { action: 'quote', guildId: Number(verb), ...(guildId ? { objectId: guildId } : {}) };
   } else if (name === '商铺' && !params.length && Number.isSafeInteger(Number(verb)) && /^[1-9][0-9]*$/.test(verb)) {
     args = { action: 'counter', guildId: Number(verb) };
   } else if (name === '商铺' && verb === '搜货') {
@@ -156,8 +156,13 @@ export default onResponse(selects, async e => {
     if (params[1] === '开张' && params.length === 2) {
       args = { action: 'announcement', guildId, period: 'opening' };
     }
-    if ((params[1] === '发行' || params[1] === '结账') && params.length === 3 && Number.isSafeInteger(numeric[2])) {
-      args = { action: 'announcement', guildId, period: params[1] === '发行' ? 'issue' : 'settlement', objectId: numeric[2] };
+    if (params.length === 3 && Number.isSafeInteger(numeric[2])) {
+      const periods: Record<string, string> = { 发行: 'issue', 结账: 'settlement', 退市: 'delisting' };
+      const period = Object.hasOwn(periods, params[1]) ? periods[params[1]] : undefined;
+
+      if (period) {
+        args = { action: 'announcement', guildId, period, objectId: numeric[2] };
+      }
     }
   } else if (name === '商会' && (verb === '复核报价' || verb === '复核工钱') && params.length === 3 && numeric.slice(0, 2).every(Number.isSafeInteger)) {
     const vote = params[2] === '同意' ? 'yes' : params[2] === '反对' ? 'no' : undefined;
@@ -191,8 +196,8 @@ export default onResponse(selects, async e => {
     if (verb === '行情' && params.length === 1) {
       args = { action: 'quote', guildId };
     }
-    if (verb === '委托' && params.length === 1) {
-      args = { action: 'my-trade', guildId };
+    if (verb === '委托' && (params.length === 1 || params.length === 2)) {
+      args = { action: 'my-trade', guildId, ...(objectId ? { objectId } : {}) };
     }
     if (verb === '开市' && params.length === 1) {
       args = { action: 'open-round', guildId };
@@ -313,7 +318,7 @@ export default onResponse(selects, async e => {
               '/商会 仓库 商会编号',
               '/商会 岗位 商会编号',
               '/商会 公告 商会编号 开张',
-              '/商会 公告 商会编号 发行或结账 对应编号',
+              '/商会 公告 商会编号 发行、结账或退市 对应编号',
               '/商会 工作回执 商会编号',
               '/商会 工钱 商会编号',
               '/商会 约定工钱 商会编号 工作回执编号 金额',
@@ -339,7 +344,7 @@ export default onResponse(selects, async e => {
               '/商会 买股 商会编号 窗口编号 股数 最高单价',
               '/商会 卖股 商会编号 窗口编号 股数 最低单价',
               '/商会 撤单 商会编号 窗口编号',
-              '/商会 委托 商会编号',
+              '/商会 委托 商会编号（可附窗口编号）',
               '/商会 处置 商会编号',
               '/商会 提议换届 商会编号 候选人UID',
               '/商会 接任会长 商会编号 议案编号',
@@ -393,12 +398,13 @@ export default onResponse(selects, async e => {
     return;
   }
   if (args.action === 'my-trade' && !ctx.isPrivate) {
+    const suffix = objectId ? ` ${objectId}` : '';
     await message.send(
       buildBubble({
         ...ctx,
         title: '我的股份委托',
-        sections: [{ lines: [`私聊机器人发送 /商会 委托 ${guildId}，查看本人委托和结算回执。`] }],
-        footer: [{ label: '返回行情', command: `/证券所 ${guildId}` }]
+        sections: [{ lines: [`私聊机器人发送 /商会 委托 ${guildId}${suffix}，查看本人委托和结算回执。`] }],
+        footer: [{ label: objectId ? '返回本轮' : '返回行情', command: `/证券所 ${guildId}${suffix}` }]
       })
     );
 
@@ -426,7 +432,7 @@ export default onResponse(selects, async e => {
     return;
   }
   const { title, lines, buttons, shopSearch } = result.data;
-  const isFooter = (button: BubbleAction) => ['返回商会', '返回商铺'].includes(button.label);
+  const isFooter = (button: BubbleAction) => ['返回商会', '返回商铺', '返回行情'].includes(button.label);
   const isSearchEntry = (button: BubbleAction) => button.command === '/商铺 搜货';
   const pageActions = buttons.filter(b => !isFooter(b) && !isSearchEntry(b));
 

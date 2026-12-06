@@ -173,4 +173,18 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
   assert.doesNotMatch(hint.text, /到账 0 灵晶/);
   assert.ok(hint.commands.includes('/证券所 1'));
   await read('investor', personalOrder, /成交 0 股，到账 0 灵晶，余 5 股已解锁/);
+
+  const window = await read('investor', button(quote, /^\/证券所 1 2$/), /成交 0 股，未成交委托已解锁/, { group: true });
+  const roundReceipt = button(window, /^\/商会 委托 1 2$/);
+  const privateHint = await read('investor', roundReceipt, /私聊机器人发送.*委托 1 2/, { group: true, local: true });
+
+  assert.ok(privateHint.commands.includes('/证券所 1 2'));
+  assert.doesNotMatch(privateHint.text, /到账 0 灵晶/);
+  await read('investor', roundReceipt, /窗口 #2.*到账 0 灵晶，余 5 股已解锁/);
+
+  const delisting = await read('investor', '/商会 公告 1 退市 1', /最后一轮 #5/, { group: true });
+  const completedDelisting = await read('investor', button(delisting, /^\/商会 公告 1 退市 1$/), /本次退市已完成/, { group: true });
+
+  await read('investor', button(completedDelisting, /^\/证券所 1 5$/), /成交 0 股/, { group: true });
+
 });
