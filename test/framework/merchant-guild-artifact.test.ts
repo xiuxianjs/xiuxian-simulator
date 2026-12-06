@@ -28,7 +28,8 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
   const tradePath = join(scratch, 'trade.json');
   const requotePath = join(scratch, 'requote.json');
   const fundingPath = join(scratch, 'funding.json');
-  const fixtures = ['TestMerchantVerifiedGuildSourceKeepsCustodyThroughSaleAndReclaim', 'TestMerchantAnnouncementShowsPublicSummaryAndKeepsOriginalRecord', 'TestMerchantTrading', 'TestMerchantProcurement'];
+  const refundPath = join(scratch, 'refund.json');
+  const fixtures = ['TestMerchantVerifiedGuildSourceKeepsCustodyThroughSaleAndReclaim', 'TestMerchantAnnouncementShowsPublicSummaryAndKeepsOriginalRecord', 'TestMerchantTrading', 'TestMerchantProcurement', 'TestMerchantRetailRefund'];
   const integrationPackage = './' + join('internal', 'service', 'merchantintegration');
   goTestFixture(
     ['test', '-ldflags=-s -w', '-p=1', integrationPackage, '-run', `^(${fixtures.join('|')})$`, '-count=1'],
@@ -40,11 +41,12 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
         XIUXIAN_MERCHANT_ANNOUNCEMENT_WIRE_OUTPUT: announcementPath,
         XIUXIAN_MERCHANT_TRADE_WIRE_OUTPUT: tradePath,
         XIUXIAN_MERCHANT_REQUOTE_WIRE_OUTPUT: requotePath,
-        XIUXIAN_MERCHANT_FUNDING_WIRE_OUTPUT: fundingPath
+        XIUXIAN_MERCHANT_FUNDING_WIRE_OUTPUT: fundingPath,
+        XIUXIAN_MERCHANT_REFUND_WIRE_OUTPUT: refundPath
       }
     }
   );
-  const wire = [wirePath, announcementPath, tradePath, requotePath, fundingPath].flatMap(path => JSON.parse(readFileSync(path, 'utf8')) as WireReply[]);
+  const wire = [wirePath, announcementPath, tradePath, requotePath, fundingPath, refundPath].flatMap(path => JSON.parse(readFileSync(path, 'utf8')) as WireReply[]);
   const output = join(scratch, 'lib');
   execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `
     import { initConfig, getOptions, buildAndRun } from 'lvyjs';
@@ -68,7 +70,7 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
     return businessEnvelope(request.bid, reply.page);
   });
 
-  const read = async (actor: 'seller' | 'buyer' | 'investor' | 'manager' | 'refresh-buyer', text: string, expected: RegExp, options: { group?: boolean; local?: boolean } = {}) => {
+  const read = async (actor: 'seller' | 'buyer' | 'investor' | 'manager' | 'refresh-buyer' | 'refund-buyer', text: string, expected: RegExp, options: { group?: boolean; local?: boolean } = {}) => {
     const before = requests.length;
     const input = { text, userId: actor, platform: 'qq-bot' } as const;
     const result = await app.runHandler(handler, options.group ? app.events.groupMessage(input) : app.events.privateMessage(input));
@@ -117,7 +119,15 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
   const counter = await read('buyer', '/商铺 1', /开放 1 件/);
   const purchase = await read('buyer', button(counter, /^\/商铺 购买 1 1 1$/), /20 灵晶/);
 
-  await read('buyer', button(purchase, /^\/商会 确认 r1_/), /精力增加 30 点/);
+  const points = await read('buyer', button(purchase, /^\/商会 确认 r1_/), /精力增加 30 点/);
+  const pointOrder = button(points, /^\/商铺 订单 r1_/);
+  const pointHint = await read('buyer', pointOrder, /私聊机器人发送/, { group: true, local: true });
+
+  assert.doesNotMatch(pointHint.text, /精力增加 30 点/);
+  const pointDetails = await read('buyer', pointOrder, /自动退货关闭/);
+
+  assert.ok(pointDetails.commands.every(command => !command.startsWith('/商铺 退货')));
+
 
   const requoteArgs = wire.find(entry => entry.actor === 'refresh-buyer' && entry.args.action === 'buy-lot')?.args;
 
@@ -222,5 +232,17 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
 
   assert.match(older.text, /关联订货 2 笔/);
   assert.doesNotMatch(older.text, /second-order/);
+
+
+  const orderConfirmation = wire.find(entry => entry.actor === 'refund-buyer' && entry.args.action === 'confirm')?.args.reference;
+
+  assert.equal(typeof orderConfirmation, 'string');
+  const purchaseReceipt = await read('refund-buyer', `/商会 确认 ${orderConfirmation}`, /实付 200 灵晶/);
+  const originalOrder = await read('refund-buyer', button(purchaseReceipt, /^\/商铺 订单 r1_/), /还可申请退货 2 件/);
+  const refundPreview = await read('refund-buyer', button(originalOrder, /^\/商铺 退货 .* 1$/), /每日、每周、每月原周期的购买记录各冲回 1 件/);
+  const done = await read('refund-buyer', button(refundPreview, /^\/商会 确认 r1_/), /已退回 100 灵晶/);
+  const refundReceipt = await read('refund-buyer', button(done, /^\/商铺 订单 r1_/), /商品已退回原批次仓库/);
+
+  await read('refund-buyer', button(refundReceipt, /^\/商铺 订单 1 1$/), /原单共 2 件，已退 1 件/);
 
 });

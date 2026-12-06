@@ -101,7 +101,9 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
     '/商铺 订货 12 37 2 120',
     '/商会 交订货 12 8 37 1',
     '/商铺 退货 12 37 2','/商会 确认 '+ref]) {
-    const result=await app.dispatch(app.events.groupMessage({text,platform:'qq-bot'}));
+    const input = { text, platform: 'qq-bot' };
+    const event = text.startsWith('/商铺 订单 ') ? app.events.privateMessage(input) : app.events.groupMessage(input);
+    const result = await app.dispatch(event);
     assert.deepEqual(result.errors,[]);
     assert.match(result.messages[0].text,text.includes('确认')?/出资已入公账/:/查看商会/);
     assert.ok(result.messages[0].commands.includes('/商会 确认 '+ref));

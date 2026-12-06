@@ -101,8 +101,16 @@ export default onResponse(selects, async e => {
     args = { action: 'my-preorders', guildId };
   } else if (name === '商铺' && numeric.every(Number.isSafeInteger) && verb === '撤订货' && params.length === 2) {
     args = { action: 'cancel-preorder', guildId, objectId };
-  } else if (name === '商铺' && verb === '订单' && params.length === 1 && numeric.every(Number.isSafeInteger)) {
-    args = { action: 'retail-orders', guildId };
+  } else if (name === '商铺' && verb === '订单') {
+    if (params.length === 1 && ref.test(params[0])) {
+      args = { action: 'retail-orders', reference: params[0] };
+    } else if (Number.isSafeInteger(guildId)) {
+      const pageToken = /^第([1-9][0-9]{0,3})页$/.exec(params[1] ?? '');
+
+      if (params.length === 1) args = { action: 'retail-orders', guildId };
+      if (params.length === 2 && pageToken) args = { action: 'retail-orders', guildId, page: Number(pageToken[1]) };
+      if (params.length === 2 && Number.isSafeInteger(objectId)) args = { action: 'retail-orders', guildId, objectId };
+    }
   } else if (name === '商铺' && verb === '退货' && params.length === 3 && numeric.every(Number.isSafeInteger)) {
     args = { action: 'retail-refund', guildId, objectId, quantity };
   } else if (name === '商铺' && verb === '购买' && params.length === 3 && numeric.every(Number.isSafeInteger)) {
@@ -382,7 +390,7 @@ export default onResponse(selects, async e => {
               '/商会 交订货 商会编号 订货编号 批次编号 数量',
               '/商铺 撤订货 商会编号 订货编号',
               '/商会 履约求购 商会编号 订货编号 物品编号 数量 单价 [发行编号]',
-              '/商铺 订单 商会编号',
+              '/商铺 订单 商会编号（可附成交或退款编号）',
               '/商铺 退货 商会编号 成交编号 数量'
             ]
           }
@@ -400,6 +408,20 @@ export default onResponse(selects, async e => {
         title: '商会公账',
         sections: [{ lines: [`会长可私聊机器人发送 /商会 公账 ${guildId}，查看余额和可用预算。`] }],
         footer: [{ label: '返回商会', command: '/商会' }]
+      })
+    );
+
+    return;
+  }
+  if (args.action === 'retail-orders' && !ctx.isPrivate) {
+    const target = args.reference ?? (args.page ? `${guildId} 第${args.page}页` : [guildId, objectId || undefined].filter(Boolean).join(' '));
+
+    await message.send(
+      buildBubble({
+        ...ctx,
+        title: '我的商铺订单',
+        sections: [{ lines: [`私聊机器人发送 /商铺 订单 ${target}，查看本人回执。`] }],
+        footer: [{ label: '返回商铺', command: Number.isSafeInteger(guildId) ? `/商铺 ${guildId}` : '/商铺' }]
       })
     );
 
@@ -453,7 +475,7 @@ export default onResponse(selects, async e => {
   }
   const { title, lines, buttons, shopSearch } = result.data;
   const nav = result.data.nav ?? shopSearch;
-  const isFooter = (button: BubbleAction) => ['返回商会', '返回商铺', '返回行情', '返回公告', '返回发行公告'].includes(button.label);
+  const isFooter = (button: BubbleAction) => ['返回商会', '返回商铺', '返回行情', '返回公告', '返回发行公告', '返回订单', '返回原单'].includes(button.label);
   const isSearchEntry = (button: BubbleAction) => button.command === '/商铺 搜货';
   const pageActions = buttons.filter(b => !isFooter(b) && !isSearchEntry(b));
 
