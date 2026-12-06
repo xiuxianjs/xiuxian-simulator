@@ -15,6 +15,9 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
     if (args.action === 'invite-role') {
       assert.deepEqual(args, {action:'invite-role', guildId:12, objectId:37, period:'purchaser', unitPrice:200});
     }
+    if (args.action === 'close-books') {
+      assert.deepEqual(args, { action:'close-books',guildId:12,amount:0,reserveCash:200 });
+    }
     if (args.action === 'buy-lot') { assert.deepEqual(args,{action:'buy-lot',guildId:12,objectId:37,quantity:2}); }
     if (args.action === 'supply') { assert.deepEqual(args, {action:'supply',guildId:12,objectId:37,quantity:3}); }
     return businessEnvelope(request.bid, {
@@ -24,7 +27,9 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
     });
   });
   await app.mount({responseRouter:app.run(createGameRouter).router});
-  for (const text of ['/商会', '/商铺', '/商会 创办','/商会 供货 12 37 3','/商会 邀请岗位 12 37 采购员 200','/商会 接受岗位 12','/商铺 12','/商铺 购买 12 37 2','/商会 确认 '+ref]) {
+  for (const text of ['/商会', '/商铺', '/商会 创办','/商会 供货 12 37 3','/商会 邀请岗位 12 37 采购员 200','/商会 接受岗位 12',
+    '/商会 结账 12 0 200',
+    '/商会 分红 12','/商铺 12','/商铺 购买 12 37 2','/商会 确认 '+ref]) {
     const result=await app.dispatch(app.events.groupMessage({text,platform:'qq-bot'}));
     assert.deepEqual(result.errors,[]);
     assert.match(result.messages[0].text,text.includes('确认')?/出资已入公账/:/查看商会/);

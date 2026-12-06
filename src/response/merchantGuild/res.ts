@@ -68,6 +68,12 @@ export default onResponse(selects, async e => {
     if (params.length === 4 && params[2] === '采购员' && Number.isSafeInteger(unitPrice)) {
       args = { action: 'invite-role', guildId, objectId, period: 'purchaser', unitPrice };
     }
+  } else if (name === '商会' && verb === '结账' && params.length === 3) {
+    const amounts = params.slice(1).map(value => (/^(0|[1-9][0-9]*)$/.test(value) ? Number(value) : NaN));
+
+    if (Number.isSafeInteger(guildId) && amounts.every(Number.isSafeInteger)) {
+      args = { action: 'close-books', guildId, amount: amounts[0], reserveCash: amounts[1] };
+    }
   } else if (name === '商会' && numeric.every(Number.isSafeInteger)) {
     if (verb === '接受岗位' && params.length === 1) {
       args = { action: 'accept-role', guildId };
@@ -77,6 +83,12 @@ export default onResponse(selects, async e => {
     }
     if (verb === '撤回岗位' && params.length === 2) {
       args = { action: 'revoke-role', guildId, objectId };
+    }
+    if (verb === '商报' && params.length === 1) {
+      args = { action: 'report', guildId };
+    }
+    if (verb === '分红' && params.length === 1) {
+      args = { action: 'dividends', guildId };
     }
     if (verb === '岗位' && params.length === 1) {
       args = { action: 'staff', guildId };
@@ -118,6 +130,9 @@ export default onResponse(selects, async e => {
               '/商会 撤回求购 商会编号 求购编号',
               '/商会 仓库 商会编号',
               '/商会 岗位 商会编号',
+              '/商会 商报 商会编号',
+              '/商会 结账 商会编号 分红总额 周转留存',
+              '/商会 分红 商会编号',
               '/商会 邀请岗位 商会编号 玩家UID 掌柜',
               '/商会 邀请岗位 商会编号 玩家UID 采购员 预算',
               '/商会 接受岗位 商会编号',
