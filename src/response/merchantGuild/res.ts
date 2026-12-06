@@ -5,13 +5,11 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { isPrivateEvent } from '@src/utils/privateEvent';
 import { useMessage } from '@src/utils/useMessage';
 
-type ShopSearch = {
-  current: number;
-  hasNext: boolean;
-  command: string;
+type PageNav = { current: number; hasNext: boolean; command: string };
+type ShopSearch = PageNav & {
   offers: { title: string; id: number; lines: string[]; button: BubbleAction }[];
 };
-type Page = { title: string; lines: string[]; buttons: BubbleAction[]; shopSearch?: ShopSearch };
+type Page = { title: string; lines: string[]; buttons: BubbleAction[]; shopSearch?: ShopSearch; nav?: PageNav };
 const ref = /^r1_[0-9a-z]+_mg_[0-9a-z]+_[0-9a-f]{24}$/;
 const searchRef = /^r1_[0-9a-z]+_mgs_[0-9a-z]+_[0-9a-f]{24}$/;
 
@@ -29,7 +27,11 @@ function decode(value: unknown): Page {
     throw new Error('商会回执格式有误');
   }
 
-  const { shopSearch } = page;
+  const { shopSearch, nav } = page;
+
+  if (nav && (!Number.isSafeInteger(nav.current) || typeof nav.hasNext !== 'boolean' || typeof nav.command !== 'string')) {
+    throw new Error('商会分页格式有误');
+  }
 
   if (
     shopSearch &&
@@ -250,7 +252,9 @@ export default onResponse(selects, async e => {
     if (verb === '岗位' && params.length === 1) {
       args = { action: 'staff', guildId };
     }
-    if (verb === '用款' && params.length === 2) { args = { action: 'issue-funding', guildId, objectId }; }
+    if (verb === '用款' && (params.length === 2 || (params.length === 3 && quantity <= 9999))) {
+      args = { action: 'issue-funding', guildId, objectId, ...(quantity ? { page: quantity } : {}) };
+    }
     if (verb === '专项求购' && params.length === 5) {
       args = { action: 'procure', guildId, fundingIssueId: objectId, objectId: quantity, quantity: unitPrice, unitPrice: numeric[4] };
     }
@@ -336,7 +340,7 @@ export default onResponse(selects, async e => {
               '/商会 发行 商会编号',
               '/商会 提议发行 商会编号 股数 单价 最低股数 采购或履约 [物品编号]',
               '/商会 专项求购 商会编号 议案编号 物品编号 数量 单价',
-              '/商会 用款 商会编号 议案编号',
+              '/商会 用款 商会编号 议案编号（可附页码）',
               '/商会 表决发行 商会编号 议案编号 同意或反对',
               '/商会 结案表决 商会编号 议案编号',
               '/商会 认购 商会编号 议案编号 股数',
@@ -448,7 +452,8 @@ export default onResponse(selects, async e => {
     return;
   }
   const { title, lines, buttons, shopSearch } = result.data;
-  const isFooter = (button: BubbleAction) => ['返回商会', '返回商铺', '返回行情', '返回公告'].includes(button.label);
+  const nav = result.data.nav ?? shopSearch;
+  const isFooter = (button: BubbleAction) => ['返回商会', '返回商铺', '返回行情', '返回公告', '返回发行公告'].includes(button.label);
   const isSearchEntry = (button: BubbleAction) => button.command === '/商铺 搜货';
   const pageActions = buttons.filter(b => !isFooter(b) && !isSearchEntry(b));
 
@@ -466,9 +471,7 @@ export default onResponse(selects, async e => {
           actions: [button]
         })) ?? [])
       ],
-      nav: shopSearch?.command && (shopSearch.current > 1 || shopSearch.hasNext)
-        ? { current: shopSearch.current, hasNext: shopSearch.hasNext, command: shopSearch.command }
-        : undefined,
+      nav: nav?.command && (nav.current > 1 || nav.hasNext) ? { current: nav.current, hasNext: nav.hasNext, command: nav.command } : undefined,
       footer: buttons.filter(isFooter)
     })
   );

@@ -27,6 +27,7 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
   const announcementPath = join(scratch, 'announcement.json');
   const tradePath = join(scratch, 'trade.json');
   const requotePath = join(scratch, 'requote.json');
+  const fundingPath = join(scratch, 'funding.json');
   const fixtures = ['TestMerchantVerifiedGuildSourceKeepsCustodyThroughSaleAndReclaim', 'TestMerchantAnnouncementShowsPublicSummaryAndKeepsOriginalRecord', 'TestMerchantTrading', 'TestMerchantProcurement'];
   const integrationPackage = './' + join('internal', 'service', 'merchantintegration');
   goTestFixture(
@@ -38,11 +39,12 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
         XIUXIAN_MERCHANT_SOURCE_WIRE_OUTPUT: wirePath,
         XIUXIAN_MERCHANT_ANNOUNCEMENT_WIRE_OUTPUT: announcementPath,
         XIUXIAN_MERCHANT_TRADE_WIRE_OUTPUT: tradePath,
-        XIUXIAN_MERCHANT_REQUOTE_WIRE_OUTPUT: requotePath
+        XIUXIAN_MERCHANT_REQUOTE_WIRE_OUTPUT: requotePath,
+        XIUXIAN_MERCHANT_FUNDING_WIRE_OUTPUT: fundingPath
       }
     }
   );
-  const wire = [wirePath, announcementPath, tradePath, requotePath].flatMap(path => JSON.parse(readFileSync(path, 'utf8')) as WireReply[]);
+  const wire = [wirePath, announcementPath, tradePath, requotePath, fundingPath].flatMap(path => JSON.parse(readFileSync(path, 'utf8')) as WireReply[]);
   const output = join(scratch, 'lib');
   execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `
     import { initConfig, getOptions, buildAndRun } from 'lvyjs';
@@ -201,5 +203,19 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
   assert.doesNotMatch(clearanceHint.text, /实收 50 灵晶/);
   assert.ok(clearanceHint.commands.includes(closureCommand));
   await read('investor', payout, /本人实收 50 灵晶，原登记 5 股已注销/);
+
+
+  const issueWithFunding = wire.find(entry => entry.args.action === 'issue-funding')?.args;
+
+  assert.ok(issueWithFunding);
+  const sourceIssue = await read('investor', `/商会 公告 ${issueWithFunding.guildId} 发行 ${issueWithFunding.objectId}`, /公账实收.*160 灵晶/, { group: true });
+  const funding = await read('investor', button(sourceIssue, /^\/商会 用款 /), /关联订货 2 笔，累计交付 1／3 件/, { group: true });
+
+  assert.match(funding.text, /订货实收 120，仍托管 0，已退 210 灵晶/);
+  assert.ok(funding.commands.includes(`/商会 公告 ${issueWithFunding.guildId} 发行 ${issueWithFunding.objectId}`));
+  const older = await read('investor', button(funding, /^\/商会 用款 .* 2$/), /仍托管 0、已退 90 灵晶/, { group: true });
+
+  assert.match(older.text, /关联订货 2 笔/);
+  assert.doesNotMatch(older.text, /second-order/);
 
 });
