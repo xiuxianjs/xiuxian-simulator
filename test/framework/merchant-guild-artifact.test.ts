@@ -30,7 +30,8 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
   const fundingPath = join(scratch, 'funding.json');
   const refundPath = join(scratch, 'refund.json');
   const procurementPath = join(scratch, 'procurement.json');
-  const fixtures = ['TestMerchantVerifiedGuildSourceKeepsCustodyThroughSaleAndReclaim', 'TestMerchantAnnouncementShowsPublicSummaryAndKeepsOriginalRecord', 'TestMerchantTrading', 'TestMerchantProcurement', 'TestMerchantRetailRefund'];
+  const exchangePath = join(scratch, 'exchange.json');
+  const fixtures = ['TestMerchantVerifiedGuildSourceKeepsCustodyThroughSaleAndReclaim', 'TestMerchantAnnouncementShowsPublicSummaryAndKeepsOriginalRecord', 'TestMerchantTrading', 'TestMerchantProcurement', 'TestMerchantRetailRefund', 'TestMerchantExchangePaginatesEligibleGuilds'];
   const integrationPackage = './' + join('internal', 'service', 'merchantintegration');
   goTestFixture(
     ['test', '-ldflags=-s -w', '-p=1', integrationPackage, '-run', `^(${fixtures.join('|')})$`, '-count=1'],
@@ -44,11 +45,12 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
         XIUXIAN_MERCHANT_REQUOTE_WIRE_OUTPUT: requotePath,
         XIUXIAN_MERCHANT_FUNDING_WIRE_OUTPUT: fundingPath,
         XIUXIAN_MERCHANT_REFUND_WIRE_OUTPUT: refundPath,
-        XIUXIAN_MERCHANT_PROCUREMENT_WIRE_OUTPUT: procurementPath
+        XIUXIAN_MERCHANT_PROCUREMENT_WIRE_OUTPUT: procurementPath,
+        XIUXIAN_MERCHANT_EXCHANGE_WIRE_OUTPUT: exchangePath
       }
     }
   );
-  const wire = [wirePath, announcementPath, tradePath, requotePath, fundingPath, refundPath, procurementPath].flatMap(path => JSON.parse(readFileSync(path, 'utf8')) as WireReply[]);
+  const wire = [wirePath, announcementPath, tradePath, requotePath, fundingPath, refundPath, procurementPath, exchangePath].flatMap(path => JSON.parse(readFileSync(path, 'utf8')) as WireReply[]);
   const output = join(scratch, 'lib');
   execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `
     import { initConfig, getOptions, buildAndRun } from 'lvyjs';
@@ -72,7 +74,7 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
     return businessEnvelope(request.bid, reply.page);
   });
 
-  const read = async (actor: 'seller' | 'buyer' | 'investor' | 'manager' | 'refresh-buyer' | 'refund-buyer' | 'supplier' | 'successor' | 'ticket-buyer', text: string, expected: RegExp, options: { group?: boolean; local?: boolean } = {}) => {
+  const read = async (actor: 'seller' | 'buyer' | 'investor' | 'manager' | 'refresh-buyer' | 'refund-buyer' | 'supplier' | 'successor' | 'ticket-buyer' | 'directory-reader' | 'depth-reader', text: string, expected: RegExp, options: { group?: boolean; local?: boolean } = {}) => {
     const before = requests.length;
     const input = { text, userId: actor, platform: 'qq-bot' } as const;
     const result = await app.runHandler(handler, options.group ? app.events.groupMessage(input) : app.events.privateMessage(input));
@@ -305,5 +307,22 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
 
   assert.ok(reopened.commands.includes(draftBuy));
   assert.ok(!reopened.commands.includes(draftSell));
+
+
+  const directory = await read('directory-reader', '/证券所', /股份停盘/, { group: true });
+
+  assert.match(directory.text, /退市办理中/);
+  assert.ok(directory.commands.includes('/证券所 13'));
+  assert.doesNotMatch(directory.text, /外区挂牌/);
+  const directoryPage2 = await read('directory-reader', button(directory, /^\/证券所 第2页$/), /商会9/, { group: true });
+  const directoryPage3 = await read('directory-reader', button(directoryPage2, /^\/证券所 第3页$/), /商会5/, { group: true });
+  const olderGuilds = await read('directory-reader', button(directoryPage3, /^\/证券所 第4页$/), /商会1/, { group: true });
+
+  assert.ok(olderGuilds.commands.includes('/证券所 1'));
+  const liveQuote = await read('depth-reader', '/证券所 1', /有效挂单 6 笔，共 12 股/, { group: true });
+  const orderBook = await read('depth-reader', button(liveQuote, /^\/证券所 1 1$/), /12 灵晶／股挂 8 股 · 7 灵晶／股挂 1 股 · 6 灵晶／股挂 1 股/, { group: true });
+
+  assert.match(orderBook.text, /卖方.*1 笔，共 5 股/);
+  assert.doesNotMatch(orderBook.text, /25 灵晶|盘口买家/);
 
 });

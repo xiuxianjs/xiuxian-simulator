@@ -6,10 +6,13 @@ import { isPrivateEvent } from '@src/utils/privateEvent';
 import { useMessage } from '@src/utils/useMessage';
 
 type PageNav = { current: number; hasNext: boolean; command: string };
-type ShopSearch = PageNav & {
-  offers: { title: string; id: number; lines: string[]; button: BubbleAction }[];
-};
-type Page = { title: string; lines: string[]; buttons: BubbleAction[]; shopSearch?: ShopSearch; nav?: PageNav; inputs?: BubbleAction[] };
+type PageEntry = { title: string; id: number; lines: string[]; button: BubbleAction };
+type ShopSearch = PageNav & { offers: PageEntry[] };
+type Page = { title: string; lines: string[]; buttons: BubbleAction[]; shopSearch?: ShopSearch; entries?: PageEntry[]; nav?: PageNav; inputs?: BubbleAction[] };
+
+const isPageEntry = (entry: PageEntry) => entry && typeof entry.title === 'string' && Number.isSafeInteger(entry.id) &&
+  Array.isArray(entry.lines) && entry.lines.every(line => typeof line === 'string') &&
+  typeof entry.button?.label === 'string' && typeof entry.button?.command === 'string';
 const ref = /^r1_[0-9a-z]+_mg_[0-9a-z]+_[0-9a-f]{24}$/;
 const searchRef = /^r1_[0-9a-z]+_mgs_[0-9a-z]+_[0-9a-f]{24}$/;
 
@@ -28,27 +31,21 @@ function decode(value: unknown): Page {
     throw new Error('商会回执格式有误');
   }
 
-  const { shopSearch, nav } = page;
+  const { shopSearch, nav, entries } = page;
 
   if (nav && (!Number.isSafeInteger(nav.current) || typeof nav.hasNext !== 'boolean' || typeof nav.command !== 'string')) {
     throw new Error('商会分页格式有误');
   }
-
+  if (entries !== undefined && (!Array.isArray(entries) || !entries.every(isPageEntry))) {
+    throw new Error('商会列表格式有误');
+  }
   if (
     shopSearch &&
     (!Number.isSafeInteger(shopSearch.current) ||
       typeof shopSearch.hasNext !== 'boolean' ||
       typeof shopSearch.command !== 'string' ||
       !Array.isArray(shopSearch.offers) ||
-      !shopSearch.offers.every(
-        offer => offer &&
-          typeof offer.title === 'string' &&
-          Number.isSafeInteger(offer.id) &&
-          Array.isArray(offer.lines) &&
-          offer.lines.every(line => typeof line === 'string') &&
-          typeof offer.button?.label === 'string' &&
-          typeof offer.button?.command === 'string'
-      ))
+      !shopSearch.offers.every(isPageEntry))
   ) {
     throw new Error('商铺搜索回执格式有误');
   }
@@ -86,6 +83,8 @@ export default onResponse(selects, async e => {
     args = { action: 'source-reclaim-confirm', reference: params[0] };
   } else if (name === '商会' && verb === '确认' && params.length === 1 && ref.test(params[0])) {
     args = { action: 'confirm', reference: params[0] };
+  } else if (name === '证券所' && params.length === 0 && /^第[1-9][0-9]{0,3}页$/.test(verb)) {
+    args = { action: 'exchange', page: Number(verb.slice(1, -1)) };
   } else if (name === '证券所' && params.length <= 1 && numeric.every(Number.isSafeInteger) && Number.isSafeInteger(Number(verb)) && /^[1-9][0-9]*$/.test(verb)) {
     args = { action: 'quote', guildId: Number(verb), ...(guildId ? { objectId: guildId } : {}) };
   } else if (name === '商铺' && !params.length && Number.isSafeInteger(Number(verb)) && /^[1-9][0-9]*$/.test(verb)) {
@@ -515,7 +514,8 @@ export default onResponse(selects, async e => {
   }
   const { title, lines, buttons, shopSearch } = result.data;
   const nav = result.data.nav ?? shopSearch;
-  const isFooter = (button: BubbleAction) => ['返回商会', '返回商铺', '返回行情', '返回公告', '返回发行公告', '返回订单', '返回原单', '返回求购', '返回原求购', '返回本轮'].includes(button.label);
+  const entries = result.data.entries ?? shopSearch?.offers ?? [];
+  const isFooter = (button: BubbleAction) => ['返回商会', '返回商铺', '返回行情', '返回公告', '返回发行公告', '返回订单', '返回原单', '返回求购', '返回原求购', '返回本轮', '返回证券所'].includes(button.label);
   const isHeaderEntry = (button: BubbleAction) => button.command === '/商铺 搜货' || (args.action === 'quote' && button.label === '查看商报');
   const pageActions = [
     ...buttons.filter(b => !isFooter(b) && !isHeaderEntry(b)),
@@ -529,12 +529,12 @@ export default onResponse(selects, async e => {
       header: buttons.filter(isHeaderEntry),
       sections: [
         ...(lines.length || pageActions.length ? [{ lines, actions: pageActions }] : []),
-        ...(shopSearch?.offers.map(({ title: offerTitle, id, lines: offerLines, button }) => ({
+        ...entries.map(({ title: offerTitle, id, lines: offerLines, button }) => ({
           title: offerTitle,
           id,
           lines: offerLines,
           actions: [button]
-        })) ?? [])
+        }))
       ],
       nav: nav?.command && (nav.current > 1 || nav.hasNext) ? { current: nav.current, hasNext: nav.hasNext, command: nav.command } : undefined,
       footer: buttons.filter(isFooter)
