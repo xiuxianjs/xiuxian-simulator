@@ -54,6 +54,6 @@
     "test:framework:audit": "node tools/audit-framework-tests.mjs"
   },
   "type": "module",
-  "version": "0.0.800-spirit-pet-test.1",
-  "gitHead": "9cf516ca2dbe74afba1bd73cf976610e9b9a5e34"
+  "version": "0.0.817-spirit-pet-test.1",
+  "gitHead": "5ea2af1660de550b158406799a4038d1026b10c5"
 }
