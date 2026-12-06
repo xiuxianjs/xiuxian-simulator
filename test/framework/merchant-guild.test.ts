@@ -90,3 +90,32 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
     assert.ok(result.messages[0].commands.includes('/商会 确认 '+ref));
   }
 });
+
+test('公告卡可在群里打开，结账卡的个人回执由私聊获取', async t => {
+  const requests: Record<string, unknown>[] = [];
+  const { app } = await gameFixture(t, request => {
+    const args = request.body.arguments as Record<string, unknown>;
+    requests.push(args);
+
+    return businessEnvelope(request.bid, args.action === 'announcement'
+      ? {
+        title: '青禾丹房 · 本期结账',
+        lines: ['本期分红 0 灵晶'],
+        buttons: [{ label: '查看本人分红', command: '/商会 分红 12 4' }]
+      }
+      : { title: '我的商会分红', lines: ['登记 4 股 · 实收 0 灵晶'], buttons: [] });
+  });
+  await app.mount({ responseRouter: app.run(createGameRouter).router });
+  const card = await app.dispatch(app.events.groupMessage({ text: '/商会 公告 12 结账 4', platform: 'qq-bot' }));
+  assert.deepEqual(card.errors, []);
+  assert.ok(card.messages[0].commands.includes('/商会 分红 12 4'));
+  const group = await app.dispatch(app.events.groupMessage({ text: '/商会 分红 12 4', platform: 'qq-bot' }));
+  assert.match(group.messages[0].text, /私聊机器人发送/);
+  assert.equal(requests.length, 1);
+  const receipt = await app.dispatch(app.events.privateMessage({ text: '/商会 分红 12 4', platform: 'qq-bot' }));
+  assert.match(receipt.messages[0].text, /登记 4 股/);
+  assert.deepEqual(requests, [
+    { action: 'announcement', guildId: 12, period: 'settlement', objectId: 4 },
+    { action: 'dividends', guildId: 12, objectId: 4 }
+  ]);
+});

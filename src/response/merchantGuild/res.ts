@@ -110,6 +110,13 @@ export default onResponse(selects, async e => {
     if (vote) {
       args = { action: 'vote-resolution', guildId, objectId, period: vote };
     }
+  } else if (name === '商会' && verb === '公告' && Number.isSafeInteger(guildId)) {
+    if (params[1] === '开张' && params.length === 2) {
+      args = { action: 'announcement', guildId, period: 'opening' };
+    }
+    if ((params[1] === '发行' || params[1] === '结账') && params.length === 3 && Number.isSafeInteger(numeric[2])) {
+      args = { action: 'announcement', guildId, period: params[1] === '发行' ? 'issue' : 'settlement', objectId: numeric[2] };
+    }
   } else if (name === '商会' && (verb === '复核报价' || verb === '复核工钱') && params.length === 3 && numeric.slice(0, 2).every(Number.isSafeInteger)) {
     const vote = params[2] === '同意' ? 'yes' : params[2] === '反对' ? 'no' : undefined;
 
@@ -157,8 +164,8 @@ export default onResponse(selects, async e => {
     if (verb === '挂牌' && params.length === 1) {
       args = { action: 'list-guild', guildId };
     }
-    if (verb === '发行' && params.length === 1) {
-      args = { action: 'issues', guildId };
+    if (verb === '发行' && (params.length === 1 || params.length === 2)) {
+      args = { action: 'issues', guildId, ...(params.length === 2 ? { objectId } : {}) };
     }
     if (verb === '结案表决' && params.length === 2) {
       args = { action: 'open-issue', guildId, objectId };
@@ -184,8 +191,8 @@ export default onResponse(selects, async e => {
     if (verb === '商报' && params.length === 1) {
       args = { action: 'report', guildId };
     }
-    if (verb === '分红' && params.length === 1) {
-      args = { action: 'dividends', guildId };
+    if (verb === '分红' && (params.length === 1 || params.length === 2)) {
+      args = { action: 'dividends', guildId, ...(params.length === 2 ? { objectId } : {}) };
     }
     if (verb === '岗位' && params.length === 1) {
       args = { action: 'staff', guildId };
@@ -254,6 +261,8 @@ export default onResponse(selects, async e => {
               '/商会 撤回求购 商会编号 求购编号',
               '/商会 仓库 商会编号',
               '/商会 岗位 商会编号',
+              '/商会 公告 商会编号 开张',
+              '/商会 公告 商会编号 发行或结账 对应编号',
               '/商会 工作回执 商会编号',
               '/商会 工钱 商会编号',
               '/商会 约定工钱 商会编号 工作回执编号 金额',
@@ -313,6 +322,22 @@ export default onResponse(selects, async e => {
           }
         ],
         footer: [{ label: '返回商会', command: '/商会' }]
+      })
+    );
+
+    return;
+  }
+  if ((args.action === 'dividends' || args.action === 'issues') && args.objectId && !ctx.isPrivate) {
+    const dividend = args.action === 'dividends';
+    const command = `/商会 ${dividend ? '分红' : '发行'} ${guildId} ${objectId}`;
+    const detail = dividend ? '本人登记股数和实收金额' : '原议案与本人认购结果';
+
+    await message.send(
+      buildBubble({
+        ...ctx,
+        title: dividend ? '商会分红回执' : '商会发行详情',
+        sections: [{ lines: [`私聊机器人发送 ${command}，查看${detail}。`] }],
+        footer: [{ label: '返回公告', command: `/商会 公告 ${guildId} ${dividend ? '结账' : '发行'} ${objectId}` }]
       })
     );
 
