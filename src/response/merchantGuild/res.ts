@@ -33,7 +33,7 @@ export default onResponse(selects, async e => {
     .replace(/^[!！/#＃]/, '')
     .split(/\s+/u);
 
-  if (name !== '商会' && name !== '商铺') {
+  if (name !== '商会' && name !== '商铺' && name !== '证券所') {
     return next();
   }
   const ctx = { bid: e.UserId, isPrivate: isPrivateEvent(e) };
@@ -42,11 +42,13 @@ export default onResponse(selects, async e => {
   let args: Record<string, unknown> | undefined;
 
   if (!verb) {
-    args = { action: name === '商铺' ? 'shops' : 'home' };
+    args = { action: name === '证券所' ? 'exchange' : name === '商铺' ? 'shops' : 'home' };
   } else if (name === '商会' && verb === '创办' && params.length === 0) {
     args = { action: 'create' };
   } else if (name === '商会' && verb === '确认' && params.length === 1 && ref.test(params[0])) {
     args = { action: 'confirm', reference: params[0] };
+  } else if (name === '证券所' && !params.length && Number.isSafeInteger(Number(verb)) && /^[1-9][0-9]*$/.test(verb)) {
+    args = { action: 'quote', guildId: Number(verb) };
   } else if (name === '商铺' && !params.length && Number.isSafeInteger(Number(verb)) && /^[1-9][0-9]*$/.test(verb)) {
     args = { action: 'counter', guildId: Number(verb) };
   } else if (name === '商铺' && verb === '购买' && params.length === 3 && numeric.every(Number.isSafeInteger)) {
@@ -87,6 +89,21 @@ export default onResponse(selects, async e => {
       args = { action: 'vote-issue', guildId, objectId, period: vote };
     }
   } else if (name === '商会' && numeric.every(Number.isSafeInteger)) {
+    if (verb === '行情' && params.length === 1) {
+      args = { action: 'quote', guildId };
+    }
+    if (verb === '委托' && params.length === 1) {
+      args = { action: 'my-trade', guildId };
+    }
+    if (verb === '开市' && params.length === 1) {
+      args = { action: 'open-round', guildId };
+    }
+    if ((verb === '买股' || verb === '卖股') && params.length === 4) {
+      args = { action: 'trade-order', guildId, objectId, quantity, unitPrice, period: verb === '买股' ? 'buy' : 'sell' };
+    }
+    if (verb === '撤单' && params.length === 2) {
+      args = { action: 'cancel-trade', guildId, objectId };
+    }
     if (verb === '挂牌' && params.length === 1) {
       args = { action: 'list-guild', guildId };
     }
@@ -171,6 +188,12 @@ export default onResponse(selects, async e => {
               '/商会 认购 商会编号 议案编号 股数',
               '/商会 撤回认购 商会编号 议案编号',
               '/商会 结案发行 商会编号 议案编号',
+              '/商会 开市 商会编号',
+              '/商会 行情 商会编号',
+              '/商会 买股 商会编号 窗口编号 股数 最高单价',
+              '/商会 卖股 商会编号 窗口编号 股数 最低单价',
+              '/商会 撤单 商会编号 窗口编号',
+              '/商会 委托 商会编号',
               '/商会 邀请岗位 商会编号 玩家UID 掌柜',
               '/商会 邀请岗位 商会编号 玩家UID 采购员 预算',
               '/商会 接受岗位 商会编号',
