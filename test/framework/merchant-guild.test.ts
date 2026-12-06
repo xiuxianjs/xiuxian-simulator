@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import { shutdownLogger } from 'alemonjs';
+import { createGameRouter } from '../../src/router';
+import { businessEnvelope, gameFixture } from './fixture';
+
+after(() => shutdownLogger());
+
+test('商会与商铺路由使用服务端预览，点击原确认携带同一引用', async t => {
+  const ref = 'r1_1_mg_myp9kc10_00aabbccddeeff1122334455';
+  const { app } = await gameFixture(t, request => {
+    assert.match(request.path, /merchant\.command$/);
+    const args = request.body.arguments as Record<string, unknown>;
+    if (args.action === 'confirm') { assert.equal(args.reference, ref); }
+    return businessEnvelope(request.bid, {
+      title: '商会',
+      lines: [args.action === 'confirm' ? '结果：出资已入公账' : '状态：查看商会'],
+      buttons: [{ label: '确认出资', command: '/商会 确认 ' + ref }, { label: '返回商会', command: '/商会' }]
+    });
+  });
+  await app.mount({responseRouter:app.run(createGameRouter).router});
+  for (const text of ['/商会', '/商铺', '/商会 创办','/商会 确认 '+ref]) {
+    const result=await app.dispatch(app.events.groupMessage({text,platform:'qq-bot'}));
+    assert.deepEqual(result.errors,[]);
+    assert.match(result.messages[0].text,text.includes('确认')?/出资已入公账/:/查看商会/);
+    assert.ok(result.messages[0].commands.includes('/商会 确认 '+ref));
+  }
+});
