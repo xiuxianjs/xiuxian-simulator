@@ -10,14 +10,13 @@ export async function spiritPetEncounterCard(
     species: unknown;
     bloodline: number;
     id?: number;
-    animate?: boolean;
     lines: string[];
     choices: BubbleAction[];
     footer?: BubbleAction[];
   },
   isPrivate: boolean
 ) {
-  const image = await uploadSpiritPetPortrait(event, card.species, card.bloodline, card.animate ? 'animated' : 'static');
+  const image = await uploadSpiritPetPortrait(event, card.species, card.bloodline);
   const bloodline = ['', '凡', '灵', '珍', '奇', '神'][card.bloodline] || '未知';
 
   return buildBubble({

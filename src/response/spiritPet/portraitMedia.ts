@@ -3,28 +3,11 @@ import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spiritPetPortraitPath } from './portraits';
 
-export async function uploadSpiritPetPortrait(
-  context: ActionContext,
-  species: unknown,
-  bloodline: unknown,
-  style: 'static' | 'animated' = 'static'
-) {
-  if (context.Platform !== 'qq-bot') { return; }
+export async function uploadSpiritPetPortrait(context: ActionContext, species: unknown, bloodline: unknown) {
+  const portrait = context.Platform === 'qq-bot' ? spiritPetPortraitPath(species, bloodline) : undefined;
 
-  if (style === 'animated') {
-    const animation = spiritPetPortraitPath(species, bloodline, 'animated');
-    const url = animation && await uploadPortraitFile(context, animation);
+  if (!portrait) { return; }
 
-    if (url) { return { url, width: 192, height: 166 }; }
-  }
-
-  const portrait = spiritPetPortraitPath(species, bloodline);
-  const url = portrait && await uploadPortraitFile(context, portrait);
-
-  if (url) { return { url, width: 192, height: 192 }; }
-}
-
-async function uploadPortraitFile(context: ActionContext, portrait: string) {
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   try {
@@ -36,7 +19,7 @@ async function uploadPortraitFile(context: ActionContext, portrait: string) {
     ]);
 
     if (uploaded?.code === ResultCode.Ok && uploaded.data?.reference?.startsWith('qqbot-media://image/v1/')) {
-      return uploaded.data.reference;
+      return { url: uploaded.data.reference, width: 192, height: 192 };
     }
   } catch {
     // Portraits are optional; the caller can send the same card as text.

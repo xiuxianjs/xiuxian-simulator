@@ -250,7 +250,7 @@ export default onResponse(selects, async event => {
     ] : petId && state === 'claimed' ? [{ label: '查看灵宠', command: `/灵宠详情 ${petId}` }] : [];
 
     await message.send(await spiritPetEncounterCard(event, {
-      title: '秘境灵宠事件', name: text(row.speciesName), species: row.species, bloodline: number(row.bloodline), animate: pending,
+      title: '秘境灵宠事件', name: text(row.speciesName), species: row.species, bloodline: number(row.bloodline),
       lines: [
         `来源：${text(row.dungeonName) || '秘境'} · 第 ${number(row.round)} 轮`,
         `境界：${text(row.realmName)}`,

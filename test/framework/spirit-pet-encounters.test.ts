@@ -61,7 +61,7 @@ test('QQ 扫荡回执可打开本批灵宠事件，收取当前页并区分逃�
   });
   app.actions.on('media.resource.upload', request => {
     const { source } = request.payload.params as { source: { name: string } };
-    assert.equal(source.name, 'wandudiao-ling.gif');
+    assert.equal(source.name, 'wandudiao-ling.png');
     return [createResult(ResultCode.Ok, 'ok', {
       kind: 'media-resource', type: 'image', id: 'pet-card', usage: 'markdown',
       reference: 'qqbot-media://image/v1/pet-card', owner: { platform: 'qq-bot', botId: '100017' }

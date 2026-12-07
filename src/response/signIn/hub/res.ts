@@ -82,7 +82,7 @@ export default onResponse(selects, async e => {
       );
     }
     if (pet) {
-      const image = await uploadSpiritPetPortrait(e, pet.species, pet.bloodline, 'animated');
+      const image = await uploadSpiritPetPortrait(e, pet.species, pet.bloodline);
 
       if (image) {
         md.addNewline().addImage(image.url, { width: image.width, height: image.height }).addNewline();

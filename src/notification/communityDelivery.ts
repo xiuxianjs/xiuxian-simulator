@@ -224,7 +224,7 @@ async function deliverBatch(batch: CommunityBatch, consumer: string) {
         const pet = parseSpiritPetPresence(batch.welcomeProfiles?.[id]?.pet);
 
         if (!pet) { return; }
-        const portrait = await uploadSpiritPetPortrait(context, pet.species, pet.bloodline, 'animated');
+        const portrait = await uploadSpiritPetPortrait(context, pet.species, pet.bloodline);
 
         if (portrait) { portraits.set(id, portrait); }
       }));

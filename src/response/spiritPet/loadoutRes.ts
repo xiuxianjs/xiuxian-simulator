@@ -126,7 +126,7 @@ export default onResponse(selects, async event => {
           ? { lines: ['状态：可用的灵宠已上架', '建议：下架并加入灵宠山后可指定出战。'],
             actions: [{ label: '我的上架', command: '/我的上架' }] }
           : firstPetGuidance();
-    const image = petId && !block ? await uploadSpiritPetPortrait(event, data.petSpecies, data.petBloodline, 'animated') : undefined;
+    const image = petId && !block ? await uploadSpiritPetPortrait(event, data.petSpecies, data.petBloodline) : undefined;
 
     await message.send(detailBubble({
       ...target,
