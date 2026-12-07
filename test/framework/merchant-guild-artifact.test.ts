@@ -14,6 +14,8 @@ after(() => shutdownLogger());
 
 type CycleActor = 'cycle-owner' | 'cycle-clerk' | 'cycle-supplier' | 'cycle-customer' | 'cycle-investor';
 
+type FormationActor = 'formation-owner' | 'formation-partner' | 'formation-third';
+
 type WireReply = {
   actor: string;
   args: Record<string, unknown>;
@@ -34,7 +36,8 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
   const procurementPath = join(scratch, 'procurement.json');
   const exchangePath = join(scratch, 'exchange.json');
   const cyclePath = join(scratch, 'cycle.json');
-  const fixtures = ['TestMerchantVerifiedGuildSourceKeepsCustodyThroughSaleAndReclaim', 'TestMerchantAnnouncementShowsPublicSummaryAndKeepsOriginalRecord', 'TestMerchantTrading', 'TestMerchantProcurement', 'TestMerchantRetailRefund', 'TestMerchantExchangePaginatesEligibleGuilds', 'TestMerchantFullCycle'];
+  const formationPath = join(scratch, 'formation.json');
+  const fixtures = ['TestMerchantVerifiedGuildSourceKeepsCustodyThroughSaleAndReclaim', 'TestMerchantAnnouncementShowsPublicSummaryAndKeepsOriginalRecord', 'TestMerchantTrading', 'TestMerchantProcurement', 'TestMerchantRetailRefund', 'TestMerchantExchangePaginatesEligibleGuilds', 'TestMerchantFullCycle', 'TestMerchantFormation'];
   const integrationPackage = './' + join('internal', 'service', 'merchantintegration');
   goTestFixture(
     ['test', '-ldflags=-s -w', '-p=1', integrationPackage, '-run', `^(${fixtures.join('|')})$`, '-count=1'],
@@ -50,19 +53,20 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
         XIUXIAN_MERCHANT_REFUND_WIRE_OUTPUT: refundPath,
         XIUXIAN_MERCHANT_PROCUREMENT_WIRE_OUTPUT: procurementPath,
         XIUXIAN_MERCHANT_EXCHANGE_WIRE_OUTPUT: exchangePath,
-        XIUXIAN_MERCHANT_CYCLE_WIRE_OUTPUT: cyclePath
+        XIUXIAN_MERCHANT_CYCLE_WIRE_OUTPUT: cyclePath,
+        XIUXIAN_MERCHANT_FORMATION_WIRE_OUTPUT: formationPath
       }
     }
   );
-  const wire = [wirePath, announcementPath, tradePath, requotePath, fundingPath, refundPath, procurementPath, exchangePath, cyclePath].flatMap(path => JSON.parse(readFileSync(path, 'utf8')) as WireReply[]);
+  const wire = [wirePath, announcementPath, tradePath, requotePath, fundingPath, refundPath, procurementPath, exchangePath, cyclePath, formationPath].flatMap(path => JSON.parse(readFileSync(path, 'utf8')) as WireReply[]);
   const output = join(scratch, 'lib');
-  execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `
+  if (!process.env.XIUXIAN_MERCHANT_RELEASE_LIB) execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `
     import { initConfig, getOptions, buildAndRun } from 'lvyjs';
     await initConfig();
     getOptions().build.dir = process.argv[1];
     await buildAndRun();
   `, output], { cwd: fileURLToPath(new URL('../../', import.meta.url)), maxBuffer: 8 * 1024 * 1024 });
-  const { default: handler } = await import(pathToFileURL(join(output, 'response/merchantGuild/res.js')).href);
+  const { default: handler } = await import(pathToFileURL(join(process.env.XIUXIAN_MERCHANT_RELEASE_LIB ?? output, 'response/merchantGuild/res.js')).href);
   const unmatched: Array<{ bid: string; arguments: unknown }> = [];
   const { app, requests } = await gameFixture(t, request => {
     const index = wire.findIndex(entry => {
@@ -83,7 +87,7 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
     return businessEnvelope(request.bid, reply.page);
   });
 
-  const read = async (actor: 'owner' | 'seller' | 'buyer' | 'investor' | 'manager' | 'refresh-buyer' | 'refund-buyer' | 'supplier' | 'successor' | 'ticket-buyer' | 'directory-reader' | 'depth-reader' | CycleActor, text: string, expected: RegExp, options: { group?: boolean; local?: boolean } = {}) => {
+  const read = async (actor: 'owner' | 'seller' | 'buyer' | 'investor' | 'manager' | 'refresh-buyer' | 'refund-buyer' | 'supplier' | 'successor' | 'ticket-buyer' | 'directory-reader' | 'depth-reader' | CycleActor | FormationActor, text: string, expected: RegExp, options: { group?: boolean; local?: boolean } = {}) => {
     const before = requests.length;
     const input = { text, userId: actor, platform: 'qq-bot' } as const;
     const result = await app.runHandler(handler, options.group ? app.events.groupMessage(input) : app.events.privateMessage(input));
@@ -438,5 +442,37 @@ test('商会经营和证券结算的实际 Go 回执可由本地 QQ 插件产物
   const cycleFinalNotice = await read('cycle-investor', button(cycleLiquidated, /^\/商会 公告 .* 结业 /), /股份已注销/, { group: true });
 
   await read('cycle-investor', button(cycleFinalNotice, /^\/商会 清算回执 /), /本人实收 78 灵晶，原登记 16 股已注销/);
+
+  const formationCommand = (actor: FormationActor, action: string) => {
+    const entry = wire.find(row => row.actor === actor && row.args.action === action);
+
+    assert.ok(entry, `missing formation fixture ${actor} ${action}`);
+    return entry.args;
+  };
+  const fundFormation = async (actor: FormationActor, command: string, preview: RegExp, receipt: RegExp) => {
+    const prepared = await read(actor, command, preview);
+
+    return read(actor, button(prepared, /^\/商会 确认 r1_/), receipt);
+  };
+
+  await read('formation-owner', '/商会 创办', /共 3000000 灵晶/, { group: false });
+  await read('formation-owner', '/商会 预约 1500000', /请私聊/, { group: true, local: true });
+  await fundFormation('formation-owner', '/商会 预约 1500000', /托管 1500000 灵晶/, /1500000\/3000000/);
+  const invitation = formationCommand('formation-owner', 'formation-invite');
+
+  await fundFormation('formation-owner', `/商会 邀请入伙 ${invitation.objectId} ${invitation.guildId}`, /由对方自行确认/, /已邀请/);
+  const secondInvitation = formationCommand('formation-owner', 'formation-invite');
+
+  await fundFormation('formation-owner', `/商会 邀请入伙 ${secondInvitation.objectId} ${secondInvitation.guildId}`, /由对方自行确认/, /已邀请/);
+  await read('formation-third', '/商会 我的筹备', /待系统分配商号/);
+  const formationID = invitation.objectId;
+
+  await fundFormation('formation-partner', `/商会 入伙 ${formationID} 1000000`, /托管 1000000 灵晶/, /2500000\/3000000/);
+  await read('formation-partner', `/商会 入伙 ${formationID} 500000`, /1 至 200000 灵晶/);
+  await fundFormation('formation-third', `/商会 入伙 ${formationID} 400000`, /托管 400000 灵晶/, /2900000\/3000000/);
+  await fundFormation('formation-partner', `/商会 入伙 ${formationID} 100000`, /托管 100000 灵晶/, /公账到账 3000000 灵晶/);
+  const expiredFormation = formationCommand('formation-third', 'formation-view').objectId;
+
+  await read('formation-third', `/商会 筹备 ${expiredFormation}`, /累计退回 700000 灵晶/);
 
 });

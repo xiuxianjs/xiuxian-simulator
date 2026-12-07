@@ -103,7 +103,7 @@ test('商会与商铺路由使用服务端预览，点击原确认携带同一�
     '/商会 交订货 12 8 37 1',
     '/商铺 退货 12 37 2','/商会 确认 '+ref]) {
     const input = { text, platform: 'qq-bot' };
-    const personal = ['/商铺 订单 ', '/商会 分红 ', '/商会 工钱 ', '/商会 工作回执 ', '/商会 我的备货'].some(prefix => text.startsWith(prefix));
+    const personal = ['/商会 创办', '/商铺 订单 ', '/商会 分红 ', '/商会 工钱 ', '/商会 工作回执 ', '/商会 我的备货'].some(prefix => text.startsWith(prefix));
     const event = personal ? app.events.privateMessage(input) : app.events.groupMessage(input);
     const result = await app.dispatch(event);
     assert.deepEqual(result.errors,[]);

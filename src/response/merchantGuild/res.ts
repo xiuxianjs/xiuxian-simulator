@@ -74,6 +74,18 @@ export default onResponse(selects, async e => {
     args = { action: name === '证券所' ? 'exchange' : name === '商铺' ? 'shops' : 'home' };
   } else if (name === '商会' && verb === '创办') {
     args = { action: 'create', ...(params.length ? { name: params.join(' ') } : {}) };
+  } else if (name === '商会' && verb === '预约' && params.length >= 1 && Number.isSafeInteger(guildId)) {
+    args = { action: 'formation-reserve', amount: guildId, ...(params.length > 1 ? { name: params.slice(1).join(' ') } : {}) };
+  } else if (name === '商会' && verb === '我的筹备' && params.length === 0) {
+    args = { action: 'formation-list' };
+  } else if (name === '商会' && verb === '筹备' && params.length === 1 && Number.isSafeInteger(guildId)) {
+    args = { action: 'formation-view', objectId: guildId };
+  } else if (name === '商会' && verb === '邀请入伙' && params.length === 2 && numeric.every(Number.isSafeInteger)) {
+    args = { action: 'formation-invite', objectId: guildId, guildId: objectId };
+  } else if (name === '商会' && verb === '入伙' && (params.length === 1 || params.length === 2) && numeric.every(Number.isSafeInteger)) {
+    args = { action: 'formation-fund', objectId: guildId, ...(objectId ? { amount: objectId } : {}) };
+  } else if (name === '商会' && verb === '退出筹备' && params.length === 1 && Number.isSafeInteger(guildId)) {
+    args = { action: 'formation-withdraw', objectId: guildId };
   } else if (name === '商会' && verb === '我的备货' && params.length === 0) {
     args = { action: 'source-stock' };
   } else if (name === '商会' && (verb === '备货' || verb === '取回备货') && params.length === 1 && Number.isSafeInteger(guildId)) {
@@ -134,8 +146,8 @@ export default onResponse(selects, async e => {
     if (params.length === 3 && params[2] === '掌柜') {
       args = { action: 'invite-role', guildId, objectId, period: 'keeper' };
     }
-    if (params.length === 4 && params[2] === '采购员' && Number.isSafeInteger(unitPrice)) {
-      args = { action: 'invite-role', guildId, objectId, period: 'purchaser', unitPrice };
+    if (params.length === 4 && ['采购员', '采购兼掌柜'].includes(params[2]) && Number.isSafeInteger(unitPrice)) {
+      args = { action: 'invite-role', guildId, objectId, period: params[2] === '采购员' ? 'purchaser' : 'operator', unitPrice };
     }
   } else if (name === '商会' && verb === '结账' && params.length === 3) {
     const amounts = params.slice(1).map(value => (/^(0|[1-9][0-9]*)$/.test(value) ? Number(value) : NaN));
@@ -328,7 +340,12 @@ export default onResponse(selects, async e => {
           {
             lines: [
               '发送 /商会 查看经营入口。',
-              '/商会 创办 [商号]',
+              '/商会 创办',
+              '/商会 预约 金额 [商号]',
+              '/商会 我的筹备',
+              '/商会 入伙 筹备编号 [金额]',
+              '/商会 邀请入伙 筹备编号 玩家UID',
+              '/商会 退出筹备 筹备编号',
               '/商会 求购 商会编号（可附求购编号）',
               '/商会 供货回执 商会编号 求购编号',
               '/商会 交班 商会编号',
@@ -387,7 +404,7 @@ export default onResponse(selects, async e => {
               '/商会 结业清算 商会编号 议案编号',
               '/商会 清算回执 商会编号 议案编号',
               '/商会 邀请岗位 商会编号 玩家UID 掌柜',
-              '/商会 邀请岗位 商会编号 玩家UID 采购员 预算',
+              '/商会 邀请岗位 商会编号 玩家UID 采购员或采购兼掌柜 预算',
               '/商会 接受岗位 商会编号',
               '/商会 退出岗位 商会编号',
               '/商会 撤回岗位 商会编号 玩家UID',
@@ -416,6 +433,15 @@ export default onResponse(selects, async e => {
     return;
   }
   if (!ctx.isPrivate && typeof args.action === 'string') {
+    if (args.action === 'create' || args.action.startsWith('formation-')) {
+      await message.send(buildBubble({
+        ...ctx,
+        title: '商会筹备',
+        sections: [{ lines: ['请私聊机器人发送 /商会 创办 或 /商会 我的筹备，查看出资、邀请和回执。'] }],
+        footer: [{ label: '返回商会', command: '/商会' }]
+      }));
+      return;
+    }
     const privateReadTitles: Record<string, string> = {
       'source-stock': '我的备货',
       staff: '商会经营岗位',
@@ -561,7 +587,7 @@ export default onResponse(selects, async e => {
   const { title, lines, buttons, shopSearch } = result.data;
   const nav = result.data.nav ?? shopSearch;
   const entries = result.data.entries ?? shopSearch?.offers ?? [];
-  const isFooter = (button: BubbleAction) => ['返回商会', '返回商铺', '返回仓库', '返回行情', '返回公告', '返回发行公告', '返回订单', '返回原单', '返回求购', '返回原求购', '返回本轮', '返回证券所'].includes(button.label);
+  const isFooter = (button: BubbleAction) => ['返回商会', '返回筹备', '返回预约创办', '返回商铺', '返回仓库', '返回行情', '返回公告', '返回发行公告', '返回订单', '返回原单', '返回求购', '返回原求购', '返回本轮', '返回证券所'].includes(button.label);
   const isHeaderEntry = (button: BubbleAction) => button.command === '/商铺 搜货' || (args.action === 'quote' && button.label === '查看商报');
   const pageActions = [
     ...buttons.filter(b => !isFooter(b) && !isHeaderEntry(b)),
