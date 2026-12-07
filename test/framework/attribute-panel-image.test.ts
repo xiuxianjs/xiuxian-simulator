@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { createResult, ResultCode, shutdownLogger } from 'alemonjs';
 import { inspectMessage } from 'alemonjs/testing';
+import { createMarkdownText } from '../../node_modules/@alemonjs/qq-bot/lib/format.js';
 import router from '../../src/router';
 import { ImageCache } from '../../src/utils/imageCdn';
 import { businessEnvelope, gameFixture } from './fixture';
@@ -101,12 +102,16 @@ for (const mode of ['group', 'private', 'render-failed', 'send-failed', 'text', 
       assert.ok(controls.commands.includes(command), command);
     }
     assert.ok(!controls.commands.includes('/我的本命物'));
+    assert.doesNotMatch(controls.text, /万灵图：生命上限/);
     if (mode === 'missing-recovery') {
       assert.ok(!controls.commands.includes('/万灵图'));
       assert.doesNotMatch(controls.text, /万灵图/);
     } else {
-      assert.ok(controls.commands.includes('/万灵图'));
-      assert.ok(controls.text.includes(`万灵图：生命上限 +${mode === 'precise-text' ? '1.25' : '0'}%`));
+      assert.equal(controls.commands.filter(command => command === '/万灵图').length, 1);
+      const markdown = last.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, mode === 'private' ? 'c2c' : 'group')] : []).join('\n');
+      const commandRows = markdown.split('\n').map(line =>
+        Array.from(line.matchAll(/<qqbot-cmd-input text="([^"]+)"/g), ([, command]) => decodeURIComponent(command)));
+      assert.ok(commandRows.some(commands => commands.includes('/经络') && commands.includes('/万灵图')));
     }
   });
 }
