@@ -24,6 +24,7 @@ export const confirmBubble = (
     costs?: string[];
     risks?: string[];
     actions: BubbleAction[];
+    actionsInFooter?: boolean;
     back: BubbleAction;
   }
 ) => {
@@ -34,12 +35,14 @@ export const confirmBubble = (
       lines: input.risks === undefined
         ? (input.costs?.length ? input.costs : ['确认后立即结算，不可撤销']).map(line => `⚠️ ${line}`)
         : [...(input.costs ?? []), ...input.risks.map(line => `⚠️ ${line}`)],
-      actions: input.actions
+      actions: input.actionsInFooter ? undefined : input.actions
     }
   ];
 
+  const footer = input.actionsInFooter ? [...input.actions, input.back] : [input.back];
+
   return buildBubble({
-    isPrivate: input.isPrivate, bid: input.bid, mention: input.mention, title: input.title, sections, footer: [input.back], bar: input.bar
+    isPrivate: input.isPrivate, bid: input.bid, mention: input.mention, title: input.title, sections, footer, bar: input.bar
   });
 };
 

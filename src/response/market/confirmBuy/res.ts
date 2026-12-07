@@ -126,6 +126,7 @@ export default onResponse(selects, async e => {
           ...(data.overpriceWarning ? [data.overpriceWarning] : [])
         ],
         actions: [{ label: '确认购买', command: `${confirmCommand} ${ref}` }],
+        actionsInFooter: true,
         back: exitSpiritPetPreview(ref)
       }));
 

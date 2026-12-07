@@ -2,6 +2,7 @@ import { record } from '../../src/api/schemas/ranking-values';
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { ResultCode, shutdownLogger } from 'alemonjs';
+import { createMarkdownText } from '../../node_modules/@alemonjs/qq-bot/lib/format.js';
 import router from '../../src/router';
 import { businessEnvelope, gameFixture } from './fixture';
 
@@ -52,8 +53,9 @@ test('QQ 珍宝楼灵宠上架、选购和撤单沿用实名例及确认引用',
     }
   });
   await app.mount({ responseRouter: router });
-  const dispatch = async (text: string) => {
-    const run = await app.dispatch(app.events.privateMessage({ text, platform: 'qq-bot' }));
+  const dispatch = async (text: string, group = false) => {
+    const event = { text, platform: 'qq-bot' };
+    const run = await app.dispatch(group ? app.events.groupMessage(event) : app.events.privateMessage(event));
     assert.deepEqual(run.errors, []);
     assert.equal(run.messages.length, 1);
     const reply = run.messages[0];
@@ -80,13 +82,18 @@ test('QQ 珍宝楼灵宠上架、选购和撤单沿用实名例及确认引用',
   assert.equal(record(requests.find(request => request.path.endsWith('market.browse'))?.body.arguments).categoryType, 'spirit_pet');
   const buy = list.commands.find(command => command === '/选购 41');
   assert.ok(buy);
-  const preview = await dispatch(buy);
+  const preview = await dispatch(buy, true);
   assert.match(preview.text, /少于 24 小时/);
   assert.match(preview.text, /修为 121[\s\S]+主偏：法攻 \+7%/);
   assert.doesNotMatch(preview.text, /⚠️ 实付/);
   assert.match(preview.text, /主角需达到金丹初期/);
   const confirmBuy = preview.commands.find(command => command === `/确认选购 ${buyerRef}`);
   assert.ok(confirmBuy && [...confirmBuy].length <= 80);
+  const markdown = preview.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []).join('\n');
+  const actionRow = markdown.split('\n').find(line => line.includes(encodeURIComponent(confirmBuy)));
+  assert.ok(actionRow && !actionRow.trimStart().startsWith('>'), '确认购买应在正文页脚');
+  assert.ok(actionRow.includes(encodeURIComponent(`/取消灵宠预览 ${buyerRef}`)), '确认和取消应放在同一行');
+
   const beforeInvalid = requests.length;
   const expiredExit = await dispatch(`/取消灵宠预览 ${buyerRef.slice(0, -1)}`);
   assert.ok(expiredExit.commands.includes('/珍宝楼 筛选 灵宠'));
