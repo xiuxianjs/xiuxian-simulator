@@ -6,6 +6,7 @@ import { createMarkdownText } from '../../node_modules/@alemonjs/qq-bot/lib/form
 import { FormatGui } from '../../src/utils/messageHelper';
 import { compactButtonSpacing } from '../../src/utils/compactButtonSpacing';
 import { parseShopBrowseCommand, createShopCategoryFooter } from '../../src/response/shop/filters';
+import { createShopListHandler } from '../../src/response/shop/handler';
 import { renderSubTabs, PROP_SUB_TABS } from '../../src/response/storage/newBag/tabs';
 
 after(() => shutdownLogger());
@@ -55,6 +56,7 @@ test('只有显式当前 tab 带尖头，分类切换保留真实命令与搜索
     const selection = parseShopBrowseCommand(`/商店 万宝楼 筛选 ${category} 搜索续 ${searchReference} 2`);
     const footer = createShopCategoryFooter(selection);
     assert.deepEqual(footer.filter(button => button.selected).map(button => button.label), [category]);
+    assert.ok(!footer.some(button => button.label === '灵宠'));
     const handler = onResponse(['private.message.create'], async () => {
       const [message] = useMessage();
       const content = Format.createMarkdown();
@@ -78,4 +80,20 @@ test('只有显式当前 tab 带尖头，分类切换保留真实命令与搜索
     assert.ok(message.commands.includes('/储物袋 道具 礼物'));
     assert.ok(message.commands.includes(`/商店 万宝楼 筛选 ${category} 搜索续 ${searchReference} 1`));
   }
+});
+
+test('旧商店灵宠筛选引导至珍宝楼', async t => {
+  const app = createTestApp();
+  t.after(() => app.dispose());
+  const result = await app.runHandler(createShopListHandler(), app.events.privateMessage({
+    text: '/商店 筛选 灵宠 1', platform: 'qq-bot'
+  }));
+
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.messages.length, 1);
+  const message = result.messages[0];
+  assert.match(message.text, /灵宠交易请前往珍宝楼/);
+  assert.ok(message.commands.includes('/珍宝楼 筛选 灵宠'));
+  assert.ok(message.commands.includes('/商店 1'));
+  assert.ok(!message.commands.some(command => command.startsWith('/商店 筛选 灵宠')));
 });

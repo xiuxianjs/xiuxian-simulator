@@ -2,6 +2,7 @@ import { checkEncounterAfterPanel } from '@src/response/onlineEncounter/afterPan
 import { commandText } from '@src/utils/commandPrefix';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { loadFinalBusiness } from '@src/response/finalBusiness';
+import { errorBubble } from '@src/response/presentation';
 import { useEvent } from 'alemonjs';
 import { appendShopSearch, buildShopBrowseCommand, createShopCategoryFooter, parseShopBrowseCommand } from './filters';
 import { measureTransportStageSync } from '@src/utils/transportTiming';
@@ -207,6 +208,23 @@ export const createShopListHandler = (shopCode?: string) => {
 
     const text = e.MessageText?.trim() ?? '';
     const parsed = parseShopBrowseCommand(text, shopCode);
+
+    if (parsed.spiritPetMarketOnly) {
+      await message.send(
+        errorBubble({
+          isPrivate: e.isPrivate ?? false,
+          bid,
+          title: '商店',
+          reason: '灵宠交易请前往珍宝楼。',
+          footer: [
+            { label: '珍宝楼 · 灵宠', command: '/珍宝楼 筛选 灵宠' },
+            { label: '返回商店', command: buildShopBrowseCommand(parsed) }
+          ]
+        })
+      );
+
+      return;
+    }
     const activeShopCode = parsed.shopCode;
     const page = parsed.page;
     const currencyCode = parsed.currencyCode;

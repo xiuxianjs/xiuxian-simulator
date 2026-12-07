@@ -14,8 +14,8 @@ import {
   MARKET_SECONDARY_CATEGORY_LABELS
 } from '@src/response/market/categories';
 
-// Fish are player-owned instances traded in the market, not shop products.
-const SHOP_FILTER_PRIMARY_LABELS = MARKET_FILTER_PRIMARY_LABELS.filter(label => label !== '鱼类');
+// Fish and spirit pets are player-owned listings in the market.
+const SHOP_FILTER_PRIMARY_LABELS = MARKET_FILTER_PRIMARY_LABELS.filter(label => label !== '鱼类' && label !== '灵宠');
 const FISHING_FILTERS: Record<string, { category: string; subtype?: string }> = {
   饵料: { category: 'prop', subtype: 'fishing_bait' },
   窝料: { category: 'prop', subtype: 'fishing_chum' },
@@ -78,7 +78,7 @@ export function parseShopBrowseCommand(text: string, defaultShopCode?: string) {
     } else if (primary === '兑换') {
       filters.category = 'currency';
       categoryLabel = primary;
-    } else if (isMarketFilterPrimaryLabel(primary) && primary !== '鱼类') {
+    } else if (isMarketFilterPrimaryLabel(primary) && SHOP_FILTER_PRIMARY_LABELS.some(label => label === primary)) {
       filters.category = MARKET_PRIMARY_CATEGORY_KEYS[primary]?.type;
       categoryLabel = primary;
       const secondary = tokens[categoryIndex + 2];
@@ -113,7 +113,7 @@ export function parseShopBrowseCommand(text: string, defaultShopCode?: string) {
     error = '请先选择币种，再按价格排序';
   }
 
-  return { ...parsed, filters, categoryLabel, secondaryLabel, searchReference, error };
+  return { ...parsed, filters, categoryLabel, secondaryLabel, searchReference, error, spiritPetMarketOnly: primary === '灵宠' };
 }
 
 type ShopSelection = ReturnType<typeof parseShopBrowseCommand>;
