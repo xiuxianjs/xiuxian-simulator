@@ -29,7 +29,8 @@ export default onResponse(selects, async e => {
 
   const batch = /^[/!！#＃]?十连比试(?:\s|$)/.test(e.MessageText.trim());
   const team = /^[/!！#＃]?队伍比试(?:\s|$)/.test(e.MessageText.trim());
-  const command = batch ? '十连比试' : '比试';
+  const soloCommand = batch ? '十连比试' : '比试';
+  const command = team ? '队伍比试' : soloCommand;
   let UID = 0;
   let targetBid: string | undefined;
 
@@ -67,8 +68,11 @@ export default onResponse(selects, async e => {
       e,
       'pvp.spar',
       {
-        targetUid: Number.isFinite(UID) ? String(UID) : null, targetBid: targetBid ?? null,
-        suggestTargets: !team, ...(batch ? { batch: true } : {}), ...(team ? { team: true } : {})
+        targetUid: Number.isFinite(UID) ? String(UID) : null,
+        targetBid: targetBid ?? null,
+        suggestTargets: !team,
+        ...(batch ? { batch: true } : {}),
+        ...(team ? { team: true } : {})
       },
       data => parseTargetSuggestions(data, parseRobotSpar),
       next,
@@ -86,7 +90,7 @@ export default onResponse(selects, async e => {
   }
 
   if (result.data.mode === 'suggestions') {
-    await message.send(targetSuggestionsBubble(e, command, result.data.ids, result.data.reason));
+    await message.send(targetSuggestionsBubble(e, soloCommand, result.data.ids, result.data.reason));
 
     return;
   }
@@ -104,14 +108,13 @@ export default onResponse(selects, async e => {
   UID = data.targetUid;
   const mdStart = Format.createMarkdown();
 
-  mdStart.addText('比试开始...');
+  mdStart.addText(`${command}开始...`);
   await message.send(FormatGui({ isPrivate, bid, title: '', content: mdStart }));
 
   // 将旧式组件转为 md 内容（内联构建）
   const md = Format.createMarkdown();
   const sideACount = data.battleResult.finalState.sideA.length;
   const sideBCount = data.battleResult.finalState.sideB.length;
-  const isTeamBattle = sideACount > 1 || sideBCount > 1;
   const showWave = data.battleResult.totalWaves > 1;
 
   md.addText(`${command}结果`);
@@ -123,7 +126,7 @@ export default onResponse(selects, async e => {
   md.addNewline();
   md.addBlockquote(
     Format.createMarkdown()
-      .addText(`战斗类型：${sideACount}v${sideBCount}${isTeamBattle ? ' （队伍战）' : ''}`)
+      .addText(`战斗类型：${sideACount}v${sideBCount}${team ? ' （队伍战）' : ''}`)
       .addNewline()
       .addText(`胜利方：${data.battleResult.winner === 'A' ? '你方' : data.battleResult.winner === 'B' ? '对方' : '平局'}`)
       .addNewline()
@@ -163,7 +166,7 @@ export default onResponse(selects, async e => {
         content: md,
         footer: [
           { label: '文字记录', command: `/查看战斗过程 ${data.logId}` },
-          { label: batch ? '继续十连' : '继续比试', command: `/${command} ${UID}` }
+          { label: team ? '继续队伍比试' : batch ? '继续十连' : '继续比试', command: `/${command} ${UID}` }
         ]
       },
       [{ id: data.logId }]

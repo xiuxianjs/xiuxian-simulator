@@ -114,7 +114,15 @@ export const secretRealmActions = {
     '挑战执行时指定灵脉阵位，服务端检查时段、宗门、次数与冻结状态；阵位占领者可能变化。同消息新挑战使用新 intentId，同次重试沿用原编号。',
     'secret-realm.challenge',
     object({ realmNo, positionNo: realmNo, intentId: intentIdSchema, taskInput: taskInputSchema }, ['intentId', 'taskInput']),
-    object({ won: boolean, ...fields(integer, 'realmNo positionNo participationContribution'), frozenUntil: text }, ['frozenUntil']),
+    object(
+      {
+        won: boolean,
+        ...fields(integer, 'realmNo positionNo participationContribution'),
+        frozenUntil: text,
+        spiritPets: list(object({ name: text, side: text, position: integer }))
+      },
+      ['frozenUntil', 'spiritPets']
+    ),
     input => `/灵脉攻防战挑战 ${input.realmNo} ${input.positionNo}`,
     (data, input) => {
       const result = parseBackendSecretRealmChallenge(data);

@@ -351,7 +351,6 @@ export type RobotBusinessOperation =
   | 'pvp.robbery'
   | 'pvp.counter-attack'
   | 'pvp.spar'
-  | 'pvp.spar-accept'
   | 'spirit-pet.pasture'
   | 'spirit-pet.profession'
   | 'spirit-pet.select'

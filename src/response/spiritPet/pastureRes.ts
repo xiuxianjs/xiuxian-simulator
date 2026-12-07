@@ -107,20 +107,18 @@ export default onResponse(selects, async event => {
     const spar = select?.[2] === '比试' ? ' 比试' : '';
 
     if (!Number.isSafeInteger(petId)) {
-      await message.send(errorBubble({
-        ...target, title: '灵宠出战', reason: '使用 /灵宠出战 取消 或 /灵宠出战 灵宠编号。',
-        footer: [battlePanel]
-      }));
+      await message.send(
+        errorBubble({
+          ...target,
+          title: '灵宠出战',
+          reason: '使用 /灵宠出战 取消 或 /灵宠出战 灵宠编号。',
+          footer: [battlePanel]
+        })
+      );
 
       return;
     }
-    const changed = await runRobotBusiness(
-      event,
-      'spirit-pet.select',
-      { petId },
-      parseSelection,
-      next
-    );
+    const changed = await runRobotBusiness(event, 'spirit-pet.select', { petId }, parseSelection, next);
 
     if (changed.handled) {
       return;
@@ -133,7 +131,7 @@ export default onResponse(selects, async event => {
         status: 'done',
         lines: changed.data.lines,
         actions: changed.data.restoreId ? [{ label: '切回原灵宠', command: `/灵宠出战 ${changed.data.restoreId}${spar}` }] : [],
-        footer: [battlePanel, ...(spar ? [{ label: '重新邀请', command: '/比试' }] : [])]
+        footer: [battlePanel, ...(spar ? [{ label: '前往队伍比试', command: '/队伍比试' }] : [])]
       })
     );
 
@@ -156,11 +154,12 @@ export default onResponse(selects, async event => {
 
   const { level, occupied, capacity, selected, active, selectionBlockReason, nextExpansion, profession, pets, availability } = result.data;
   const join = { label: '加入灵宠', command: spiritPetAdmissionCommand('新增') };
-  const empty = availability && !availability.pending
-    ? availability.listed
-      ? { lines: ['状态：暂无已入山灵宠', '建议：已上架的灵宠可下架后入山。'], actions: [{ label: '我的上架', command: '/我的上架' }] }
-      : firstPetGuidance()
-    : { lines: ['状态：暂无已入山灵宠', '建议：从待加入列表选一只加入灵宠山。'], actions: [join] };
+  const empty =
+    availability && !availability.pending
+      ? availability.listed
+        ? { lines: ['状态：暂无已入山灵宠', '建议：已上架的灵宠可下架后入山。'], actions: [{ label: '我的上架', command: '/我的上架' }] }
+        : firstPetGuidance()
+      : { lines: ['状态：暂无已入山灵宠', '建议：从待加入列表选一只加入灵宠山。'], actions: [join] };
 
   if (selection) {
     const spar = selection[1] ? ' 比试' : '';
@@ -170,29 +169,33 @@ export default onResponse(selects, async event => {
     const selectedPet = pets.find(pet => pet.id === selected);
     const currentLabel = selectedPet ? `${selectedPet.name} #${selectedPet.id}` : '空置';
 
-    await message.send(listBubble({
-      ...target,
-      title: '选择战宠',
-      items: [
-        { lines: [`当前出战：${currentLabel}`, ...(selectionBlockReason ? [`原因：${selectionBlockReason}`] : [])] },
-        ...pets.slice((current - 1) * pageSize, current * pageSize).map(pet => ({
-          title: pet.name, id: pet.id,
-          lines: [
-            ...(pet.realmName ? [`境界：${pet.realmName}`] : []),
-            `状态：${pet.id === selected ? (active ? '出战中' : '暂缓出战') : pet.canSelect ? '可出战' : '暂不可出战'}`,
-            ...(pet.battleBlockReason ? [`原因：${pet.battleBlockReason}`] : [])
-          ],
-          actions: pet.id !== selected && pet.canSelect && !selectionBlockReason
-            ? [{ label: '设为出战', command: `/灵宠出战 ${pet.id}${spar}` }] : pet.needsOwnerRealm ? [petOwnerRealm] : []
-        })),
-        ...(pets.length ? [] : [empty])
-      ],
-      nav: pets.length > pageSize ? { current, total, count: pets.length, command: `/选择战宠${spar} {page}` } : undefined,
-      footer: [
-        ...(spar && selected && !selectionBlockReason ? [{ label: '取消出战', command: '/灵宠出战 取消 比试' }] : []),
-        battlePanel
-      ]
-    }));
+    await message.send(
+      listBubble({
+        ...target,
+        title: '选择战宠',
+        items: [
+          { lines: [`当前出战：${currentLabel}`, ...(selectionBlockReason ? [`原因：${selectionBlockReason}`] : [])] },
+          ...pets.slice((current - 1) * pageSize, current * pageSize).map(pet => ({
+            title: pet.name,
+            id: pet.id,
+            lines: [
+              ...(pet.realmName ? [`境界：${pet.realmName}`] : []),
+              `状态：${pet.id === selected ? (active ? '出战中' : '暂缓出战') : pet.canSelect ? '可出战' : '暂不可出战'}`,
+              ...(pet.battleBlockReason ? [`原因：${pet.battleBlockReason}`] : [])
+            ],
+            actions:
+              pet.id !== selected && pet.canSelect && !selectionBlockReason
+                ? [{ label: '设为出战', command: `/灵宠出战 ${pet.id}${spar}` }]
+                : pet.needsOwnerRealm
+                  ? [petOwnerRealm]
+                  : []
+          })),
+          ...(pets.length ? [] : [empty])
+        ],
+        nav: pets.length > pageSize ? { current, total, count: pets.length, command: `/选择战宠${spar} {page}` } : undefined,
+        footer: [...(spar && selected && !selectionBlockReason ? [{ label: '取消出战', command: '/灵宠出战 取消 比试' }] : []), battlePanel]
+      })
+    );
 
     return;
   }
@@ -202,28 +205,28 @@ export default onResponse(selects, async event => {
     listBubble({
       ...target,
       title: '灵宠山',
-      header: [
-        { ...ownedPetList, label: '我的灵宠' },
-        spiritPetProfessionButton
+      header: [{ ...ownedPetList, label: '我的灵宠' }, spiritPetProfessionButton],
+      items: [
+        {
+          lines: [`饲养位：${occupied}/${capacity} · ${level} 阶`],
+          actions: [
+            ...(pets.length && (availability?.pending ?? true) ? [join] : []),
+            ...(pets.length ? [{ label: '替换饲养位', command: spiritPetAdmissionCommand('替换') }] : []),
+            ...(canExpand ? [spiritPetExpansionButton] : [])
+          ]
+        },
+        ...pets.map(pet => ({
+          title: pet.name,
+          id: pet.id,
+          lines: [
+            ...(pet.id === selected ? [`状态：${active ? '出战中' : '暂缓出战'}`] : []),
+            ...(pet.realmName ? [`境界：${pet.realmName}`] : []),
+            `剩余寿命：${pet.life}`
+          ],
+          actions: [{ label: '查看灵宠', command: `/灵宠详情 ${pet.id}` }]
+        })),
+        ...(pets.length ? [] : [empty])
       ],
-      items: [{
-        lines: [
-          `饲养位：${occupied}/${capacity} · ${level} 阶`
-        ],
-        actions: [
-          ...(pets.length && (availability?.pending ?? true) ? [join] : []),
-          ...(pets.length ? [{ label: '替换饲养位', command: spiritPetAdmissionCommand('替换') }] : []),
-          ...(canExpand ? [spiritPetExpansionButton] : [])
-        ]
-      }, ...pets.map(pet => ({
-        title: pet.name, id: pet.id,
-        lines: [
-          ...(pet.id === selected ? [`状态：${active ? '出战中' : '暂缓出战'}`] : []),
-          ...(pet.realmName ? [`境界：${pet.realmName}`] : []),
-          `剩余寿命：${pet.life}`
-        ],
-        actions: [{ label: '查看灵宠', command: `/灵宠详情 ${pet.id}` }]
-      })), ...(pets.length ? [] : [empty])],
       footer: [
         { label: '查看战宠', command: '/灵宠面板' },
         { label: '灵宠历史', command: '/灵宠历史' },

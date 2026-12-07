@@ -22,7 +22,10 @@ const homeData = {
 };
 const realms = Array.from({ length: 5 }, (_, i) => ({ realmNo: 6 + i, name: `灵脉秘境${6 + i}`, tier: 'HIGH', winnerGuildName: '青云宗', winnerPoints: 30 + i }));
 const positions = Array.from({ length: 5 }, (_, i) => ({ positionNo: 6 + i, positionPoints: 10 + i, npcId: 99 + i, occupiedUserName: i === 0 ? '守脉修士' : null }));
-const challengeData = { won: true, realmNo: 6, positionNo: 6, participationContribution: 100, frozenUntil: '2026-11-07T13:00:00Z' };
+const challengeData = {
+  won: true, realmNo: 6, positionNo: 6, participationContribution: 100, frozenUntil: '2026-11-07T13:00:00Z',
+  spiritPets: [{ name: '赤纹狐', side: 'A', position: 4 }, { name: '青羽鹰', side: 'B', position: 4 }]
+};
 const claimData = { spiritCrystal: 240, contribution: 30, reputation: 10, ownedRealms: 2, reputationAlreadyClaimed: false };
 
 const flatten = (nodes: readonly any[]): any[] => nodes.flatMap(node => Array.isArray(node.value) ? flatten(node.value) : [node]);
@@ -53,7 +56,10 @@ for (const isPrivate of [false, true]) {
     assert.ok(selectedPosition);
     const challenged = await app.runHandler(challenge, event(selectedPosition.options.data));
     assert.deepEqual(requests[2].body.arguments, { realmNo: '6', positionNo: '6' });
-    assert.ok(inspectMessage(challenged.messages[0].nodes).text.includes('挑战胜利，已占领该位置。'));
+    const challengeText = inspectMessage(challenged.messages[0].nodes).text;
+    assert.ok(challengeText.includes('挑战胜利，已占领该位置。'));
+    assert.ok(challengeText.includes('参战灵宠：我方 4 号位 赤纹狐'));
+    assert.ok(challengeText.includes('参战灵宠：对方 4 号位 青羽鹰'));
     for (const result of [listed, viewed, challenged]) {
       const sent = result.messages[0];
       assert.equal(result.actions[sent.actionIndex].results?.[0].code, ResultCode.Ok);

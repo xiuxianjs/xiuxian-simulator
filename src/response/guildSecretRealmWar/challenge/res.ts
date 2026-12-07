@@ -49,6 +49,9 @@ export default onResponse(selects, async e => {
   const r = loaded.data;
 
   md.addText(r.won ? '挑战胜利，已占领该位置。' : '挑战失败。');
+  for (const pet of r.spiritPets ?? []) {
+    md.addNewline().addText(`参战灵宠：${pet.side === 'A' ? '我方' : '对方'} ${pet.position} 号位 ${pet.name}`);
+  }
   if (r.participationContribution > 0) {
     md.addNewline().addText(`本周首次有效占领：贡献 +${r.participationContribution}（已到账）`);
   }

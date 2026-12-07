@@ -397,7 +397,6 @@ const robotBusinessOperations = [
   'pvp.robbery',
   'pvp.sha-qi',
   'pvp.spar',
-  'pvp.spar-accept',
   'spirit-pet.pasture',
   'spirit-pet.profession',
   'spirit-pet.select',

@@ -177,6 +177,7 @@ export function parseBackendSecretRealmChallenge(value: unknown): {
   positionNo: number;
   frozenUntil?: string;
   participationContribution: number;
+  spiritPets?: { name: string; side: 'A' | 'B'; position: number }[];
 } {
   const data = row(value, '灵脉攻防战挑战响应不完整');
 
@@ -184,13 +185,27 @@ export function parseBackendSecretRealmChallenge(value: unknown): {
     throw new Error('灵脉攻防战挑战响应不完整');
   }
 
+  if (data.spiritPets !== undefined && !Array.isArray(data.spiritPets)) {
+    throw new Error('灵脉攻防战挑战响应不完整');
+  }
+  const spiritPets = data.spiritPets?.map<{ name: string; side: 'A' | 'B'; position: number }>(value => {
+    const pet = row(value, '灵脉攻防战战宠阵容不完整');
+    const { name, side } = pet;
+
+    if (typeof name !== 'string' || (side !== 'A' && side !== 'B')) {
+      throw new Error('灵脉攻防战战宠阵容不完整');
+    }
+
+    return { name, side, position: positiveInteger(pet.position, '灵脉攻防战战宠阵容不完整') };
+  });
+
   return {
-    ...data,
     participationContribution: data.participationContribution === undefined ? 0 : integer(data.participationContribution, '灵脉攻防战挑战响应不完整', 0),
     won: bool(data.won, '灵脉攻防战挑战响应不完整'),
     realmNo: positiveInteger(data.realmNo, '灵脉攻防战挑战响应不完整'),
     positionNo: positiveInteger(data.positionNo, '灵脉攻防战挑战响应不完整'),
-    ...(typeof data.frozenUntil === 'string' ? { frozenUntil: data.frozenUntil } : {})
+    ...(typeof data.frozenUntil === 'string' ? { frozenUntil: data.frozenUntil } : {}),
+    ...(spiritPets ? { spiritPets } : {})
   };
 }
 export async function claimBackendSecretRealm(bid: string | undefined, uid: number, request?: BackendRequestContext) {

@@ -1,19 +1,30 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { ResultCode, shutdownLogger } from 'alemonjs';
-import router from '../../src/router';
 import { businessEnvelope, gameFixture } from './fixture';
+
+const artifact = process.env.XIUXIAN_SPAR_ARTIFACT_LIB;
+const { default: router } = artifact
+  ? await import(pathToFileURL(resolve(artifact, 'router.js')).href)
+  : await import('../../src/router');
 
 after(() => shutdownLogger());
 
-test('队伍比试把队伍模式交给服务端并展示邀请的站位和接受入口', async t => {
-  const reference = `r1_2_si_mj000001_${'a'.repeat(24)}`;
-  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, undefined, [{
-    title: '比试邀请', heading: '',
-    text: '甲　2 人 · 1 灵宠\n站位：1 号 甲 · 4 号 赤纹狐\n站位：3 号 甲队友\n乙　2 人 · 1 灵宠',
-    buttons: [{ label: '接受比试', command: `/比试接受 ${reference}` }, { label: '返回队伍', command: '/我的队伍' }],
-    advice: []
-  }]));
+test('队伍比试直接结算不对等阵容，继续按钮仍走组队模式', async t => {
+  const player = { id: 'player_1', name: '甲', hp: 10, maxHp: 10, isDead: false, position: 1 };
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, {
+    allowed: true, realmName: '筑基', targetUid: 2,
+    battle: {
+      battleView: { totalRounds: 1, finalState: {
+        sideA: [player, { ...player, id: 'player_3', name: '甲队友', position: 3 }, { ...player, id: 'pet_15', name: '赤纹狐', position: 4 }],
+        sideB: [{ ...player, id: 'player_2', name: '乙' }]
+      } },
+      battleLogId: 'team-spar-log', winner: 'A', baseExperience: 14, experience: 14,
+      expBonusText: '', qiCost: 10, dailyMax: 10, newCount: 1, proficiencyResult: { gained: true, points: 1 }
+    }
+  }));
   await app.mount({ responseRouter: router });
 
   const result = await app.dispatch(app.events.groupMessage({ text: '/队伍比试 2', platform: 'qq-bot' }));
@@ -21,41 +32,61 @@ test('队伍比试把队伍模式交给服务端并展示邀请的站位和接�
   assert.equal(requests.length, 1);
   assert.equal(requests[0].path, '/api/v2/robot/business/pvp.spar');
   assert.deepEqual(requests[0].body.arguments, { targetUid: '2', targetBid: null, suggestTargets: false, team: true });
-  assert.equal(result.messages.length, 1);
-  assert.match(result.messages[0].text, /站位：1 号 甲 · 4 号 赤纹狐/);
-  assert.ok(result.messages[0].commands.includes(`/比试接受 ${reference}`));
-  assert.ok(result.messages[0].commands.includes('/我的队伍'));
+  assert.equal(result.messages.length, 2);
+  const receipt = result.messages[1];
+  assert.match(receipt.text, /队伍比试结果/);
+  assert.match(receipt.text, /战斗类型：3v1/);
+  assert.ok(receipt.commands.includes('/查看战斗过程 team-spar-log'));
+  assert.ok(receipt.commands.includes('/队伍比试 2'));
+  assert.ok(!receipt.commands.some(command => command.startsWith('/比试接受')));
 });
 
-test('灵宠比试接受按钮进入比试回执并显示双方灵宠', async t => {
+test('旧比试邀请按钮跳转到直接比试，避免发起旧请求', async t => {
   const reference = `r1_2_si_mj000001_${'a'.repeat(24)}`;
-  const human = { id: 'player_1', name: '甲', hp: 10, maxHp: 10, isDead: false, position: 1 };
-  const pet = { ...human, id: 'pet_15', name: '赤纹狐', position: 4 };
-  const { app, requests } = await gameFixture(t, request =>
-    businessEnvelope(request.bid, {
-      battleView: { totalRounds: 1, finalState: { sideA: [human, pet], sideB: [{ ...human, id: 'player_2', name: '乙' }, { ...pet, id: 'pet_16', name: '青羽鹰' }] } },
-      battleLogId: 'spirit-pet-spar-log', winner: 'A', baseExperience: 14, experience: 14, expBonusText: '', qiCost: 10, dailyMax: 10, newCount: 1,
-      proficiencyResult: { gained: true, points: 1 }
-    })
-  );
-
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, {}));
   await app.mount({ responseRouter: router });
   const result = await app.dispatch(app.events.groupMessage({ text: `/比试接受 ${reference}`, platform: 'qq-bot' }));
 
   assert.deepEqual(result.errors, []);
-  assert.equal(requests.length, 1);
-  assert.equal(requests[0].path, '/api/v2/robot/business/pvp.spar-accept');
-  assert.deepEqual(requests[0].body.arguments, { reference });
+  assert.equal(requests.length, 0);
   assert.equal(result.messages.length, 1);
-  const message = result.messages[0];
-
-  assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
-  assert.match(message.text, /甲、赤纹狐 对阵 乙、青羽鹰/);
-  assert.match(message.text, /消耗 10 元力/);
-  assert.ok(message.commands.includes('/查看战斗过程 spirit-pet-spar-log'));
+  assert.ok(result.messages[0].commands.includes('/比试'));
+  assert.ok(result.messages[0].commands.includes('/队伍比试'));
 });
 
-test('从比试进入战宠候选后可取消出战并重新邀请', async t => {
+test('普通比试直接展示不对等阵容的结算', async t => {
+  const human = { id: 'player_1', name: '甲', hp: 10, maxHp: 10, isDead: false, position: 1 };
+  const pet = { ...human, id: 'pet_15', name: '赤纹狐', position: 4 };
+  const { app, requests } = await gameFixture(t, request =>
+    businessEnvelope(request.bid, {
+      allowed: true, realmName: '筑基', targetUid: 2,
+      battle: {
+        battleView: { totalRounds: 1, finalState: { sideA: [human, pet], sideB: [{ ...human, id: 'player_2', name: '乙' }] } },
+        battleLogId: 'spirit-pet-spar-log', winner: 'A', baseExperience: 14, experience: 14, expBonusText: '', qiCost: 10, dailyMax: 10, newCount: 1,
+        proficiencyResult: { gained: true, points: 1 }
+      }
+    })
+  );
+
+  await app.mount({ responseRouter: router });
+  const result = await app.dispatch(app.events.groupMessage({ text: '/比试 2', platform: 'qq-bot' }));
+
+  assert.deepEqual(result.errors, []);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].path, '/api/v2/robot/business/pvp.spar');
+  assert.deepEqual(requests[0].body.arguments, { targetUid: '2', targetBid: null, suggestTargets: true });
+  assert.equal(result.messages.length, 2);
+  const message = result.messages[1];
+
+  assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
+  assert.match(message.text, /战斗类型：2v1/);
+  assert.doesNotMatch(message.text, /队伍战/);
+  assert.match(message.text, /消耗元力：10/);
+  assert.ok(message.commands.includes('/查看战斗过程 spirit-pet-spar-log'));
+  assert.ok(!message.commands.some(command => command.startsWith('/比试接受')));
+});
+
+test('旧比试战宠入口调整后可前往队伍比试', async t => {
   const { app, requests } = await gameFixture(t, request =>
     businessEnvelope(request.bid, request.path.endsWith('spirit-pet.select')
       ? { pasture: { level: 1, occupied: 1, capacity: 4 } }
@@ -75,7 +106,8 @@ test('从比试进入战宠候选后可取消出战并重新邀请', async t => 
   assert.deepEqual(requests[1].body.arguments, { petId: 0 });
   assert.equal(changed.actions[changed.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   assert.match(changed.messages[0].text, /已取消灵宠出战/);
-  assert.ok(changed.messages[0].commands.includes('/比试'));
+  assert.ok(changed.messages[0].commands.includes('/队伍比试'));
+  assert.ok(!changed.messages[0].commands.includes('/比试'));
   assert.ok(changed.messages[0].commands.includes('/灵宠面板'));
 });
 
