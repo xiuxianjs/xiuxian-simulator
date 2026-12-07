@@ -8,11 +8,30 @@ export type BackendConsumeResult = {
   treasureEffects?: TreasureEffectNotice[];
   normalExperienceGained?: number;
   normalMessage?: string;
-  outcome: 'consumed' | 'rejected' | 'formation_activated' | 'tower_reset' | 'peiyuan_pending' | 'mingwu_select';
+  outcome:
+    | 'consumed'
+    | 'rejected'
+    | 'formation_activated'
+    | 'tower_reset'
+    | 'peiyuan_pending'
+    | 'mingwu_select'
+    | 'dream_foundation_preview'
+    | 'dream_foundation_confirmed';
   message: string;
   remainingQuantity?: number;
   pending?: unknown;
+  dreamFoundation?: BackendDreamFoundation;
 };
+
+export type BackendDreamFoundation = {
+  currentRealm: string;
+  targetRealm: string;
+  foundationPrefix: string;
+  maxAttributeBonus: number;
+  confirmationRef?: string;
+};
+
+export const dreamFoundationRefPattern = /^r1_[a-z0-9]{1,13}_df_[a-z0-9]{1,13}_[a-f0-9]{24}$/;
 
 export type BackendPeiyuanPending = {
   snapshot?: string;
@@ -125,7 +144,16 @@ export function parseConsumeResult(input: unknown): BackendConsumeResult {
 
   if (
     typeof value.outcome !== 'string' ||
-    !['consumed', 'rejected', 'formation_activated', 'tower_reset', 'peiyuan_pending', 'mingwu_select'].includes(value.outcome) ||
+    ![
+      'consumed',
+      'rejected',
+      'formation_activated',
+      'tower_reset',
+      'peiyuan_pending',
+      'mingwu_select',
+      'dream_foundation_preview',
+      'dream_foundation_confirmed'
+    ].includes(value.outcome) ||
     typeof value.message !== 'string'
   ) {
     throw new Error('消耗道具响应不完整');
@@ -139,6 +167,23 @@ export function parseConsumeResult(input: unknown): BackendConsumeResult {
 
   parseTreasureEffects(value.treasureEffects);
   parseNormalExperienceGained(value.normalExperienceGained);
+  if (value.outcome === 'dream_foundation_preview' || value.outcome === 'dream_foundation_confirmed') {
+    const view = record(value.dreamFoundation);
+    const preview = value.outcome === 'dream_foundation_preview';
+
+    if (
+      typeof view.currentRealm !== 'string' ||
+      !view.currentRealm ||
+      typeof view.targetRealm !== 'string' ||
+      !view.targetRealm ||
+      !['', '人道', '地道', '天道'].includes(view.foundationPrefix as string) ||
+      !nonNegativeInteger(view.maxAttributeBonus) ||
+      view.maxAttributeBonus > 3 ||
+      (preview ? typeof view.confirmationRef !== 'string' || !dreamFoundationRefPattern.test(view.confirmationRef) : view.confirmationRef !== undefined)
+    ) {
+      throw new Error('一梦筑基回执无效');
+    }
+  }
 
   return value as BackendConsumeResult;
 }

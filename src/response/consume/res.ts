@@ -3,7 +3,7 @@ import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { appendTreasureEffects } from '@src/response/treasureEffects';
 import { consumeInputProblem } from '@src/response/consumeArguments';
 import { sendMiddlewareReply } from '@src/response/middlewareReply';
-import { parseConsumeResult } from '@src/api/bot/consume';
+import { dreamFoundationRefPattern, parseConsumeResult, type BackendDreamFoundation } from '@src/api/bot/consume';
 import { parseSoulRefineCommand } from '@src/api/bot/soul-artifact-commands';
 import { loadFinalBusiness } from '@src/response/finalBusiness';
 import { useEvent } from 'alemonjs';
@@ -17,6 +17,31 @@ import { Format, logger, onResponse } from 'alemonjs';
 import { sendOnboardingFollowup } from '@src/response/onboarding/followup';
 import { withBusinessRecovery } from '@src/response/businessRecovery';
 import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
+import { buildBubble } from '@src/response/presentation';
+
+const dreamFoundationBack = { label: '返回储物袋', command: '/储物袋 道具' };
+
+function dreamFoundationBubble(view: BackendDreamFoundation, bid: string | undefined, isPrivate: boolean) {
+  const preview = Boolean(view.confirmationRef);
+  const target = view.foundationPrefix ? view.foundationPrefix + view.targetRealm : view.targetRealm + ' · 无筑基品质';
+  const lines = [`结果：${preview ? '' : '已晋升'}${target}`, '消耗：一梦筑基 ×1'];
+
+  if (view.maxAttributeBonus > 0) {
+    lines.splice(1, 0, `加成：永久属性上限 +${view.maxAttributeBonus}%`);
+  }
+  if (preview) {
+    lines.unshift(`状态：${view.currentRealm}`);
+    lines.push('说明：保留已有修为。确认后不可撤回。', '有效期：24 小时');
+  }
+
+  return buildBubble({
+    bid,
+    isPrivate,
+    title: preview ? '一梦筑基 · 使用预览' : '一梦筑基 · 使用成功',
+    sections: [{ lines, actions: view.confirmationRef ? [{ label: '确认筑基', command: `/确认筑基 ${view.confirmationRef}` }] : [] }],
+    footer: [dreamFoundationBack]
+  });
+}
 
 /**
  * 统一道具消耗指令处理器
@@ -39,6 +64,49 @@ const response = onResponse(selects, async e => {
   const isPrivate = e.isPrivate ?? e.name.startsWith('private.');
 
   const rawText = (e.MessageText || EMPTY_STRING).trim();
+
+  if (/^[!！/#＃]?确认筑基(?:\s|$)/.test(rawText)) {
+    const reference = rawText.replace(/^[!！/#＃]?确认筑基\s*/, '');
+
+    if (dreamFoundationRefPattern.test(reference)) {
+      const loaded = await loadFinalBusiness(e, next, 'items.consume', { mode: 'dream-foundation-confirm', confirmationRef: reference }, parseConsumeResult);
+
+      if (loaded.handled) {
+        return;
+      }
+      try {
+        const result = await loaded.load();
+
+        if (result.dreamFoundation) {
+          await message.send(dreamFoundationBubble(result.dreamFoundation, bid, isPrivate));
+
+          return;
+        }
+      } catch (error) {
+        logger.error('一梦筑基确认失败', error);
+      }
+    }
+
+    await message.send(
+      buildBubble({
+        bid,
+        isPrivate,
+        title: '一梦筑基 · 确认未完成',
+        sections: [
+          {
+            lines: ['状态：原确认无法读取。请核对境界，未筑基可重新预览。'],
+            actions: [
+              { label: '查看境界', command: '/我的境界' },
+              { label: '重新预览', command: '/服用 一梦筑基' }
+            ]
+          }
+        ],
+        footer: [dreamFoundationBack]
+      })
+    );
+
+    return;
+  }
 
   const parts = rawText
     .replace(/^(!|！|\/|#|＃)?(消耗|服用|学习丹方|炼化)\s*/, '')
@@ -81,6 +149,11 @@ const response = onResponse(selects, async e => {
   });
 
   switch (result.code) {
+    case 'DREAM_FOUNDATION': {
+      await message.send(dreamFoundationBubble(result.data, bid, isPrivate));
+
+      return;
+    }
     case 'SOUL_ARTIFACT_EQUIP': {
       const md = Format.createMarkdown();
       const displayMsg = result.data.message;

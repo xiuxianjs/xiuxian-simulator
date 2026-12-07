@@ -3,9 +3,17 @@ import type { TreasureEffectNotice } from '@src/api/bot/treasure-effects';
 import { CONFIRM_KEYWORD, EMPTY_STRING, FIRST_ARG_INDEX, SECOND_ARG_INDEX } from '@src/constants';
 import { refineBackendSoulArtifact } from '@src/api/bot/soul-artifact-commands';
 import type { BackendRequestContext } from '@src/api/bot/context';
-import { consumeBackendItem, parseMingwuSelection, parsePeiyuanPending, type BackendMingwuSelection, type BackendPeiyuanPending } from '@src/api/bot/consume';
+import {
+  consumeBackendItem,
+  parseMingwuSelection,
+  parsePeiyuanPending,
+  type BackendDreamFoundation,
+  type BackendMingwuSelection,
+  type BackendPeiyuanPending
+} from '@src/api/bot/consume';
 
 type Result =
+  | { code: 'DREAM_FOUNDATION'; data: BackendDreamFoundation }
   | {
       code: 'SOUL_ARTIFACT_EQUIP';
       data: { success: boolean; message: string };
@@ -134,6 +142,9 @@ export default async function App(params: {
       if (generic.outcome === 'peiyuan_pending') {
         return { code: 'PENDING_PEIYUAN', data: parsePeiyuanPending(generic.pending) };
       }
+      if (generic.dreamFoundation) {
+        return { code: 'DREAM_FOUNDATION', data: generic.dreamFoundation };
+      }
       if (generic.outcome === 'mingwu_select') {
         return { code: 'PENDING_MINGWU_SELECT', data: parseMingwuSelection(generic.pending) };
       }
@@ -177,6 +188,9 @@ export default async function App(params: {
 
     const result = params.consume ? await params.consume() : await consumeBackendItem(bid, uid, { itemName: itemIdOrName, quantity }, request, rawText);
 
+    if (result.dreamFoundation) {
+      return { code: 'DREAM_FOUNDATION', data: result.dreamFoundation };
+    }
     if (result.outcome === 'peiyuan_pending') {
       return { code: 'PENDING_PEIYUAN', data: parsePeiyuanPending(result.pending) };
     }
