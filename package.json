@@ -54,6 +54,6 @@
     "test:framework:audit": "node tools/audit-framework-tests.mjs"
   },
   "type": "module",
-  "version": "0.0.818-merchant-guild.1",
-  "gitHead": "7c6895178523514c49d5c821c1805b585f08ac13"
+  "version": "0.0.819-merchant-guild.1",
+  "gitHead": "2d6bc34569fd752e774c7207685589cc23f1bfd3"
 }
