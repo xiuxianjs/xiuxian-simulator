@@ -94,7 +94,7 @@ function myTrainingScreen(v: TrainingView): Screen {
     } else if (!promotion && !v.actionsPaused) {
       status.push('突破：进度已满，可直接突破。');
     }
-    if (promotion && typeof v.promotionSuccessRate === 'number') {
+    if (promotion && typeof v.promotionSuccessRate === 'number' && v.promotionSuccessRate < 100) {
       status.push(`当前成功率：${v.promotionSuccessRate}%`);
     }
     if (v.realmReached === false && v.requiredCultivation) {
@@ -214,7 +214,7 @@ export function trainingScreen(v: TrainingView, pane: Pane, page: number): Scree
       ...(canAdvance
         ? [
             {
-              lines: promotion && typeof v.promotionSuccessRate === 'number' ? [`当前成功率：${v.promotionSuccessRate}%`] : [],
+              lines: promotion && typeof v.promotionSuccessRate === 'number' && v.promotionSuccessRate < 100 ? [`当前成功率：${v.promotionSuccessRate}%`] : [],
               actions: [advanceButton(verb)]
             }
           ]

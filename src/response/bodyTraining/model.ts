@@ -219,7 +219,7 @@ export function quoteLines(q: TrainingQuote, action: TrainingAction['action']): 
     const lines =
       q.fromStageLabel && q.toStageLabel ? [`${q.fromStageLabel} → ${q.toStageLabel}`] : [q.message, `第 ${q.stageId} 阶 → 第 ${q.targetStageId} 阶`];
 
-    if (q.promotionSuccessRate !== undefined) {
+    if (typeof q.promotionSuccessRate === 'number' && q.promotionSuccessRate < 100) {
       lines.push(`当前成功率：${q.promotionSuccessRate}%`);
     }
     if (q.items?.length) {

@@ -126,7 +126,7 @@ export default onResponse(selects, async e => {
       const prepared = await runRobotBusiness(
         e,
         'bodyTraining.overview',
-        { prepare: 'advance' },
+        cmd.verb === '晋级' ? {} : { prepare: 'advance' },
         view,
         next,
         undefined,
@@ -142,6 +142,19 @@ export default onResponse(selects, async e => {
 
       if (!current.unlocked || !current.full || current.terminal || current.actionsPaused || !current.canBreak || advanceVerb(current) !== cmd.verb) {
         await send(trainingScreen(current, '我的炼体', 1));
+
+        return;
+      }
+      if (cmd.verb === '晋级') {
+        const result = await runRobotBusiness(e, 'bodyTraining.preview', { action: 'breakthrough', stageId: current.stageId }, quote, next);
+
+        if (!result.handled) {
+          await send({
+            title: '炼体 · 晋级确认',
+            sections: [{ lines: quoteLines(result.data, 'breakthrough') }],
+            footer: [{ label: '确认晋级', command: '/百脉淬身 确认 ' + result.data.confirmationRef, autoEnter: false }, back]
+          });
+        }
 
         return;
       }

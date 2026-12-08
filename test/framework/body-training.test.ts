@@ -98,9 +98,10 @@ for (const isPrivate of [true, false])
         if (r.path.endsWith('preview') && args && typeof args === 'object' && 'action' in args && args.action === 'breakthrough') {
           data = {
             ...data as object,
+            confirmationRef: promotionRef,
             fromStageLabel: '韧筋 · 后期',
             toStageLabel: '钟骨 · 前期',
-            promotionSuccessRate: 80,
+            promotionSuccessRate: 100,
             items: [{ name: '化灵露', quantity: 5 }]
           };
         }
@@ -207,30 +208,34 @@ for (const isPrivate of [true, false])
       limit: 64,
       nextRealmName: '钟骨',
       advanceRef: promotionRef,
-      promotionSuccessRate: 80,
+      promotionSuccessRate: 100,
       materials: [{ itemId: 42, name: '化灵露', required: 5, available: 5 }]
     };
     liveView = major;
     const promotion = await send('/我的炼体');
     assert.match(promotion.text, /晋级：需要化灵露\(5\/5\)/);
-    assert.match(promotion.text, /当前成功率：80%/);
+    assert.doesNotMatch(promotion.text, /成功率/);
     const promotionQuote = await send('/百脉淬身 突破 7');
-    assert.match(promotionQuote.text, /百脉淬身 · 核对\n+> 韧筋 · 后期 → 钟骨 · 前期\n> 当前成功率：80%\n> 消耗 化灵露 ×5/);
+    assert.match(promotionQuote.text, /百脉淬身 · 核对\n+> 韧筋 · 后期 → 钟骨 · 前期\n> 消耗 化灵露 ×5/);
     assert.deepEqual(promotionQuote.commands, ['/我的炼体', '/百脉淬身 身况', ...bottomCommands]);
     assert.match(promotion.text, /‹晋级›/);
     assert.deepEqual(promotion.commands, ['/百脉淬身 药力', '/炼体 晋级', '/百脉淬身 身况', ...bottomCommands]);
     const promotionMaterials = await send('/百脉淬身 关材');
-    assert.match(promotionMaterials.text, /当前成功率：80%/);
+    assert.doesNotMatch(promotionMaterials.text, /成功率/);
     assert.ok(promotionMaterials.commands.includes('/炼体 晋级'));
     const beforeWrongVerb = requests.length;
     assert.match((await send('/炼体 突破')).text, /晋级：需要化灵露/);
     assert.deepEqual(requests.slice(beforeWrongVerb).map(request => request.body.arguments), [{ prepare: 'advance' }]);
+    const beforePromotion = requests.length;
     const majorAdvance = await send('/炼体 晋级');
-    assert.match(majorAdvance.text, /晋级成功/);
-    assert.deepEqual(requests.at(-2)?.body.arguments, { prepare: 'advance' });
+    assert.match(majorAdvance.text, /炼体 · 晋级确认\n+> 韧筋 · 后期 → 钟骨 · 前期\n> 消耗 化灵露 ×5/);
+    assert.doesNotMatch(majorAdvance.text, /成功率/);
+    const confirmPromotion = '/百脉淬身 确认 ' + promotionRef;
+    assert.deepEqual(majorAdvance.commands, [confirmPromotion, '/百脉淬身 身况', ...bottomCommands]);
+    assert.ok([...confirmPromotion].length <= 80);
+    assert.deepEqual(requests.slice(beforePromotion).map(request => request.body.arguments), [{}, { action: 'breakthrough', stageId: 7 }]);
+    assert.match((await send(confirmPromotion)).text, /晋级成功/);
     assert.deepEqual(requests.at(-1)?.body.arguments, { confirmationRef: promotionRef });
-    assert.ok(requests.at(-2)?.idempotencyKey && requests.at(-1)?.idempotencyKey);
-    assert.notEqual(requests.at(-2)?.idempotencyKey, requests.at(-1)?.idempotencyKey);
     liveView = { ...major, canBreak: false, realmReached: false, requiredCultivation: '金丹' };
     const gated = await send('/我的炼体');
     assert.match(gated.text, /修为要求：金丹/);
@@ -245,7 +250,7 @@ for (const isPrivate of [true, false])
     assert.deepEqual(missing.commands, ['/百脉淬身 药力', '/百脉淬身 身况', ...bottomCommands]);
     const beforeMissing = requests.length;
     assert.match((await send('/炼体 晋级')).text, /晋级：需要化灵露\(0\/5\)/);
-    assert.deepEqual(requests.slice(beforeMissing).map(request => request.body.arguments), [{ prepare: 'advance' }]);
+    assert.deepEqual(requests.slice(beforeMissing).map(request => request.body.arguments), [{}]);
     liveView = { ...fixture, startRefs: { 1: ref } };
     const overview = await send('/百脉淬身 身况');
     assert.deepEqual(await send('/百脉淬身 炉况'), overview);
