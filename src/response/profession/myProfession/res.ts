@@ -11,7 +11,6 @@ import { isPrivateEvent } from '@src/utils/privateEvent';
 import { useMessage } from '@src/utils/useMessage';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
 
-
 function renderCaveHome(isPrivate: boolean, bid: string, { features, meditationAutoBoost }: ReturnType<typeof parseCaveOverview>) {
   const rooms = Format.createMarkdown();
   const allowed = (id: string) => features[id]?.realmReached === true;
@@ -55,9 +54,9 @@ function renderCaveHome(isPrivate: boolean, bid: string, { features, meditationA
   if (allowed('cave-formations')) {
     addRoom('护府阵法', '查看阵法', '/洞府阵法');
   }
-  if (isPrivate && features.pvp?.realmReached) {
+  if (features.pvp?.realmReached) {
     addRoom('仓库', '查看仓库', '/洞府仓库');
-  } else if (isPrivate && features.pvp?.requiredRealm) {
+  } else if (features.pvp?.requiredRealm) {
     roomTitle('仓库');
     rooms.addText(`开放条件：${features.pvp.requiredRealm}`);
   }

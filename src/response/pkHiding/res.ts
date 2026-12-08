@@ -11,9 +11,7 @@ const title = '我的洞府 · 仓库';
 const back = { label: '返回洞府', command: '/我的洞府', autoEnter: false };
 
 export default onResponse(selects, async e => {
-  if (!isPrivateEvent(e)) {
-    return;
-  }
+  const isPrivate = isPrivateEvent(e);
 
   const [message] = useMessage();
   const [, next] = useEvent();
@@ -24,18 +22,16 @@ export default onResponse(selects, async e => {
   const assetKind = parsePKAssetKind(args[0]);
   const cursor = parsePKCommandInteger(args[1], 0);
   const send = async (text: string) => {
-    const footer = assetKind && cursor !== null
-      ? [{ label: '刷新仓库', command: `/洞府仓库 ${pkAssetLabels[assetKind]} ${cursor}` }, back]
-      : [back];
+    const footer = assetKind && cursor !== null ? [{ label: '刷新仓库', command: `/洞府仓库 ${pkAssetLabels[assetKind]} ${cursor}` }, back] : [back];
 
-    await message.send(FormatGui({ isPrivate: true, bid: e.UserId, title, content: Format.createMarkdown().addText(text), footer }));
+    await message.send(FormatGui({ isPrivate, bid: e.UserId, title, content: Format.createMarkdown().addText(text), footer }));
   };
 
   try {
     const result = await runRobotBusiness(
       e,
       'pvp.pk-hiding',
-      { private: true, assetKind: assetKind ?? '', cursor: args.length > 2 ? null : cursor },
+      { private: isPrivate, assetKind: assetKind ?? '', cursor: args.length > 2 ? null : cursor },
       parsePKHiding,
       next,
       reply => send(reply.text)
@@ -99,7 +95,7 @@ export default onResponse(selects, async e => {
     }));
     const cursorNav = data.nextCursor === undefined ? undefined : { nextCommand: `/洞府仓库 ${label} ${data.nextCursor}` };
 
-    await message.send(FormatGui({ isPrivate: true, bid: e.UserId, title, content: md, cursorNav, footer: [categories, [back]] }));
+    await message.send(FormatGui({ isPrivate, bid: e.UserId, title, content: md, cursorNav, footer: [categories, [back]] }));
   } catch {
     await send('读取洞府仓库失败，请稍后刷新。');
   }

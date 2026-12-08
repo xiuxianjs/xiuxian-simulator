@@ -44,8 +44,7 @@ export default onResponse(selects, async e => {
   const { list, shaQiInfo, robberyRemaining, robberyDailyMax, streakText, hasKillGodTitle, canClaimTitle, myRank } = result.data;
   const pkNavigation = [
     { label: '可打劫道友', command: '/可打劫道友' },
-    { label: '争夺历史', command: '/争夺历史' },
-    ...(isPrivate ? [{ label: '洞府仓库', command: '/洞府仓库' }] : [])
+    { label: '争夺历史', command: '/争夺历史' }
   ];
   const md = Format.createMarkdown();
 
@@ -81,6 +80,7 @@ export default onResponse(selects, async e => {
       title: '杀神榜',
       header: [{ label: '悬赏榜', command: '/悬赏榜' }, ...pkNavigation],
       footer: [
+        { label: '洞府仓库', command: '/洞府仓库' },
         ...(hasKillGodTitle ? [{ label: '我的称号', command: '/我的称号' }] : []),
         { label: '打劫记录', command: '/打劫记录' },
         { label: '仇人', command: '/仇人' },

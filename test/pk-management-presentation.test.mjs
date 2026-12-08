@@ -69,14 +69,6 @@ test('hiding keeps actions inside the explanatory quote and never offers held/pr
   assert.ok(quotes.some(node => commands(flatten(node.value)).includes('/设置隐藏 物品 8 p0 1') && text(flatten(node.value)).includes('普通草药')));
 });
 
-test('group hiding commands stay silent and skip the warehouse API', async () => {
-  for (const [handler, command] of [['hiding', '/洞府仓库'], ['hiding', '/隐藏物品'], ['hide', '/设置隐藏 物品 8 0']]) {
-    await dispatch(handler, command, inventory, false);
-    assert.deepEqual(state.sent, []);
-    assert.deepEqual(state.calls, []);
-  }
-});
-
 test('hide writes are absolute, preserve zero and carry invalid command numbers to admission as null', async () => {
   const nodes = await render('hide', '/设置隐藏 物品 8 0', { assetKind: 'item', assetId: 8, quantity: 0, view: { ...view, used: 0, assets: [] } });
   assert.deepEqual(state.calls, [{ op: 'pvp.pk-hide', args: { private: true, assetKind: 'item', assetId: 8, quantity: 0 } }]);
@@ -95,7 +87,7 @@ test('kill-god ranking exposes current discovery actions even when empty', async
     for (const isPrivate of [false, true]) {
       const nodes = await render('ranking', '/杀神榜', { ...raw, list }, isPrivate);
       assert.ok(commands(nodes).includes('/可打劫道友'));
-      assert.equal(commands(nodes).includes('/洞府仓库'), isPrivate);
+      assert.ok(commands(nodes).includes('/洞府仓库'));
     }
   }
 

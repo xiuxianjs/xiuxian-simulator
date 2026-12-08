@@ -8,9 +8,7 @@ import { isPrivateEvent } from '@src/utils/privateEvent';
 import { useMessage } from '@src/utils/useMessage';
 
 export default onResponse(selects, async e => {
-  if (!isPrivateEvent(e)) {
-    return;
-  }
+  const isPrivate = isPrivateEvent(e);
 
   const [message] = useMessage();
   const [, next] = useEvent();
@@ -29,7 +27,7 @@ export default onResponse(selects, async e => {
   const send = async (title: string, lines: string[], warehouseLabel?: string, asset?: { title: string; id: number }) => {
     const footer = warehouseLabel ? [{ label: warehouseLabel, command: warehouse }, back] : [back];
 
-    await message.send(buildBubble({ isPrivate: true, bid: e.UserId, title: `洞府仓库 · ${title}`, sections: [{ ...asset, lines }], footer }));
+    await message.send(buildBubble({ isPrivate, bid: e.UserId, title: `洞府仓库 · ${title}`, sections: [{ ...asset, lines }], footer }));
   };
   const refuse = (text: string) => send('数量变更失败', text.split('\n'), '刷新仓库');
 
@@ -37,7 +35,7 @@ export default onResponse(selects, async e => {
     const result = await runRobotBusiness(
       e,
       'pvp.pk-hide',
-      { private: true, assetKind: assetKind ?? '', assetId, quantity },
+      { private: isPrivate, assetKind: assetKind ?? '', assetId, quantity },
       (raw, uid) => {
         const data = parsePKHide(raw, uid);
 
@@ -67,12 +65,10 @@ export default onResponse(selects, async e => {
     }
     const data = result.data;
 
-    await send(
-      '已更新',
-      [`数量：已隐藏 ${data.quantity} 份`, `容量：已用 ${data.view.used}/${data.view.capacity} 格`],
-      hasOrigin ? '返回原批次' : '返回仓库',
-      { title: data.assetName ?? `${label}实例`, id: data.assetId }
-    );
+    await send('已更新', [`数量：已隐藏 ${data.quantity} 份`, `容量：已用 ${data.view.used}/${data.view.capacity} 格`], hasOrigin ? '返回原批次' : '返回仓库', {
+      title: data.assetName ?? `${label}实例`,
+      id: data.assetId
+    });
   } catch {
     await send('结果待核对', ['状态：暂未收到结果。刷新仓库可查看实际隐藏数量。'], '刷新仓库');
   }

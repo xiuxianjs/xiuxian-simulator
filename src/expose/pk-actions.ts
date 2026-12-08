@@ -47,7 +47,7 @@ export const pkActions = {
     input => ({ cursor: input.cursor ?? 0 })
   ),
   get_pk_hiding: observation<{ assetKind: PKAssetKind; cursor?: number }>(
-    '私聊中查询本人可隐藏资产、已占用容量和实际可隐藏数量。',
+    '查询本人可隐藏资产、已占用容量和实际可隐藏数量。',
     'pvp.pk-hiding',
     object({ assetKind, cursor }, ['cursor']),
     object(
@@ -57,7 +57,10 @@ export const pkActions = {
         nextCursor: integer,
         items: list(
           object(
-            { ...fields(text, 'assetKind name protectionText'), ...fields(integer, 'assetId quantity hiddenQuantity heldQuantity maxHiddenQuantity settableQuantity') },
+            {
+              ...fields(text, 'assetKind name protectionText'),
+              ...fields(integer, 'assetId quantity hiddenQuantity heldQuantity maxHiddenQuantity settableQuantity')
+            },
             ['settableQuantity']
           )
         )
@@ -77,7 +80,7 @@ export const pkActions = {
     (input, event) => ({ private: privateEvent(event), assetKind: input.assetKind, cursor: input.cursor ?? 0 })
   ),
   set_pk_hidden_quantity: mutation<{ assetKind: PKAssetKind; assetId: number; quantity: number }>(
-    '私聊中设置本人资产的绝对隐藏数量，0 表示取消隐藏；服务端校验归属、可用数量、保护规则和容量。',
+    '设置本人资产的绝对隐藏数量，0 表示取消隐藏；服务端校验归属、可用数量、保护规则和容量。',
     'pvp.pk-hide',
     object({ assetKind, assetId: id, quantity: cursor }),
     object({ assetKind: text, assetId: integer, assetName: text, quantity: integer, view }, ['assetName']),

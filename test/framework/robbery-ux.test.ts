@@ -107,7 +107,7 @@ test('目标卡片保留服务端概率、收益倍率及同目标次数',async 
  assert.equal(requests.length,1);assert.equal(result.messages.length,1);const m=result.messages[0];assert.equal(result.actions[m.actionIndex].results?.[0].code,ResultCode.Ok);
  const row=cards(m.nodes)[0];assert.match(row.text,/今日剩余：3次/);assert.match(row.text,/灵石收益：×0.6/);assert.match(row.text,/24%（可能落空）/);assert.ok(row.commands.includes('/打劫 2'));
 });
-test('洞府仓库与旧指令共用隐藏管理，群聊静默', async t => {
+test('群聊和私聊均支持洞府仓库、旧指令和隐藏设置', async t => {
  const item = { assetKind: 'item', assetId: 8, name: '草药', quantity: 12, hiddenQuantity: 2, heldQuantity: 3, maxHiddenQuantity: 9, settableQuantity: 7, protectionText: '暂存物品不可隐藏' };
  const nextCursor = Number.MAX_SAFE_INTEGER;
  const { app, requests } = await gameFixture(t, request => {
@@ -119,42 +119,46 @@ test('洞府仓库与旧指令共用隐藏管理，群聊静默', async t => {
  });
  await app.mount({ responseRouter: router });
 
- for (const command of ['/洞府仓库', '/隐藏物品', `/洞府仓库 物品 ${nextCursor}`]) {
-  const result = await app.dispatch(app.events.privateMessage({ text: command, platform: 'qq-bot' }));
-  assert.equal(requests.at(-1)?.path, '/api/v2/robot/business/pvp.pk-hiding');
-  assert.deepEqual(requests.at(-1)?.body.arguments, { private: true, assetKind: 'item', cursor: command.endsWith(String(nextCursor)) ? nextCursor : 0 });
-  assert.equal(result.messages.length, 1);
-  const message = result.messages[0];
-  assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
-  const row = cards(message.nodes)[0];
-  assert.match(row.text, /草药 #8/);
-  assert.match(row.text, /库存 12 · 已隐藏 2 · 争夺暂存 3/);
-  assert.match(row.text, /暂存物品不可隐藏/);
-  const cursor = command.endsWith(String(nextCursor)) ? nextCursor : 0;
-  assert.ok(row.commands.includes(`/设置隐藏 物品 8 p${cursor} 1`));
-  assert.ok(!row.commands.includes(`/设置隐藏 物品 8 p${cursor} 10`));
-  assert.match(row.text, /可设数量：1～7 份/);
-  const view = inspectMessage(message.nodes);
-  assert.match(view.text, /我的洞府 · 仓库/);
-  assert.doesNotMatch(view.text, /自定义数量：|绝对数量/);
-  for (const entry of ['/洞府仓库 装备', `/洞府仓库 物品 ${nextCursor}`, '/我的洞府']) assert.ok(view.commands.includes(entry), entry);
-  assert.ok(view.commands.every(entry => [...entry].length <= 80));
- }
+ for (const isPrivate of [false, true]) {
+  const createEvent = (text: string) => isPrivate
+   ? app.events.privateMessage({ text, platform: 'qq-bot' })
+   : app.events.groupMessage({ text, platform: 'qq-bot' });
+  for (const command of ['/洞府仓库', '/隐藏物品', `/洞府仓库 物品 ${nextCursor}`]) {
+   const event = createEvent(command);
+   const result = await app.dispatch(event);
+   assert.equal(requests.at(-1)?.path, '/api/v2/robot/business/pvp.pk-hiding');
+   assert.deepEqual(requests.at(-1)?.body.arguments, { private: isPrivate, assetKind: 'item', cursor: command.endsWith(String(nextCursor)) ? nextCursor : 0 });
+   assert.equal(result.messages.length, 1);
+   const message = result.messages[0];
+   assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
+   assert.equal(message.target?.targetId, isPrivate ? event.UserId : event.ChannelId);
+   const row = cards(message.nodes)[0];
+   assert.match(row.text, /草药 #8/);
+   assert.match(row.text, /库存 12 · 已隐藏 2 · 争夺暂存 3/);
+   assert.match(row.text, /暂存物品不可隐藏/);
+   const cursor = command.endsWith(String(nextCursor)) ? nextCursor : 0;
+   assert.ok(row.commands.includes(`/设置隐藏 物品 8 p${cursor} 1`));
+   assert.ok(!row.commands.includes(`/设置隐藏 物品 8 p${cursor} 10`));
+   assert.match(row.text, /可设数量：1～7 份/);
+   const view = inspectMessage(message.nodes);
+   assert.match(view.text, /我的洞府 · 仓库/);
+   assert.doesNotMatch(view.text, /自定义数量：|绝对数量/);
+   for (const entry of ['/洞府仓库 装备', `/洞府仓库 物品 ${nextCursor}`, '/我的洞府']) assert.ok(view.commands.includes(entry), entry);
+   assert.ok(view.commands.every(entry => [...entry].length <= 80));
+  }
 
- for (const command of ['/洞府仓库', '/隐藏物品', '/设置隐藏 物品 8 0']) {
-  const group = await app.dispatch(app.events.groupMessage({ text: command, platform: 'qq-bot' }));
-  assert.equal(group.messages.length, 0, command);
-  assert.equal(requests.length, 3, command);
+  const event = createEvent('/设置隐藏 物品 8 0');
+  const receipt = await app.dispatch(event);
+  assert.equal(requests.at(-1)?.path, '/api/v2/robot/business/pvp.pk-hide');
+  assert.deepEqual(requests.at(-1)?.body.arguments, { private: isPrivate, assetKind: 'item', assetId: 8, quantity: 0 });
+  assert.equal(receipt.messages.length, 1);
+  assert.equal(receipt.messages[0].target?.targetId, isPrivate ? event.UserId : event.ChannelId);
+  assert.equal(receipt.actions[receipt.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
+  const receiptView = inspectMessage(receipt.messages[0].nodes);
+  assert.match(receiptView.text, /已隐藏 0 份/);
+  assert.ok(receiptView.commands.includes('/洞府仓库 物品 0'));
  }
-
- const receipt = await app.dispatch(app.events.privateMessage({ text: '/设置隐藏 物品 8 0', platform: 'qq-bot' }));
- assert.equal(requests.length, 4);
- assert.equal(requests.at(-1)?.path, '/api/v2/robot/business/pvp.pk-hide');
- assert.deepEqual(requests.at(-1)?.body.arguments, { private: true, assetKind: 'item', assetId: 8, quantity: 0 });
- assert.equal(receipt.messages.length, 1);
- const receiptView = inspectMessage(receipt.messages[0].nodes);
- assert.match(receiptView.text, /已隐藏 0 份/);
- assert.ok(receiptView.commands.includes('/洞府仓库 物品 0'));
+ assert.equal(requests.length, 8);
 });
 
 test('洞府仓库任意数量及失败回位使用原游标', async t => {

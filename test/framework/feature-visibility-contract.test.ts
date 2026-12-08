@@ -37,8 +37,8 @@ for (const row of rows) {
   });
 }
 
-test('新角色可从资料进入洞府，仓库在炼气四层起仅私聊可进入', async t => {
-  for (const [level, isPrivate] of [[1, true], [4, true], [4, false]] as const) {
+test('新角色可从资料进入洞府，群聊和私聊的仓库均在炼气四层开放', async t => {
+  for (const [level, isPrivate] of [[1, true], [1, false], [4, true], [4, false]] as const) {
     const content = rows[level].content;
     const allFeatures = content.featureCatalog!.flatMap(group => group.features);
     const features = Object.fromEntries(allFeatures.map(feature => [feature.id, {
@@ -84,10 +84,9 @@ test('新角色可从资料进入洞府，仓库在炼气四层起仅私聊可�
       requests: requests.map(request => request.path) }));
     const view = inspectMessage(cave.messages[0].nodes);
     assert.match(view.text, /我的洞府/);
-    assert.equal(view.commands.includes('/洞府仓库'), isPrivate && level >= 4);
-    assert.equal(view.text.includes('开放条件：炼气四层'), isPrivate && level < 4);
+    assert.equal(view.commands.includes('/洞府仓库'), level >= 4);
+    assert.equal(view.text.includes('开放条件：炼气四层'), level < 4);
     assert.doesNotMatch(view.text, /炼丹房|灵药园|锻造坊|灵塘|护府阵法/);
-    if (!isPrivate) assert.doesNotMatch(view.text, /仓库/);
     assert.equal(requests.filter(request => request.path.endsWith('/cave.overview')).length, 1);
   }
 });
