@@ -1,6 +1,16 @@
 import type { TreasureEffectNotice } from '../bot/treasure-effects';
 
+export type SeclusionContinuePlan = {
+  dungeonId: number;
+  dungeonName: string;
+  duration: number;
+  spiritCost: number;
+  availableDurations?: number[];
+  reason?: string;
+};
+
 export type SeclusionEndData = {
+  continue?: SeclusionContinuePlan;
   treasureEffects?: TreasureEffectNotice[];
   normalExperienceGained?: number;
   interrupted: boolean;

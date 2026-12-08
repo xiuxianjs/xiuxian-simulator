@@ -1,4 +1,4 @@
-import type { SeclusionEndData } from '../schemas/seclusion-end';
+import type { SeclusionContinuePlan, SeclusionEndData } from '../schemas/seclusion-end';
 import { parseNormalExperienceGained, parseTreasureEffects } from './treasure-effects';
 import { requestBackend, writeContext } from './client';
 import type { BackendRequestContext } from './context';
@@ -17,6 +17,30 @@ export async function endBackendSeclusion(bid: string | undefined, uid: number, 
   const data = await requestBackend(bid, 'post_players_id_seclusion_end', { path: { id: uid }, ...writeContext(request) });
 
   return parseSeclusionEnd(data);
+}
+
+export function parseSeclusionContinuePlan(value: unknown): SeclusionContinuePlan {
+  if (!value || typeof value !== 'object') {
+    throw new Error('继续探索方案无效');
+  }
+  const plan = value as SeclusionContinuePlan;
+
+  if (
+    !Number.isSafeInteger(plan.dungeonId) ||
+    plan.dungeonId < 0 ||
+    typeof plan.dungeonName !== 'string' ||
+    !Number.isSafeInteger(plan.duration) ||
+    plan.duration < 1 ||
+    !Number.isSafeInteger(plan.spiritCost) ||
+    plan.spiritCost < 0 ||
+    (plan.reason !== undefined && typeof plan.reason !== 'string') ||
+    (plan.availableDurations !== undefined &&
+      (!Array.isArray(plan.availableDurations) || plan.availableDurations.some(duration => !Number.isSafeInteger(duration) || duration < 1)))
+  ) {
+    throw new Error('继续探索方案无效');
+  }
+
+  return plan;
 }
 
 export function parseSeclusionEnd(data: any): SeclusionEndData {
@@ -95,6 +119,9 @@ export function parseSeclusionEnd(data: any): SeclusionEndData {
     }
   }
 
+  if (data.continue !== undefined) {
+    parseSeclusionContinuePlan(data.continue);
+  }
   parseTreasureEffects(data.treasureEffects);
   parseNormalExperienceGained(data.normalExperienceGained);
 

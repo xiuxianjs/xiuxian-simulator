@@ -1,6 +1,5 @@
 import { section } from '@src/response/presentation';
 import { getCommandErrorMessage } from '@src/utils/commandError';
-import { parseBackendRealmAccess } from '@src/api/bot/realm-access-queries';
 import { loadFinalBusiness } from '@src/response/finalBusiness';
 import { useEvent } from 'alemonjs';
 import { useMessage } from '@src/utils/useMessage';
@@ -31,15 +30,13 @@ export default onResponse(selects, async e => {
 
   try {
     const business = await loadFinalBusiness(e, next, 'seclusion.end', {}, (value: any) => ({
-      result: parseSeclusionEnd(value.result),
-      access: parseBackendRealmAccess(value.access)
+      result: parseSeclusionEnd(value.result)
     }));
 
     if (business.handled) {
       return;
     }
     const resolved = await business.load();
-    const soulNavigation = resolved.access.canUseSoulPath ? [{ label: '元婴道途', command: '/元婴道途' }] : [];
     const uid = e.uid as number;
     const appResult = await App({ load: () => Promise.resolve(resolved.result), bid, uid, request: createBackendRequestContext(e) });
 
@@ -64,6 +61,30 @@ export default onResponse(selects, async e => {
         : explorationText(result.view.penaltyText).replaceAll('收益', '基础收益')
     };
     const md = Format.createMarkdown();
+    const footer = [{ label: '查看秘境', command: '/查看秘境' }];
+    const plan = result.continue;
+    const appendContinue = () => {
+      if (!plan) {
+        return;
+      }
+      if (plan.reason) {
+        md.addNewline().addBlockquote(section({ lines: [`状态：${plan.reason}`] }));
+
+        return;
+      }
+      const command = `/探索秘境 继续 #${plan.dungeonId} ${plan.duration}`;
+
+      if (plan.dungeonId > 0 && plan.dungeonName && plan.spiritCost > 0 && [...command].length <= 80) {
+        md.addNewline().addBlockquote(
+          section({
+            title: plan.dungeonName,
+            id: plan.dungeonId,
+            lines: [`继续探索：${plan.duration} 小时 · 消耗精力 ${plan.spiritCost}`]
+          })
+        );
+        footer.push({ label: '继续探索', command });
+      }
+    };
 
     // 精力退还（不足1小时）
     if (view.kind === 'refunded') {
@@ -79,13 +100,14 @@ export default onResponse(selects, async e => {
         md.addBlockquote(Format.createMarkdown().addText(result.presenceText));
       }
 
+      appendContinue();
       void message.send(
         FormatGui({
           isPrivate,
           bid,
           title: view.title,
           content: md,
-          footer: [{ label: '再次探索秘境', command: '/探索秘境' }, ...soulNavigation]
+          footer
         })
       );
 
@@ -122,13 +144,14 @@ export default onResponse(selects, async e => {
       md.addBlockquote(Format.createMarkdown().addText(result.presenceText));
     }
 
+    appendContinue();
     void message.send(
       FormatGui({
         isPrivate,
         bid,
         title: view.title,
         content: md,
-        footer: [{ label: '再次探索秘境', command: '/探索秘境' }, ...soulNavigation]
+        footer
       })
     );
   } catch (error) {

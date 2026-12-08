@@ -25,7 +25,7 @@ export interface CultivationOperations {
     path: { id: number };
     query: never;
     headers: { 'Idempotency-Key'?: string; 'X-Request-ID'?: string };
-    body: { action: 'view' | 'select' | 'start'; dungeonName?: string; duration?: number };
+    body: { action: 'view' | 'select' | 'start' | 'continue'; dungeonName?: string; duration?: number; dungeonId?: number; confirmationRef?: string };
     response: unknown;
   };
   post_players_id_tribulation_events_eventId_confirmation_query: {
