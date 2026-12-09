@@ -56,24 +56,28 @@ export function validateHomeOverview(data: HomeOverviewData, uid?: number): Home
   const bodyTrainingRealm = data.bodyTrainingRealm;
   const vitality = data.cultivationVitality;
   const safeVitality =
-    vitality &&
-    Number.isSafeInteger(vitality.balance) &&
-    Number.isSafeInteger(vitality.cap) &&
-    vitality.cap > 0 &&
-    vitality.balance >= 0 &&
-    vitality.balance <= vitality.cap
+    vitality && Number.isSafeInteger(vitality.balance) && Number.isSafeInteger(vitality.cap) && vitality.cap > 0 && vitality.balance >= 0
       ? vitality
       : undefined;
   const features = profile.found ? parsePresentationAccess(data.presentationAccess) : undefined;
   const pet = data.spiritPetPortrait;
-  const spiritPetPortrait = profile.found && typeof pet?.species === 'string' && pet.species && Number.isInteger(pet.bloodline) && pet.bloodline >= 1 && pet.bloodline <= 5
-    ? { species: pet.species, bloodline: pet.bloodline }
-    : undefined;
+  const spiritPetPortrait =
+    profile.found && typeof pet?.species === 'string' && pet.species && Number.isInteger(pet.bloodline) && pet.bloodline >= 1 && pet.bloodline <= 5
+      ? { species: pet.species, bloodline: pet.bloodline }
+      : undefined;
 
   return {
     profile,
     ...(spiritPetPortrait ? { spiritPetPortrait } : {}),
-    ...(profile.found && safeVitality ? { cultivationVitality: safeVitality } : {}),
+    ...(profile.found && safeVitality
+      ? {
+          cultivationVitality: {
+            ...safeVitality,
+            // Older servers emit this placeholder at the natural recovery cap.
+            recoverText: safeVitality.balance === safeVitality.cap && safeVitality.recoverText === '(0hMax)' ? '' : safeVitality.recoverText
+          }
+        }
+      : {}),
     notifications,
     atmosphere,
     ...(profile.found && typeof bodyTrainingRealm === 'string' && bodyTrainingRealm.trim() ? { bodyTrainingRealm } : {}),

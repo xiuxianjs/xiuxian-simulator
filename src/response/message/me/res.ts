@@ -10,6 +10,7 @@ import type { GameEvent } from '@src/types/event';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { getCommandBusinessErrorMessage } from '@src/utils/commandError';
 import { commandText } from '@src/utils/commandPrefix';
+import { formatFullNumber } from '@src/utils/formatHelper';
 import { addOptions, FormatGui } from '@src/utils/messageHelper';
 import { measureTransportStage, measureTransportStageSync, transportCheckpoint } from '@src/utils/transportTiming';
 import { useMessage } from '@src/utils/useMessage';
@@ -216,19 +217,21 @@ export const showPlayerHome = (e: GameEvent) => measureTransportStage(
 
             addOptions(contentMd, expBtns);
 
-            contentMd.addText(`元力：${data.stats.qi.current}/${data.stats.qi.cap} ${data.stats.qi.recoverText} `);
-
-            addOptions(contentMd, [{ label: '✛', command: '/服用 元力丹 1' }]);
-
-            contentMd.addText(`精力：${data.stats.mental.current}/${data.stats.mental.cap} ${data.stats.mental.recoverText} `);
-
-            addOptions(contentMd, [{ label: '✛', command: '/服用 精力丹 1' }]);
+            const resources = [
+              { name: '元力', ...data.stats.qi },
+              { name: '精力', ...data.stats.mental }
+            ];
 
             if (data.cultivationVitality) {
               const { balance, cap, recoverText } = data.cultivationVitality;
 
-              contentMd.addText(`气血：${balance.toLocaleString('en-US')}／${cap.toLocaleString('en-US')} ${recoverText ? recoverText + ' ' : ''}`);
-              addOptions(contentMd, [{ label: '✛', command: '/服用 气血丹 1' }]);
+              resources.push({ name: '气血', current: balance, cap, recoverText: recoverText ?? '' });
+            }
+            for (const { name, current, cap, recoverText } of resources) {
+              const amount = `${formatFullNumber(current)}/${formatFullNumber(cap)}`;
+
+              contentMd.addText(`${name}：${amount}${recoverText ? ` ${recoverText}` : ''}`);
+              addOptions(contentMd, [{ label: '✛', command: `/服用 ${name}丹 1` }]);
             }
 
             if (petImage) {
