@@ -23,7 +23,7 @@ type ProductReward = {
   soulArtifactId?: number;
 };
 type Product = { id: string; currency: Currency; price: number; limit: number; reward: ProductReward };
-type Sign = { crystals: number; jade: number };
+type Sign = { crystals: number; jade: number; fullAttendanceCrystals?: number };
 type SignResult = { signs: Array<Sign | null>; boxPool?: unknown[]; boxResult?: unknown[] };
 type Task = { name: string; action: string; tiers: Array<{ count: number; jade: number }> };
 type Overview = {
@@ -113,7 +113,9 @@ export default onResponse(selects, async event => {
       title: makeup ? '半月活动补签' : '半月活动签到',
       status: 'done',
       lines: [`结果：第 ${day} 天已${makeup ? '补签' : '签到'}`, ...(result.boxPool?.length && !result.boxResult?.length ? ['宝箱：半月随机礼盒可开启'] : [])],
-      rewards: sign ? signRewards(sign) : [],
+      rewards: sign
+        ? [`灵晶 ×${sign.crystals}${sign.fullAttendanceCrystals ? `（含全勤 +${sign.fullAttendanceCrystals}）` : ''}`, `仙玉 ×${sign.jade}`]
+        : [],
       footer: [back, shop]
     });
   };

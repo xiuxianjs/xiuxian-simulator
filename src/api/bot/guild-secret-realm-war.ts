@@ -176,6 +176,7 @@ export function parseBackendSecretRealmChallenge(value: unknown): {
   realmNo: number;
   positionNo: number;
   frozenUntil?: string;
+  participationCrystal?: number;
   participationContribution: number;
   spiritPets?: { name: string; side: 'A' | 'B'; position: number }[];
 } {
@@ -200,6 +201,9 @@ export function parseBackendSecretRealmChallenge(value: unknown): {
   });
 
   return {
+    ...(data.participationCrystal === undefined
+      ? {}
+      : { participationCrystal: integer(data.participationCrystal, '灵脉攻防战挑战响应不完整', 0) }),
     participationContribution: data.participationContribution === undefined ? 0 : integer(data.participationContribution, '灵脉攻防战挑战响应不完整', 0),
     won: bool(data.won, '灵脉攻防战挑战响应不完整'),
     realmNo: positiveInteger(data.realmNo, '灵脉攻防战挑战响应不完整'),
