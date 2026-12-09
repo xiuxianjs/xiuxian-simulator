@@ -407,6 +407,7 @@ export const shopBuyHandler = onResponse(selects, async e => {
   if (referenceCommand) {
     const reference = referenceCommand[1];
     const content = Format.createMarkdown();
+    let openedCave = false;
 
     try {
       if (!isShopPurchaseReference(reference) || [...command].length > 80) {
@@ -423,11 +424,24 @@ export const shopBuyHandler = onResponse(selects, async e => {
       if (!result) {
         throw new Error('购买回执不完整');
       }
-      content.addText(`购买成功：${result.name}，支付${displayCurrencyText(result.paid)}，获得×${result.granted}`);
+      openedCave = Boolean(result.plotSummary);
+      content.addText(
+        result.plotSummary
+          ? `已开垦灵田 ${result.plotSummary}，支付 ${displayCurrencyText(result.paid)}`
+          : `购买成功：${result.name}，支付${displayCurrencyText(result.paid)}，获得×${result.granted}`
+      );
     } catch (error) {
       content.addText(error instanceof BackendAPIError ? error.message : '购买结果未确认，请使用原确认入口核对。');
     }
-    await message.send(FormatGui({ isPrivate: e.isPrivate ?? false, bid, title: '渔市', content, footer: [{ label: '返回渔市', command: '/商店 渔市' }] }));
+    await message.send(
+      FormatGui({
+        isPrivate: e.isPrivate ?? false,
+        bid,
+        title: openedCave ? '万宝楼 · 开垦灵田' : '渔市',
+        content,
+        footer: openedCave ? [{ label: '返回灵田', command: '/我的灵田' }] : [{ label: '返回渔市', command: '/商店 渔市' }]
+      })
+    );
 
     return;
   }
@@ -488,9 +502,13 @@ export const shopBuyHandler = onResponse(selects, async e => {
     const confirmCmd = overview.reference ? `/购买 确认 ${overview.reference}` : `/${meta?.buyCmd ?? '购买'} ${productId}${count > 1 ? ` ${count}` : ''} 确认`;
     const content = Format.createMarkdown();
 
-    content.addText('⚠️ 大额购买提醒');
+    content.addText(preview.plotIndices?.length ? '开垦灵田确认' : '⚠️ 大额购买提醒');
     content.addNewline();
-    content.addText(`将购买：${preview.name} ×${preview.granted}；合计：${displayCurrencyText(preview.paid)}`);
+    content.addText(
+      preview.plotIndices?.length
+        ? `将开垦 ${preview.plotIndices.join('、')} 号灵田，共 ${preview.granted} 块，合计 ${displayCurrencyText(preview.paid)}`
+        : `将购买：${preview.name} ×${preview.granted}；合计：${displayCurrencyText(preview.paid)}`
+    );
     content.addNewline();
     appendAlternative(content, false);
     void message.send(
@@ -500,8 +518,8 @@ export const shopBuyHandler = onResponse(selects, async e => {
         title: shopName,
         content,
         footer: [
-          { label: '确认购买', command: confirmCmd },
-          { label: '返回商店', command: `/${meta?.listCmd ?? '商店'}` }
+          { label: preview.plotIndices?.length ? '确认购买并开垦' : '确认购买', command: confirmCmd },
+          { label: preview.plotIndices?.length ? '返回灵田' : '返回商店', command: preview.plotIndices?.length ? '/我的灵田' : `/${meta?.listCmd ?? '商店'}` }
         ]
       })
     );

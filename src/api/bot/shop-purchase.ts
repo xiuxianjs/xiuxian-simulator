@@ -6,9 +6,11 @@ export type ShopPurchasePreview = {
   granted: number;
   buyCount: number;
   needsConfirmation: boolean;
+  plotIndices?: number[];
 };
 
 export type ShopPurchaseSettlement = {
+  plotSummary?: string;
   name: string;
   paid: string;
   granted: number;
