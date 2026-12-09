@@ -36,7 +36,7 @@ export default onResponse(selects, async e => {
   if (state) {
     const summary = [
       `进度：已通关 ${state.stagesCleared}/${state.stageCount}，今日已通关 ${state.dailyStagesCleared}/${state.dailyEndStage - state.dailyStartStage + 1}`,
-      `次数：今日已用 ${result.data.personalAttemptsUsed}/${result.data.personalAttemptsLimit}`,
+      `次数：今日剩余 ${Math.max(0, result.data.personalAttemptsLimit - result.data.personalAttemptsUsed)}/${result.data.personalAttemptsLimit}`,
       state.participationDone ? '状态：今日参与已完成' : '状态：今日参与待完成，贡献＋50，最多增加15日活'
     ];
 
@@ -45,7 +45,7 @@ export default onResponse(selects, async e => {
     } else if (state.dailyAdvanceComplete) {
       summary.push(`下一关：第${result.data.stageIndex}关，明日00:00开启`);
       if (result.data.canChallenge) {
-        summary.push(`状态：可重打第${state.replayStage}关完成今日参与`);
+        summary.push(`状态：可重打第${state.replayStage}关`);
       }
     } else {
       summary.push(`关卡：第${result.data.stageIndex}关 ${result.data.stageName}`, `血量：${result.data.bossRemainingHp}/${result.data.bossMaxHp}`);

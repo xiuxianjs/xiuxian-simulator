@@ -24,7 +24,8 @@ test('连续主线 Go 结算与机器人产物配对', async t => {
   const wire = JSON.parse(match[1]);
   for (const scenario of [
     { entry: 'res.js', command: '/宗门主线', payload: wire.home, values: ['7/36', '重打第7关', '第8关，明日00:00开启'], buttons: ['/宗门主线挑战', '/领取宗门主线奖励 1'] },
-    { entry: 'challengeRes.js', command: '/宗门主线挑战', payload: wire.replay, values: ['第7关重打', '今日参与已完成', '宗门贡献：+50'], buttons: ['/宗门主线'] }
+    { entry: 'challengeRes.js', command: '/宗门主线挑战', payload: wire.replay, values: ['第7关重打', '今日参与已完成', '宗门贡献：+50'], buttons: ['/宗门主线', '/宗门主线挑战'] },
+    { entry: 'challengeRes.js', command: '/宗门主线挑战', payload: wire.lastReplay, values: ['第7关重打', '剩余0次', '宗门贡献：+0'], buttons: ['/宗门主线'], unavailable: '/宗门主线挑战' }
   ]) {
     await t.test(scenario.entry, async subtest => {
       const { default: handler } = await import(pathToFileURL(resolve(artifact, 'response/guild/storyline', scenario.entry)).href);
@@ -37,6 +38,7 @@ test('连续主线 Go 结算与机器人产物配对', async t => {
       assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
       for (const value of scenario.values) assert.ok(view.text.includes(value), value);
       for (const button of scenario.buttons) assert.ok(view.commands.includes(button), button);
+      if (scenario.unavailable) assert.ok(!view.commands.includes(scenario.unavailable), scenario.unavailable);
       assert.doesNotMatch(view.text, /今日四关已全通/u);
     });
   }

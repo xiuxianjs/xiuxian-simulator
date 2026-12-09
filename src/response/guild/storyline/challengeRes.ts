@@ -48,7 +48,7 @@ export default onResponse(selects, async e => {
   md.addText(`血量变化：${reward.bossHpBefore} -> ${reward.stageCleared ? 0 : reward.bossHpAfter}`);
   md.addNewline();
   const stageResult = replay
-    ? '今日参与已完成，宗门进度维持原状'
+    ? '本次重打已结算，今日参与已完成'
     : reward.allCleared === true
       ? continuous
         ? '宗门主线36关已全部通关'
@@ -92,6 +92,9 @@ export default onResponse(selects, async e => {
     ]);
   }
   md.addNewline();
+  if (reward.canReplay === true) {
+    addOptions(md, [{ label: replay ? `继续重打第${data.stageIndex}关` : `重打第${data.stageIndex}关`, command: '/宗门主线挑战' }]);
+  }
   addOptions(md, [
     { label: '返回主线', command: '/宗门主线' },
     { label: '核对挑战记录', command: '/宗门主线记录' },
