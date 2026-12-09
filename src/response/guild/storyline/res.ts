@@ -4,6 +4,7 @@ import { parseGuildStorylineHome } from '@src/api/bot/guild-storyline-actions';
 import { selects } from '@src/response/config';
 import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
+import { stageLabels } from './stageLabels';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -32,6 +33,7 @@ export default onResponse(selects, async e => {
 
   md.addText(`${result.data.guildName} · ${result.data.guildLevel}级`).addNewline();
   const state = result.data.continuousView;
+  const showRewards = /\s+奖励$/u.test((e.MessageText ?? '').trim());
 
   if (state) {
     const summary = [
@@ -52,6 +54,50 @@ export default onResponse(selects, async e => {
     }
     const buttons = result.data.canChallenge ? [{ label: state.dailyAdvanceComplete ? `重打第${state.replayStage}关` : '挑战', command: '/宗门主线挑战' }] : [];
 
+    if (state.stageRewards) {
+      const rewards = state.stageRewards;
+      const claims = rewards.filter(item => item.state === 'claimable');
+      const total = claims.reduce((sum, item) => sum + item.spiritCrystal, 0);
+      const rewardLine = claims.length ? `奖励：第${stageLabels(claims.map(item => item.stage))}关可领，共${total}灵晶` : '奖励：当前无可领取关卡';
+      const claimButtons = claims.length ? [{ label: '一键领取', command: '/领取宗门主线奖励' }] : [];
+
+      if (showRewards) {
+        const lines = [rewardLine];
+
+        for (const [state, label] of [
+          ['claimed', '已领'],
+          ['locked', '未解锁']
+        ]) {
+          const stages = rewards.filter(item => item.state === state).map(item => item.stage);
+
+          if (stages.length) { lines.push(`状态：第${stageLabels(stages)}关${label}`); }
+        }
+        if (claims.length) {
+          lines.push(`指令：/领取宗门主线奖励 第${claims[0].stage}关`);
+          claimButtons.push({ label: `领取第${claims[0].stage}关`, command: `/领取宗门主线奖励 第${claims[0].stage}关` });
+        }
+        md.addBlockquote(createQuoteMarkdown(lines, claimButtons));
+      } else {
+        md.addBlockquote(createQuoteMarkdown(summary, buttons));
+        md.addBlockquote(createQuoteMarkdown([rewardLine], [...claimButtons, { label: '奖励明细', command: '/宗门主线 奖励' }]));
+      }
+      await message.send(
+        FormatGui({
+          isPrivate,
+          bid,
+          title: showRewards ? '宗门主线 · 奖励' : '宗门主线',
+          content: md,
+          footer: showRewards
+            ? [{ label: '返回宗门主线', command: '/宗门主线' }]
+            : [
+                { label: '记录', command: '/宗门主线记录' },
+                { label: '宗门日常', command: '/宗门日常' }
+              ]
+        })
+      );
+
+      return;
+    }
     md.addBlockquote(createQuoteMarkdown(summary, buttons));
     const rewards = state.milestones.map(item => {
       const status = item.state === 'claimable' ? `可领 ${item.spiritCrystal} 灵晶` : item.state === 'claimed' ? '已领' : '未解锁';

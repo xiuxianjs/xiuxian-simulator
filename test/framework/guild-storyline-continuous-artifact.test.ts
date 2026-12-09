@@ -23,7 +23,9 @@ test('连续主线 Go 结算与机器人产物配对', async t => {
   assert.ok(match, 'Go 未输出连续主线回执');
   const wire = JSON.parse(match[1]);
   for (const scenario of [
-    { entry: 'res.js', command: '/宗门主线', payload: wire.home, values: ['7/36', '重打第7关', '第8关，明日00:00开启'], buttons: ['/宗门主线挑战', '/领取宗门主线奖励 1'] },
+    { entry: 'res.js', command: '/宗门主线', payload: wire.home, values: ['7/36', '重打第7关', '第8关，明日00:00开启', '第1～7关可领，共11200灵晶'], buttons: ['/宗门主线挑战', '/领取宗门主线奖励', '/宗门主线 奖励'] },
+    { entry: 'res.js', command: '/宗门主线 奖励', payload: wire.home, values: ['第1～7关可领，共11200灵晶', '第8～36关未解锁'], buttons: ['/领取宗门主线奖励', '/领取宗门主线奖励 第1关', '/宗门主线'] },
+    { entry: 'claimRes.js', command: '/领取宗门主线奖励 第36关', payload: { stageIndex: 36, spiritCrystal: 1600, claimedStages: [36] }, values: ['已领取第36关奖励，获得灵晶1600'], buttons: ['/宗门主线'] },
     { entry: 'challengeRes.js', command: '/宗门主线挑战', payload: wire.replay, values: ['第7关重打', '今日参与已完成', '宗门贡献：+50'], buttons: ['/宗门主线', '/宗门主线挑战'] },
     { entry: 'challengeRes.js', command: '/宗门主线挑战', payload: wire.lastReplay, values: ['第7关重打', '剩余0次', '宗门贡献：+0'], buttons: ['/宗门主线'], unavailable: '/宗门主线挑战' }
   ]) {

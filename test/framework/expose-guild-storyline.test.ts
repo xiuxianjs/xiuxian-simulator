@@ -20,7 +20,7 @@ test('宗门主线保留状态、战斗和部分领奖回执', async t => {
   t.mock.method(axios, 'create', () => ({ request: async (request: any) => {
     assert.equal(new URL(request.url).pathname, `/api/v2/robot/business/${current.op}`);
     const body = typeof request.data === 'string' ? JSON.parse(request.data) : request.data;
-    assert.deepEqual(body.arguments, {});
+    assert.deepEqual(body.arguments, current.op === 'guild.storyline-claim' ? { byStage: true } : {});
     keys.push(request.headers['idempotency-key']);
     return { status: 200, headers: {}, data: JSON.stringify(current.envelope) };
   } }));

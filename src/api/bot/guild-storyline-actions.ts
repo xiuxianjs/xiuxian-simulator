@@ -34,6 +34,7 @@ type GuildStorylineContinuousView = {
   replayStage?: number;
   participationDone: boolean;
   milestones: { slot: number; stage: number; spiritCrystal: number; state: string }[];
+  stageRewards?: { stage: number; spiritCrystal: number; state: string }[];
 };
 export type GuildStorylineHomeView = {
   continuousView?: GuildStorylineContinuousView;
@@ -100,6 +101,19 @@ export function parseGuildStorylineHomeView(value: unknown): GuildStorylineHomeV
       dailyAdvanceComplete: row.dailyAdvanceComplete === true,
       replayStage: row.replayStage === undefined ? undefined : numeric('replayStage'),
       participationDone: row.participationDone === true,
+      stageRewards: Array.isArray(row.stageRewards)
+        ? row.stageRewards.map(value => {
+            const item = record(value, '关卡奖励响应不完整');
+            const stage = integer(item.stage, '关卡奖励关号无效');
+            const spiritCrystal = integer(item.spiritCrystal, '关卡奖励金额无效');
+
+            if (stage < 1 || stage > 36 || spiritCrystal < 0 || !['claimable', 'claimed', 'locked'].includes(item.state as string)) {
+              throw new Error('关卡奖励响应不完整');
+            }
+
+            return { stage, spiritCrystal, state: item.state as string };
+          })
+        : undefined,
       milestones: row.milestones.map(value => {
         const item = record(value, '阶段奖励响应不完整');
         const slot = integer(item.slot, '阶段奖励序号无效');

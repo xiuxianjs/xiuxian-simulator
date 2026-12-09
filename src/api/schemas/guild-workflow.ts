@@ -23,7 +23,7 @@ export type GuildWorkflowInput =
   | { action: 'auto_refresh'; mode: 'hours' | 'enable' | 'disable' | 'invalid'; hours?: number[] }
   | { action: 'dissolve' }
   | { action: 'shop_refresh' }
-  | { action: 'storyline_claim'; stageIndex?: number };
+  | { action: 'storyline_claim'; stageIndex?: number; byStage?: boolean };
 export type GuildWorkflowResults = {
   resignation_options: GuildResignationOptions;
   content: GuildContentQueryResult;

@@ -90,7 +90,7 @@ export const guildStorylineActions = {
   claim_guild_storyline_rewards: mutation<{ stageIndex?: number; intentId?: string; taskInput?: string }>(
     '领取指定关卡奖励；不传 stageIndex 则依次领取全部可领奖关卡。部分成功时检查 partial、claimedStages、failedStage 与 failureReason。',
     'guild.storyline-claim',
-    object({ stageIndex: { type: 'integer', minimum: 1, maximum: 4 }, intentId: intentIdSchema, taskInput: taskInputSchema }, [
+    object({ stageIndex: { type: 'integer', minimum: 1, maximum: 36 }, intentId: intentIdSchema, taskInput: taskInputSchema }, [
       'stageIndex',
       'intentId',
       'taskInput'
@@ -101,9 +101,9 @@ export const guildStorylineActions = {
       'failedStage',
       'failureReason'
     ]),
-    input => `/领取宗门主线奖励${input.stageIndex === undefined ? '' : ` ${input.stageIndex}`}`,
+    input => `/领取宗门主线奖励${input.stageIndex === undefined ? '' : ` 第${input.stageIndex}关`}`,
     (data, input) => {
-      const result = parseGuildWorkflow({ action: 'storyline_claim', stageIndex: input.stageIndex ?? 0 }, 0, data);
+      const result = parseGuildWorkflow({ action: 'storyline_claim', stageIndex: input.stageIndex ?? 0, byStage: true }, 0, data);
 
       if (input.stageIndex !== undefined && result.stageIndex !== input.stageIndex) {
         throw new Error('宗门主线领奖关卡不匹配');
@@ -111,7 +111,7 @@ export const guildStorylineActions = {
 
       return result;
     },
-    input => (input.stageIndex === undefined ? {} : { stageIndex: input.stageIndex }),
+    input => ({ stageIndex: input.stageIndex, byStage: true }),
     input => validateIntentId(input.intentId),
     { intentId: input => input.intentId, taskInput: input => input.taskInput }
   )

@@ -75,7 +75,7 @@ test('claim receipt and all three failure presentations retain exact original te
         assert.ok(commands(nodes).includes('/宗门主线'));
       }else assert.ok(textOf(nodes).includes(`奖励领取成功，获得灵晶${row.data.spiritCrystal}`));
     } else if (!row.success) {
-      const reply = row.middleware.replies.at(-1), nodes = await render(name, '/宗门主线', reply, true);
+      const reply = row.middleware.replies.at(-1), nodes = await render(name, name === 'claim' ? '/领取宗门主线奖励' : '/宗门主线', reply, true);
       assert.ok(textOf(nodes).includes(reply.text));
       assert.ok(!textOf(nodes).includes('奖励领取成功'));
     }
@@ -85,7 +85,7 @@ test('storyline transport failure stops after a single attempt for every entry',
   state.transportError = true;
   try {
     for (const name of ['home', 'records', 'claim']) {
-      assert.ok(textOf(await render(name, '/宗门主线', {})).includes('网络超时'));
+      assert.ok(textOf(await render(name, name === 'claim' ? '/领取宗门主线奖励' : '/宗门主线', {})).includes('网络超时'));
     }
   } finally { state.transportError = false; }
 });

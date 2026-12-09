@@ -206,24 +206,30 @@ export function parseGuildWorkflow<A extends GuildWorkflowInput['action']>(
             )));
       break;
     }
-    case 'storyline_claim':
+    case 'storyline_claim': {
+      const maxStage = input.byStage ? 36 : 4;
+      const validStage = (stage: unknown) => integer(stage) && Number(stage) >= 1 && Number(stage) <= maxStage;
+      const claimed = row.claimedStages;
+      const validClaimed =
+        Array.isArray(claimed) &&
+        claimed.length > 0 &&
+        claimed.every(validStage) &&
+        new Set(claimed).size === claimed.length &&
+        claimed.at(-1) === row.stageIndex;
+
       valid =
-        integer(row.stageIndex) &&
+        validStage(row.stageIndex) &&
         numeric(row.spiritCrystal) &&
-        (row.partial === undefined ||
-          (row.partial === true &&
-            Array.isArray(row.claimedStages) &&
-            row.claimedStages.length > 0 &&
-            row.claimedStages.every(stage => integer(stage) && stage >= 1 && stage <= 4) &&
-            new Set(row.claimedStages).size === row.claimedStages.length &&
-            row.claimedStages.at(-1) === row.stageIndex &&
-            integer(row.failedStage) &&
-            Number(row.failedStage) >= 1 &&
-            Number(row.failedStage) <= 4 &&
-            !row.claimedStages.includes(row.failedStage) &&
+        (row.partial === undefined
+          ? claimed === undefined || validClaimed
+          : row.partial === true &&
+            validClaimed &&
+            validStage(row.failedStage) &&
+            !claimed.includes(row.failedStage) &&
             typeof row.failureReason === 'string' &&
-            row.failureReason.length > 0));
+            row.failureReason.length > 0);
       break;
+    }
   }
   if (!valid) {
     throw new Error('宗门业务响应不完整');
