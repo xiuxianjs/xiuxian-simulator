@@ -165,7 +165,7 @@ test('旧合同两天未领取权益按当前每日3000展示，保留已领取�
   assert.ok(view.commands.includes('/灵脉租契 领取'));
 });
 
-test('旧租契原始回执保留每日2000并注明当前未领收益统一3000', async t => {
+test('旧租契原始回执保留每日2000并跳转租契详情', async t => {
   const orderNo = 'SV-frozen-v1';
   const receipt = {
     orderNo, packageRewards: { spiritMilk: 300, spiritStone: 0, spiritCrystal: 0, items: [], equipments: [], skills: [] },
@@ -178,8 +178,8 @@ test('旧租契原始回执保留每日2000并注明当前未领收益统一3000
 
   assert.match(view.text, /延长 30收益日，每日 2000灵晶/);
   assert.match(view.text, /本订单原始权益：延长 30收益日，每日 2000灵晶/);
-  assert.match(view.text, /新旧租契尚未领取的收益统一按每日3000灵晶结算/);
-  assert.match(view.text, /已领取历史保持原记录/);
+  assert.doesNotMatch(view.text, /新旧租契尚未领取的收益统一按每日3000灵晶结算/);
+  assert.ok(view.commands.includes('/我的权益 灵脉租契'));
   assert.equal(requests.length, 3);
   assert.ok(!requests.some(request => request.path.endsWith('spirit-vein.overview')));
 });
