@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, mock, test } from 'node:test';
 import { createResult, ResultCode, shutdownLogger } from 'alemonjs';
+import { Client } from 'minio';
 import { createMarkdownText } from '../../node_modules/@alemonjs/qq-bot/lib/format.js';
 import { inspectMessage } from 'alemonjs/testing';
 import { startFeatureVisibility } from '../../src/utils/featureVisibility';
@@ -513,4 +514,82 @@ test('资料页出战灵宠在立绘下面显示完整资料', async t => {
   const withoutPet = noPet.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []).join('\n');
   assert.doesNotMatch(withoutPet, /home-pet|未指定出战|血脉：/);
   assert.equal(uploads, 4);
+});
+
+test('QQ 素材配额用完时，资料页使用同一张立绘的 CDN 地址并复用缓存', async t => {
+  const { app } = await gameFixture(t, r => businessEnvelope(r.bid, {
+    profile, notifications: [], atmosphere: { text: null, kind: 'none' },
+    spiritPetPortrait: {
+      species: 'wandudiao', bloodline: 2,
+      details: { name: '墨羽', realm: '筑基四层', power: 12345, enhancement: 3 }
+    }
+  }), 200, {
+    minio: { endpoint: '127.0.0.1', port: 9000, secure: false, access_key: 'fixture', secret_key: 'fixture', bucket_name: 'xiuxian' }
+  });
+  const bucket = t.mock.method(Client.prototype, 'bucketExists', async () => true);
+  const put = t.mock.method(Client.prototype, 'putObject', async (_bucket: string, _object: string, image: Buffer) => {
+    assert.equal(image.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  });
+  let uploads = 0;
+  app.actions.on('media.resource.upload', () => {
+    uploads++;
+    return [createResult(ResultCode.Fail, '请求失败', 'markdown image quota exceeded')];
+  });
+  app.actions.on('media.resource.list', () => [createResult(ResultCode.Ok, 'ok', { Items: [] })]);
+
+  for (const privateChat of [false, true]) {
+    const event = privateChat ? app.events.privateMessage : app.events.groupMessage;
+    const result = await app.runHandler(handler, event({ text: '/我的资料', platform: 'qq-bot' }));
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.messages.length, 1);
+    const markup = result.messages[0].nodes.flatMap(node =>
+      node.type === 'Markdown' ? [createMarkdownText(node.value, privateChat ? 'c2c' : 'group')] : []
+    ).join('\n');
+    assert.match(markup, /!\[text #192px #192px\]\(https:\/\/oss-files\.alemonjs\.com\/images-proxy\/[^)]+\.png\)[\s\S]*出战灵宠[\s\S]*名称：墨羽[\s\S]*境界：筑基四层[\s\S]*血脉：灵 \+3[\s\S]*战力：12,345/);
+  }
+  assert.equal(uploads, 1);
+  assert.equal(bucket.mock.callCount(), 1);
+  assert.equal(put.mock.callCount(), 1);
+});
+
+test('QQ 素材配额用完时，资料页优先复用已存在的相同立绘', async t => {
+  const { app } = await gameFixture(t, r => businessEnvelope(r.bid, {
+    profile, notifications: [], atmosphere: { text: null, kind: 'none' },
+    spiritPetPortrait: {
+      species: 'mingyuya', bloodline: 4,
+      details: { name: '玄羽', realm: '筑基四层', power: 12345, enhancement: 3 }
+    }
+  }));
+  let fileName: string | undefined;
+  let uploads = 0;
+  const cursors: (string | undefined)[] = [];
+  app.actions.on('media.resource.upload', request => {
+    fileName = (request.payload.params as { source: { name: string } }).source.name;
+    uploads++;
+    return [createResult(ResultCode.Fail, '请求失败', 'markdown image quota exceeded')];
+  });
+  app.actions.on('media.resource.list', request => {
+    const { cursor } = request.payload.params as { cursor?: string };
+    cursors.push(cursor);
+    const previousPortrait = {
+      kind: 'media-resource', type: 'image', id: 'existing', usage: 'markdown',
+      reference: 'qqbot-media://image/v1/existing', name: fileName,
+      owner: { platform: 'qq-bot', botId: '100017' }
+    };
+    return [createResult(ResultCode.Ok, 'ok', cursor
+      ? { Items: [previousPortrait] }
+      : { Items: [{ ...previousPortrait, name: 'unrelated.png', reference: 'qqbot-media://image/v1/unrelated' }], NextCursor: 'next' })];
+  });
+
+  for (let view = 0; view < 2; view++) {
+    const result = await app.runHandler(handler, app.events.groupMessage({ text: '/我的资料', platform: 'qq-bot', botId: '100017' }));
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.messages.length, 1);
+    const markup = result.messages[0].nodes.flatMap(node =>
+      node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []
+    ).join('\n');
+    assert.match(markup, /!\[text #192px #192px\]\(qqbot-media:\/\/image\/v1\/existing\)[\s\S]*名称：玄羽/);
+  }
+  assert.equal(uploads, 1);
+  assert.deepEqual(cursors, [undefined, 'next']);
 });
