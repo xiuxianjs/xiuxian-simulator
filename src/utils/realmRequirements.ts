@@ -37,6 +37,10 @@ export function formatRealmRequirementDetails(value: unknown, promotion = false)
     ) {
       return [...lines.slice(0, 1), '材料明细暂不可用'];
     }
+    if (Number.isSafeInteger(material.lockedQuantity) && material.lockedQuantity > 0) {
+      lines.push(`${material.itemName}：可用 ${material.currentQuantity} / 需要 ${material.requiredQuantity} · 已锁定 ${material.lockedQuantity}`);
+      continue;
+    }
     const missing = Math.max(0, material.requiredQuantity - material.currentQuantity);
 
     lines.push(`${material.itemName}：${material.currentQuantity} / ${material.requiredQuantity}（${missing > 0 ? '欠缺' : ''}）`);

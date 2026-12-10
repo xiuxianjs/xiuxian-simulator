@@ -87,6 +87,10 @@ export function soulArtifactBlockedAdvice(
         case 'realmTooLow':
         case 'realmStageTooLow':
           return result('/查看主线', '当前境界尚未开放；先核对人物修为与突破材料，推进主线积累修为，符合条件后突破，离线前可闭关');
+        case 'materialLocked':
+          return result('/储物袋 材料 本命物材料', `${capability.kind === 'wash' ? '洗涤石' : '筑灵石'}已锁定，可在储物袋解锁后重试`);
+        case 'manualLock':
+          return result('/本命物信息', '本命物已锁定，可在本命物信息解锁后重试');
         case 'listed':
           return result('/我的上架', '目标正在上架，先核对本人挂单，再决定是否下架；不会自动下架或解锁');
         case 'alreadyUpgraded':
@@ -101,7 +105,10 @@ export function soulArtifactBlockedAdvice(
             `核对同名同品、未装备未锁定且排除目标自身的材料实例${'requiredQuantity' in capability && capability.requiredQuantity !== undefined ? `，需要${capability.requiredQuantity}` : ''}${'availableQuantity' in capability && capability.availableQuantity !== undefined ? `、可用${capability.availableQuantity}` : ''}；背包总数不等于可消耗数`
           );
         case 'itemsInsufficient':
-          return result('/储物袋 材料 本命物材料', `先核对${capability.kind === 'wash' ? '洗涤石' : '筑灵石'}及当前可用数量，再决定是否补充；不自动购买或继续消耗`);
+          return result(
+            '/储物袋 材料 本命物材料',
+            `先核对${capability.kind === 'wash' ? '洗涤石' : '筑灵石'}及当前可用数量，再决定是否补充；不自动购买或继续消耗`
+          );
         case 'pendingConfirmation':
           return result('/本命物信息', '已有洗涤结果待处理，先回看原预览与当前词条再决定确认或放弃；放弃不返还已用洗涤石，不重复生成新预览');
         case 'serviceUnavailable':
