@@ -4,7 +4,7 @@ import App from '@src/response-apps/message/me/app';
 import { selects } from '@src/response/config';
 import { section } from '@src/response/presentation';
 import { spiritPetBloodlineName } from '@src/response/spiritPet/statPresentation';
-import { uploadHomeSpiritPetPortrait } from '@src/response/spiritPet/portraitMedia';
+import { homeSpiritPetPortraitUrl } from '@src/response/spiritPet/homePortraitUrls';
 import compatibility from '@src/response/mwBan';
 import { checkEncounterAfterPanel } from '@src/response/onlineEncounter/afterPanel';
 import { finishRobotBusiness, interceptTaskCompatibility } from '@src/response/robotBusiness';
@@ -119,7 +119,7 @@ export const showPlayerHome = (e: GameEvent) => measureTransportStage(
         }
 
         const portrait = response.data.spiritPetPortrait;
-        const petImage = portrait ? await uploadHomeSpiritPetPortrait(e, portrait.species, portrait.bloodline) : undefined;
+        const petImageUrl = portrait && e.Platform === 'qq-bot' ? homeSpiritPetPortraitUrl(portrait.species, portrait.bloodline) : undefined;
         const payload = measureTransportStageSync(
           'home.bubble.build',
           () => {
@@ -236,15 +236,14 @@ export const showPlayerHome = (e: GameEvent) => measureTransportStage(
               addOptions(contentMd, [{ label: '✛', command: `/服用 ${name}丹 1` }]);
             }
 
-            if (petImage) {
-              contentMd.addImage(petImage.url, { width: petImage.width, height: petImage.height }).addNewline();
+            if (petImageUrl) {
+              contentMd.addImage(petImageUrl, { width: 192, height: 192 }).addNewline();
             }
             if (portrait?.details) {
               const { name, realm, power, enhancement } = portrait.details;
 
               contentMd.addBlockquote(
                 section({
-                  title: '出战灵宠',
                   lines: [
                     `名称：${name}`,
                     ...(realm !== undefined ? [`境界：${realm}`] : []),

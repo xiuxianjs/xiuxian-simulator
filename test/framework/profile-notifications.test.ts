@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, mock, test } from 'node:test';
-import { createResult, ResultCode, shutdownLogger } from 'alemonjs';
-import { Client } from 'minio';
+import { ResultCode, shutdownLogger } from 'alemonjs';
 import { createMarkdownText } from '../../node_modules/@alemonjs/qq-bot/lib/format.js';
 import { inspectMessage } from 'alemonjs/testing';
 import { startFeatureVisibility } from '../../src/utils/featureVisibility';
@@ -469,127 +468,51 @@ test('个人活动保留新人狂欢和回归活动，资料页不展示这两�
   }
 });
 
-test('资料页出战灵宠在立绘下面显示完整资料', async t => {
+test('资料页直接使用对应血脉的固定立绘，图片下方显示四项资料', async t => {
   let selected = true;
-  let details: { name: string; realm: string; power: number; enhancement?: number } | undefined = { name: '墨羽', realm: '筑基四层', power: 12345, enhancement: 3 };
-  let uploads = 0;
+  let bloodline = 2;
+  let details: { name: string; realm: string; power: number; enhancement?: number } | undefined = {
+    name: '墨羽', realm: '筑基四层', power: 12345, enhancement: 3
+  };
   const { app } = await gameFixture(t, r => businessEnvelope(r.bid, {
     profile, notifications: [], atmosphere: { text: null, kind: 'none' },
     cultivationVitality: { balance: 1680, cap: 1680, recoverText: '(0hMax)' },
-    ...(selected ? { spiritPetPortrait: { species: 'wandudiao', bloodline: 2, details } } : {})
+    ...(selected ? { spiritPetPortrait: { species: 'wandudiao', bloodline, details } } : {})
   }));
-  app.actions.on('media.resource.upload', () => {
-    uploads++;
-    return [createResult(ResultCode.Ok, 'ok', {
-      kind: 'media-resource', type: 'image', id: 'home-pet', usage: 'markdown',
-      reference: 'qqbot-media://image/v1/home-pet', owner: { platform: 'qq-bot', botId: '100017' }
-    })];
-  });
-  const run = async () => {
-    const result = await app.runHandler(handler, app.events.groupMessage({ text: '/我的资料', platform: 'qq-bot' }));
-    assert.deepEqual(result.errors, []);
-    assert.equal(result.messages.length, 1);
-    return result.messages[0];
-  };
-  const card = await run();
-  const markup = card.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []).join('\n');
-  assert.match(markup, /气血：[\s\S]+qqbot-media:\/\/image\/v1\/home-pet/);
-  assert.ok(!card.commands.includes('/我的灵宠'));
-  assert.match(markup, /战力：20 ✊[\s\S]*home-pet[\s\S]*出战灵宠[\s\S]*名称：墨羽[\s\S]*境界：筑基四层[\s\S]*血脉：灵 \+3[\s\S]*战力：12,345/);
-  details = { name: '墨羽', realm: '筑基四层', power: 12345, enhancement: 0 };
-  const unrefined = await run();
-  const unrefinedMarkup = unrefined.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []).join('\n');
-  assert.match(unrefinedMarkup, /血脉：灵 \+0/);
-  details = undefined;
-  const oldServer = await run();
-  const oldMarkup = oldServer.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []).join('\n');
-  assert.match(oldMarkup, /home-pet/);
-  assert.doesNotMatch(oldMarkup, /出战灵宠|名称：|血脉：|战力：12,345/);
-  details = { name: '异常\n内容', realm: '筑基四层', power: 12345 };
-  const unsafe = await run();
-  const unsafeMarkup = unsafe.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []).join('\n');
-  assert.doesNotMatch(unsafeMarkup, /异常|血脉：/);
-  selected = false;
-  const noPet = await run();
-  const withoutPet = noPet.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []).join('\n');
-  assert.doesNotMatch(withoutPet, /home-pet|未指定出战|血脉：/);
-  assert.equal(uploads, 4);
-});
-
-test('QQ 素材配额用完时，资料页使用同一张立绘的 CDN 地址并复用缓存', async t => {
-  const { app } = await gameFixture(t, r => businessEnvelope(r.bid, {
-    profile, notifications: [], atmosphere: { text: null, kind: 'none' },
-    spiritPetPortrait: {
-      species: 'wandudiao', bloodline: 2,
-      details: { name: '墨羽', realm: '筑基四层', power: 12345, enhancement: 3 }
-    }
-  }), 200, {
-    minio: { endpoint: '127.0.0.1', port: 9000, secure: false, access_key: 'fixture', secret_key: 'fixture', bucket_name: 'xiuxian' }
-  });
-  const bucket = t.mock.method(Client.prototype, 'bucketExists', async () => true);
-  const put = t.mock.method(Client.prototype, 'putObject', async (_bucket: string, _object: string, image: Buffer) => {
-    assert.equal(image.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
-  });
-  let uploads = 0;
-  app.actions.on('media.resource.upload', () => {
-    uploads++;
-    return [createResult(ResultCode.Fail, '请求失败', 'markdown image quota exceeded')];
-  });
-  app.actions.on('media.resource.list', () => [createResult(ResultCode.Ok, 'ok', { Items: [] })]);
-
-  for (const privateChat of [false, true]) {
+  const run = async (privateChat = false) => {
     const event = privateChat ? app.events.privateMessage : app.events.groupMessage;
     const result = await app.runHandler(handler, event({ text: '/我的资料', platform: 'qq-bot' }));
     assert.deepEqual(result.errors, []);
     assert.equal(result.messages.length, 1);
-    const markup = result.messages[0].nodes.flatMap(node =>
-      node.type === 'Markdown' ? [createMarkdownText(node.value, privateChat ? 'c2c' : 'group')] : []
-    ).join('\n');
-    assert.match(markup, /!\[text #192px #192px\]\(https:\/\/oss-files\.alemonjs\.com\/images-proxy\/[^)]+\.png\)[\s\S]*出战灵宠[\s\S]*名称：墨羽[\s\S]*境界：筑基四层[\s\S]*血脉：灵 \+3[\s\S]*战力：12,345/);
-  }
-  assert.equal(uploads, 1);
-  assert.equal(bucket.mock.callCount(), 1);
-  assert.equal(put.mock.callCount(), 1);
-});
+    const card = result.messages[0];
 
-test('QQ 素材配额用完时，资料页优先复用已存在的相同立绘', async t => {
-  const { app } = await gameFixture(t, r => businessEnvelope(r.bid, {
-    profile, notifications: [], atmosphere: { text: null, kind: 'none' },
-    spiritPetPortrait: {
-      species: 'mingyuya', bloodline: 4,
-      details: { name: '玄羽', realm: '筑基四层', power: 12345, enhancement: 3 }
-    }
-  }));
-  let fileName: string | undefined;
-  let uploads = 0;
-  const cursors: (string | undefined)[] = [];
-  app.actions.on('media.resource.upload', request => {
-    fileName = (request.payload.params as { source: { name: string } }).source.name;
-    uploads++;
-    return [createResult(ResultCode.Fail, '请求失败', 'markdown image quota exceeded')];
-  });
-  app.actions.on('media.resource.list', request => {
-    const { cursor } = request.payload.params as { cursor?: string };
-    cursors.push(cursor);
-    const previousPortrait = {
-      kind: 'media-resource', type: 'image', id: 'existing', usage: 'markdown',
-      reference: 'qqbot-media://image/v1/existing', name: fileName,
-      owner: { platform: 'qq-bot', botId: '100017' }
+    return {
+      commands: card.commands,
+      markup: card.nodes.flatMap(node => node.type === 'Markdown'
+        ? [createMarkdownText(node.value, privateChat ? 'c2c' : 'group')] : []).join('\n')
     };
-    return [createResult(ResultCode.Ok, 'ok', cursor
-      ? { Items: [previousPortrait] }
-      : { Items: [{ ...previousPortrait, name: 'unrelated.png', reference: 'qqbot-media://image/v1/unrelated' }], NextCursor: 'next' })];
-  });
+  };
 
-  for (let view = 0; view < 2; view++) {
-    const result = await app.runHandler(handler, app.events.groupMessage({ text: '/我的资料', platform: 'qq-bot', botId: '100017' }));
-    assert.deepEqual(result.errors, []);
-    assert.equal(result.messages.length, 1);
-    const markup = result.messages[0].nodes.flatMap(node =>
-      node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []
-    ).join('\n');
-    assert.match(markup, /!\[text #192px #192px\]\(qqbot-media:\/\/image\/v1\/existing\)[\s\S]*名称：玄羽/);
+  const lingPortrait = /!\[text #192px #192px\]\(https:\/\/oss-files\.alemonjs\.com\/mis\/images\/xiuxian\/spirit-pet-portraits\/[a-f0-9]{64}\/wandudiao-ling\.png\)/;
+  for (const privateChat of [false, true]) {
+    const card = await run(privateChat);
+    assert.match(card.markup, lingPortrait);
+    assert.match(card.markup, /战力：20 ✊[\s\S]*气血：[\s\S]*wandudiao-ling\.png\)[\s\S]*名称：墨羽[\s\S]*境界：筑基四层[\s\S]*血脉：灵 \+3[\s\S]*战力：12,345/);
+    assert.doesNotMatch(card.markup, /出战灵宠|qqbot-media:\/\//);
+    assert.ok(!card.commands.includes('/我的灵宠'));
   }
-  assert.equal(uploads, 1);
-  assert.deepEqual(cursors, [undefined, 'next']);
+
+  details = { name: '墨羽', realm: '筑基四层', power: 12345, enhancement: 0 };
+  assert.match((await run()).markup, /血脉：灵 \+0/);
+  bloodline = 4;
+  assert.match((await run()).markup, /wandudiao-qi\.png\)[\s\S]*血脉：奇 \+0/);
+  bloodline = 2;
+  details = undefined;
+  const oldServer = (await run()).markup;
+  assert.match(oldServer, lingPortrait);
+  assert.doesNotMatch(oldServer, /出战灵宠|名称：|血脉：|战力：12,345/);
+  details = { name: '异常\n内容', realm: '筑基四层', power: 12345 };
+  assert.doesNotMatch((await run()).markup, /异常|血脉：/);
+  selected = false;
+  assert.doesNotMatch((await run()).markup, /spirit-pet-portraits|未指定出战|血脉：/);
 });
