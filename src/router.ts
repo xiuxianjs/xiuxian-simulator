@@ -405,7 +405,10 @@ export function createGameRouter() {
       '赠礼记录',
       withAccessFacts(['social'], () => import('@src/response/companion/giftRecords/res'))
     );
-    xiuxian.use({ path: '怡红院', schema: { args: [{ name: '操作', rules: [{ type: 'rest' }] }], usage: '/怡红院 [调息|勾栏|听曲]' } }, () => import('@src/response/vitality/res'));
+    xiuxian.use(
+      { path: '怡红院', schema: { args: [{ name: '操作', rules: [{ type: 'rest' }] }], usage: '/怡红院 [调息|勾栏|听曲]' } },
+      () => import('@src/response/vitality/res')
+    );
     xiuxian.use(['我的洞府', '洞府'], () => import('@src/response/profession/myProfession/res'));
     xiuxian.use(
       { path: '百脉淬身', schema: { args: [{ name: '操作', rules: [{ type: 'rest' }] }], usage: '/百脉淬身 [操作]' }, description: '淬炼、转化药力与突破。' },
@@ -674,6 +677,7 @@ export function createGameRouter() {
       ['垂钓', '储物袋 渔获', '物品详情 渔获', '锁定 渔获', '解锁 渔获', '出售 渔获', '渔获', '钓具', '渔市'],
       () => import('@src/response/fishing/res')
     );
+    xiuxian.use('位面活动', () => import('@src/response/planeActivity/res'));
     xiuxian.use('半月活动', () => import('@src/response/halfMonthActivity/res'));
     xiuxian.use('活动任务', () => import('@src/response/limitedEvent/tasks/res'));
     xiuxian.use('活动道具', () => import('@src/response/limitedEvent/tokens/res'));
@@ -1373,14 +1377,44 @@ export function createGameRouter() {
             meditation.use(['灵宠山', '牧场', '灵宠牧场', '选择战宠', '灵宠出战'], () => import('@src/response/spiritPet/pastureRes'));
             meditation.use('取消灵宠预览', () => import('@src/response/spiritPet/previewExitRes'));
             meditation.use(['万灵图', '灵宠图鉴'], () => import('@src/response/spiritPet/bestiaryRes'));
-            meditation.use(['灵宠山替换', '预览灵宠山替换', '确认灵宠山替换', '牧场替换', '预览牧场替换', '确认牧场替换'], () => import('@src/response/spiritPet/replacementRes'));
+            meditation.use(
+              ['灵宠山替换', '预览灵宠山替换', '确认灵宠山替换', '牧场替换', '预览牧场替换', '确认牧场替换'],
+              () => import('@src/response/spiritPet/replacementRes')
+            );
             meditation.use(['灵宠命名', '确认灵宠命名'], () => import('@src/response/spiritPet/nameRes'));
-            meditation.use(['灵宠', '我的灵宠', '灵宠详情', '灵宠历史', '灵宠迁移', '确认灵宠移出', '灵宠玩耍', '灵宠强化血脉', '灵宠提升血脉', '灵宠提升神阶', '灵宠返祖', '灵宠升阶', '灵宠延寿', '确认灵宠延寿', '灵宠复活', '确认灵宠复活', '确认灵宠进阶'], () => import('@src/response/spiritPet/detailRes')
+            meditation.use(
+              [
+                '灵宠',
+                '我的灵宠',
+                '灵宠详情',
+                '灵宠历史',
+                '灵宠迁移',
+                '确认灵宠移出',
+                '灵宠玩耍',
+                '灵宠强化血脉',
+                '灵宠提升血脉',
+                '灵宠提升神阶',
+                '灵宠返祖',
+                '灵宠升阶',
+                '灵宠延寿',
+                '确认灵宠延寿',
+                '灵宠复活',
+                '确认灵宠复活',
+                '确认灵宠进阶'
+              ],
+              () => import('@src/response/spiritPet/detailRes')
             );
-            meditation.use(['秘境灵宠事件', '收取灵宠事件', '收取本页灵宠', '放弃灵宠事件', '确认放弃灵宠'], () => import('@src/response/spiritPet/encounterRes')
+            meditation.use(
+              ['秘境灵宠事件', '收取灵宠事件', '收取本页灵宠', '放弃灵宠事件', '确认放弃灵宠'],
+              () => import('@src/response/spiritPet/encounterRes')
             );
-            meditation.use(['灵宠培养', '灵宠喂养', '灵宠吞噬', '灵宠突破', '扩建灵宠山', '扩建牧场', '确认灵宠培养', '喂养方案', '保存喂养方案', '按方案喂养'], () => import('@src/response/spiritPet/trainingRes'));
-            meditation.use(['灵宠配装', '战宠', '灵宠面板', '战宠面板', '灵宠选装', '配置灵宠装备', '确认灵宠配装', '解除灵宠配置'], () => import('@src/response/spiritPet/loadoutRes')
+            meditation.use(
+              ['灵宠培养', '灵宠喂养', '灵宠吞噬', '灵宠突破', '扩建灵宠山', '扩建牧场', '确认灵宠培养', '喂养方案', '保存喂养方案', '按方案喂养'],
+              () => import('@src/response/spiritPet/trainingRes')
+            );
+            meditation.use(
+              ['灵宠配装', '战宠', '灵宠面板', '战宠面板', '灵宠选装', '配置灵宠装备', '确认灵宠配装', '解除灵宠配置'],
+              () => import('@src/response/spiritPet/loadoutRes')
             );
             meditation.use(['挑战稻草人', '稻草人配装挑战'], () => import('@src/response/scarecrow/res'));
             meditation.use('稻草人', () => import('@src/response/scarecrow/loadoutRes'));

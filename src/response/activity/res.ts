@@ -79,7 +79,13 @@ export default onResponse(selects, async e => {
   const allowed = await presentationCommandFilter(e);
   const fishingBoss = isGuild ? undefined : fishingBossNoticeCommand(loaded.data.fishingBossEventId);
   const entries = (
-    isGuild ? GUILD_ROWS : [...(fishingBoss ? [{ label: '垂钓奇遇', command: fishingBoss, introduction: '上古龙鲤现身，查看挑战' }] : []), ...PERSONAL_ROWS]
+    isGuild
+      ? GUILD_ROWS
+      : [
+          ...(fishingBoss ? [{ label: '垂钓奇遇', command: fishingBoss, introduction: '上古龙鲤现身，查看挑战' }] : []),
+          ...(loaded.data.planeActivityVisible ? [{ label: '位面活动', command: '/位面活动', introduction: '签到领新玩法补给' }] : []),
+          ...PERSONAL_ROWS
+        ]
   ).filter(entry => (entry.command !== '/万花坊' || canSeeWanhuafang) && allowed(entry.command));
 
   if (!isGuild && loaded.data.pursuitAvailable === true && allowed('/追击榜')) {

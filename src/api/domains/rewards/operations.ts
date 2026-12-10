@@ -1882,6 +1882,96 @@ export const rewardsOperationDefinitions = {
       }
     ]
   },
+  get_players_id_plane_activity: {
+    method: 'GET',
+    path: '/api/v1/players/{id}/plane-activity',
+    security: [{ RobotBearer: [], RobotBid: [] }, { UserBearer: [] }],
+    requestContentType: null,
+    bodyRequired: false,
+    responseKind: 'json',
+    responseEnvelope: true,
+    pathParams: [{ schema: { type: 'integer', minimum: 1 }, name: 'id', required: true, style: 'simple', explode: false }],
+    queryParams: [{ schema: { type: 'string' }, name: 'period', required: false, style: 'form', explode: true }],
+    headerParams: [
+      { name: 'X-Request-ID', required: false, style: 'simple', explode: false },
+      { name: 'Idempotency-Key', required: false, style: 'simple', explode: false }
+    ]
+  },
+  get_players_id_plane_activity_history: {
+    method: 'GET',
+    path: '/api/v1/players/{id}/plane-activity/history',
+    security: [{ RobotBearer: [], RobotBid: [] }, { UserBearer: [] }],
+    requestContentType: null,
+    bodyRequired: false,
+    responseKind: 'json',
+    responseEnvelope: true,
+    pathParams: [{ schema: { type: 'integer', minimum: 1 }, name: 'id', required: true, style: 'simple', explode: false }],
+    queryParams: [{ schema: { type: 'string' }, name: 'period', required: false, style: 'form', explode: true }],
+    headerParams: [
+      { name: 'X-Request-ID', required: false, style: 'simple', explode: false },
+      { name: 'Idempotency-Key', required: false, style: 'simple', explode: false }
+    ]
+  },
+  post_players_id_plane_activity_sign: {
+    method: 'POST',
+    path: '/api/v1/players/{id}/plane-activity/sign',
+    security: [{ RobotBearer: [], RobotBid: [] }, { UserBearer: [] }],
+    requestContentType: 'application/json',
+    bodyRequired: true,
+    responseKind: 'json',
+    responseEnvelope: true,
+    pathParams: [{ schema: { type: 'integer', minimum: 1 }, name: 'id', required: true, style: 'simple', explode: false }],
+    queryParams: [],
+    headerParams: [
+      { name: 'X-Request-ID', required: false, style: 'simple', explode: false },
+      { name: 'Idempotency-Key', required: false, style: 'simple', explode: false }
+    ]
+  },
+  post_players_id_plane_activity_experience: {
+    method: 'POST',
+    path: '/api/v1/players/{id}/plane-activity/experience',
+    security: [{ RobotBearer: [], RobotBid: [] }, { UserBearer: [] }],
+    requestContentType: 'application/json',
+    bodyRequired: true,
+    responseKind: 'json',
+    responseEnvelope: true,
+    pathParams: [{ schema: { type: 'integer', minimum: 1 }, name: 'id', required: true, style: 'simple', explode: false }],
+    queryParams: [],
+    headerParams: [
+      { name: 'X-Request-ID', required: false, style: 'simple', explode: false },
+      { name: 'Idempotency-Key', required: false, style: 'simple', explode: false }
+    ]
+  },
+  post_players_id_plane_activity_preview: {
+    method: 'POST',
+    path: '/api/v1/players/{id}/plane-activity/preview',
+    security: [{ RobotBearer: [], RobotBid: [] }, { UserBearer: [] }],
+    requestContentType: 'application/json',
+    bodyRequired: true,
+    responseKind: 'json',
+    responseEnvelope: true,
+    pathParams: [{ schema: { type: 'integer', minimum: 1 }, name: 'id', required: true, style: 'simple', explode: false }],
+    queryParams: [],
+    headerParams: [
+      { name: 'X-Request-ID', required: false, style: 'simple', explode: false },
+      { name: 'Idempotency-Key', required: false, style: 'simple', explode: false }
+    ]
+  },
+  post_players_id_plane_activity_confirm: {
+    method: 'POST',
+    path: '/api/v1/players/{id}/plane-activity/confirm',
+    security: [{ RobotBearer: [], RobotBid: [] }, { UserBearer: [] }],
+    requestContentType: 'application/json',
+    bodyRequired: true,
+    responseKind: 'json',
+    responseEnvelope: true,
+    pathParams: [{ schema: { type: 'integer', minimum: 1 }, name: 'id', required: true, style: 'simple', explode: false }],
+    queryParams: [],
+    headerParams: [
+      { name: 'X-Request-ID', required: false, style: 'simple', explode: false },
+      { name: 'Idempotency-Key', required: false, style: 'simple', explode: false }
+    ]
+  },
   get_players_id_half_month_activity: {
     method: 'GET',
     path: '/api/v1/players/{id}/half-month-activity',
