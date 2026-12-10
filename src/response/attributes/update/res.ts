@@ -13,10 +13,9 @@ import { Format, logger, onResponse, ResultCode, useEvent } from 'alemonjs';
 const formatBattlePercent = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format;
 
 const pillActions = [
-  { label: '✛1', command: '/服用 培元丹 1' },
-  { label: '✛3', command: '/服用 培元丹 3' },
-  { label: '✛5', command: '/服用 培元丹 5' },
-  { label: '♾️', command: '/一键服用 陪元丹 99' }
+  { label: '+3', command: '/服用 培元丹 3' },
+  { label: '+5', command: '/服用 培元丹 5' },
+  { label: '+N', command: '/一键服用 陪元丹 99' }
 ];
 
 /**
