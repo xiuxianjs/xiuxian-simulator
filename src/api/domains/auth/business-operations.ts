@@ -346,6 +346,7 @@ const robotBusinessOperations = [
   'onboarding.view',
   'peiyuan.cancel',
   'peiyuan.confirm',
+  'peiyuan.quick',
   'personal-history.memories',
   'personal-history.story',
   'player-shop.description',

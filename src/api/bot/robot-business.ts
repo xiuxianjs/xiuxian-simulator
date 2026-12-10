@@ -99,6 +99,7 @@ export type RobotBusinessOperation =
   | 'green-bottle.capacity'
   | 'green-bottle.store'
   | 'peiyuan.confirm'
+  | 'peiyuan.quick'
   | 'mingwu.confirm'
   | 'lootboxes.open'
   | 'items.consume'
