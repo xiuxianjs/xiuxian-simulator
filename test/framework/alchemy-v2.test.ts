@@ -229,7 +229,7 @@ test('炼丹首页显示等级经验、当前等级效果和天工', async t => 
         },
         { text: '当前等级效果', quoted: false },
         { text: '已解锁丹方1张\n每批最多炼制1000炉', quoted: true },
-        { text: '我的天工', quoted: false, inlineButtons: [{ label: '获取天工', command: '/炼丹 来源' }] },
+        { text: '我的天工', quoted: false },
         {
           text: '丹火：青纹火\n丹炉：青纹鼎',
           quoted: true,
@@ -258,12 +258,13 @@ test('炼丹首页显示等级经验、当前等级效果和天工', async t => 
   assert.match(text, /> 炼丹师\n/);
   assert.match(text, /等级：6\n> 经验：5010 \/ 4050/);
   assert.match(message.text, /\n当前等级效果\n\s*> 已解锁丹方1张\n> 每批最多炼制1000炉/);
-  assert.match(message.text, /\n我的天工 ‹获取天工›/);
+  assert.match(message.text, /\n我的天工\n/);
   const equipment = inspectMessage([{ type: 'Markdown', value: [quotes[2]] }]).text;
   assert.match(equipment, /丹火：青纹火 ‹切换›\n> 丹炉：青纹鼎 ‹切换›/);
   const footer = nodes.slice(nodes.indexOf(quotes[2]) + 1).filter(node => node.type === 'MD.button');
   assert.deepEqual(footer.map(node => node.options?.data), ['/我的洞府']);
-  assert.ok(['/炼丹 天工', '/炼丹 来源'].every(action => message.commands.includes(action)));
+  assert.ok(message.commands.includes('/炼丹 天工'));
+  assert.ok(!message.commands.includes('/炼丹 来源'));
   assert.ok(!message.commands.includes('/炼丹 进阶'));
   assert.ok(homeButtons.every(button => message.commands.includes(button.command)));
   assert.ok(!message.commands.includes('/炼丹 详情'));

@@ -147,7 +147,7 @@ export const craftingActions = {
     () => ({})
   ),
   confirm_alchemy: mutation<{ reference: string; taskInput?: string }>(
-    '用户明确确认原预览后，使用原 r1_a 引用提交炼丹或天工获取。保留原操作编号、用户绑定和过期校验；失败不能重新预览后自动确认。',
+    '用户明确确认原预览后，使用原 r1_a 引用提交炼丹。保留原操作编号、用户绑定和过期校验；失败不能重新预览后自动确认。',
     'alchemy.v2',
     object({ reference, taskInput: taskInputSchema }, ['taskInput']),
     alchemy,

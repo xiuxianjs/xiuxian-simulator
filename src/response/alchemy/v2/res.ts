@@ -55,7 +55,7 @@ export default onResponse(selects, async event => {
 
       if (target && target.expires <= Date.now()) {
         previewTargets.delete(key);
-      } else if (target && /^\/炼丹 (?:天工|来源|对比|装备|卸下|补领天工|确认)(?:\s|$)/.test(command)) {
+      } else if (target && /^\/炼丹 (?:天工|装备|卸下|补领天工|确认)(?:\s|$)/.test(command)) {
         // A craft receipt already has its authoritative next-preview action.
         if (!result.data.buttons.some(button => button.label === '再次预览')) {
           result.data.buttons = [
