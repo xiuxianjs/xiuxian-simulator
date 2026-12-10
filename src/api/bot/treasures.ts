@@ -407,6 +407,7 @@ export function parseSpiritVein(value: unknown) {
     dailyCrystal: integer(item.dailyCrystal),
     rightsNote: item.rightsNote === undefined ? undefined : text(item.rightsNote),
     immediateDaoCrystal: integer(item.immediateDaoCrystal),
+    ...(item.immediateSpiritCrystal === undefined ? {} : { immediateSpiritCrystal: integer(item.immediateSpiritCrystal) }),
     canPurchase: bool(item.canPurchase),
     purchaseUnavailableReason: item.purchaseUnavailableReason === undefined ? undefined : text(item.purchaseUnavailableReason)
   };

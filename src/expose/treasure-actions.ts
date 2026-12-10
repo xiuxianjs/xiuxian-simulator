@@ -250,7 +250,7 @@ export const treasureActions = {
         ...fields(text, 'startDate endDate purchaseUnavailableReason'),
         ...fields(
           integer,
-          'remainingDays claimableDays claimableCrystal claimedDays totalDays futureDays reservedDays maxDays packageId priceAmount dailyCrystal immediateDaoCrystal'
+          'remainingDays claimableDays claimableCrystal claimedDays totalDays futureDays reservedDays maxDays packageId priceAmount dailyCrystal immediateDaoCrystal immediateSpiritCrystal'
         )
       },
       ['startDate', 'endDate', 'purchaseUnavailableReason', 'claimedDays', 'totalDays', 'futureDays', 'reservedDays', 'packageId']

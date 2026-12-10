@@ -100,7 +100,6 @@ export const buildRechargeSuccessContent = (payResult?: Awaited<ReturnType<typeo
     successMd.addNewline();
     successMd.addText(`本订单权益期间：${payResult.spiritVein.startDate} 至 ${payResult.spiritVein.endDate}`);
     successMd.addNewline();
-    successMd.addText('当前新旧租契尚未领取的收益统一按每日3000灵晶结算；已领取历史保持原记录。').addNewline();
     successMd.addButton(markdownButtonLabel('租契详情'), { data: commandText('我的权益 灵脉租契'), autoEnter: false });
     successMd.addNewline();
   }
