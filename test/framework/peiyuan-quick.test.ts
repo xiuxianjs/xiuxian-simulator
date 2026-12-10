@@ -4,8 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, test } from 'node:test';
+import type { ApiRequestData } from '@alemonjs/qq-bot';
 import { ResultCode, shutdownLogger } from 'alemonjs';
 import { inspectMessage } from 'alemonjs/testing';
+import { C2C_MESSAGE_CREATE, GROUP_AT_MESSAGE_CREATE } from '../../node_modules/@alemonjs/qq-bot/lib/sends.js';
 import router from '../../src/router';
 import { goTestFixture } from '../helpers/go-fixture.mjs';
 import { gameFixture } from './fixture';
@@ -36,9 +38,12 @@ test('一键服用用真实 Go 回执渲染汇总，确认和取消按钮提交�
   }));
   await app.mount({ responseRouter: router });
 
-  async function show(sample: typeof first, command = sample.command) {
+  async function show(sample: typeof first, command = sample.command, isPrivate = true) {
     current = sample;
-    const dispatch = await app.dispatch(app.events.privateMessage({ text: command, platform: 'qq-bot' }));
+    const event = isPrivate
+      ? app.events.privateMessage({ text: command, platform: 'qq-bot' })
+      : app.events.groupMessage({ text: command, platform: 'qq-bot' });
+    const dispatch = await app.dispatch(event);
     assert.deepEqual(dispatch.errors, []);
     assert.equal(dispatch.messages.length, 1);
     const message = dispatch.messages[0];
@@ -48,27 +53,63 @@ test('一键服用用真实 Go 回执渲染汇总，确认和取消按钮提交�
     const view = inspectMessage(message.nodes);
     assert.ok(view.commands.every(value => [...value].length <= 80));
     assert.doesNotMatch(view.text, /第\d+颗|各颗明细/);
-    return view;
+    const sent: ApiRequestData[] = [];
+    const send = async (_id: string, payload: ApiRequestData) => {
+      sent.push(payload);
+      return { id: 'qq-receipt' };
+    };
+    const client = { usersOpenMessages: send, groupOpenMessages: send } as Parameters<typeof C2C_MESSAGE_CREATE>[0];
+    const receipt = await app.run(() => {
+      if (isPrivate) {
+        return C2C_MESSAGE_CREATE(client, event, message.nodes);
+      }
+      const channelId = 'ChannelId' in event ? event.ChannelId : undefined;
+      assert.ok(typeof channelId === 'string');
+      return GROUP_AT_MESSAGE_CREATE(client, { ...event, ChannelId: channelId }, message.nodes);
+    });
+    assert.equal(receipt[0]?.code, ResultCode.Ok);
+    assert.equal(sent.length, 1);
+    return { ...view, payload: sent[0] };
   }
 
   const preview = await show(first);
   assert.match(preview.text, /已消耗：100 颗/);
   assert.match(preview.text, /结果：保留 100 个，舍弃 0 个/);
   assert.match(preview.text, /取消或超时，丹药不返还/);
-  const confirmCommand = preview.commands.find(command => command.startsWith('/一键服用 确认 '));
+  function previewActions(payload: ApiRequestData) {
+    assert.equal(payload.msg_type, 2);
+    assert.ok(payload.markdown?.content);
+    assert.match(payload.markdown.content, /请点击下方「确认」应用本次效果/);
+    assert.doesNotMatch(payload.markdown.content, /qqbot-cmd-(input|enter)/);
+    const rows = payload.keyboard?.content?.rows;
+    assert.ok(rows && rows.length >= 2);
+    const [actions, navigation] = rows;
+    assert.deepEqual(actions.buttons.map(button => button.render_data.label), ['确认', '取消']);
+    assert.ok(actions.buttons.every(button => button.action.type === 2 && button.action.enter === true));
+    assert.deepEqual(navigation.buttons.map(button => button.render_data.label), ['我', '战', '本', '动', '店']);
+    return actions.buttons.map(button => {
+      const command = button.action.data;
+      assert.ok(typeof command === 'string' && [...command].length <= 80);
+      return command;
+    });
+  }
+
+  const [confirmCommand] = previewActions(preview.payload);
   assert.equal(confirmCommand, confirm.command);
   assert.match((await show(confirm, confirmCommand)).text, /已确认/);
   const shortage = await show(short);
   assert.match(shortage.text, /还差：1 颗/);
   assert.ok(shortage.commands.some(command => command.startsWith('/物品详情 ') && command.endsWith(' 40')));
-  const remaining = await show(all);
+  const remaining = await show(all, all.command, false);
   assert.match(remaining.text, /已消耗：40 颗/);
-  const cancelCommand = remaining.commands.find(command => command.startsWith('/一键服用 取消 '));
+  const [, cancelCommand] = previewActions(remaining.payload);
   assert.equal(cancelCommand, cancel.command);
-  assert.match((await show(cancel, cancelCommand)).text, /五维无变化/);
+  assert.match((await show(cancel, cancelCommand, false)).text, /五维无变化/);
 
   const invalid = await app.dispatch(app.events.privateMessage({ text: '/一键服用 培元丹 -1', platform: 'qq-bot' }));
   assert.equal(invalid.messages.length, 1);
   assert.match(inspectMessage(invalid.messages[0].nodes).text, /正整数颗数/);
+  const truncated = await app.dispatch(app.events.privateMessage({ text: confirmCommand.slice(0, -1), platform: 'qq-bot' }));
+  assert.equal(truncated.messages.length, 1);
   assert.equal(requests.length, 5);
 });

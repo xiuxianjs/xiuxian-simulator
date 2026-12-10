@@ -333,7 +333,10 @@ export const FormatGui = (params: {
   keyboardRows.forEach(row => {
     bt.addRow();
     row.forEach(btn => {
-      bt.addButton(btn.label, (btn.type ?? 'command') === 'command' ? commandText(btn.command ?? '') : (btn.command ?? ''), { type: btn.type ?? 'command' });
+      bt.addButton(btn.label, (btn.type ?? 'command') === 'command' ? commandText(btn.command ?? '') : (btn.command ?? ''), {
+        type: btn.type ?? 'command',
+        ...(btn.autoEnter === undefined ? {} : { autoEnter: btn.autoEnter })
+      });
     });
   });
 
