@@ -98,7 +98,17 @@ for (const mode of ['group', 'private', 'render-failed', 'send-failed', 'text', 
       }
       assert.doesNotMatch(controls.text, /[▓░]/);
     }
-    for (const command of ['/服用 培元丹 1', '/服用 培元丹 3', '/服用 培元丹 5', '/我的装备', '/我的功法', '/天师宝录', '/经络', '/道途印证']) {
+    const markdown = last.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, mode === 'private' ? 'c2c' : 'group')] : []).join('\n');
+    const pillShortcuts = Array.from(markdown.matchAll(/<qqbot-cmd-input text="([^"]+)" show="([^"]+)"/g), ([, command, label]) => [
+      decodeURIComponent(command), decodeURIComponent(label)
+    ]).filter(([command]) => command.startsWith('/服用 培元丹 ') || command.startsWith('/一键服用 '));
+    assert.deepEqual(pillShortcuts, [
+      ['/服用 培元丹 1', '‹✛1›'],
+      ['/服用 培元丹 3', '‹✛3›'],
+      ['/服用 培元丹 5', '‹✛5›'],
+      ['/一键服用 陪元丹 99', '‹♾️›']
+    ]);
+    for (const command of ['/我的装备', '/我的功法', '/天师宝录', '/经络', '/道途印证']) {
       assert.ok(controls.commands.includes(command), command);
     }
     assert.ok(!controls.commands.includes('/我的本命物'));
@@ -108,7 +118,6 @@ for (const mode of ['group', 'private', 'render-failed', 'send-failed', 'text', 
       assert.doesNotMatch(controls.text, /万灵图/);
     } else {
       assert.equal(controls.commands.filter(command => command === '/万灵图').length, 1);
-      const markdown = last.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, mode === 'private' ? 'c2c' : 'group')] : []).join('\n');
       const commandRows = markdown.split('\n').map(line =>
         Array.from(line.matchAll(/<qqbot-cmd-input text="([^"]+)"/g), ([, command]) => decodeURIComponent(command)));
       assert.ok(commandRows.some(commands => commands.includes('/经络') && commands.includes('/万灵图')));
