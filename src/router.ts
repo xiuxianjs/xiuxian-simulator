@@ -387,6 +387,17 @@ export function createGameRouter() {
     );
     xiuxian.use(
       {
+        path: '战力对比',
+        schema: {
+          args: [{ name: 'target', rules: [{ type: 'rest' }] }],
+          usage: '/战力对比 [UID|@道友]'
+        },
+        description: '生成你和指定道友的战力对比报告图。'
+      },
+      () => import('@src/response/message/powerComparison/res')
+    );
+    xiuxian.use(
+      {
         path: '查看配装',
         schema: {
           args: [{ name: 'target', rules: [{ type: 'rest' }] }],

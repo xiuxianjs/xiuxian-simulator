@@ -3,7 +3,7 @@ import type { ThemeConfig } from '@src/types/theme';
 import { formatGameAmount } from '@src/utils/formatHelper';
 import classNames from 'classnames';
 import * as React from 'react';
-import { buildTokens, PanelCard, PanelFailure, PanelFooterBar, PanelHeroHeader, PanelShell, type TTokens } from './_panelShared';
+import { buildTokens, PanelCard, PanelFailure, PanelFooterBar, PanelHeroHeader, PanelPowerBadge, PanelShell, type TTokens } from './_panelShared';
 
 export interface AttributePanelData {
   mpRecoveryEfficiency?: number;
@@ -183,23 +183,7 @@ export default function AttributePanel({ data }: Props) {
         uid={d.uid}
         mid={d.mid}
         realmName={d.realmName}
-        rightNode={
-          <div
-            className={classNames('flex shrink-0 flex-col items-center justify-center gap-[2px] rounded-[10px_4px_8px_6px] px-[14px] py-2')}
-            style={{
-              border: `2px solid ${T.cinnabar}`,
-              background: 'linear-gradient(160deg, rgba(200,45,20,0.15) 0%, rgba(160,30,10,0.06) 100%)',
-              boxShadow: '0 0 0 1px rgba(180,60,30,0.15), inset 0 1px 0 rgba(255,200,180,0.15)'
-            }}
-          >
-            <span className={classNames('text-[14px] tracking-[2px]')} style={{ color: T.cinnabar }}>
-              战力
-            </span>
-            <span className={classNames('text-[26px] font-bold leading-none')} style={{ color: T.cinnabar, fontFamily: 'tttgbnumber, monospace' }}>
-              {d.combatPower}
-            </span>
-          </div>
-        }
+        rightNode={<PanelPowerBadge value={d.combatPower} />}
       />
 
       <PanelCard margin='12px 12px 0'>

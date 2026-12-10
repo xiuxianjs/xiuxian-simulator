@@ -479,6 +479,31 @@ export function PanelHeroHeader({ avatarURL, daoName, uid, mid, realmName, initi
   );
 }
 
+export function PanelPowerBadge({ value }: { value: React.ReactNode }) {
+  const T = React.useContext(ThemeContext);
+
+  return (
+    <div
+      className={classNames('flex shrink-0 flex-col items-center justify-center gap-[2px] max-w-full rounded-[10px_4px_8px_6px] px-[14px] py-2')}
+      style={{
+        border: `2px solid ${T.cinnabar}`,
+        background: 'linear-gradient(160deg, rgba(200,45,20,0.15) 0%, rgba(160,30,10,0.06) 100%)',
+        boxShadow: '0 0 0 1px rgba(180,60,30,0.15), inset 0 1px 0 rgba(255,200,180,0.15)'
+      }}
+    >
+      <span className={classNames('text-[14px] tracking-[2px]')} style={{ color: T.cinnabar }}>
+        战力
+      </span>
+      <span
+        className={classNames('text-[26px] font-bold leading-none')}
+        style={{ color: T.cinnabar, fontFamily: 'tttgbnumber, monospace', overflowWrap: 'anywhere' }}
+      >
+        {value}
+      </span>
+    </div>
+  );
+}
+
 /** 标准面板容器（460px 宽 + 背景 + 云朵装饰） */
 export function PanelShell({
   children,

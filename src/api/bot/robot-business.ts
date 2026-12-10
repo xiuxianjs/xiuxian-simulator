@@ -287,6 +287,7 @@ export type RobotBusinessOperation =
   | 'profile.signature'
   | 'profile.view'
   | 'profile.loadout'
+  | 'profile.powerComparison'
   | 'profession.replace-tool'
   | 'profession.dashboard'
   | 'cave.overview'

@@ -56,6 +56,9 @@ for (const privateChat of [false, true]) {
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
     const view = inspectMessage(result.messages[0].nodes);
     assert.ok(!view.commands.includes('/我的灵宠'));
+    const profileMarkdown = result.messages[0].nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, privateChat ? 'c2c' : 'group')] : []).join('\n');
+    const powerLine = profileMarkdown.split('\n').find(line => line.includes('战力：20'));
+    assert.ok(powerLine && decodeURIComponent(powerLine).includes('/战力对比'));
     assert.match(view.text, /修为：119\.96万 \/ 236\.8万/);
     assert.ok(view.commands.includes('/服用 聚灵丹 1'));
     assert.match(view.text, /未读飞信 3/);
