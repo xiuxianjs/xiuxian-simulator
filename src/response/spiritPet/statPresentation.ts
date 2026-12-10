@@ -7,8 +7,12 @@ const stats = [
 const statLabels = new Map<string, string>(stats);
 const bloodlines = ['', '凡', '灵', '珍', '奇', '神'];
 
+export function spiritPetBloodlineName(grade: number) {
+  return bloodlines[grade] || '未知';
+}
+
 export function spiritPetBloodlineGrade(grade: number) {
-  return `先天血脉：${bloodlines[grade] || '未知'}`;
+  return `先天血脉：${spiritPetBloodlineName(grade)}`;
 }
 
 export function spiritPetBloodlineFacts(grade: number, level: number, cap = 0) {

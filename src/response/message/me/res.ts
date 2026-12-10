@@ -2,6 +2,8 @@ import { getRobotHomeOverview } from '@src/api/bot/robot-business';
 import type { HomeNotificationItem, HomeNotificationType } from '@src/api/schemas/home-notification-query';
 import App from '@src/response-apps/message/me/app';
 import { selects } from '@src/response/config';
+import { section } from '@src/response/presentation';
+import { spiritPetBloodlineName } from '@src/response/spiritPet/statPresentation';
 import { uploadSpiritPetPortrait } from '@src/response/spiritPet/portraitMedia';
 import compatibility from '@src/response/mwBan';
 import { checkEncounterAfterPanel } from '@src/response/onlineEncounter/afterPanel';
@@ -225,7 +227,7 @@ export const showPlayerHome = (e: GameEvent) => measureTransportStage(
             if (data.cultivationVitality) {
               const { balance, cap, recoverText } = data.cultivationVitality;
 
-              resources.push({ name: '气血', current: balance, cap, recoverText: recoverText ?? '' });
+              resources.push({ name: '气血', current: balance, cap, recoverText: balance < cap ? (recoverText ?? '') : '' });
             }
             for (const { name, current, cap, recoverText } of resources) {
               const amount = `${formatFullNumber(current)}/${formatFullNumber(cap)}`;
@@ -236,6 +238,21 @@ export const showPlayerHome = (e: GameEvent) => measureTransportStage(
 
             if (petImage) {
               contentMd.addImage(petImage.url, { width: petImage.width, height: petImage.height }).addNewline();
+            }
+            if (portrait?.details) {
+              const { name, realm, power, enhancement } = portrait.details;
+
+              contentMd.addBlockquote(
+                section({
+                  title: '出战灵宠',
+                  lines: [
+                    `名称：${name}`,
+                    ...(realm !== undefined ? [`境界：${realm}`] : []),
+                    `血脉：${spiritPetBloodlineName(portrait.bloodline)}${enhancement === undefined ? '' : ` +${enhancement}`}`,
+                    ...(power !== undefined ? [`战力：${formatFullNumber(power)}`] : [])
+                  ]
+                })
+              );
             }
 
             const header = [

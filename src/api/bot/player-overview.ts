@@ -61,9 +61,19 @@ export function validateHomeOverview(data: HomeOverviewData, uid?: number): Home
       : undefined;
   const features = profile.found ? parsePresentationAccess(data.presentationAccess) : undefined;
   const pet = data.spiritPetPortrait;
+  const details = pet?.details;
+  const petDetails =
+    typeof details?.name === 'string' && /^[\p{L}\p{N}]{1,10}$/u.test(details.name)
+      ? {
+          name: details.name,
+          ...(typeof details.enhancement === 'number' && Number.isSafeInteger(details.enhancement) && details.enhancement >= 0 ? { enhancement: details.enhancement } : {}),
+          ...(typeof details.realm === 'string' && details.realm.trim() ? { realm: details.realm } : {}),
+          ...(typeof details.power === 'number' && Number.isSafeInteger(details.power) && details.power >= 0 ? { power: details.power } : {})
+        }
+      : undefined;
   const spiritPetPortrait =
     profile.found && typeof pet?.species === 'string' && pet.species && Number.isInteger(pet.bloodline) && pet.bloodline >= 1 && pet.bloodline <= 5
-      ? { species: pet.species, bloodline: pet.bloodline }
+      ? { species: pet.species, bloodline: pet.bloodline, ...(petDetails ? { details: petDetails } : {}) }
       : undefined;
 
   return {

@@ -96,7 +96,7 @@ for (const { balance, recoverText, display } of [
   { balance: 549, recoverText: '(5minMax)', display: '549/550 (5minMax)' },
   { balance: 550, recoverText: '', display: '550/550' },
   { balance: 550, recoverText: '(0hMax)', display: '550/550' },
-  { balance: 1680, recoverText: '（自然恢复暂停）', display: '1,680/550 （自然恢复暂停）' }
+  { balance: 1680, recoverText: '（自然恢复暂停）', display: '1,680/550' }
 ]) {
   test(`我的资料统一资源行格式及同行服丹按钮：气血 ${balance} ${recoverText}`, async t => {
     const { app } = await gameFixture(t, r => businessEnvelope(r.bid, {
@@ -468,13 +468,14 @@ test('个人活动保留新人狂欢和回归活动，资料页不展示这两�
   }
 });
 
-test('资料页只在有出战灵宠时把立绘插在气血和操作区之间', async t => {
+test('资料页出战灵宠在立绘下面显示完整资料', async t => {
   let selected = true;
+  let details: { name: string; realm: string; power: number; enhancement?: number } | undefined = { name: '墨羽', realm: '筑基四层', power: 12345, enhancement: 3 };
   let uploads = 0;
   const { app } = await gameFixture(t, r => businessEnvelope(r.bid, {
     profile, notifications: [], atmosphere: { text: null, kind: 'none' },
     cultivationVitality: { balance: 1680, cap: 1680, recoverText: '(0hMax)' },
-    ...(selected ? { spiritPetPortrait: { species: 'wandudiao', bloodline: 2 } } : {})
+    ...(selected ? { spiritPetPortrait: { species: 'wandudiao', bloodline: 2, details } } : {})
   }));
   app.actions.on('media.resource.upload', () => {
     uploads++;
@@ -493,9 +494,23 @@ test('资料页只在有出战灵宠时把立绘插在气血和操作区之间',
   const markup = card.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []).join('\n');
   assert.match(markup, /气血：[\s\S]+qqbot-media:\/\/image\/v1\/home-pet/);
   assert.ok(!card.commands.includes('/我的灵宠'));
+  assert.match(markup, /战力：20 ✊[\s\S]*home-pet[\s\S]*出战灵宠[\s\S]*名称：墨羽[\s\S]*境界：筑基四层[\s\S]*血脉：灵 \+3[\s\S]*战力：12,345/);
+  details = { name: '墨羽', realm: '筑基四层', power: 12345, enhancement: 0 };
+  const unrefined = await run();
+  const unrefinedMarkup = unrefined.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []).join('\n');
+  assert.match(unrefinedMarkup, /血脉：灵 \+0/);
+  details = undefined;
+  const oldServer = await run();
+  const oldMarkup = oldServer.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []).join('\n');
+  assert.match(oldMarkup, /home-pet/);
+  assert.doesNotMatch(oldMarkup, /出战灵宠|名称：|血脉：|战力：12,345/);
+  details = { name: '异常\n内容', realm: '筑基四层', power: 12345 };
+  const unsafe = await run();
+  const unsafeMarkup = unsafe.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []).join('\n');
+  assert.doesNotMatch(unsafeMarkup, /异常|血脉：/);
   selected = false;
   const noPet = await run();
   const withoutPet = noPet.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []).join('\n');
-  assert.doesNotMatch(withoutPet, /home-pet|未指定出战/);
-  assert.equal(uploads, 1);
+  assert.doesNotMatch(withoutPet, /home-pet|未指定出战|血脉：/);
+  assert.equal(uploads, 4);
 });
