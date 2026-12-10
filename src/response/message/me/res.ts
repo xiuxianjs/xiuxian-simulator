@@ -195,7 +195,7 @@ export const showPlayerHome = (e: GameEvent) => measureTransportStage(
 
             contentMd.addText(`战力：${data.stats.combatPower} ✊`);
 
-            appendButtons(contentMd, [{ label: '对比', command: '/战力对比' }, { label: '天赋', command: '/天赋' }]);
+            appendButtons(contentMd, [{ label: '对比', command: `/战力对比 ${data.actions.socialTargetUid}` }, { label: '天赋', command: '/天赋' }]);
             contentMd.addNewline();
 
             contentMd.addText(`境界：${data.stats.realmName} `);

@@ -58,7 +58,9 @@ for (const privateChat of [false, true]) {
     assert.ok(!view.commands.includes('/我的灵宠'));
     const profileMarkdown = result.messages[0].nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, privateChat ? 'c2c' : 'group')] : []).join('\n');
     const powerLine = profileMarkdown.split('\n').find(line => line.includes('战力：20'));
-    assert.ok(powerLine && decodeURIComponent(powerLine).includes('/战力对比'));
+    assert.ok(powerLine);
+    const powerCommands = Array.from(powerLine.matchAll(/<qqbot-cmd-input text="([^"]+)"/g), ([, command]) => decodeURIComponent(command));
+    assert.deepEqual(powerCommands, ['/战力对比 1', '/天赋']);
     assert.match(view.text, /修为：119\.96万 \/ 236\.8万/);
     assert.ok(view.commands.includes('/服用 聚灵丹 1'));
     assert.match(view.text, /未读飞信 3/);
@@ -371,6 +373,9 @@ test('主页优先展示 MID，未绑定时回退 UID，交互按钮使用数字
     assert.ok(view.text.indexOf(expected) < view.text.indexOf('境界：炼气'));
     if (mid) assert.doesNotMatch(view.text, /UID：1/);
     assert.ok(view.commands.includes('/拜师 1'));
+    assert.ok(view.commands.includes('/比试 1'));
+    assert.ok(view.commands.includes('/战力对比 1'));
+    assert.ok(!view.commands.includes('/战力对比'));
     mid = undefined;
   }
 });
