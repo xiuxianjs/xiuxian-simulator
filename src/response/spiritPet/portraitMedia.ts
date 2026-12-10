@@ -45,6 +45,7 @@ export async function uploadHomeSpiritPetPortrait(context: ActionContext, specie
         expiresAt: Math.min(material.expiration?.expiresAt ?? refreshAt, refreshAt)
       });
     }
+
     return { url: material.reference, width: 192, height: 192 };
   }
 
@@ -67,8 +68,7 @@ async function findQQPortrait(context: ActionContext, fileName: string) {
 
     if (result.code !== ResultCode.Ok || !result.data) { return; }
 
-    const match = result.data.Items.find(item =>
-      item.name === fileName && item.reference.startsWith('qqbot-media://image/v1/') &&
+    const match = result.data.Items.find(item => item.name === fileName && item.reference.startsWith('qqbot-media://image/v1/') &&
       (item.expiration?.expiresAt === undefined || item.expiration.expiresAt > Date.now())
     );
 
