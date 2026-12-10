@@ -42,7 +42,7 @@ type Quote = { ref: string; product: Product; balance: number };
 const back = { label: '返回位面活动', command: '/位面活动' };
 const hub = { label: '返回我的活动', command: '/我的活动' };
 const shop = { label: '时空商店', command: '/位面活动 商店' };
-const tasks = { label: '体验新玩法', command: '/位面活动 任务' };
+const tasks = { label: '位面任务', command: '/位面活动 任务' };
 const history = { label: '活动记录', command: '/位面活动 记录' };
 const time = (value: string) => formatGameTime(value, 'M 月 D 日 HH:mm');
 const rewards = (result: Result) => [
@@ -101,7 +101,7 @@ export default onResponse(selects, async event => {
       return await send(
         resultBubble({
           ...base,
-          title: '位面活动 · 体验入口',
+          title: '位面任务 · 玩法入口',
           status: 'done',
           lines: ['状态：可前往对应玩法'],
           rewards: rewards(result),
@@ -153,7 +153,7 @@ export default onResponse(selects, async event => {
       return await send(
         listBubble({
           ...base,
-          title: '位面活动 · 体验任务',
+          title: '位面任务',
           items: overview.tasks.slice((current - 1) * 3, current * 3).map(task => ({
             title: task.name,
             lines: [`说明：${task.condition}`, `状态：${task.done ? '已完成' : '待完成'} · 时空落叶 ×1`],
@@ -230,7 +230,7 @@ export default onResponse(selects, async event => {
               ...(overview.phase === 'preview'
                 ? [`奖励：${daily}`]
                 : [
-                    `进度：签到 ${overview.attendance}/7 天 · 体验 ${overview.tasks.filter(task => task.done).length}/${overview.tasks.length}`,
+                    `进度：签到 ${overview.attendance}/7 天 · 位面任务 ${overview.tasks.filter(task => task.done).length}/${overview.tasks.length}`,
                     `余额：时空落叶 ×${overview.leaves}`,
                     ...(overview.phase === 'active' ? [`奖励：${daily}`] : [])
                   ])
