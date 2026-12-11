@@ -21,6 +21,7 @@ test('real bot HTTP bridge to isolated Go registration fixture', { skip: !proces
   mock.timers.enable({ apis: ['setTimeout'] });
   const app = createTestApp({ config: {
     processor: { repeated_user_time: 0 },
+    'qq-bot': { app_id: '123456789' },
     'xiuxian-game': { backend: { api_url: url.href, robot_auth_token: 'secret', api_timeout_ms: 10000 } }
   } });
   let sequence = 0;
@@ -46,8 +47,8 @@ test('real bot HTTP bridge to isolated Go registration fixture', { skip: !proces
     remember(result);
     return result.value;
   };
-  const read = async () => {
-    const result = await request('/继续引导', 'onboarding.view');
+  const read = async (command = '/继续引导') => {
+    const result = await request(command, 'onboarding.view');
     assert.equal(result.success, true); assert.equal(result.branch, 'business');
     middleware = result.middleware;
     return result.data;
@@ -79,7 +80,7 @@ test('real bot HTTP bridge to isolated Go registration fixture', { skip: !proces
     await deliverCallback({ options: { data: command, rawData: { id } } });
     assert.ok(text().includes(`你选择了：${command}`), text());
     assert.ok(!text().includes('连接暂时中断'), text());
-    return read();
+    return read('/任务面板');
   };
   try {
     await app.mount(game);
@@ -114,20 +115,20 @@ test('real bot HTTP bridge to isolated Go registration fixture', { skip: !proces
       trace.push(action.command); view = await choose(view, action.command);
     }
     assert.equal(view.status, 'completed');
-    assert.deepEqual(view.actions.map(action => action.command), ['/闭关', '/任务面板']);
+    assert.deepEqual(view.actions.map(action => action.command), ['/闭关']);
     assert.ok(text().includes('查看本轮积累'), text()); assert.ok(text().includes('尚未满15分钟'), text());
     assert.equal(trace.filter(command => command === '/签到').length, 1);
     assert.equal(trace.filter(command => command.startsWith('/主线挑战')).length, 1);
     assert.equal(trace.filter(command => command.startsWith('/主线扫荡')).length, 1);
     const returnResponse = await fetch(new URL('/__test/return', url), { method: 'POST' });
     assert.equal(returnResponse.status, 200); const preview = await returnResponse.json();
-    assert.equal(preview.xp, early ? 40 : 128);
+    assert.equal(preview.xp, early ? 62 : 200);
     const counts = async () => (await fetch(new URL('/__test/counts', url))).json();
     const before = await counts(); const returnTrace = [];
     for (const [command, receipt, next] of [
-      ['/出关', `本次获得修为：${preview.xp}`, early ? '/服用 精力丹 2' : '/主线扫荡 1-1 7'],
-      ...(early ? [['/服用 精力丹 2', '50 → 110 (+60)', '/主线扫荡 1-1 11']] : []),
-      [early ? '/主线扫荡 1-1 11' : '/主线扫荡 1-1 7', early ? '消耗精力：110' : '消耗精力：70', '/突破'],
+      ['/出关', `本次获得修为：${preview.xp}`, early ? '/服用 精力丹 2' : '/主线扫荡 1-1 4'],
+      ...(early ? [['/服用 精力丹 2', '50 → 110 (+60)', '/主线扫荡 1-1 10']] : []),
+      [early ? '/主线扫荡 1-1 10' : '/主线扫荡 1-1 4', early ? '消耗精力：100' : '消耗精力：40', '/突破'],
       ['/突破', '当前境界：炼气三层', '/我的境界']
     ]) {
       const button = buttons().find(button => button.type === 'Button' && button.options.type === 'call' && button.options.data === command);
@@ -137,12 +138,12 @@ test('real bot HTTP bridge to isolated Go registration fixture', { skip: !proces
       assert.equal(bubbles, beforeBubbles + 1, 'receipt and next step share one bubble');
       assert.ok(text().includes(receipt), text());
       if (command === '/出关') assert.ok(text().includes(`本次获得真气：${preview.qi}`), text());
-      assert.deepEqual(buttons().map(button => button.options.data), [next, '/任务面板']);
+      assert.deepEqual(buttons().map(button => button.options.data), command === '/突破' ? [next, '/任务面板'] : [next]);
       if (command.startsWith('/主线扫荡') || command.startsWith('/服用 精力丹')) {
         assert.ok(button, 'bound choice is required for deliberate replay');
         await deliverCallback(button);
-        assert.ok(text().includes('没有重复执行旧按钮'), text());
-        assert.deepEqual(buttons().map(button => button.options.data), [next, '/任务面板']);
+        assert.ok(text().includes('本次未执行旧操作'), text());
+        assert.deepEqual(buttons().map(button => button.options.data), [next]);
       }
       returnTrace.push(command);
     }
