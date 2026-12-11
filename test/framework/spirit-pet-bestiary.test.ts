@@ -36,8 +36,8 @@ test('万灵图展示有效加成、停用收藏和来源，可筛选已点亮�
   assert.equal((await dispatch('/灵宠图鉴')).text, all.text);
   assert.match(all.text, /主角生命上限：0\.1\/2%[\s\S]+收藏：已点亮 2 种[\s\S]+点亮方式：首次从秘境获得对应灵宠时自动点亮/);
   assert.doesNotMatch(all.text, /已达上限/);
-  assert.match(all.text, /赤纹狐[\s\S]+?图鉴加成：主角生命上限 \+0\.1%[\s\S]+?状态：已点亮[\s\S]+?碧鳞蟾/);
-  assert.match(all.text, /碧鳞蟾[\s\S]+?图鉴加成：暂停生效[\s\S]+?状态：已点亮 · 种族停用/);
+  assert.match(all.text, /赤纹狐[\s\S]+?收藏加成：主角生命上限 \+0\.1%[\s\S]+?状态：已点亮[\s\S]+?碧鳞蟾/);
+  assert.match(all.text, /碧鳞蟾[\s\S]+?收藏加成：暂停生效[\s\S]+?状态：已点亮 · 种族停用/);
   assert.match(all.text, /青翎雀[\s\S]+?点亮加成：主角生命上限 \+0\.1%[\s\S]+?状态：未点亮/);
   assert.ok(all.commands.includes('/秘境详情 鳌山书院'));
   assert.ok(all.commands.includes('/万灵图 已点亮'));

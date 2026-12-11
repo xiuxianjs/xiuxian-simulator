@@ -44,7 +44,7 @@ export default onResponse(selects, async event => {
     const enabled = entry.enabled === true;
     const discover = isDiscovered ? '已点亮' : '未点亮';
     const state = enabled ? discover : `${discover} · 种族停用`;
-    const bonus = enabled ? `${isDiscovered ? '图鉴加成' : '点亮加成'}：${lifeBonusPerSpecies}` : '图鉴加成：暂停生效';
+    const bonus = enabled ? `${isDiscovered ? '收藏加成' : '点亮加成'}：${lifeBonusPerSpecies}` : '收藏加成：暂停生效';
 
     return {
       title: text(entry.name),

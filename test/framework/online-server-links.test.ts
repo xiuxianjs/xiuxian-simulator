@@ -79,7 +79,8 @@ test('图鉴新分类、宝物稀有度与模板详情可直达网页', async t 
   t.after(() => app.dispose());
   app.actions.on('message.send', () => [createResult(ResultCode.Ok, '已送达', { id: 'receipt' })]);
   for (const { category, subCategory, entryId } of [
-    { category: '境界' }, { category: '称号' }, { category: '天赋' }, { category: '宝物', subCategory: '神话' }, { category: '宝物', entryId: '601' }
+    { category: '境界' }, { category: '称号' }, { category: '天赋' }, { category: '宝物', subCategory: '神话' },
+    { category: '宝物', entryId: '601' }, { category: '灵宠' }, { category: '灵宠', entryId: '13' }
   ]) {
     const text = [entryId ? '/图鉴详情' : '/图鉴', category, subCategory, entryId].filter(Boolean).join(' ');
     const result = await app.runHandler(entryId ? detail : encyclopedia, app.events.privateMessage({ text, platform: 'qq-bot' }));
@@ -87,6 +88,7 @@ test('图鉴新分类、宝物稀有度与模板详情可直达网页', async t 
     assert.equal(result.messages.length, 1);
     const message = result.messages[0];
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
+    assert.match(message.text, /游戏图鉴提供公开资料，无需登录/);
     const links = message.nodes.flatMap(node => node.type === 'BT.group' ? node.value.flatMap(row => row.value) : [])
       .filter(button => button.options?.type === 'link');
     assert.equal(links.length, 1);

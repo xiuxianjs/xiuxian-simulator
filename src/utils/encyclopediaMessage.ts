@@ -1,7 +1,7 @@
 import { Format } from 'alemonjs';
 import { FormatGui } from './messageHelper';
 
-const categories = ['道具', '材料', '装备', '天工', '功法', '本命', '秘境', '凶兽', '货币', '境界', '称号', '宝物', '天赋'];
+const categories = ['道具', '材料', '装备', '天工', '功法', '本命', '秘境', '凶兽', '灵宠', '货币', '境界', '称号', '宝物', '天赋'];
 const publicSubCategories: Record<string, readonly string[]> = {
   道具: ['丹药', '丹方', '其它', '礼物'],
   材料: ['草药', '其它'],
@@ -75,7 +75,7 @@ export function EncyclopediaFormatGui(params: { text: string; detail?: boolean; 
   const content = Format.createMarkdown();
   const valid = typeof target !== 'string';
 
-  content.addText(valid ? '图鉴已整理为网页查询，无需登录。' : target);
+  content.addText(valid ? '游戏图鉴提供公开资料，无需登录。' : target);
   if (valid && target.category) {
     content.addNewline();
     content.addText(`查阅：${[target.category, target.subCategory, target.entryId && `编号 ${target.entryId}`].filter(Boolean).join(' · ')}`);
