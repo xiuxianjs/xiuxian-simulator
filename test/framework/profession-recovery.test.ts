@@ -140,6 +140,7 @@ const cases = [
   { handler: forge, command: '/锻造进阶 0', reason: '晋升需要达到筑基初期', commands: ['/查看主线', '/我的境界'] },
   { handler: forge, command: '/打造 1', reason: '铁砂不足或已锁定', commands: ['/锻造图纸', '/储物袋 材料'] },
   { handler: forge, command: '/打造 1', reason: '缺少符合品阶的炼器台', commands: ['/储物袋 天工'] },
+  { handler: forge, command: '/打造 1', reason: '未启用锻造工具：炼器台', commands: ['/储物袋 天工'] },
   { handler: forge, command: '/确认打造 expired', reason: '制作预览已过期，请重新预览', commands: ['/锻造记录', '/锻造图纸'] },
   { handler: forge, command: '/确认锻造委托 expired', reason: '委托条件已变化，请重新预览', commands: ['/锻造委托'] },
   { handler: forge, command: '/委托锻造 2 1 3', reason: '指定玩家尚未成为锻造师', commands: ['/锻造委托'] },

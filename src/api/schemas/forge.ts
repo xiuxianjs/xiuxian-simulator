@@ -50,6 +50,7 @@ export type ForgeRecipe = {
   reason: string;
   toolType: string;
   toolGrade: number;
+  craftTool?: string;
 };
 export type ForgeLearnableBlueprint = { storageId: number; name: string; recipeId: number };
 export type ForgeLearnBlueprintResult = ForgeLearnableBlueprint & { recipeName: string };
@@ -86,6 +87,7 @@ export type ForgePreview = {
   tutorialTool?: ForgeTutorialTool;
 };
 export type ForgeResult = {
+  craftTool?: string;
   tutorialTool?: ForgeTutorialToolReward;
   crafterId: number;
   comparisons: ForgeComparison[];
@@ -175,6 +177,7 @@ function recipe(value: unknown) {
   if (row.earlyCraft === true && row.craftRequiredLevel === undefined) {
     throw new Error('提前锻造缺少制造等级');
   }
+  if (row.craftTool !== undefined && typeof row.craftTool !== 'string') { throw new Error('锻造工具无效'); }
   fields(row.equipment, ['name'], ['id'], []);
   stats(row.equipment);
   materials(row.materials);
@@ -286,6 +289,8 @@ export function parseForgeResult(value: unknown): ForgeResult {
       }
     }
   }
+
+  if (row.craftTool !== undefined && typeof row.craftTool !== 'string') { throw new Error('锻造工具无效'); }
 
   return value as ForgeResult;
 }

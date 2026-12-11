@@ -10,6 +10,36 @@ import { businessEnvelope, gameFixture } from './fixture';
 
 after(() => shutdownLogger());
 
+test('自制和委托预览展示实际工具、成品率与服务端属性区间', async t => {
+  const { preview, orderPreview } = JSON.parse(readFileSync(new URL('../fixtures/forge-contracts.json', import.meta.url), 'utf8'));
+  const { app } = await gameFixture(t, request => {
+    const original = request.path.endsWith('/forge.order-preview') ? orderPreview : preview;
+    return businessEnvelope(request.bid, {
+      ...original,
+      token: 'r1_1_f_mjc000000_0123456789abcdef01234567',
+      recipe: {
+        ...original.recipe,
+        toolGrade: 0,
+        craftTool: '寒星炼器台',
+        attributes: [{ key: 'hp', name: '生命值', unit: '', min: 1833, max: 1890 }]
+      }
+    });
+  });
+
+  for (const text of ['/打造 1', '/委托锻造 2 1 0']) {
+    const result = await app.runHandler(forge, app.events.privateMessage({ text, platform: 'qq-bot' }));
+    assert.equal(result.messages.length, 1);
+    const message = result.messages[0];
+    const view = inspectMessage(message.nodes);
+    assert.match(view.text, /工具：寒星炼器台/);
+    assert.match(view.text, /成品率：100%/);
+    assert.match(view.text, /生命值：1833～1890/);
+    assert.ok(view.commands.includes('/锻造图纸'));
+    assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
+    if (text.startsWith('/委托')) assert.match(view.text, /接单时按实际工具结算/);
+  }
+});
+
 test('旧赠送类别直接提示禁赠', async t => {
   const { app, requests } = await gameFixture(t, () => {
     throw new Error('禁赠类别不应发出请求');
