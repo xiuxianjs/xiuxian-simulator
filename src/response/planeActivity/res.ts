@@ -9,6 +9,7 @@ import { formatGameTime } from '@src/utils/gameTime';
 import { useMessage } from '@src/utils/useMessage';
 
 const currencies = { TIME_LEAF: '时空落叶', SPIRIT_CRYSTAL: '灵晶', SPIRIT_MILK: '道晶' } as const;
+
 type Currency = keyof typeof currencies;
 type Item = { name: string; quantity: number };
 type Product = { id: string; currency: Currency; price: number; remaining: number; limit: number; item: Item; daily?: boolean };
@@ -51,6 +52,7 @@ const rewards = (result: Result) => [
 ];
 const pageFor = (n: string, count: number) => {
   const total = Math.max(1, Math.ceil(count / 3));
+
   return { total, current: Math.min(total, Math.max(1, Math.trunc(Number(n)) || 1)) };
 };
 
@@ -68,18 +70,24 @@ export default onResponse(selects, async event => {
 
   try {
     const { account } = await getEventBackendRobotIdentity(event, request);
-    if (account.status !== 'registered' || !account.playerId) throw new Error('位面活动需要角色身份');
+
+    if (account.status !== 'registered' || !account.playerId) {
+      throw new Error('位面活动需要角色身份');
+    }
     const path = { id: account.playerId };
     const overview = (await requestBackend(bid, 'get_players_id_plane_activity', { path })) as Overview;
     const period = overview.period;
 
     if (action === '签到') {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error('请选择当天的签到按钮');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        throw new Error('请选择当天的签到按钮');
+      }
       const result = (await requestBackend(bid, 'post_players_id_plane_activity_sign', {
         path,
         body: { period, date: value },
         ...writeContext(request)
       })) as Result;
+
       return await send(
         resultBubble({
           ...base,
@@ -98,6 +106,7 @@ export default onResponse(selects, async event => {
         body: { period, task: value },
         ...writeContext(request)
       })) as Result;
+
       return await send(
         resultBubble({
           ...base,
@@ -117,6 +126,7 @@ export default onResponse(selects, async event => {
         ...writeContext(request)
       })) as Quote;
       const product = quote.product;
+
       return await send(
         confirmBubble({
           ...base,
@@ -136,6 +146,7 @@ export default onResponse(selects, async event => {
         ...writeContext(request)
       })) as Result;
       const currency = result.paymentCurrency ? currencies[result.paymentCurrency] : '';
+
       return await send(
         resultBubble({
           ...base,
@@ -150,6 +161,7 @@ export default onResponse(selects, async event => {
 
     if (action === '任务') {
       const { current, total } = pageFor(value, overview.tasks.length);
+
       return await send(
         listBubble({
           ...base,
@@ -170,6 +182,7 @@ export default onResponse(selects, async event => {
       const selected = codes.find(code => currencies[code] === value) ?? 'TIME_LEAF';
       const products = overview.products.filter(product => product.currency === selected);
       const { current, total } = pageFor(extra, products.length);
+
       return await send(
         listBubble({
           ...base,
@@ -199,6 +212,7 @@ export default onResponse(selects, async event => {
     if (action === '记录') {
       const rows = (await requestBackend(bid, 'get_players_id_plane_activity_history', { path, query: { period } })) as Result[];
       const { current, total } = pageFor(value, rows.length);
+
       return await send(
         listBubble({
           ...base,
@@ -218,6 +232,7 @@ export default onResponse(selects, async event => {
     const status = { preview: '即将开启', active: overview.signed ? '今日已签到' : '今日未签到', redeem: '时空落叶兑换宽限', closed: '活动已结束' }[
       overview.phase
     ];
+
     return await send(
       buildBubble({
         ...base,
