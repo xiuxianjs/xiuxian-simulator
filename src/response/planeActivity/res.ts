@@ -38,7 +38,7 @@ type Result = {
   paymentCurrency?: Currency;
   recordedAt?: string;
 };
-type Quote = { ref: string; product: Product; balance: number };
+type Quote = { ref: string; product: Product; balance: number; quantity?: number; unitPrice?: number; total?: number };
 
 const back = { label: '返回时空活动', command: '/时空活动' };
 const hub = { label: '返回我的活动', command: '/我的活动' };
@@ -54,6 +54,15 @@ const pageFor = (n: string, count: number) => {
   const total = Math.max(1, Math.ceil(count / 3));
 
   return { total, current: Math.min(total, Math.max(1, Math.trunc(Number(n)) || 1)) };
+};
+/** 兑换份数：缺省 1 份；非正整数返回 undefined，由调用方给固定提示。 */
+const quantityOf = (raw: string): number | undefined => {
+  if (!raw) {
+    return 1;
+  }
+  const quantity = Number(raw);
+
+  return /^\d+$/.test(raw) && Number.isSafeInteger(quantity) && quantity > 0 ? quantity : undefined;
 };
 
 export default onResponse(selects, async event => {
@@ -121,19 +130,29 @@ export default onResponse(selects, async event => {
     }
 
     if (action === '兑换') {
+      const requested = quantityOf(extra);
+
+      if (requested === undefined) {
+        return await send(errorBubble({ ...base, title: '时空商店', reason: '说明：份数需为正整数', footer: [shop, back] }));
+      }
+      // 旧服务端不认 quantity 字段：1 份沿用原请求体，N 份才携带份数。
       const quote = (await requestBackend(bid, 'post_players_id_plane_activity_preview', {
         path,
-        body: { period, product: value },
+        body: { period, product: value, ...(requested > 1 ? { quantity: requested } : {}) },
         ...writeContext(request)
       })) as Quote;
       const product = quote.product;
+      const quantity = Number.isFinite(quote.quantity) && Number(quote.quantity) > 0 ? Math.trunc(Number(quote.quantity)) : 1;
+      const unitPrice = Number.isFinite(quote.unitPrice) ? Number(quote.unitPrice) : product.price;
+      const total = Number.isFinite(quote.total) ? Number(quote.total) : unitPrice * quantity;
+      const currency = currencies[product.currency];
 
       return await send(
         confirmBubble({
           ...base,
           title: '时空商店 · 兑换确认',
-          target: [`物品：${product.item.name} ×${product.item.quantity}`, `数量：可兑换 ${product.remaining} 份，兑换后剩 ${product.remaining - 1} 份`],
-          costs: [`费用：${product.price} ${currencies[product.currency]}`, `余额：${quote.balance} → ${quote.balance - product.price}`],
+          target: [`物品：${product.item.name} ×${product.item.quantity * quantity}`, `份数：${quantity} 份，兑换后剩 ${product.remaining - quantity} 份`],
+          costs: [`单价：${unitPrice} ${currency}`, `合计：${total} ${currency}`, `余额：${quote.balance} → ${quote.balance - total}`],
           actions: [{ label: '确认兑换', command: `/时空活动 确认 ${quote.ref}` }],
           back: shop
         })
@@ -201,7 +220,15 @@ export default onResponse(selects, async event => {
                 `价格：${product.price} ${currencies[selected]}`,
                 overview.phase === 'preview' ? `限购：${product.daily ? '每日' : '整期'} ${product.limit} 份` : `数量：还可兑换 ${product.remaining} 份`
               ],
-              actions: product.remaining > 0 ? [{ label: '兑换', command: `/时空活动 兑换 ${product.id}` }] : []
+              actions:
+                product.remaining > 0
+                  ? [
+                      { label: '兑换', command: `/时空活动 兑换 ${product.id}` },
+                      ...(product.remaining > 1
+                        ? [{ label: `兑换 ${product.remaining} 份`, command: `/时空活动 兑换 ${product.id} ${product.remaining}` }]
+                        : [])
+                    ]
+                  : []
             }))
           ],
           nav: total > 1 ? { current, total, count: products.length, command: `/时空活动 商店 ${currencies[selected]} {page}` } : undefined,

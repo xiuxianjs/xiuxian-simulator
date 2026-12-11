@@ -347,7 +347,7 @@ export interface RewardsOperations {
     path: { id: number };
     query: never;
     headers: { 'X-Request-ID'?: string; 'Idempotency-Key'?: string };
-    body: { period: string; product: string };
+    body: { period: string; product: string; quantity?: number };
     response: unknown;
   };
   post_players_id_plane_activity_confirm: {
