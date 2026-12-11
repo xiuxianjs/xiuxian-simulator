@@ -19,6 +19,7 @@ export interface RobotActivityHub {
   giftCodesVisible: boolean;
   fishingBossEventId?: string;
   pursuitAvailable?: boolean;
+  planeActivityVisible?: boolean;
 }
 
 /** Decode the bubble projection; never fetch missing activity, catalog or realm data. */

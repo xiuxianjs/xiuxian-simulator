@@ -315,6 +315,48 @@ export interface RewardsOperations {
     body: never;
     response: unknown;
   };
+  get_players_id_plane_activity: {
+    path: { id: number };
+    query: { period?: string };
+    headers: { 'X-Request-ID'?: string; 'Idempotency-Key'?: string };
+    body: never;
+    response: unknown;
+  };
+  get_players_id_plane_activity_history: {
+    path: { id: number };
+    query: { period?: string };
+    headers: { 'X-Request-ID'?: string; 'Idempotency-Key'?: string };
+    body: never;
+    response: unknown;
+  };
+  post_players_id_plane_activity_sign: {
+    path: { id: number };
+    query: never;
+    headers: { 'X-Request-ID'?: string; 'Idempotency-Key'?: string };
+    body: { period: string; date: string };
+    response: unknown;
+  };
+  post_players_id_plane_activity_experience: {
+    path: { id: number };
+    query: never;
+    headers: { 'X-Request-ID'?: string; 'Idempotency-Key'?: string };
+    body: { period: string; task: string };
+    response: unknown;
+  };
+  post_players_id_plane_activity_preview: {
+    path: { id: number };
+    query: never;
+    headers: { 'X-Request-ID'?: string; 'Idempotency-Key'?: string };
+    body: { period: string; product: string };
+    response: unknown;
+  };
+  post_players_id_plane_activity_confirm: {
+    path: { id: number };
+    query: never;
+    headers: { 'X-Request-ID'?: string; 'Idempotency-Key'?: string };
+    body: { period: string; ref: string };
+    response: unknown;
+  };
   get_players_id_half_month_activity: {
     path: { id: number };
     query: { month?: string };
