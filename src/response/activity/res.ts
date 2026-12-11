@@ -97,7 +97,7 @@ export default onResponse(selects, async e => {
       ? GUILD_ROWS
       : [
           ...(fishingBoss ? [{ label: '垂钓奇遇', command: fishingBoss, introduction: '上古龙鲤现身，查看挑战' }] : []),
-          ...(loaded.data.planeActivityVisible ? [{ label: '位面活动', command: '/位面活动', introduction: '签到与位面任务' }] : []),
+          ...(loaded.data.planeActivityVisible ? [{ label: '时空活动', command: '/时空活动', introduction: '签到与位面任务' }] : []),
           ...PERSONAL_ROWS
         ]
   ).filter(entry => {

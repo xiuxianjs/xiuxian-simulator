@@ -40,7 +40,7 @@ test('我的活动按用途排序并将当前垂钓奇遇置顶', async t => {
   for (const command of ['/我的活动', '/个人活动', '/活动大厅']) {
     const [fishing, limited, ...rest] = await visibleRows(command);
     assert.equal(fishing, `/垂钓 奇遇 ${fishingBossEventId}`);
-    assert.match(limited, /^\/(?:位面|时空)活动$/);
+    assert.equal(limited, '/时空活动');
     assert.deepEqual(rest, personalCommands);
   }
   assert.deepEqual(await visibleRows('/宗门活动'), [

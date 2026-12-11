@@ -40,11 +40,11 @@ type Result = {
 };
 type Quote = { ref: string; product: Product; balance: number };
 
-const back = { label: '返回位面活动', command: '/位面活动' };
+const back = { label: '返回时空活动', command: '/时空活动' };
 const hub = { label: '返回我的活动', command: '/我的活动' };
-const shop = { label: '时空商店', command: '/位面活动 商店' };
-const tasks = { label: '位面任务', command: '/位面活动 任务' };
-const history = { label: '活动记录', command: '/位面活动 记录' };
+const shop = { label: '时空商店', command: '/时空活动 商店' };
+const tasks = { label: '位面任务', command: '/时空活动 任务' };
+const history = { label: '活动记录', command: '/时空活动 记录' };
 const time = (value: string) => formatGameTime(value, 'M 月 D 日 HH:mm');
 const rewards = (result: Result) => [
   ...(result.items ?? []).map(item => `${item.name} ×${item.amount}`),
@@ -72,7 +72,7 @@ export default onResponse(selects, async event => {
     const { account } = await getEventBackendRobotIdentity(event, request);
 
     if (account.status !== 'registered' || !account.playerId) {
-      throw new Error('位面活动需要角色身份');
+      throw new Error('时空活动需要角色身份');
     }
     const path = { id: account.playerId };
     const overview = (await requestBackend(bid, 'get_players_id_plane_activity', { path })) as Overview;
@@ -91,7 +91,7 @@ export default onResponse(selects, async event => {
       return await send(
         resultBubble({
           ...base,
-          title: '位面活动 · 签到成功',
+          title: '时空活动 · 签到成功',
           status: 'done',
           lines: [`进度：累计签到 ${result.attendance ?? 0} 天`, `余额：时空落叶 ×${result.balance}`],
           rewards: rewards(result),
@@ -133,7 +133,7 @@ export default onResponse(selects, async event => {
           title: '时空商店 · 兑换确认',
           target: [`物品：${product.item.name} ×${product.item.quantity}`, `数量：可兑换 ${product.remaining} 份，兑换后剩 ${product.remaining - 1} 份`],
           costs: [`费用：${product.price} ${currencies[product.currency]}`, `余额：${quote.balance} → ${quote.balance - product.price}`],
-          actions: [{ label: '确认兑换', command: `/位面活动 确认 ${quote.ref}` }],
+          actions: [{ label: '确认兑换', command: `/时空活动 确认 ${quote.ref}` }],
           back: shop
         })
       );
@@ -169,9 +169,9 @@ export default onResponse(selects, async event => {
           items: overview.tasks.slice((current - 1) * 3, current * 3).map(task => ({
             title: task.name,
             lines: [`说明：${task.condition}`, `状态：${task.done ? '已完成' : '待完成'} · 时空落叶 ×1`],
-            actions: overview.phase === 'active' && !task.done ? [{ label: '前往玩法', command: `/位面活动 前往 ${task.id}` }] : []
+            actions: overview.phase === 'active' && !task.done ? [{ label: '前往玩法', command: `/时空活动 前往 ${task.id}` }] : []
           })),
-          nav: total > 1 ? { current, total, count: overview.tasks.length, command: '/位面活动 任务 {page}' } : undefined,
+          nav: total > 1 ? { current, total, count: overview.tasks.length, command: '/时空活动 任务 {page}' } : undefined,
           footer: [back]
         })
       );
@@ -200,11 +200,11 @@ export default onResponse(selects, async event => {
                 `价格：${product.price} ${currencies[selected]}`,
                 overview.phase === 'preview' ? `限购：${product.daily ? '每日' : '整期'} ${product.limit} 份` : `数量：还可兑换 ${product.remaining} 份`
               ],
-              actions: product.remaining > 0 ? [{ label: '兑换', command: `/位面活动 兑换 ${product.id}` }] : []
+              actions: product.remaining > 0 ? [{ label: '兑换', command: `/时空活动 兑换 ${product.id}` }] : []
             }))
           ],
-          nav: total > 1 ? { current, total, count: products.length, command: `/位面活动 商店 ${currencies[selected]} {page}` } : undefined,
-          footer: [...codes.map(code => ({ label: currencies[code], command: `/位面活动 商店 ${currencies[code]}`, selected: code === selected })), back]
+          nav: total > 1 ? { current, total, count: products.length, command: `/时空活动 商店 ${currencies[selected]} {page}` } : undefined,
+          footer: [...codes.map(code => ({ label: currencies[code], command: `/时空活动 商店 ${currencies[code]}`, selected: code === selected })), back]
         })
       );
     }
@@ -216,13 +216,13 @@ export default onResponse(selects, async event => {
       return await send(
         listBubble({
           ...base,
-          title: '位面活动 · 活动记录',
+          title: '时空活动 · 活动记录',
           items: rows.length
             ? rows.slice((current - 1) * 3, current * 3).map(row => ({
                 lines: [`时间：${row.recordedAt ? time(row.recordedAt) : '—'}`, `结果：${rewards(row).join('、')}`]
               }))
             : [{ lines: ['状态：暂无活动记录'] }],
-          nav: total > 1 ? { current, total, count: rows.length, command: '/位面活动 记录 {page}' } : undefined,
+          nav: total > 1 ? { current, total, count: rows.length, command: '/时空活动 记录 {page}' } : undefined,
           footer: [back]
         })
       );
@@ -236,7 +236,7 @@ export default onResponse(selects, async event => {
     return await send(
       buildBubble({
         ...base,
-        title: `位面活动 · ${overview.title}`,
+        title: `时空活动 · ${overview.title}`,
         sections: [
           {
             lines: [
@@ -253,13 +253,13 @@ export default onResponse(selects, async event => {
           }
         ],
         footer: [
-          ...(overview.phase === 'active' && !overview.signed ? [{ label: '签到领奖', command: `/位面活动 签到 ${overview.date}` }] : []),
+          ...(overview.phase === 'active' && !overview.signed ? [{ label: '签到领奖', command: `/时空活动 签到 ${overview.date}` }] : []),
           ...(overview.phase === 'preview' || overview.phase === 'active' ? [tasks, shop] : overview.phase === 'redeem' ? [shop, history] : [history]),
           hub
         ]
       })
     );
   } catch (error) {
-    return await send(errorBubble({ ...base, title: '位面活动', reason: `说明：${getCommandErrorMessage(error)}`, footer: [back, hub] }));
+    return await send(errorBubble({ ...base, title: '时空活动', reason: `说明：${getCommandErrorMessage(error)}`, footer: [back, hub] }));
   }
 });
