@@ -27,8 +27,8 @@ test('时空活动超过七天后按实际签到天数显示', async t => {
     assert.deepEqual(result.errors, []);
     assert.equal(result.messages.length, 1);
     const message = inspectMessage(result.messages[0].nodes).text;
-    assert.match(message, /累计签到 8 天/);
+    assert.match(message, /签到 8\/14 天/);
     assert.match(message, /时空活动/);
-    assert.doesNotMatch(message, /8\/7|位面活动/);
+    assert.doesNotMatch(message, /8\/7|位面活动|位面任务/);
   }
 });

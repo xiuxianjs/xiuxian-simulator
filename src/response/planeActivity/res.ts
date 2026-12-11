@@ -43,7 +43,7 @@ type Quote = { ref: string; product: Product; balance: number };
 const back = { label: '返回时空活动', command: '/时空活动' };
 const hub = { label: '返回我的活动', command: '/我的活动' };
 const shop = { label: '时空商店', command: '/时空活动 商店' };
-const tasks = { label: '位面任务', command: '/时空活动 任务' };
+const tasks = { label: '时空任务', command: '/时空活动 任务' };
 const history = { label: '活动记录', command: '/时空活动 记录' };
 const time = (value: string) => formatGameTime(value, 'M 月 D 日 HH:mm');
 const rewards = (result: Result) => [
@@ -76,6 +76,7 @@ export default onResponse(selects, async event => {
     }
     const path = { id: account.playerId };
     const overview = (await requestBackend(bid, 'get_players_id_plane_activity', { path })) as Overview;
+    const attendanceDays = Math.ceil((Date.parse(overview.endsAt) - Date.parse(overview.startsAt)) / (24 * 60 * 60 * 1000));
     const period = overview.period;
 
     if (action === '签到') {
@@ -93,7 +94,7 @@ export default onResponse(selects, async event => {
           ...base,
           title: '时空活动 · 签到成功',
           status: 'done',
-          lines: [`进度：累计签到 ${result.attendance ?? 0} 天`, `余额：时空落叶 ×${result.balance}`],
+          lines: [`进度：累计签到 ${result.attendance ?? 0}/${attendanceDays} 天`, `余额：时空落叶 ×${result.balance}`],
           rewards: rewards(result),
           footer: [tasks, shop, back]
         })
@@ -110,7 +111,7 @@ export default onResponse(selects, async event => {
       return await send(
         resultBubble({
           ...base,
-          title: '位面任务 · 玩法入口',
+          title: '时空任务 · 玩法入口',
           status: 'done',
           lines: ['状态：可前往对应玩法'],
           rewards: rewards(result),
@@ -165,7 +166,7 @@ export default onResponse(selects, async event => {
       return await send(
         listBubble({
           ...base,
-          title: '位面任务',
+          title: '时空任务',
           items: overview.tasks.slice((current - 1) * 3, current * 3).map(task => ({
             title: task.name,
             lines: [`说明：${task.condition}`, `状态：${task.done ? '已完成' : '待完成'} · 时空落叶 ×1`],
@@ -245,7 +246,7 @@ export default onResponse(selects, async event => {
               ...(overview.phase === 'preview'
                 ? [`奖励：${daily}`]
                 : [
-                    `进度：累计签到 ${overview.attendance} 天 · 位面任务 ${overview.tasks.filter(task => task.done).length}/${overview.tasks.length}`,
+                    `进度：签到 ${overview.attendance}/${attendanceDays} 天 · 时空任务 ${overview.tasks.filter(task => task.done).length}/${overview.tasks.length}`,
                     `余额：时空落叶 ×${overview.leaves}`,
                     ...(overview.phase === 'active' ? [`奖励：${daily}`] : [])
                   ])
