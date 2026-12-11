@@ -1022,7 +1022,7 @@ export default onResponse(selects, async event => {
       }
 
       if (card.phase === 'ready' && card.decisionUntil && card.canClose) {
-        lines.push(`请在 ${formatGameTime(card.decisionUntil)} 前选择留用或归还。逾时自动留用。`);
+        lines.push(`请在 ${formatGameTime(card.decisionUntil)} 前选择留用或归还。归还后次日不被万宝楼拉黑，留用则照常拉黑。逾时自动留用。`);
       }
 
       if (card.holderId !== undefined) {
