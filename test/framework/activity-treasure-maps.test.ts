@@ -92,6 +92,25 @@ test('同档仅一原奖励行可领时仍保留合并领取入口', async t => 
   for (const points of thresholds) assert.equal(view.commands.filter(command => command === `/领取日常活跃奖励 ${points}`).length, 1);
 });
 
+test('日常任务显示完成奖励，未配置奖励的任务不增加奖励行', async t => {
+  const data = dailyFixture(true);
+  const [task] = data.tasks;
+  data.currentPoints = 10;
+  data.rewards.forEach(reward => { reward.claimed = reward.requiredPoints === 10; });
+  data.tasks = [
+    { ...task, name: '挑战主线', rewardName: '灵晶', rewardQuantity: 1100 },
+    { ...task, taskId: 2, name: '挑战通天塔', currentValue: 0, completed: false, rewardName: 'SPIRIT_CRYSTAL', rewardQuantity: 800 },
+    { ...task, taskId: 3, name: '日常任务示例', currentValue: 0, completed: false }
+  ];
+  const { app } = await gameFixture(t, request => businessEnvelope(request.bid, data));
+  const { view, nodes } = facts(await app.runHandler(dailyHandler, app.events.privateMessage({ text: '/日常活跃', platform: 'qq-bot' })));
+  previews.dailyTaskRewards = { text: view.text, commands: view.commands, nodes };
+  assert.match(view.text, /◆ 挑战主线（1\/1）\+10活跃\n完成奖励：灵晶 ×1,100/);
+  assert.match(view.text, /◇ 挑战通天塔（0\/1）\+10活跃\n完成奖励：灵晶 ×800/);
+  assert.equal(view.text.match(/完成奖励：/g)?.length, 2);
+  assert.ok(!view.commands.includes('/一键领取日常活跃奖励'));
+});
+
 test('周常第5任务读取服务端打劫目标25与当前进度，不改其他布局', async t => {
   const taskBase = { description: '离线任务展示字段', rewardName: '', rewardQuantity: 0, activityPoints: 10 };
   const data = {

@@ -6,6 +6,7 @@ import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotActivityPoints } from '@src/api/bot/activity-points-robot';
 import { selects } from '@src/response/config';
+import { currencyText, kvLine, QUANTITY_MARK } from '@src/response/presentation';
 import { addOptions, FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
 export default onResponse(selects, async e => {
@@ -52,6 +53,13 @@ export default onResponse(selects, async e => {
 
         contentMd.addText(`${status} ${task.name}（${progress}）+${task.activityPoints}活跃`);
         contentMd.addNewline();
+
+        if (task.rewardName && task.rewardQuantity > 0) {
+          const amount = task.rewardQuantity.toLocaleString('zh-CN');
+
+          contentMd.addText(kvLine('完成奖励', `${currencyText(task.rewardName)} ${QUANTITY_MARK}${amount}`));
+          contentMd.addNewline();
+        }
       }
     }
 
