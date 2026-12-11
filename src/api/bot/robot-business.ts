@@ -347,6 +347,7 @@ export type RobotBusinessOperation =
   | 'leaderboard.realm-region'
   | 'leaderboard.popularity'
   | 'popularity.like'
+  | 'leaderboard.spirit-pet-power'
   | 'leaderboard.battle'
   | 'leaderboard.battle-region'
   | 'battle.log'
