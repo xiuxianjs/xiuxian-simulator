@@ -81,7 +81,12 @@ export default onResponse(selects, async e => {
       md.addBlockquote(
         section({
           title: item.name,
-          lines: [item.description, ...(item.completedAt ? [`完成：${formatGameTime(item.completedAt)}`] : [])].filter(Boolean)
+          status: 'done',
+          lines: [
+            item.description,
+            item.claimed === null ? '' : item.claimed ? '已领取' : '可领取',
+            ...(item.completedAt ? [`完成：${formatGameTime(item.completedAt)}`] : [])
+          ].filter(Boolean)
         })
       );
       md.addNewline();

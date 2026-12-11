@@ -342,6 +342,7 @@ export function validateBackendAchievements(value: unknown, completed: boolean) 
         name: row.name === null ? '未知成就' : text(row.name),
         description: row.description === null ? '暂无描述' : text(row.description),
         displayIndex: !completed ? integer(row.displayIndex) : null,
+        ...(completed && row.claimed !== undefined ? { claimed: boolean(row.claimed) } : {}),
         completedAt: row.completedAt === null || row.completedAt === undefined ? null : date(row.completedAt).toISOString()
       };
     }),

@@ -10,6 +10,7 @@ export type MyAchievementItem = {
   name: string;
   description: string;
   completedAt: string | null;
+  claimed: boolean | null;
 };
 
 export type MyAchievementsData = {
@@ -55,6 +56,7 @@ export default async function App(params: {
           return {
             name: achievement.name ?? '未知成就',
             description: achievement.description ?? '暂无描述',
+            claimed: userAchievement.claimed ?? null,
             completedAt: parseGameTime(userAchievement.completedAt)?.toISOString() ?? null
           };
         }),

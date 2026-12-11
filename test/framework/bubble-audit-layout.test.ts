@@ -85,6 +85,25 @@ for (const [handler, command, operation] of [[all, '/所有成就 2', 'achieveme
   });
 }
 
+test('我的成就展示服务端的领取状态，不为即时达成伪造时间', async t => {
+  const data = {
+    access: { canUseFifthLayerFeature: true, realmName: '筑基初期' },
+    data: {
+      items: [
+        { id: 9, name: '踏入元婴', description: '首次达到元婴', completedAt: null, claimed: false },
+        { id: 10, name: '灵宠随行', description: '有资格的秘境胜利', completedAt: '2026-12-11T21:34:14+08:00', claimed: true }
+      ],
+      page: { currentPage: 1, totalPages: 1, total: 2 }
+    }
+  };
+  const { app } = await gameFixture(t, r => businessEnvelope(r.bid, data));
+  const result = await app.runHandler(completed, app.events.privateMessage({ text: '/我的成就', platform: 'qq-bot' }));
+  assert.deepEqual(result.errors, []);
+  const view = inspectMessage(result.messages[0].nodes);
+  assert.match(view.text, /踏入元婴[\s\S]*?可领取[\s\S]*?灵宠随行[\s\S]*?已领取/);
+  assert.equal(view.text.match(/完成：/g)?.length, 1);
+});
+
 test('补给方向入口只展示选项，选择前不请求后端或修改偏好', async t => {
   const { app, requests } = await gameFixture(t, () => { throw new Error('选择前不应请求后端'); });
   const result = await app.runHandler(supply, app.events.privateMessage({ text: '/神魂补给', platform: 'qq-bot' }));
