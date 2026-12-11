@@ -85,7 +85,7 @@ export default onResponse(selects, async event => {
           ...base,
           title: '位面活动 · 签到成功',
           status: 'done',
-          lines: [`进度：累计签到 ${result.attendance ?? 0}/7 天`, `余额：时空落叶 ×${result.balance}`],
+          lines: [`进度：累计签到 ${result.attendance ?? 0} 天`, `余额：时空落叶 ×${result.balance}`],
           rewards: rewards(result),
           footer: [tasks, shop, back]
         })
@@ -230,7 +230,7 @@ export default onResponse(selects, async event => {
               ...(overview.phase === 'preview'
                 ? [`奖励：${daily}`]
                 : [
-                    `进度：签到 ${overview.attendance}/7 天 · 位面任务 ${overview.tasks.filter(task => task.done).length}/${overview.tasks.length}`,
+                    `进度：累计签到 ${overview.attendance} 天 · 位面任务 ${overview.tasks.filter(task => task.done).length}/${overview.tasks.length}`,
                     `余额：时空落叶 ×${overview.leaves}`,
                     ...(overview.phase === 'active' ? [`奖励：${daily}`] : [])
                   ])
