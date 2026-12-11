@@ -7,6 +7,8 @@ import { useMessage } from '@src/utils/useMessage';
 
 const command = '/万灵图';
 const attributes = { label: '返回属性面板', command: '/属性面板' };
+const lifeBonusPerSpecies = '主角生命上限 +0.1%';
+const lifeBonusCapPercent = 2;
 
 export default onResponse(selects, async event => {
   const [, next] = useEvent();
@@ -29,6 +31,7 @@ export default onResponse(selects, async event => {
     return;
   }
   const data = result.data;
+  const lifeBonusPercent = number(data.lifeBonusBps) / 100;
   const entries = Array.isArray(data.entries) ? data.entries.map(record) : [];
   const discovered = entries.filter(entry => entry.discovered === true);
   const visible = discoveredOnly ? discovered : entries;
@@ -37,12 +40,15 @@ export default onResponse(selects, async event => {
   const page = Math.min(requested, pages);
   const items = visible.slice((page - 1) * pageSize, page * pageSize).map(entry => {
     const source = typeof entry.dungeonName === 'string' ? entry.dungeonName : '';
-    const discover = entry.discovered === true ? '已点亮' : '未点亮';
-    const state = entry.enabled === true ? discover : `${discover} · 种族停用`;
+    const isDiscovered = entry.discovered === true;
+    const enabled = entry.enabled === true;
+    const discover = isDiscovered ? '已点亮' : '未点亮';
+    const state = enabled ? discover : `${discover} · 种族停用`;
+    const bonus = enabled ? `${isDiscovered ? '图鉴加成' : '点亮加成'}：${lifeBonusPerSpecies}` : '图鉴加成：暂停生效';
 
     return {
       title: text(entry.name),
-      lines: [`状态：${state}`, ...(source ? [`来源：${source}`] : [])],
+      lines: [bonus, `状态：${state}`, ...(source ? [`来源：${source}`] : [])],
       actions: source && /^[\p{L}\p{N} _·-]{1,64}$/u.test(source) ? [{ label: '查看秘境', command: `/秘境详情 ${source}` }] : []
     };
   });
@@ -50,8 +56,12 @@ export default onResponse(selects, async event => {
   await message.send(listBubble({
     ...target, title: '万灵图',
     items: [
-      { lines: [`收藏：已点亮 ${discovered.length} 种 · 有效 ${number(data.activeCount)} 种`,
-        `生命上限：+${number(data.lifeBonusBps) / 100}% · 上限 2%`] },
+      { lines: [
+        `主角生命上限：${lifeBonusPercent}/${lifeBonusCapPercent}%`,
+        `收藏：已点亮 ${discovered.length} 种`,
+        '点亮方式：首次从秘境获得对应灵宠时自动点亮',
+        ...(lifeBonusPercent >= lifeBonusCapPercent ? ['状态：已达上限，继续点亮可增加收藏'] : [])
+      ] },
       ...items,
       ...(items.length ? [] : [{ lines: discoveredOnly
         ? ['状态：当前没有已点亮的灵宠种族', '建议：切换到全部种族，查看可掉落的秘境。']
