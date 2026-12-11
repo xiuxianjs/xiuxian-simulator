@@ -34,6 +34,21 @@ function policyFrom(content: TianshuContent): Policy {
     throw new Error('气泡指令规则引用了未知功能');
   }
 
+  // Older catalogues only register ordinary use. Inherit its access rules for
+  // the equivalent quick actions until the server advertises them explicitly.
+  for (const [alias, ordinary] of [
+    ['一键服用 培元丹', '服用'],
+    ['一键服用 陪元丹', '服用'],
+    ['一键服用 确认', '确认培元丹'],
+    ['一键服用 取消', '取消培元丹']
+  ]) {
+    const feature = content.commandFeatures[ordinary];
+
+    if (!content.commandFeatures[alias] && feature) {
+      commands.push([alias, feature]);
+    }
+  }
+
   return {
     commands: commands.sort(([a], [b]) => b.length - a.length || a.localeCompare(b)),
     zero: new Set([...features].filter(([, feature]) => feature.realmReached).map(([id]) => id))

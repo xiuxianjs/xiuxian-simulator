@@ -9,6 +9,8 @@ import { ResultCode, shutdownLogger } from 'alemonjs';
 import { inspectMessage } from 'alemonjs/testing';
 import { C2C_MESSAGE_CREATE, GROUP_AT_MESSAGE_CREATE } from '../../node_modules/@alemonjs/qq-bot/lib/sends.js';
 import router from '../../src/router';
+import type { TianshuContent } from '../../src/api/bot/tianshu-content';
+import { startFeatureVisibility } from '../../src/utils/featureVisibility';
 import { goTestFixture } from '../helpers/go-fixture.mjs';
 import { gameFixture } from './fixture';
 
@@ -31,12 +33,33 @@ test('一键服用用真实 Go 回执渲染汇总，确认和取消按钮提交�
   assert.equal(first.command, '/一键服用 陪元丹 100');
   assert.equal(all.command, '/一键服用 培元丹');
 
+  const catalogueOutput = goTestFixture(['test', './internal/service', '-run', '^TestTianshuPresentationCommandBoundaryFixture$', '-v', '-count=1'], {
+    cwd: fileURLToPath(new URL('../../../xiuxian-game-server/', import.meta.url)),
+    encoding: 'utf8',
+    maxBuffer: 32 * 1024 * 1024
+  });
+  const lastRealm = [...catalogueOutput.matchAll(/TIANSHU_PRESENTATION_BOUNDARY=(.+)/g)].at(-1);
+  assert.ok(lastRealm);
+  const { content } = JSON.parse(lastRealm[1]) as { content: TianshuContent };
+  assert.equal(content.commandFeatures?.['确认培元丹'], 'items');
+  assert.equal(content.commandFeatures?.['取消培元丹'], 'maintenance');
+  assert.ok(content.featureCatalog);
+  const features = Object.fromEntries(content.featureCatalog.flatMap(group => group.features.map(feature => [feature.id, feature.realmReached && feature.visible])));
+
   let current = first;
-  const { app, requests } = await gameFixture(t, ({ bid }) => ({
-    ...current.wire.data,
-    middleware: { ...current.wire.data.middleware, identity: { ...current.wire.data.middleware.identity, bid } }
-  }));
+  const { app, requests } = await gameFixture(t, ({ bid, path }) => {
+    if (path === '/api/v1/content/tianshu') return content;
+    if (path === '/api/v1/content/tianshu?view=access') return { gateVersion: 1, features };
+    return {
+      ...current.wire.data,
+      middleware: { ...current.wire.data.middleware, identity: { ...current.wire.data.middleware.identity, bid } }
+    };
+  });
   await app.mount({ responseRouter: router });
+  const startup = await app.invoke(app.events.groupMessage({ platform: 'qq-bot' }), startFeatureVisibility);
+  assert.deepEqual(startup.errors, []);
+  assert.equal(requests[0]?.path, '/api/v1/content/tianshu');
+  const businessRequests = () => requests.filter(request => request.path === '/api/v2/robot/business/peiyuan.quick');
 
   async function show(sample: typeof first, command = sample.command, isPrivate = true) {
     current = sample;
@@ -48,8 +71,7 @@ test('一键服用用真实 Go 回执渲染汇总，确认和取消按钮提交�
     assert.equal(dispatch.messages.length, 1);
     const message = dispatch.messages[0];
     assert.equal(dispatch.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
-    assert.equal(requests.at(-1)?.path, '/api/v2/robot/business/peiyuan.quick');
-    assert.deepEqual(requests.at(-1)?.body.arguments, sample.arguments);
+    assert.deepEqual(businessRequests().at(-1)?.body.arguments, sample.arguments);
     const view = inspectMessage(message.nodes);
     assert.ok(view.commands.every(value => [...value].length <= 80));
     assert.doesNotMatch(view.text, /第\d+颗|各颗明细/);
@@ -111,5 +133,11 @@ test('一键服用用真实 Go 回执渲染汇总，确认和取消按钮提交�
   assert.match(inspectMessage(invalid.messages[0].nodes).text, /正整数颗数/);
   const truncated = await app.dispatch(app.events.privateMessage({ text: confirmCommand.slice(0, -1), platform: 'qq-bot' }));
   assert.equal(truncated.messages.length, 1);
-  assert.equal(requests.length, 5);
+  assert.equal(businessRequests().length, 5);
+  assert.ok(requests.some(request => request.path === '/api/v1/content/tianshu?view=access'));
+
+  features.items = false;
+  const restricted = await show(first, first.command, false);
+  assert.ok(!restricted.commands.includes(confirmCommand));
+  assert.ok(restricted.commands.some(command => command.startsWith('/一键服用 取消 ')));
 });
