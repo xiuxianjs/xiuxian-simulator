@@ -30,11 +30,23 @@ const PRIMARY_TABS_ROW2: GuiButton[] = [
  * 一级分类分两行，每行4个，页脚另有主页入口。
  */
 export function createPrimaryTabsBar(selected?: string): GuiButton[][] {
-  return [
-    PRIMARY_TABS_ROW1.map(tab => ({ ...tab, selected: tab.label === selected })),
-    PRIMARY_TABS_ROW2.map(tab => ({ ...tab, selected: tab.label === selected })),
-    [...(selected ? [] : [bagSearchButton]), { label: '我的主页', command: '/我' }]
-  ];
+  return [[...(selected ? [] : [bagSearchButton]), { label: '返回我的主页', command: '/我' }]];
+}
+
+export function renderPrimaryTabs(md: FormatMarkDown, selected?: string) {
+  [PRIMARY_TABS_ROW1, PRIMARY_TABS_ROW2].forEach(row => {
+    row.forEach((tab, index) => {
+      if (index > 0) {
+        md.addText(' ');
+      }
+      md.addButton(markdownButtonLabel(tab.label, selected !== undefined && tab.label === selected), {
+        data: commandText(tab.command ?? ''),
+        autoEnter: false
+      });
+    });
+    md.addNewline();
+  });
+  md.addNewline();
 }
 
 /**

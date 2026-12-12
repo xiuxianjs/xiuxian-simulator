@@ -16,10 +16,10 @@ import { parseBackendLootboxes } from '@src/api/bot/queries';
 import { selects } from '@src/response/config';
 import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
-import { createPrimaryTabsBar } from '../tabs';
+import { renderPrimaryTabs } from '../tabs';
 import { lootboxActions } from './capabilities';
 
-const manualTabs = () => createPrimaryTabsBar('礼盒').map(row => row.map(button => ({ ...button, autoEnter: false })));
+const manualTabs = () => [[{ label: '返回我的主页', command: '/我', autoEnter: false }]];
 
 const response = onResponse(selects, async e => {
   const [message] = useMessage();
@@ -69,6 +69,8 @@ const response = onResponse(selects, async e => {
     const page = response.data.page;
 
     const md = Format.createMarkdown();
+
+    renderPrimaryTabs(md, '礼盒');
 
     if (result.data.total === EMPTY_TOTAL) {
       md.addText('暂无礼盒');

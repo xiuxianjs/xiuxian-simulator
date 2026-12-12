@@ -21,9 +21,29 @@ import { Format, logger, onResponse, useEvent } from 'alemonjs';
  * @param items 条目列表
  * @returns Format Markdown 对象
  */
-const buildQQContent = (tabName: string, items: TaskPanelItemView[]): ReturnType<typeof Format.createMarkdown> => {
+const addTabNavigation = (md: ReturnType<typeof Format.createMarkdown>, tabs: Array<{ label: string; selected?: boolean; command: string }>) => {
+  for (let index = 0; index < tabs.length; index += 3) {
+    const row = tabs.slice(index, index + 3);
+
+    row.forEach((tab, rowIndex) => {
+      if (rowIndex > 0) {
+        md.addText(' ');
+      }
+      md.addButton(markdownButtonLabel(tab.label, tab.selected), { data: commandText(tab.command), autoEnter: false });
+    });
+    md.addNewline();
+  }
+  md.addNewline();
+};
+
+const buildQQContent = (
+  tabName: string,
+  items: TaskPanelItemView[],
+  tabs: Array<{ label: string; selected?: boolean; command: string }>
+): ReturnType<typeof Format.createMarkdown> => {
   const md = Format.createMarkdown();
 
+  addTabNavigation(md, tabs);
   md.addText(tabName);
   md.addNewline();
   md.addNewline();
@@ -140,19 +160,18 @@ const response = onResponse(selects, (e, next) => measureTransportStage(
 
       {
         /** QQ 端：文本消息 */
-        const md = buildQQContent(currentTab.tabName, visibleItems);
         const tabButtons = visibleTabRegistry.map(tab => {
           const name = tabs.find(row => row.tabKey === tab.key)?.tabName ?? tab.name;
 
           return { label: name, selected: tab.key === currentTab.tabKey, command: `/任务面板 ${tab.commandAlias[0]}` };
         });
+        const md = buildQQContent(currentTab.tabName, visibleItems, tabButtons);
 
         await message.send(
           FormatGui({
             isPrivate,
             bid,
             title: '任务面板',
-            header: tabButtons,
             content: md
           })
         );

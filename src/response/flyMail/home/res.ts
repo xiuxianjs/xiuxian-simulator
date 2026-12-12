@@ -65,7 +65,10 @@ export default onResponse(selects, async e => {
     '{page}',
     String(parsed.page)
   );
-  const header = SCOPE_TABS.map(tab => ({ label: tab.label, selected: tab.scope === parsed.scope, command: tab.command }));
+  const tabRows = [
+    SCOPE_TABS.slice(0, 3).map(tab => ({ label: tab.label, selected: tab.scope === parsed.scope, command: tab.command })),
+    SCOPE_TABS.slice(3).map(tab => ({ label: tab.label, selected: tab.scope === parsed.scope, command: tab.command }))
+  ];
   let response;
 
   try {
@@ -89,12 +92,11 @@ export default onResponse(selects, async e => {
           FormatGui({
             isPrivate,
             bid,
-            header,
             content: Format.createMarkdown().addText(label).addNewline().addText(text),
             footer: [
               ...(locked ? [{ label: '我的境界', command: '/我的境界' }] : []),
-              ...(text === '会话不可用，请返回好友飞信' || text === '飞信会话参数无效' ? [{ label: '返回飞信', command: '/飞信' }] : []),
-              { label: '刷新', command: refreshCommand }
+              { label: '刷新', command: refreshCommand },
+              ...(text === '会话不可用，请返回好友飞信' || text === '飞信会话参数无效' ? [{ label: '返回飞信', command: '/飞信' }] : [])
             ]
           })
         );
@@ -105,9 +107,8 @@ export default onResponse(selects, async e => {
       FormatGui({
         isPrivate,
         bid,
-        header,
         content: Format.createMarkdown().addText(label).addNewline().addText('飞信暂不可用，请稍后刷新。'),
-        footer: [{ label: '刷新', command: refreshCommand }]
+        footer: [[{ label: '刷新', command: refreshCommand }], [{ label: '返回飞信', command: '/飞信' }]]
       })
     );
 
@@ -118,7 +119,18 @@ export default onResponse(selects, async e => {
   }
   const result = { data: response.data };
 
-  const md = Format.createMarkdown().addText(`${label} `);
+  const md = Format.createMarkdown();
+
+  tabRows.forEach(row => {
+    row.forEach((tab, index) => {
+      if (index > 0) {
+        md.addText(' ');
+      }
+      md.addButton(tab.selected ? `【${tab.label}】` : tab.label, { data: tab.command, autoEnter: false });
+    });
+    md.addNewline();
+  });
+  md.addNewline().addText(`${label} `);
   const inbox = 'view' in result.data ? result.data : undefined;
   const conversation = inbox?.conversation;
 
@@ -163,7 +175,6 @@ export default onResponse(selects, async e => {
     FormatGui({
       isPrivate,
       bid,
-      header,
       content: md,
       nav:
         result.data.totalPage > 1
@@ -173,7 +184,8 @@ export default onResponse(selects, async e => {
               count: result.data.total,
               command: parsed.conversationId ? `/飞信 会话 ${parsed.conversationId} {page}` : SCOPE_NAV_COMMAND[parsed.scope]
             }
-          : undefined
+          : undefined,
+      footer: [[{ label: conversation ? '会话列表' : '返回飞信', command: '/飞信' }], [{ label: '刷新', command: refreshCommand }]]
     })
   );
 });

@@ -15,7 +15,7 @@ import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
 import type { RobotMiddlewareReply } from '@src/api/bot/middleware-entry';
-import { createPrimaryTabsBar } from '../tabs';
+import { renderPrimaryTabs } from '../tabs';
 
 const response = onResponse(selects, async e => {
   const [message] = useMessage();
@@ -35,7 +35,9 @@ const response = onResponse(selects, async e => {
       reply.blocks?.filter(block => block.text !== reply.text || block.inlineButtons?.length)
     );
     appendMiddlewareAdvice(md, reply.advice);
-    await message.send(FormatGui({ isPrivate, bid, title: '储物袋', content: md, footer: reply.buttons.length ? reply.buttons : createPrimaryTabsBar() }));
+    await message.send(
+      FormatGui({ isPrivate, bid, title: '储物袋', content: md, footer: reply.buttons.length ? reply.buttons : [[{ label: '返回我的主页', command: '/我' }]] })
+    );
   });
   const response = await runRobotBusiness(e, 'storage.menu', {}, parseRobotStorageMenu, parentNext, renderFailure).catch(async error => {
     logger.error('储物袋菜单加载失败', error);
@@ -56,6 +58,7 @@ const response = onResponse(selects, async e => {
   const result = { data: response.data };
   const md = Format.createMarkdown();
 
+  renderPrimaryTabs(md);
   md.addBlockquote(Format.createMarkdown().addText(result.data.message));
 
   const sent = message.send(
@@ -64,7 +67,7 @@ const response = onResponse(selects, async e => {
       bid,
       title: '储物袋',
       content: md,
-      footer: createPrimaryTabsBar()
+      footer: [[{ label: '返回我的主页', command: '/我' }]]
     })
   );
 

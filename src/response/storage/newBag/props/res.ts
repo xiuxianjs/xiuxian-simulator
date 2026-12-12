@@ -19,7 +19,7 @@ import { parseRobotStorageBag } from '@src/api/bot/inventory';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
-import { renderInventoryTabs } from '../tabs';
+import { renderInventoryTabs, renderPrimaryTabs } from '../tabs';
 import { inventoryPageActions } from '../capabilities';
 import { renderInventoryItems } from '../itemFacts';
 
@@ -78,6 +78,9 @@ const response = onResponse(selects, async e => {
     const subcategoryDisplayName = group?.[1] ?? (SUBCATEGORY_NAMES[activeSubcategory] || '丹药');
     const md = Format.createMarkdown();
 
+    if (!formationBag) {
+      renderPrimaryTabs(md, '道具');
+    }
     if (formationBag && activeSubcategory !== 'formation') {
       md.addText('暂时无法查询可用阵法，请稍后重试。');
       await message.send(FormatGui({ ...pageFrame, content: md, footer: formationFooter }));
@@ -101,7 +104,9 @@ const response = onResponse(selects, async e => {
         appendMiddlewareAdvice(md, storageBagRecoveryTips('storage.props', '该分类暂无物品'));
       }
 
-      void message.send(FormatGui({ ...pageFrame, content: md, footer: formationFooter ?? (group ? [{ label: '返回储物袋', command: '/储物袋' }] : undefined) }));
+      void message.send(
+        FormatGui({ ...pageFrame, content: md, footer: formationFooter ?? (group ? [{ label: '返回储物袋', command: '/储物袋' }] : undefined) })
+      );
 
       return;
     }
@@ -127,7 +132,9 @@ const response = onResponse(selects, async e => {
         nav: {
           current: result.data.page,
           total: Math.ceil(result.data.total / result.data.pageSize),
-          command: formationBag ? '/储物袋 道具 其它 洞府阵法 {page}' : `/储物袋 道具 ${group?.[1] ?? (SUBCATEGORY_NAMES[activeSubcategory] ? activeSubcategory : 'pill')} {page}`
+          command: formationBag
+            ? '/储物袋 道具 其它 洞府阵法 {page}'
+            : `/储物袋 道具 ${group?.[1] ?? (SUBCATEGORY_NAMES[activeSubcategory] ? activeSubcategory : 'pill')} {page}`
         },
         footer: formationFooter ?? [
           ...inventoryPageActions(result.data.capabilities, '道具', subcategoryDisplayName),

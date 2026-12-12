@@ -20,7 +20,7 @@ import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { section } from '@src/response/presentation/sections';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
-import { renderSubTabs } from '../tabs';
+import { renderPrimaryTabs, renderSubTabs } from '../tabs';
 
 const itemAction = (kind: TiangongBagCapability, item: TiangongBagItem): { label: string; command: string } => {
   switch (kind) {
@@ -93,6 +93,7 @@ const response = onResponse(selects, async e => {
 
     const md = Format.createMarkdown();
 
+    renderPrimaryTabs(md, '天工');
     // 二级子类 tabs（动态，内联 markdown）
     const subTabs = types.map(t => ({ label: t, command: `/储物袋 天工 ${t}` }));
 

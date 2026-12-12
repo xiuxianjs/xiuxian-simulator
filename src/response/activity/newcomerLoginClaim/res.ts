@@ -68,7 +68,15 @@ export default onResponse(selects, async e => {
       footer.push({ label: '查看历练', command: `/初入仙途 ${result.data.claimDay}` });
     }
 
-    void message.send(FormatGui({ isPrivate, bid, title: '', header: [{ label: '返回', command: '/初入仙途' }], content: md, footer }));
+    void message.send(
+      FormatGui({
+        isPrivate,
+        bid,
+        title: '',
+        content: md,
+        footer: [footer, [{ label: '返回初入仙途', command: '/初入仙途' }]]
+      })
+    );
   } catch (error) {
     logger.error('领取新人登录奖励失败:', error);
     const md = Format.createMarkdown();

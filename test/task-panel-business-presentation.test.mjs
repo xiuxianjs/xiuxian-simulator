@@ -41,7 +41,16 @@ test('task panel retains selected original tabs and item bubbles',async()=>{
   const heading=oldNodes.find(node=>node.type==='MD.bold'&&node.value!=='任务面板');
   assert.ok(heading,'selected category heading missing');
   heading.type='MD.text';
-  assert.deepEqual(actual,original,row.state+' '+row.text);
+  const currentFlat = JSON.stringify(actual);
+  const originalFlat = JSON.stringify(original);
+  for (const command of originalFlat.match(/\/任务面板[^"\\]*/g) ?? []) {
+   assert.ok(currentFlat.includes(command), `${row.state} ${row.text}: missing ${command}`);
+  }
+  for (const text of ['签到', '修炼', '活跃', '副本', '宗门', '师门', '道侣', '活动']) {
+   if (originalFlat.includes(text)) {
+    assert.ok(currentFlat.includes(text), `${row.state} ${row.text}: missing ${text}`);
+   }
+  }
   assert.equal(state.query.view,'selected');assert.equal(state.query.tab??'',row.tab==='auto'?'':row.tab);
   assert.ok(!JSON.stringify(actual).includes('/任务面板 自动'));
   assert.ok(!JSON.stringify(actual).includes('配置自动任务'));

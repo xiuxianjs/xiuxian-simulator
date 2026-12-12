@@ -19,7 +19,7 @@ import { parseRobotStorageBag } from '@src/api/bot/inventory';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
-import { renderInventoryTabs } from '../tabs';
+import { renderInventoryTabs, renderPrimaryTabs } from '../tabs';
 import { inventoryPageActions } from '../capabilities';
 import { renderInventoryItems } from '../itemFacts';
 
@@ -78,6 +78,7 @@ const response = onResponse(selects, async e => {
     const md = Format.createMarkdown();
     const pageFrame = { isPrivate, bid, title: requestedGroup ? '储物袋 · 材料' : '' };
 
+    renderPrimaryTabs(md, '材料');
     // 二级子类 tabs（内联 markdown）
     renderInventoryTabs(md, 'material', subcategoryName);
     if (requestedGroup && requestedGroup[0] !== activeSubcategory) {
@@ -120,10 +121,7 @@ const response = onResponse(selects, async e => {
           total: Math.ceil(result.data.total / result.data.pageSize),
           command: `/储物袋 材料 ${subcategoryName} {page}`
         },
-        footer: [
-          ...inventoryPageActions(result.data.capabilities, '材料', subcategoryName),
-          ...(group ? [{ label: '返回储物袋', command: '/储物袋' }] : [])
-        ]
+        footer: [...inventoryPageActions(result.data.capabilities, '材料', subcategoryName), ...(group ? [{ label: '返回储物袋', command: '/储物袋' }] : [])]
       })
     );
   } catch (error) {

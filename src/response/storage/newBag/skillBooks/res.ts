@@ -20,7 +20,7 @@ import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { section } from '@src/response/presentation/sections';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
-import { renderSubTabs, SKILL_SUB_TABS } from '../tabs';
+import { renderPrimaryTabs, renderSubTabs, SKILL_SUB_TABS } from '../tabs';
 import { skillBookItemActions, skillBookPageActions } from '../capabilities';
 
 const response = onResponse(selects, async e => {
@@ -95,6 +95,7 @@ const response = onResponse(selects, async e => {
     if (total === EMPTY_TOTAL) {
       const md = Format.createMarkdown();
 
+      renderPrimaryTabs(md, '功法');
       // 二级子类 tabs（内联 markdown）
       renderSubTabs(md, SKILL_SUB_TABS, skillType || '全部');
 
@@ -111,6 +112,7 @@ const response = onResponse(selects, async e => {
     // 显示功法列表
     const md = Format.createMarkdown();
 
+    renderPrimaryTabs(md, '功法');
     // 二级子类 tabs（内联 markdown）
     renderSubTabs(md, SKILL_SUB_TABS, skillType || '全部');
 

@@ -19,7 +19,7 @@ import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { section } from '@src/response/presentation/sections';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
-import { renderSubTabs } from '../tabs';
+import { renderPrimaryTabs, renderSubTabs } from '../tabs';
 import { equipmentItemActions, equipmentPageActions } from '../capabilities';
 
 const response = onResponse(selects, async e => {
@@ -92,6 +92,7 @@ const response = onResponse(selects, async e => {
     const { types, activeType, total, totalPages, items } = result.data;
     const md = Format.createMarkdown();
 
+    renderPrimaryTabs(md, '装备');
     // 二级子类 tabs（动态，内联 markdown）
     const subTabs = types.map(t => ({ label: t, command: `/储物袋 装备 ${t}` }));
 

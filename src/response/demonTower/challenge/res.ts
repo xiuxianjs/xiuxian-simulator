@@ -150,24 +150,23 @@ export default onResponse(selects, async e => {
 
   lines.push(`战斗结果：${d.battleWinner === 'A' ? '你方胜利' : d.battleWinner === 'B' ? '对方胜利' : '平局'}，共 ${d.battleRounds} 回合`);
   const md = Format.createMarkdown();
-  const footer: GuiButton[] = [];
+  const footer: GuiButton[][] = [[]];
 
   if (d.logId) {
-    footer.push({ label: '文字记录', command: `/查看战斗过程 ${d.logId}` });
+    footer[0].push({ label: '文字记录', command: `/查看战斗过程 ${d.logId}` });
   }
 
   md.addText(lines.join('\n'));
   if (d.needSelectBuff) {
     for (const buff of d.availableBuffs) {
-      footer.push({ label: buff.cnKey, command: `/妖塔选buff ${buff.cnKey} 1` });
+      footer[0].push({ label: buff.cnKey, command: `/妖塔选buff ${buff.cnKey} 1` });
     }
   } else if (d.success) {
-    footer.push({ label: '挑战1🌟', command: '/妖塔挑战 1' });
-    footer.push({ label: '挑战2🌟', command: '/妖塔挑战 2' });
-    footer.push({ label: '挑战3🌟', command: '/妖塔挑战 3' });
+    footer[0].push({ label: '挑战1🌟', command: '/妖塔挑战 1' });
+    footer[0].push({ label: '挑战2🌟', command: '/妖塔挑战 2' });
+    footer[0].push({ label: '挑战3🌟', command: '/妖塔挑战 3' });
   }
+  footer.push([{ label: '返回妖塔', command: '/妖塔' }]);
 
-  void message.send(
-    await BattleFormatGui({ isPrivate, bid, title: '妖塔挑战', header: [{ label: '返回', command: '/妖塔' }], content: md, footer }, [{ id: d.logId }])
-  );
+  void message.send(await BattleFormatGui({ isPrivate, bid, title: '妖塔挑战', content: md, footer }, [{ id: d.logId }]));
 });
