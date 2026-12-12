@@ -1,7 +1,7 @@
 import { createMarkdownText } from '../../node_modules/@alemonjs/qq-bot/lib/format.js';
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import { createResult, ResultCode, shutdownLogger } from 'alemonjs';
+import { ResultCode, shutdownLogger } from 'alemonjs';
 import router from '../../src/router';
 import { businessEnvelope, gameFixture } from './fixture';
 
@@ -19,6 +19,8 @@ test('QQ 扫荡回执可打开本批灵宠事件，收取当前页并区分逃�
   const { app, requests } = await gameFixture(t, request => {
     const operation = request.path.split('/').at(-1);
     switch (operation) {
+      case 'spirit-pet-portraits':
+        return [{ species: 'wandudiao', bloodline: 2, imageUrl: 'https://images.example.test/pet-card-ling.png' }];
       case 'dungeon.catalog':
         return businessEnvelope(request.bid, {
           items: [], currentPage: 1, totalPages: 1, total: 0,
@@ -58,14 +60,6 @@ test('QQ 扫荡回执可打开本批灵宠事件，收取当前页并区分逃�
       default:
         throw new Error(`unexpected operation ${operation}`);
     }
-  });
-  app.actions.on('media.resource.upload', request => {
-    const { source } = request.payload.params as { source: { name: string } };
-    assert.equal(source.name, 'wandudiao-ling.png');
-    return [createResult(ResultCode.Ok, 'ok', {
-      kind: 'media-resource', type: 'image', id: 'pet-card', usage: 'markdown',
-      reference: 'qqbot-media://image/v1/pet-card', owner: { platform: 'qq-bot', botId: '100017' }
-    })];
   });
   await app.mount({ responseRouter: router });
   const dispatch = async (text: string) => {
@@ -118,7 +112,7 @@ test('QQ 扫荡回执可打开本批灵宠事件，收取当前页并区分逃�
   assert.ok(eventCardLink);
   const eventCard = await dispatch(eventCardLink);
   const cardMarkdown = eventCard.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'c2c')] : []).join('\n');
-  assert.match(cardMarkdown, /qqbot-media:\/\/image\/v1\/pet-card[\s\S]+万毒貂/);
+  assert.match(cardMarkdown, /https:\/\/images\.example\.test\/pet-card-ling\.png[\s\S]+万毒貂/);
   assert.ok(eventCard.nodes.some(node => node.type === 'ButtonGroup' || node.type === 'BT.group'));
   const collect = eventCard.commands.find(command => command === '/收取灵宠事件 102 本批');
   assert.ok(collect);
@@ -145,7 +139,9 @@ test('QQ 扫荡回执可打开本批灵宠事件，收取当前页并区分逃�
 
 test('QQ 手动秘境奖励显示自己的灵宠并带查看和入住入口', async t => {
   const participant = { eligible: true, spiritCostPaid: 30, experienceGained: 30, currency: [], items: [] };
-  const { app } = await gameFixture(t, request => businessEnvelope(request.bid, {
+  const { app } = await gameFixture(t, request => request.path.endsWith('/spirit-pet-portraits')
+    ? [{ species: 'wandudiao', bloodline: 1, imageUrl: 'https://images.example.test/pet-card-fan.png' }]
+    : businessEnvelope(request.bid, {
     outcome: 'result',
     data: {
       dungeonId: 3, won: true, experienceGained: 60, spiritStoneGained: 0, battle: { winner: 'A', rounds: 3 }, drops: [],
@@ -155,14 +151,6 @@ test('QQ 手动秘境奖励显示自己的灵宠并带查看和入住入口', as
       ]
     }
   }));
-  app.actions.on('media.resource.upload', request => {
-    const { source } = request.payload.params as { source: { name: string } };
-    assert.equal(source.name, 'wandudiao-fan.png');
-    return [createResult(ResultCode.Ok, 'ok', {
-      kind: 'media-resource', type: 'image', id: 'pet-card', usage: 'markdown',
-      reference: 'qqbot-media://image/v1/pet-card', owner: { platform: 'qq-bot', botId: '100017' }
-    })];
-  });
   await app.mount({ responseRouter: router });
   const result = await app.dispatch(app.events.privateMessage({ text: '/秘境挑战 #3', platform: 'qq-bot' }));
   assert.deepEqual(result.errors, []);
@@ -174,7 +162,7 @@ test('QQ 手动秘境奖励显示自己的灵宠并带查看和入住入口', as
   assert.match(card.text, /剩余寿命：90 天/);
   assert.doesNotMatch(card.text, /碧鳞蟾|我战本动店/);
   const markup = card.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'c2c')] : []).join('\n');
-  assert.match(markup, /qqbot-media:\/\/image\/v1\/pet-card/);
+  assert.match(markup, /https:\/\/images\.example\.test\/pet-card-fan\.png/);
   assert.ok(card.nodes.some(node => node.type === 'ButtonGroup' || node.type === 'BT.group'));
   assert.ok(card.commands.includes('/灵宠详情 41'));
   assert.ok(card.commands.includes('/灵宠山 新增 灵宠 41'));

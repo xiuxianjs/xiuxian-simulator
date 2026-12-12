@@ -140,7 +140,7 @@ function fixture(t: TestContext) {
   }));
   const app = createTestApp({ config: {
     'qq-bot': { app_id: '123' },
-    'xiuxian-game': { backend: { api_url: 'http://offline.invalid', worker_token: 'fixture' } }
+    'xiuxian-game': { backend: { api_url: 'http://offline.invalid', worker_token: 'fixture', robot_auth_token: 'robot-fixture' } }
   } });
   t.after(() => app.dispose());
   app.actions.on('message.send.target', () => rejectSend
@@ -593,21 +593,19 @@ test('欢迎按钮往返：普通成员拒绝，群管理关闭指定群，重�
 });
 
 test('群欢迎同一消息展示已核验成员的道友和灵宠信息，离群成员与照料状态不公开', async t => {
-  const { app, run, batch, absent } = fixture(t);
+  const { run, batch, absent } = fixture(t);
   const { eventId, target, items } = batch('welcome-with-pet', ['present', 'without-pet', 'left']);
   absent.add('left');
   const pet = { name: '冥羽鸦', species: 'mingyuya', bloodline: 3, realm: '洞虚初期', status: '已入山', remainingSeconds: 86400 };
-  const uploads: string[] = [];
-  let uploadFails = false;
-  app.actions.on('media.resource.upload', request => {
-    const { source } = request.payload.params as { source: { name: string } };
-    uploads.push(source.name);
-    assert.equal(request.payload.target?.targetId, 'welcome-group');
-    if (uploadFails) return [createResult(ResultCode.Fail, 'offline material failure')];
-    return [createResult(ResultCode.Ok, 'ok', {
-      kind: 'media-resource', type: 'image', usage: 'markdown', id: 'welcome-pet',
-      reference: 'qqbot-media://image/v1/welcome-pet', owner: { platform: 'qq-bot', botId: 'community-bot' }
-    })];
+  let portraitReads = 0;
+  let portraitUnavailable = false;
+  t.mock.method(globalThis, 'fetch', async (input: string, init?: RequestInit) => {
+    assert.equal(input, 'http://offline.invalid/api/v1/robot/spirit-pet-portraits');
+    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer robot-fixture');
+    portraitReads++;
+    return new Response(JSON.stringify({ data: [
+      { species: 'mingyuya', bloodline: 3, imageUrl: 'https://images.example.test/welcome-pet.png' }
+    ] }), { status: portraitUnavailable ? 503 : 200 });
   });
   const result = await run({
     eventId, target, items, kind: 'welcome',
@@ -615,10 +613,10 @@ test('群欢迎同一消息展示已核验成员的道友和灵宠信息，离�
   });
   assert.deepEqual(result.errors, []);
   assert.equal(result.messages.length, 1);
-  assert.deepEqual(uploads, ['mingyuya-zhen.png']);
+  assert.equal(portraitReads, 1);
   const message = result.messages[0];
   const markup = message.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []).join('\n');
-  assert.match(markup, /qqbot-media:\/\/image\/v1\/welcome-pet[\s\S]+青山[\s\S]+元婴初期[\s\S]+同行灵宠：冥羽鸦 · 洞虚初期/);
+  assert.match(markup, /https:\/\/images\.example\.test\/welcome-pet\.png[\s\S]+青山[\s\S]+元婴初期[\s\S]+同行灵宠：冥羽鸦 · 洞虚初期/);
   assert.doesNotMatch(markup, /已经离群|余寿|已入山/);
 
   const bannerImageUrl = 'https://example.test/title.png';
@@ -630,9 +628,9 @@ test('群欢迎同一消息展示已核验成员的道友和灵宠信息，离�
   const singleMarkup = singleCard.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []).join('\n');
   assert.match(decodeURIComponent(singleMarkup), /欢迎[\s\S]*入群[\s\S]*title\.png[\s\S]*青山[\s\S]*同行灵宠：冥羽鸦[\s\S]*welcome-pet[\s\S]*玩法大厅[\s\S]*关闭/);
   assert.deepEqual(singleCard.commands, ['/我的活动', '/配置群欢迎 关闭']);
-  assert.deepEqual(uploads, ['mingyuya-zhen.png', 'mingyuya-zhen.png']);
+  assert.equal(portraitReads, 2);
 
-  uploadFails = true;
+  portraitUnavailable = true;
   const fallback = await run({ ...batch('welcome-without-image', ['present']), kind: 'welcome',
     welcomeProfiles: { present: { name: '青山', realm: '元婴初期', pet } } });
   assert.deepEqual(fallback.errors, []);

@@ -1,35 +1,30 @@
 import assert from 'node:assert/strict';
-import { statSync } from 'node:fs';
-import { basename } from 'node:path';
 import { after, test } from 'node:test';
-import { createResult, ResultCode, shutdownLogger } from 'alemonjs';
+import { ResultCode, shutdownLogger } from 'alemonjs';
 import { createMarkdownText } from '../../node_modules/@alemonjs/qq-bot/lib/format.js';
 import router from '../../src/router';
 import { businessEnvelope, gameFixture } from './fixture';
 
 after(() => shutdownLogger());
 
-test('战宠面板把当前血脉对应的 QQ 素材放在名称上方，仅发送一条气泡', async t => {
-  const { app } = await gameFixture(t, request => businessEnvelope(request.bid, panel));
+test('战宠面板按服务端品种和血脉配置显示立绘，仅发送一条气泡', async t => {
   const active = {
     petId: 8, petName: '返祖冥羽鸦', petSpecies: 'mingyuya', petBloodline: 5,
     petRealm: '合体初期', life: 500, physicalAttack: 10, magicAttack: 12,
     physicalDefense: 10, magicDefense: 10, speed: 5
   };
   let panel: Partial<typeof active> & { blockReason?: string } = active;
-  let uploadFails = false;
-  const uploads: string[] = [];
-  app.actions.on('media.resource.upload', request => {
-    const { source, usage } = request.payload.params as { usage: string; source: { filePath: string; name: string } };
-    assert.equal(usage, 'markdown');
-    assert.ok(statSync(source.filePath).isFile());
-    assert.equal(source.name, basename(source.filePath));
-    uploads.push(source.name);
-    return uploadFails ? [createResult(ResultCode.Fail, 'offline material failure')] : [createResult(ResultCode.Ok, 'ok', {
-      kind: 'media-resource', type: 'image', id: 'portrait-1', usage: 'markdown',
-      reference: 'qqbot-media://image/v1/portrait-1', owner: { platform: 'qq-bot', botId: '100017' }
-    })];
-  });
+
+  let catalogUnavailable = false;
+  let divineImage = 'https://images.example.test/mingyuya-divine.png';
+  const isCatalog = (path: string) => path.endsWith('/spirit-pet-portraits');
+  const { app, requests } = await gameFixture(t, request => isCatalog(request.path)
+    ? [
+      { species: 'mingyuya', bloodline: 5, imageUrl: divineImage },
+      { species: 'mingyuya', bloodline: 4, imageUrl: 'https://images.example.test/mingyuya-exotic.png' }
+    ]
+    : businessEnvelope(request.bid, panel),
+  request => catalogUnavailable && isCatalog(request.path) ? 503 : 200);
   await app.mount({ responseRouter: router });
 
   const show = async (command: string, privateChat: boolean) => {
@@ -47,45 +42,39 @@ test('战宠面板把当前血脉对应的 QQ 素材放在名称上方，仅发�
   };
 
   const group = await show('/战宠', false);
-  assert.match(group.markdown, /灵宠面板[\s\S]*!\[text #192px #192px\]\(qqbot-media:\/\/image\/v1\/portrait-1\)[\s\S]*返祖冥羽鸦.*#8/);
+  assert.match(group.markdown, /灵宠面板[\s\S]*!\[text #192px #192px\]\(https:\/\/images\.example\.test\/mingyuya-divine\.png\)[\s\S]*返祖冥羽鸦.*#8/);
   assert.ok(group.commands.includes('/灵宠出战 取消'));
-  assert.deepEqual(uploads, ['mingyuya-shen.png']);
+  assert.equal(requests.filter(request => isCatalog(request.path)).length, 1);
 
   panel = { ...active, petBloodline: 4 };
   const privateBubble = await show('/灵宠面板', true);
-  assert.match(privateBubble.markdown, /qqbot-media:\/\/image\/v1\/portrait-1/);
-  assert.deepEqual(uploads, ['mingyuya-shen.png', 'mingyuya-qi.png']);
+  assert.match(privateBubble.markdown, /https:\/\/images\.example\.test\/mingyuya-exotic\.png/);
+  assert.equal(requests.filter(request => isCatalog(request.path)).length, 2);
+
+  panel = active;
+  divineImage = 'https://images.example.test/edited(old).png';
+  assert.match((await show('/战宠', false)).markdown, /edited%28old%29\.png/);
 
   for (const data of [{}, { ...active, petBloodline: undefined }, { ...active, petSpecies: 'retired' }, { ...active, blockReason: '境界过高' }]) {
     panel = data;
-    assert.doesNotMatch((await show('/战宠', false)).markdown, /qqbot-media/);
+    assert.doesNotMatch((await show('/战宠', false)).markdown, /images\.example\.test/);
   }
-  assert.equal(uploads.length, 2);
 
   panel = active;
-  uploadFails = true;
+  catalogUnavailable = true;
   const fallback = await show('/战宠面板', false);
-  assert.doesNotMatch(fallback.markdown, /qqbot-media/);
+  assert.doesNotMatch(fallback.markdown, /images\.example\.test/);
   assert.match(fallback.markdown, /返祖冥羽鸦[\s\S]*状态：出战中/);
   assert.ok(fallback.commands.includes('/灵宠出战 取消'));
-  assert.deepEqual(uploads, ['mingyuya-shen.png', 'mingyuya-qi.png', 'mingyuya-shen.png']);
 });
 
 test('普通签到与一键签到都展示同行灵宠的静态立绘', async t => {
-  const { app } = await gameFixture(t, request => businessEnvelope(request.bid, {
-    results: [{ name: '日常签到', status: 'done', message: '签到成功' }],
-    pet: { name: '金甲鹿', species: 'jinjialu', bloodline: 2, realm: '筑基初期', status: '已设为出战' }
-  }));
-  const uploads: string[] = [];
-  app.actions.on('media.resource.upload', request => {
-    const { source } = request.payload.params as { source: { name: string; filePath: string } };
-    assert.ok(statSync(source.filePath).isFile());
-    uploads.push(source.name);
-    return [createResult(ResultCode.Ok, 'ok', {
-      kind: 'media-resource', type: 'image', usage: 'markdown', id: 'checkin-pet',
-      reference: 'qqbot-media://image/v1/checkin-pet', owner: { platform: 'qq-bot', botId: '100017' }
-    })];
-  });
+  const { app } = await gameFixture(t, request => request.path.endsWith('/spirit-pet-portraits')
+    ? [{ species: 'jinjialu', bloodline: 2, imageUrl: 'https://images.example.test/checkin-pet.png' }]
+    : businessEnvelope(request.bid, {
+      results: [{ name: '日常签到', status: 'done', message: '签到成功' }],
+      pet: { name: '金甲鹿', species: 'jinjialu', bloodline: 2, realm: '筑基初期', status: '已设为出战' }
+    }));
   await app.mount({ responseRouter: router });
 
   for (const text of ['/签到', '/一键签到']) {
@@ -95,8 +84,7 @@ test('普通签到与一键签到都展示同行灵宠的静态立绘', async t 
     const message = result.messages[0];
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
     const markup = message.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'c2c')] : []).join('\n');
-    assert.match(markup, /#192px #192px.*qqbot-media:\/\/image\/v1\/checkin-pet[\s\S]*金甲鹿/);
+    assert.match(markup, /#192px #192px.*https:\/\/images\.example\.test\/checkin-pet\.png[\s\S]*金甲鹿/);
     assert.ok(message.commands.includes('/灵宠面板'));
   }
-  assert.deepEqual(uploads, ['jinjialu-ling.png', 'jinjialu-ling.png']);
 });

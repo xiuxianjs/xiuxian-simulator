@@ -9,7 +9,7 @@ import { useMessage } from '@src/utils/useMessage';
 import { firstPetGuidance, petAvailability, petOwnerRealm } from './guidance';
 import { spiritPetAdmissionCommand } from './admission';
 import { petLifeText } from './petLife';
-import { uploadSpiritPetPortrait } from './portraitMedia';
+import { readSpiritPetPortrait } from '@src/api/bot/spirit-pet-portraits';
 import { spiritPetStatBreakdown } from './statPresentation';
 
 const overview = { label: '返回灵宠配装', command: '/灵宠配装' };
@@ -126,7 +126,7 @@ export default onResponse(selects, async event => {
           ? { lines: ['状态：可用的灵宠已上架', '建议：下架并加入灵宠山后可指定出战。'],
             actions: [{ label: '我的上架', command: '/我的上架' }] }
           : firstPetGuidance();
-    const image = petId && !block ? await uploadSpiritPetPortrait(event, data.petSpecies, data.petBloodline) : undefined;
+    const image = petId && !block ? await readSpiritPetPortrait(event, data.petSpecies, data.petBloodline) : undefined;
 
     await message.send(detailBubble({
       ...target,

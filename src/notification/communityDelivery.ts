@@ -22,16 +22,16 @@ import { requireCommunityBotAdministrator } from './community';
 import { notificationDeliveryReceipt } from './deliveryReceipt';
 import { platformObservationOutbox } from './platformObservationOutbox';
 import { parseSpiritPetPresence } from '@src/api/schemas/spirit-pet-presence';
-import { uploadSpiritPetPortrait } from '@src/response/spiritPet/portraitMedia';
+import { readSpiritPetPortraits, spiritPetPortraitImage } from '@src/api/bot/spirit-pet-portraits';
 import { section } from '@src/response/presentation/sections';
 
 const memberAvailabilityConcurrency = 8;
 const welcomeScenes = ['山门风铃轻响，又有道友踏云而来。', '云间传来脚步声，仙途又添一位同行人。', '洞府外清风拂过，一段新的相逢就此开始。'];
 
 /** 平台事件批次不进入玩家游戏历史，不猜测成员的私聊目标。 */
-type WelcomePortraits = ReadonlyMap<string, NonNullable<Awaited<ReturnType<typeof uploadSpiritPetPortrait>>>>;
+type WelcomePortraits = Awaited<ReturnType<typeof readSpiritPetPortraits>>;
 
-export function buildCommunityBatch(batch: CommunityBatch, portraits?: WelcomePortraits) {
+export function buildCommunityBatch(batch: CommunityBatch, portraits: WelcomePortraits = []) {
   if (batch.kind === 'shop-raid') {
     const { id, departureAt, nextGuardSeat, noPaidGuard, manifest } = batch.convoy;
     const quote = Format.createMarkdown();
@@ -113,7 +113,7 @@ export function buildCommunityBatch(batch: CommunityBatch, portraits?: WelcomePo
       const pet = parseSpiritPetPresence(profile?.pet);
 
       if (!pet || typeof profile?.name !== 'string' || typeof profile.realm !== 'string') { continue; }
-      const image = portraits?.get(id);
+      const image = spiritPetPortraitImage(portraits, pet.species, pet.bloodline);
 
       if (hasSingleProfile && typeof profile.bannerImageUrl === 'string' && profile.bannerImageUrl) {
         content.addNewline().addImage(profile.bannerImageUrl, { width: 430, height: 100 }).addNewline();
@@ -214,22 +214,9 @@ async function deliverBatch(batch: CommunityBatch, consumer: string) {
   if (expired()) {
     return false;
   }
-  const portraits = new Map<string, NonNullable<Awaited<ReturnType<typeof uploadSpiritPetPortrait>>>>();
-
-  if (batch.kind === 'welcome' && batch.welcomeProfiles) {
-    const context = { Platform: batch.target.platform, BotId: batch.target.BotId, Target: batch.target };
-
-    for (let offset = 0; offset < items.length; offset += memberAvailabilityConcurrency) {
-      await Promise.all(items.slice(offset, offset + memberAvailabilityConcurrency).map(async id => {
-        const pet = parseSpiritPetPresence(batch.welcomeProfiles?.[id]?.pet);
-
-        if (!pet) { return; }
-        const portrait = await uploadSpiritPetPortrait(context, pet.species, pet.bloodline);
-
-        if (portrait) { portraits.set(id, portrait); }
-      }));
-    }
-  }
+  const portraits = batch.kind === 'welcome' && items.some(id => parseSpiritPetPresence(batch.welcomeProfiles?.[id]?.pet))
+    ? await readSpiritPetPortraits({ Platform: batch.target.platform, BotId: batch.target.BotId, Target: batch.target })
+    : [];
 
   try {
     await notificationChannel.send(batch.target, buildCommunityBatch({ ...batch, items }, portraits), permission);

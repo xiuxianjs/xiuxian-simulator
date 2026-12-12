@@ -4,7 +4,7 @@ import App from '@src/response-apps/message/me/app';
 import { selects } from '@src/response/config';
 import { section } from '@src/response/presentation';
 import { spiritPetBloodlineName } from '@src/response/spiritPet/statPresentation';
-import { homeSpiritPetPortraitUrl } from '@src/response/spiritPet/homePortraitUrls';
+import { readSpiritPetPortrait } from '@src/api/bot/spirit-pet-portraits';
 import compatibility from '@src/response/mwBan';
 import { checkEncounterAfterPanel } from '@src/response/onlineEncounter/afterPanel';
 import { finishRobotBusiness, interceptTaskCompatibility } from '@src/response/robotBusiness';
@@ -119,7 +119,7 @@ export const showPlayerHome = (e: GameEvent) => measureTransportStage(
         }
 
         const portrait = response.data.spiritPetPortrait;
-        const petImageUrl = portrait && e.Platform === 'qq-bot' ? homeSpiritPetPortraitUrl(portrait.species, portrait.bloodline) : undefined;
+        const petImageUrl = portrait ? (await readSpiritPetPortrait(e, portrait.species, portrait.bloodline))?.url : undefined;
         const payload = measureTransportStageSync(
           'home.bubble.build',
           () => {

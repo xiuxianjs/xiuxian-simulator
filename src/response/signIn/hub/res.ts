@@ -4,7 +4,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseCheckInHub } from '@src/api/bot/checkin-robot-query';
 import { parseSpiritPetPresence } from '@src/api/schemas/spirit-pet-presence';
 import { petLifeText } from '@src/response/spiritPet/petLife';
-import { uploadSpiritPetPortrait } from '@src/response/spiritPet/portraitMedia';
+import { readSpiritPetPortrait } from '@src/api/bot/spirit-pet-portraits';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { section } from '@src/response/presentation/sections';
@@ -82,7 +82,7 @@ export default onResponse(selects, async e => {
       );
     }
     if (pet) {
-      const image = await uploadSpiritPetPortrait(e, pet.species, pet.bloodline);
+      const image = await readSpiritPetPortrait(e, pet.species, pet.bloodline);
 
       if (image) {
         md.addNewline().addImage(image.url, { width: image.width, height: image.height }).addNewline();

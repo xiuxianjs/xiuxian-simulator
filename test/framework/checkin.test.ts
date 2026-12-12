@@ -118,18 +118,14 @@ test('挂载真实处理器后，路由分发执行签到；同一消息去重�
 test('签到和已签到都可展示一只灵宠，立绘失败仍发送原回执与灵宠状态', async t => {
   const pet = { name: '冥羽鸦', species: 'mingyuya', bloodline: 3, realm: '洞虚初期', status: '已设为出战', remainingSeconds: 88 * 86400 };
   let repeated = false;
-  let uploadFails = false;
-  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid,
-    request.path.endsWith('/online-encounter.check')
-      ? { triggered: false, pending: null, nextCheckAt: '2099-01-01T00:00:00Z', nextGameDayAt: '2099-01-01T16:00:00Z', quotaExhausted: false }
-      : { results: [repeated ? { name: '日常签到', status: 'skip', message: '今日已签到' } : partial.results[0]], pet }
-  ));
-  app.actions.on('media.resource.upload', () => uploadFails
-    ? [createResult(ResultCode.Fail, 'offline material failure')]
-    : [createResult(ResultCode.Ok, 'ok', {
-      kind: 'media-resource', type: 'image', usage: 'markdown', id: 'checkin-pet',
-      reference: 'qqbot-media://image/v1/checkin-pet', owner: { platform: 'qq-bot', botId: '100017' }
-    })]);
+  let portraitAvailable = true;
+  const { app, requests } = await gameFixture(t, request => request.path.endsWith('/spirit-pet-portraits')
+    ? (portraitAvailable ? [{ species: 'mingyuya', bloodline: 3, imageUrl: 'https://images.example.test/checkin-pet.png' }] : [])
+    : businessEnvelope(request.bid,
+      request.path.endsWith('/online-encounter.check')
+        ? { triggered: false, pending: null, nextCheckAt: '2099-01-01T00:00:00Z', nextGameDayAt: '2099-01-01T16:00:00Z', quotaExhausted: false }
+        : { results: [repeated ? { name: '日常签到', status: 'skip', message: '今日已签到' } : partial.results[0]], pet }
+    ));
   const run = async () => {
     const result = await app.runHandler(hub, app.events.groupMessage({ text: '/签到', platform: 'qq-bot', botId: '100017' }));
     assert.deepEqual(result.errors, []);
@@ -138,10 +134,10 @@ test('签到和已签到都可展示一只灵宠，立绘失败仍发送原回�
   };
   const signed = await run();
   const markup = signed.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []).join('\n');
-  assert.match(markup, /签到成功[\s\S]+qqbot-media:\/\/image\/v1\/checkin-pet[\s\S]+冥羽鸦[\s\S]+已设为出战 · 余寿 88 天/);
+  assert.match(markup, /签到成功[\s\S]+https:\/\/images\.example\.test\/checkin-pet\.png[\s\S]+冥羽鸦[\s\S]+已设为出战 · 余寿 88 天/);
   assert.ok(signed.commands.includes('/灵宠面板'));
   repeated = true;
-  uploadFails = true;
+  portraitAvailable = false;
   const already = await run();
   assert.match(already.text, /今日已签到[\s\S]+冥羽鸦[\s\S]+已设为出战/);
   assert.doesNotMatch(already.text, /checkin-pet/);

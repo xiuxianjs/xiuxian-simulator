@@ -1,6 +1,6 @@
 import type { ActionContext } from 'alemonjs';
 import { buildBubble, type BubbleAction } from '@src/response/presentation';
-import { uploadSpiritPetPortrait } from './portraitMedia';
+import { readSpiritPetPortrait } from '@src/api/bot/spirit-pet-portraits';
 
 export async function spiritPetEncounterCard(
   event: ActionContext,
@@ -16,7 +16,7 @@ export async function spiritPetEncounterCard(
   },
   isPrivate: boolean
 ) {
-  const image = await uploadSpiritPetPortrait(event, card.species, card.bloodline);
+  const image = await readSpiritPetPortrait(event, card.species, card.bloodline);
   const bloodline = ['', '凡', '灵', '珍', '奇', '神'][card.bloodline] || '未知';
 
   return buildBubble({

@@ -476,13 +476,18 @@ test('个人活动保留新人狂欢和回归活动，资料页不展示这两�
   }
 });
 
-test('资料页直接使用对应血脉的固定立绘，图片下方显示四项资料', async t => {
+test('资料页直接使用服务端对应血脉的立绘，图片下方显示四项资料', async t => {
   let selected = true;
   let bloodline = 2;
   let details: { name: string; realm: string; power: number; enhancement?: number } | undefined = {
     name: '墨羽', realm: '筑基四层', power: 12345, enhancement: 3
   };
-  const { app } = await gameFixture(t, r => businessEnvelope(r.bid, {
+  const { app } = await gameFixture(t, r => r.path.endsWith('/spirit-pet-portraits')
+    ? [
+      { species: 'wandudiao', bloodline: 2, imageUrl: 'https://images.example.test/wandudiao-ling.png' },
+      { species: 'wandudiao', bloodline: 4, imageUrl: 'https://images.example.test/wandudiao-qi.png' }
+    ]
+    : businessEnvelope(r.bid, {
     profile, notifications: [], atmosphere: { text: null, kind: 'none' },
     cultivationVitality: { balance: 1680, cap: 1680, recoverText: '(0hMax)' },
     ...(selected ? { spiritPetPortrait: { species: 'wandudiao', bloodline, details } } : {})
@@ -501,7 +506,7 @@ test('资料页直接使用对应血脉的固定立绘，图片下方显示四�
     };
   };
 
-  const lingPortrait = /!\[text #192px #192px\]\(https:\/\/oss-files\.alemonjs\.com\/mis\/images\/xiuxian\/spirit-pet-portraits\/[a-f0-9]{64}\/wandudiao-ling\.png\)/;
+  const lingPortrait = /!\[text #192px #192px\]\(https:\/\/images\.example\.test\/wandudiao-ling\.png\)/;
   for (const privateChat of [false, true]) {
     const card = await run(privateChat);
     assert.match(card.markup, lingPortrait);
@@ -522,5 +527,5 @@ test('资料页直接使用对应血脉的固定立绘，图片下方显示四�
   details = { name: '异常\n内容', realm: '筑基四层', power: 12345 };
   assert.doesNotMatch((await run()).markup, /异常|血脉：/);
   selected = false;
-  assert.doesNotMatch((await run()).markup, /spirit-pet-portraits|未指定出战|血脉：/);
+  assert.doesNotMatch((await run()).markup, /images\.example\.test|未指定出战|血脉：/);
 });
