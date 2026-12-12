@@ -221,6 +221,9 @@ export default onResponse(selects, async e => {
     };
 
     addSummary('等级：VIP ' + data.vipLevel, { label: '我的特权', command: '/我的特权' });
+    if (isPrivate && data.genesis) {
+      addSummary('创世结晶 · 余额与储值', { label: '查看钱包', command: '/创世结晶' });
+    }
     if (monthClaimable) {
       addSummary('待领取：月卡 ' + mc.daily.claimableCount + ' 天', { label: '领月卡', command: '/一键领取月卡' });
     }

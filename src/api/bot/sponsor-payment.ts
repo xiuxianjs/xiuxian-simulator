@@ -11,7 +11,7 @@ const asRow = (value: unknown, message: string): Row => {
   return value as Row;
 };
 
-export type BackendSponsorOrder = { orderNo: string; payAmount: number; status: string; createdAt?: string; resolutionState?: string };
+export type BackendSponsorOrder = { crystalFen?: number; orderNo: string; payAmount: number; status: string; createdAt?: string; resolutionState?: string };
 const order = (value: unknown): BackendSponsorOrder => {
   const data = asRow(value, '支付订单响应不完整');
   const payAmount = data.payAmount;
@@ -21,7 +21,8 @@ const order = (value: unknown): BackendSponsorOrder => {
     !data.orderNo ||
     !Number.isSafeInteger(payAmount) ||
     typeof payAmount !== 'number' ||
-    payAmount <= 0 ||
+    payAmount < 0 ||
+    (payAmount === 0 && !(typeof data.crystalFen === 'number' && Number.isSafeInteger(data.crystalFen) && data.crystalFen > 0)) ||
     typeof data.status !== 'string'
   ) {
     throw new Error('支付订单响应不完整');
@@ -29,6 +30,7 @@ const order = (value: unknown): BackendSponsorOrder => {
 
   return {
     orderNo: data.orderNo,
+    crystalFen: typeof data.crystalFen === 'number' ? data.crystalFen : 0,
     payAmount,
     status: data.status,
     ...(typeof data.createdAt === 'string' ? { createdAt: data.createdAt } : {}),

@@ -27,6 +27,6 @@ export function parseRobotNormalPaymentState(value: unknown) {
   return {
     ...data,
     cancelled: row.cancelled === true,
-    receipt: data.order.status === 'SUCCESS' ? parseBackendNormalPaymentSettlement(row.receipt) : undefined
+    receipt: data.order.status === 'SUCCESS' && !data.order.orderNo.startsWith('GX') ? parseBackendNormalPaymentSettlement(row.receipt) : undefined
   };
 }

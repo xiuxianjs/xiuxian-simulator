@@ -103,6 +103,11 @@ export async function presentPaymentCheckout(
 
         if (order.status === 'SUCCESS') {
           clearInterval(pollTimer);
+          if (orderNo.startsWith('GX')) {
+            await feedback('已到账 ' + yuan + ' 创世结晶，可在我的权益中查看。');
+
+            return;
+          }
           await message.send(
             FormatGui({
               header: navigation,

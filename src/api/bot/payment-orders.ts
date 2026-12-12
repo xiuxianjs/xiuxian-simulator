@@ -25,7 +25,8 @@ export async function getPaymentOrders(bid: string, uid: number, page: number) {
       typeof row.status !== 'string' ||
       typeof row.payAmount !== 'number' ||
       !Number.isSafeInteger(row.payAmount) ||
-      row.payAmount <= 0 ||
+      row.payAmount < 0 ||
+      (row.payAmount === 0 && !(typeof row.crystalFen === 'number' && Number.isSafeInteger(row.crystalFen) && row.crystalFen > 0)) ||
       typeof row.packageId !== 'number'
     ) {
       throw new Error('订单列表响应不完整');
@@ -33,6 +34,7 @@ export async function getPaymentOrders(bid: string, uid: number, page: number) {
 
     return {
       orderNo: row.orderNo,
+      crystalFen: typeof row.crystalFen === 'number' ? row.crystalFen : 0,
       status: row.status,
       payAmount: row.payAmount,
       packageId: row.packageId,

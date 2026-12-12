@@ -10,6 +10,7 @@ import { isPrivateEvent } from '@src/utils/privateEvent';
 import { isFishingInventoryCommand, parseFishingCommand } from './commands';
 import { fishingBubble } from './view';
 import { parseBackendNormalCheckout } from '@src/api/bot/sponsor-payment';
+import { genesisBubble, parseGenesis } from '@src/response/recharge/genesis';
 import { presentPaymentCheckout } from '@src/response/recharge/checkoutFlow';
 import { SDKError } from '@src/api/core/error';
 
@@ -84,7 +85,7 @@ export default onResponse(selects, async event => {
             checkoutOrderNo = order.orderNo;
           }
 
-          return parseBackendNormalCheckout(value);
+          return parseGenesis(value) ?? parseBackendNormalCheckout(value);
         },
         next,
         undefined,
@@ -107,6 +108,12 @@ export default onResponse(selects, async event => {
 
       if (!result.handled) {
         const checkout = result.data;
+
+        if ('kind' in checkout) {
+          await send(genesisBubble(event.UserId, checkout));
+
+          return;
+        }
 
         const navigation = [
           { label: '返回礼包', command: '/垂钓 礼包', autoEnter: false },

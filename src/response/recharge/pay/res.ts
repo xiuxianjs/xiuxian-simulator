@@ -12,6 +12,7 @@ import { selects } from '@src/response/config';
 import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
 
+import { genesisBubble, parseGenesis } from '../genesis';
 import { presentPaymentCheckout } from '../checkoutFlow';
 
 export default onResponse(selects, async e => {
@@ -44,14 +45,14 @@ export default onResponse(selects, async e => {
   };
 
   try {
-    let created: ReturnType<typeof parseRobotNormalPaymentCreate>;
+    let created: ReturnType<typeof parseRobotNormalPaymentCreate> | NonNullable<ReturnType<typeof parseGenesis>>;
 
     try {
       const response = await runRobotBusiness(
         e,
         'normal.payment-create',
         { input: e.MessageText ?? '', private: isPrivate },
-        parseRobotNormalPaymentCreate,
+        value => parseGenesis(value) ?? parseRobotNormalPaymentCreate(value),
         parentNext,
         reply => feedback(reply.text)
       );
@@ -87,6 +88,11 @@ export default onResponse(selects, async e => {
           ? '⚠️ 充值购买异常，请稍后重试'
           : `❌ ${error instanceof BackendAPIError ? error.message : '创建订单失败'}`
       );
+
+      return;
+    }
+    if (created.kind === 'genesis') {
+      await message.send(genesisBubble(bid, created));
 
       return;
     }

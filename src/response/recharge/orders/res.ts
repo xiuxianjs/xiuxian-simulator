@@ -86,7 +86,11 @@ export default onResponse(selects, async e => {
       const order = await getPaymentOrder(bid, uid, orderNo);
       const md = Format.createMarkdown().addBlockquote(
         createQuoteMarkdown(
-          [`订单号：${order.orderNo}`, `支付：¥${(order.payAmount / 100).toFixed(2)}`, `状态：${orderStatusText(order)}`],
+          [
+            `订单号：${order.orderNo}`,
+            order.crystalFen ? '结晶支付：' + (order.crystalFen / 100).toFixed(2) : `支付：¥${(order.payAmount / 100).toFixed(2)}`,
+            `状态：${orderStatusText(order)}`
+          ],
           [
             { label: '刷新结果', command: `/查询充值订单 ${orderNo}`, autoEnter: false },
             ...(canResumeOrder(order) ? [{ label: '继续支付', command: `/继续支付 ${orderNo}`, autoEnter: false }] : [])
@@ -94,7 +98,9 @@ export default onResponse(selects, async e => {
         )
       );
 
-      if (order.status === 'SUCCESS') {
+      if (order.status === 'SUCCESS' && order.orderNo.startsWith('GX')) {
+        md.addNewline().addText('创世结晶已到账。');
+      } else if (order.status === 'SUCCESS') {
         try {
           md.addBlockquote(buildRechargeSuccessContent(await getBackendNormalPaymentSettlement(bid, uid, orderNo)));
         } catch {
@@ -171,7 +177,11 @@ export default onResponse(selects, async e => {
     for (const order of data.items) {
       md.addBlockquote(
         createQuoteMarkdown(
-          [`订单号：${order.orderNo}`, `支付：¥${(order.payAmount / 100).toFixed(2)}`, `状态：${orderStatusText(order)}`],
+          [
+            `订单号：${order.orderNo}`,
+            order.crystalFen ? '结晶支付：' + (order.crystalFen / 100).toFixed(2) : `支付：¥${(order.payAmount / 100).toFixed(2)}`,
+            `状态：${orderStatusText(order)}`
+          ],
           [
             { label: '查看结果', command: `/查询充值订单 ${order.orderNo}`, autoEnter: false },
             ...(canResumeOrder(order) ? [{ label: '继续支付', command: `/继续支付 ${order.orderNo}`, autoEnter: false }] : [])
