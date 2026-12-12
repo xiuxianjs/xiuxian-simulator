@@ -127,6 +127,9 @@ export default onResponse(selects, async e => {
           .addNewline()
           .addText('说明：请使用下方支付二维码。');
 
+        if (orderNo.startsWith('GX')) {
+          checkoutContent.addNewline().addText('请在外部浏览器打开').addLink('支付链接', checkout.payUrl);
+        }
         if (checkout.promotionTexts) {
           checkoutContent.addNewline().addBlockquote(createQuoteMarkdown(['本订单返利参与说明', ...checkout.promotionTexts]));
         }
@@ -137,7 +140,7 @@ export default onResponse(selects, async e => {
             bid,
             title: '继续支付',
             content: checkoutContent,
-            // 请勿使用 QQ 扫码或在 QQ 内打开链接。继续支付只补发原订单二维码。
+
             footer: [{ label: '查询订单', command: `/查询充值订单 ${orderNo}`, autoEnter: false }, ...footer]
           })
         );

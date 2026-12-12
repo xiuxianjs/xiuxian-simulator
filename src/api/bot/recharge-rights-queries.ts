@@ -155,7 +155,6 @@ export function parseBackendRechargeRights(value: unknown) {
 
   return {
     name: text(data.name),
-    genesis: data.genesis === true,
     vipLevel: number(data.vipLevel),
     totalRechargeAmount: number(data.totalRechargeAmount),
     nextVipLevel: nullableNumber(data.nextVipLevel),

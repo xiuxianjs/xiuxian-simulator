@@ -41,28 +41,38 @@ export async function presentPaymentCheckout(
   const { packageName } = checkout;
   const yuan = (checkout.order.payAmount / 100).toFixed(2);
 
+  const funding = orderNo.startsWith('GX');
+  const content = Format.createMarkdown().addBlockquote(
+    createQuoteMarkdown(
+      [
+        `商品：${packageName}`,
+        `支付：¥${yuan}`,
+        `订单号：${orderNo}`,
+        funding ? '储值不打折，不增加 VIP 和累充进度。' : '说明：请使用下方支付二维码。',
+        ...(checkout.promotionTexts ? ['本订单返利参与说明', ...checkout.promotionTexts] : [])
+      ],
+      [
+        { label: '查询订单', command: `/查询充值订单 ${orderNo}`, autoEnter: false },
+        { label: '恢复支付二维码', command: `/继续支付 ${orderNo}`, autoEnter: false }
+      ]
+    )
+  );
+
+  if (funding) {
+    content.addNewline().addText('请扫码或在外部浏览器打开').addLink('支付链接', checkout.payUrl);
+  }
   await message.send(
     FormatGui({
       isPrivate,
       bid,
       title: '订单待支付',
-      // 请勿使用 QQ 扫码或在 QQ 内打开链接，两种方式均无法完成付款。
-      content: Format.createMarkdown().addBlockquote(
-        createQuoteMarkdown(
-          [
-            `商品：${packageName}`,
-            `支付：¥${yuan}`,
-            `订单号：${orderNo}`,
-            '说明：请使用下方支付二维码。',
-            ...(checkout.promotionTexts ? ['本订单返利参与说明', ...checkout.promotionTexts] : [])
-          ],
-          [
-            { label: '查询订单', command: `/查询充值订单 ${orderNo}`, autoEnter: false },
-            { label: '恢复支付二维码', command: `/继续支付 ${orderNo}`, autoEnter: false }
+      content,
+      footer: funding
+        ? [
+            { label: '我的钱包', command: '/我的钱包', autoEnter: false },
+            { label: '我的订单', command: '/我的订单', autoEnter: false }
           ]
-        )
-      ),
-      footer: navigation
+        : navigation
     })
   );
   try {

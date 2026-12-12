@@ -70,7 +70,7 @@ export function parseRobotRechargeCatalog(value: unknown) {
   const data = parseBackendRechargeCatalog(row.catalog);
   const result = presentRechargeCatalog(data);
 
-  return { ...result, showNewcomerRebate: row.showNewcomerRebate, showWeeklyRebate: row.showWeeklyRebate };
+  return { ...result, genesis: row.genesis === true, showNewcomerRebate: row.showNewcomerRebate, showWeeklyRebate: row.showWeeklyRebate };
 }
 
 function presentRechargeCatalog(data: ReturnType<typeof parseBackendRechargeCatalog>): Extract<RechargeInfoResult, { code: 'OK' }> {

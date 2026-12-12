@@ -200,3 +200,11 @@ for (const mode of ['http', 'structured']) test(`recharge refusal preserves serv
   }
   assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
 });
+
+for(const genesis of [true,false])test('充值入口按服务端钱包权限显示 '+genesis,async t=>{
+ const {app}=await gameFixture(t,r=>businessEnvelope(r.bid,{...catalogData,genesis}));
+ const result=await app.runHandler(catalog,app.events.privateMessage({text:'/充值',platform:'qq-bot'}));
+ const view=inspectMessage(result.messages[0].nodes);
+ assert.equal(view.commands.includes('/我的钱包'),genesis);
+ if(genesis) assert.ok(view.commands.indexOf('/我的钱包')<view.commands.indexOf('/充值 道晶套餐'));
+});

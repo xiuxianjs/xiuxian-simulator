@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { shutdownLogger } from 'alemonjs';
 import { inspectMessage } from 'alemonjs/testing';
+import { ImageCache } from '../../src/utils/imageCdn';
 import handler from '../../src/response/recharge/pay/res';
 import { businessEnvelope, gameFixture } from './fixture';
 
 after(async()=>{await shutdownLogger();});
 const ref='r1_lflu_gx_abc_0123456789abcdef01234567';
-for(const funding of [true,false]){
+{const funding=false;
  test(funding?'储值仅现金':'商品同价二选一',async t=>{
  const quote={Name:funding?'创世结晶储值':'60道晶',Base:funding?3000:600,Due:funding?3000:540,BP:funding?10000:9000,Balance:3000,Cap:1600000,Held:0,Yuan:funding?30:0,Tiers:null};
  const {app}=await gameFixture(t,request=>businessEnvelope(request.bid,{kind:'genesis',quote,ref}));
@@ -22,4 +23,27 @@ test('群聊不发起钱包操作',async t=>{
  const {app,requests}=await gameFixture(t,()=>({}));
  await app.runHandler(handler,app.events.groupMessage({text:'/创世结晶',platform:'qq-bot'}));
  assert.equal(requests.length,0);
+});
+
+test('钱包展示七档，不发起支付',async t=>{
+ const tiers=[30,50,100,200,300,500,1000];
+ const quote={Name:'',Base:0,Due:0,BP:9000,Balance:0,Cap:1600000,Held:0,Yuan:0,Tiers:tiers};
+ const {app,requests}=await gameFixture(t,r=>businessEnvelope(r.bid,{kind:'genesis',quote,ref:''}));
+ const result=await app.runHandler(handler,app.events.privateMessage({text:'/我的钱包',platform:'qq-bot'}));
+ const view=inspectMessage(result.messages[0].nodes);
+ assert.equal(requests.length,1);
+ assert.deepEqual(view.commands.filter(x=>x.startsWith('/充值 创世结晶 ')),tiers.map(x=>'/充值 创世结晶 '+x));
+});
+test('创世结晶直接下单并发送同一订单的链接和图片',async t=>{
+ t.mock.timers.enable({apis:['setInterval']});
+ t.mock.method(ImageCache.prototype,'getOrCreate',async()=>'https://offline.example.test/genesis-pay.png');
+ const checkout={order:{orderNo:'GX123',payAmount:3000,status:'PENDING'},payUrl:'https://example.test/pay?order=GX123&amount=30',packageName:'创世结晶储值'};
+ const {app,requests}=await gameFixture(t,r=>businessEnvelope(r.bid,{kind:'checkout',checkout}));
+ const result=await app.runHandler(handler,app.events.privateMessage({text:'/充值 创世结晶 30',platform:'qq-bot'}));
+ assert.equal(requests.length,1);
+ assert.equal(result.messages.length,2);
+ const view=inspectMessage(result.messages[0].nodes);
+ assert.match(view.text,/¥30.00/);
+ assert.ok(JSON.stringify(result.messages[0].nodes).includes(checkout.payUrl));
+ assert.ok(JSON.stringify(result.messages[1].nodes).includes('genesis-pay.png'));
 });
