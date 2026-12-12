@@ -48,7 +48,7 @@ export async function presentPaymentCheckout(
         `商品：${packageName}`,
         `支付：¥${yuan}`,
         `订单号：${orderNo}`,
-        funding ? '储值不打折，不增加 VIP 和累充进度。' : '说明：请使用下方支付二维码。',
+        '说明：请使用下方支付二维码。',
         ...(checkout.promotionTexts ? ['本订单返利参与说明', ...checkout.promotionTexts] : [])
       ],
       [

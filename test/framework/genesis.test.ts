@@ -14,6 +14,7 @@ const ref='r1_lflu_gx_abc_0123456789abcdef01234567';
  const {app}=await gameFixture(t,request=>businessEnvelope(request.bid,{kind:'genesis',quote,ref}));
  const result=await app.runHandler(handler,app.events.privateMessage({text:funding?'/创世结晶 充值 30':'/充值购买 101',platform:'qq-bot'}));
  const view=inspectMessage(result.messages[0].nodes);
+ assert.doesNotMatch(view.text,/折|原价|优惠|节省|6\.00 元/);
  assert.match(view.text,funding?/30 元/:/5\.40 元/);
  assert.ok(view.commands.includes('/创世结晶 现金 '+ref));
  assert.equal(view.commands.includes('/创世结晶 结晶 '+ref),!funding);
@@ -27,10 +28,11 @@ test('群聊不发起钱包操作',async t=>{
 
 test('钱包展示七档，不发起支付',async t=>{
  const tiers=[30,50,100,200,300,500,1000];
- const quote={Name:'',Base:0,Due:0,BP:9000,Balance:0,Cap:1600000,Held:0,Yuan:0,Tiers:tiers};
+ const quote={Name:'',Due:0,Balance:0,Cap:1600000,Held:0,Yuan:0,Tiers:tiers};
  const {app,requests}=await gameFixture(t,r=>businessEnvelope(r.bid,{kind:'genesis',quote,ref:''}));
  const result=await app.runHandler(handler,app.events.privateMessage({text:'/我的钱包',platform:'qq-bot'}));
  const view=inspectMessage(result.messages[0].nodes);
+ assert.doesNotMatch(view.text,/折|原价|优惠|节省|6\.00 元/);
  assert.equal(requests.length,1);
  assert.deepEqual(view.commands.filter(x=>x.startsWith('/充值 创世结晶 ')),tiers.map(x=>'/充值 创世结晶 '+x));
 });
@@ -43,7 +45,17 @@ test('创世结晶直接下单并发送同一订单的链接和图片',async t=>
  assert.equal(requests.length,1);
  assert.equal(result.messages.length,2);
  const view=inspectMessage(result.messages[0].nodes);
+ assert.doesNotMatch(view.text,/折|原价|优惠|节省|6\.00 元/);
  assert.match(view.text,/¥30.00/);
  assert.ok(JSON.stringify(result.messages[0].nodes).includes(checkout.payUrl));
  assert.ok(JSON.stringify(result.messages[1].nodes).includes('genesis-pay.png'));
+});
+
+test('结晶到账明细只展示已付金额',async t=>{
+ const quote={Name:'60道晶',Due:540,Balance:3000,Cap:1600000,Held:0,Yuan:0,Tiers:null};
+ const {app}=await gameFixture(t,r=>businessEnvelope(r.bid,{kind:'genesis',quote,paid:'GO123'}));
+ const result=await app.runHandler(handler,app.events.privateMessage({text:'/创世结晶 结晶 '+ref,platform:'qq-bot'}));
+ const view=inspectMessage(result.messages[0].nodes);
+ assert.match(view.text,/已支付 5\.40 创世结晶/);
+ assert.doesNotMatch(view.text,/折|原价|优惠|节省/);
 });
