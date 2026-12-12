@@ -116,7 +116,7 @@ export function buildCommunityBatch(batch: CommunityBatch, portraits: WelcomePor
       const image = spiritPetPortraitImage(portraits, pet.species, pet.bloodline);
 
       if (hasSingleProfile && typeof profile.bannerImageUrl === 'string' && profile.bannerImageUrl) {
-        content.addNewline().addImage(profile.bannerImageUrl, { width: 430, height: 100 }).addNewline();
+        content.addNewline().addImage(profile.bannerImageUrl, { width: 400, height: 100 }).addNewline();
       } else if (!hasSingleProfile && image) {
         content.addNewline().addImage(image.url, { width: image.width, height: image.height }).addNewline();
       }

@@ -32,12 +32,14 @@ const receipt = 'a'.repeat(64);
 
 test('首页从筑基起在境界下一行显示炼体升级，群和私聊均只预填', async t => {
   let qualified = false;
+  const bannerImageUrl = 'https://example.test/title.png';
+  const profile = { ...overview.profile, title: { id: 1, name: '杀神', theme: JSON.stringify({ banner: bannerImageUrl }) } };
   const { app } = await gameFixture(t, r => {
     if (r.path.endsWith('/online-encounter.check')) {
       const nextAt = new Date(Date.now() + 86400000).toISOString();
       return businessEnvelope(r.bid, { triggered: false, pending: null, quotaExhausted: false, nextCheckAt: nextAt, nextGameDayAt: nextAt });
     }
-    return businessEnvelope(r.bid, { ...overview, ...(qualified ? { bodyTrainingRealm: '引脉·感脉' } : {}) });
+    return businessEnvelope(r.bid, { ...overview, profile, ...(qualified ? { bodyTrainingRealm: '引脉·感脉' } : {}) });
   });
   await app.mount({ responseRouter: app.run(createGameRouter).router });
   for (const isPrivate of [false, true]) {
@@ -50,11 +52,14 @@ test('首页从筑基起在境界下一行显示炼体升级，群和私聊均�
       const message = result.messages[0];
       assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
       const view = inspectMessage(message.nodes);
+      const markdown = message.nodes.flatMap(node => node.type === 'Markdown' ? node.value : []);
+      const banner = markdown.find(node => node.type === 'MD.image' && node.value === bannerImageUrl);
+      assert.ok(banner?.type === 'MD.image');
+      assert.deepEqual(banner.options, { width: 400, height: 100 });
       assert.equal(view.commands.includes('/我的炼体'), unlocked);
       if (unlocked) {
         assert.match(view.text, /境界：[^\n]+\n炼体：引脉·感脉\s+‹升级›\n灵根：/);
-        const buttons = message.nodes.flatMap(node => node.type === 'Markdown' ? node.value : []);
-        const link = buttons.find(node => node.type === 'MD.button' && node.options?.data === '/我的炼体');
+        const link = markdown.find(node => node.type === 'MD.button' && node.options?.data === '/我的炼体');
         assert.ok(link?.type === 'MD.button');
         assert.equal(link.options?.autoEnter, false);
         assert.equal(Object.hasOwn(link.options ?? {}, 'show'), false);

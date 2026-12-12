@@ -130,8 +130,7 @@ export const showPlayerHome = (e: GameEvent) => measureTransportStage(
             const noticeButtons = data.notifications.flatMap(notification => toNotificationButton(notification, data.actions.canUseFifthLayerFeature));
 
             if (data.bannerImageUrl) {
-              // 4.3:1
-              contentMd.addImage(data.bannerImageUrl, { width: 430, height: 100 });
+              contentMd.addImage(data.bannerImageUrl, { width: 400, height: 100 });
               contentMd.addNewline();
             }
 

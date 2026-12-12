@@ -625,6 +625,10 @@ test('群欢迎同一消息展示已核验成员的道友和灵宠信息，离�
   assert.deepEqual(single.errors, []);
   assert.equal(single.messages.length, 1);
   const singleCard = single.messages[0];
+  const singleNodes = singleCard.nodes.flatMap(node => node.type === 'Markdown' ? node.value : []);
+  const banner = singleNodes.find(node => node.type === 'MD.image' && node.value === bannerImageUrl);
+  assert.ok(banner?.type === 'MD.image');
+  assert.deepEqual(banner.options, { width: 400, height: 100 });
   const singleMarkup = singleCard.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []).join('\n');
   assert.match(decodeURIComponent(singleMarkup), /欢迎[\s\S]*入群[\s\S]*title\.png[\s\S]*青山[\s\S]*同行灵宠：冥羽鸦[\s\S]*welcome-pet[\s\S]*玩法大厅[\s\S]*关闭/);
   assert.deepEqual(singleCard.commands, ['/我的活动', '/配置群欢迎 关闭']);
