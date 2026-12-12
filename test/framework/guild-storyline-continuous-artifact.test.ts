@@ -32,6 +32,10 @@ test('连续主线 Go 结算与机器人产物配对', async t => {
     { entry: 'challengeRes.js', command: '/宗门主线挑战', payload: wire.finalClear, values: ['36关已全部通关', '第36关已复活', '精英掉落'], buttons: ['/宗门主线挑战'] },
     { entry: 'challengeRes.js', command: '/宗门主线挑战', payload: wire.finalReplay, values: ['第36关重打', '第36关已复活', '今日参与已完成', '宗门贡献：+50', '剩余8次'], buttons: ['/宗门主线挑战'], absent: '精英掉落' },
     { entry: 'challengeRes.js', command: '/宗门主线挑战', payload: wire.woundedReplay, values: ['第36关重打', '伤害已计入共享血量', '剩余8次'], buttons: ['/宗门主线挑战'], absent: '已复活' },
+    { entry: 'res.js', command: '/宗门主线', payload: wire.realmHome, values: ['36/99', '第37关'], buttons: ['/宗门主线挑战'] },
+    { entry: 'res.js', command: '/宗门主线', payload: wire.realmCompleted, values: ['99/99', '重打第99关'], buttons: ['/宗门主线挑战'] },
+    { entry: 'challengeRes.js', command: '/宗门主线挑战', payload: wire.realmFinalClear, values: ['99关已全部通关', '重打第99关'], buttons: ['/宗门主线挑战'] },
+    { entry: 'claimRes.js', command: '/领取宗门主线奖励 第99关', payload: wire.realmLastClaim, values: ['已领取第99关奖励，获得灵晶1600'], buttons: ['/宗门主线'] },
     { entry: 'challengeRes.js', command: '/宗门主线挑战', payload: wire.lastReplay, values: ['第7关重打', '剩余0次', '宗门贡献：+0'], buttons: ['/宗门主线'], unavailable: '/宗门主线挑战' }
   ]) {
     await t.test(scenario.entry, async subtest => {

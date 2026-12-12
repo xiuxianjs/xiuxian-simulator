@@ -51,7 +51,7 @@ export default onResponse(selects, async e => {
     ? '本次重打已结算，今日参与已完成'
     : reward.allCleared === true
       ? continuous
-        ? '宗门主线36关已全部通关'
+        ? `宗门主线${data.stageIndex}关已全部通关`
         : '本关已攻破，今日四关已全通'
       : reward.dailyAdvanceComplete === true
         ? '今日已推进四关，明日00:00开放下一关'

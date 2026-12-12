@@ -207,7 +207,7 @@ export function parseGuildWorkflow<A extends GuildWorkflowInput['action']>(
       break;
     }
     case 'storyline_claim': {
-      const maxStage = input.byStage ? 36 : 4;
+      const maxStage = input.byStage ? 99 : 4;
       const validStage = (stage: unknown) => integer(stage) && Number(stage) >= 1 && Number(stage) <= maxStage;
       const claimed = row.claimedStages;
       const validClaimed =

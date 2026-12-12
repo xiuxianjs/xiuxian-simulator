@@ -93,6 +93,7 @@ export function parseGuildStorylineHomeView(value: unknown): GuildStorylineHomeV
     if (!Array.isArray(row.milestones)) {
       throw new Error('宗门主线首页缺少阶段奖励');
     }
+    const stageCount = integer(row.stageCount, '宗门主线总关数无效');
     const replayHP = row.replayBossHp === undefined ? undefined : record(row.replayBossHp, '宗门主线重打血量无效');
 
     continuousView = {
@@ -100,7 +101,7 @@ export function parseGuildStorylineHomeView(value: unknown): GuildStorylineHomeV
       dailyEndStage: numeric('dailyEndStage'),
       dailyStagesCleared: numeric('dailyStagesCleared'),
       stagesCleared: numeric('stagesCleared'),
-      stageCount: numeric('stageCount'),
+      stageCount,
       dailyAdvanceComplete: row.dailyAdvanceComplete === true,
       replayStage: row.replayStage === undefined ? undefined : numeric('replayStage'),
       replayBossHp: replayHP && {
@@ -114,7 +115,7 @@ export function parseGuildStorylineHomeView(value: unknown): GuildStorylineHomeV
             const stage = integer(item.stage, '关卡奖励关号无效');
             const spiritCrystal = integer(item.spiritCrystal, '关卡奖励金额无效');
 
-            if (stage < 1 || stage > 36 || spiritCrystal < 0 || !['claimable', 'claimed', 'locked'].includes(item.state as string)) {
+            if (stage < 1 || stage > stageCount || spiritCrystal < 0 || !['claimable', 'claimed', 'locked'].includes(item.state as string)) {
               throw new Error('关卡奖励响应不完整');
             }
 
