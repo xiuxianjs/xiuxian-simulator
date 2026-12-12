@@ -1003,7 +1003,7 @@ export default onResponse(selects, async event => {
       const lines = [card.cargo.join('、')];
 
       if (card.noPaidGuard && (card.phase === 'recruiting' || card.phase === 'traveling')) {
-        lines.push(card.phase === 'recruiting' ? '本趟由 NPC 护送，启程后可争夺整车货物。' : '本趟由 NPC 护送，现可争夺整车货物。');
+        lines.push(card.phase === 'recruiting' ? '本趟由 NPC 护送，不开放护卫报名，启程后可争夺整车货物。' : '本趟由 NPC 护送，现可争夺整车货物。');
       }
 
       if (card.returnBounty > 0 && (card.phase === 'recruiting' || card.phase === 'traveling' || card.phase === 'contested')) {
@@ -1169,7 +1169,7 @@ export default onResponse(selects, async event => {
 
       return {
         id: card.id,
-        title: `万宝楼商队｜${card.status}`,
+        title: `万宝楼商队｜${card.phase === 'recruiting' && card.noPaidGuard ? 'NPC 护送' : card.status}`,
         lines,
         actions
       };
