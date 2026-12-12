@@ -391,6 +391,7 @@ const classificationRules: Array<{
   { pattern: /^(!|！|\/|#|＃)?图鉴详情/, feature_name: '图鉴详情', feature_category: '信息系统' },
   { pattern: /^(!|！|\/|#|＃)?天师宝录$/, feature_name: '天师宝录', feature_category: '信息系统' },
   { pattern: /^(!|！|\/|#|＃)?图鉴/, feature_name: '图鉴', feature_category: '信息系统' },
+  { pattern: /^(!|！|\/|#|＃)?同境战力榜/, feature_name: '同境战力榜', feature_category: '信息系统' },
   { pattern: /^(!|！|\/|#|＃)?区战力排行榜/, feature_name: '区战力排行榜', feature_category: '信息系统' },
   { pattern: /^(!|！|\/|#|＃)?战力排行榜/, feature_name: '战力排行榜', feature_category: '信息系统' },
   { pattern: /^(!|！|\/|#|＃)?妖塔排行榜/, feature_name: '妖塔排行榜', feature_category: '信息系统' },

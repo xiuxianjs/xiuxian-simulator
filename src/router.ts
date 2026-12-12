@@ -597,6 +597,7 @@ export function createGameRouter() {
     xiuxian.use(['任务面板', '修仙面板'], () => import('@src/response/taskPanel/res'));
     xiuxian.use('灵宠战力榜', () => import('@src/response/leaderboard/spiritPetPowerRes'));
     xiuxian.use('战力排行榜', () => import('@src/response/battle/leaderboard/res'));
+    xiuxian.use('同境战力榜', () => import('@src/response/battle/leaderboard/realmRes'));
     xiuxian.use('区战力排行榜', () => import('@src/response/battle/leaderboard/regionRes'));
     xiuxian.use('邀请VIP奖励', () => import('@src/response/referral/rewardRules/vip/res'));
     xiuxian.use('宗门精华', () => import('@src/response/guild/viewEssences/res'));

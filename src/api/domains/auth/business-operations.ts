@@ -275,6 +275,7 @@ const robotBusinessOperations = [
   'leaderboard.spirit-crystal',
   'leaderboard.spirit-pet-power',
   'leaderboard.battle',
+  'leaderboard.battle-realm',
   'leaderboard.battle-region',
   'leaderboard.menu',
   'leaderboard.popularity',
