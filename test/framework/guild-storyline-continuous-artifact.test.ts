@@ -27,6 +27,11 @@ test('连续主线 Go 结算与机器人产物配对', async t => {
     { entry: 'res.js', command: '/宗门主线 奖励', payload: wire.home, values: ['第1～7关可领，共11200灵晶', '第8～36关未解锁'], buttons: ['/领取宗门主线奖励', '/领取宗门主线奖励 第1关', '/宗门主线'] },
     { entry: 'claimRes.js', command: '/领取宗门主线奖励 第36关', payload: { stageIndex: 36, spiritCrystal: 1600, claimedStages: [36] }, values: ['已领取第36关奖励，获得灵晶1600'], buttons: ['/宗门主线'] },
     { entry: 'challengeRes.js', command: '/宗门主线挑战', payload: wire.replay, values: ['第7关重打', '今日参与已完成', '宗门贡献：+50'], buttons: ['/宗门主线', '/宗门主线挑战'] },
+    { entry: 'res.js', command: '/宗门主线', payload: wire.completedHome, values: ['36/36', '今日剩余 9/9', '共享血量：1/1', '重打第36关'], buttons: ['/宗门主线挑战', '/宗门日常', '/领取宗门主线奖励'] },
+    { entry: 'res.js', command: '/宗门主线', payload: wire.exhaustedHome, values: ['36/36', '今日剩余 0/9', '明日00:00恢复'], buttons: ['/宗门日常'], unavailable: '/宗门主线挑战' },
+    { entry: 'challengeRes.js', command: '/宗门主线挑战', payload: wire.finalClear, values: ['36关已全部通关', '第36关已复活', '精英掉落'], buttons: ['/宗门主线挑战'] },
+    { entry: 'challengeRes.js', command: '/宗门主线挑战', payload: wire.finalReplay, values: ['第36关重打', '第36关已复活', '今日参与已完成', '宗门贡献：+50', '剩余8次'], buttons: ['/宗门主线挑战'], absent: '精英掉落' },
+    { entry: 'challengeRes.js', command: '/宗门主线挑战', payload: wire.woundedReplay, values: ['第36关重打', '伤害已计入共享血量', '剩余8次'], buttons: ['/宗门主线挑战'], absent: '已复活' },
     { entry: 'challengeRes.js', command: '/宗门主线挑战', payload: wire.lastReplay, values: ['第7关重打', '剩余0次', '宗门贡献：+0'], buttons: ['/宗门主线'], unavailable: '/宗门主线挑战' }
   ]) {
     await t.test(scenario.entry, async subtest => {
@@ -41,6 +46,7 @@ test('连续主线 Go 结算与机器人产物配对', async t => {
       for (const value of scenario.values) assert.ok(view.text.includes(value), value);
       for (const button of scenario.buttons) assert.ok(view.commands.includes(button), button);
       if (scenario.unavailable) assert.ok(!view.commands.includes(scenario.unavailable), scenario.unavailable);
+      if (scenario.absent) assert.ok(!view.text.includes(scenario.absent), scenario.absent);
       assert.doesNotMatch(view.text, /今日四关已全通/u);
     });
   }

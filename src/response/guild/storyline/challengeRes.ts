@@ -60,6 +60,11 @@ export default onResponse(selects, async e => {
           : '本关尚未攻破';
 
   md.addText(stageResult);
+  if (reward.replayBossRevived === true) {
+    md.addNewline().addText(`状态：第${data.stageIndex}关已复活，全宗门可继续挑战`);
+  } else if (reward.sharedReplay === true) {
+    md.addNewline().addText('状态：本次伤害已计入共享血量');
+  }
   if (typeof reward.guildContributionAdded === 'number' && typeof reward.guildContributionCurrent === 'number') {
     md.addNewline().addText(`宗门贡献：+${reward.guildContributionAdded}（当前${reward.guildContributionCurrent}）`);
   }

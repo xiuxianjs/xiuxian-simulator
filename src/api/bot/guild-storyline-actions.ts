@@ -32,6 +32,7 @@ type GuildStorylineContinuousView = {
   stageCount: number;
   dailyAdvanceComplete: boolean;
   replayStage?: number;
+  replayBossHp?: { remaining: number; max: number };
   participationDone: boolean;
   milestones: { slot: number; stage: number; spiritCrystal: number; state: string }[];
   stageRewards?: { stage: number; spiritCrystal: number; state: string }[];
@@ -92,6 +93,8 @@ export function parseGuildStorylineHomeView(value: unknown): GuildStorylineHomeV
     if (!Array.isArray(row.milestones)) {
       throw new Error('宗门主线首页缺少阶段奖励');
     }
+    const replayHP = row.replayBossHp === undefined ? undefined : record(row.replayBossHp, '宗门主线重打血量无效');
+
     continuousView = {
       dailyStartStage: numeric('dailyStartStage'),
       dailyEndStage: numeric('dailyEndStage'),
@@ -100,6 +103,10 @@ export function parseGuildStorylineHomeView(value: unknown): GuildStorylineHomeV
       stageCount: numeric('stageCount'),
       dailyAdvanceComplete: row.dailyAdvanceComplete === true,
       replayStage: row.replayStage === undefined ? undefined : numeric('replayStage'),
+      replayBossHp: replayHP && {
+        remaining: integer(replayHP.remaining, '宗门主线重打剩余血量无效'),
+        max: integer(replayHP.max, '宗门主线重打最大血量无效')
+      },
       participationDone: row.participationDone === true,
       stageRewards: Array.isArray(row.stageRewards)
         ? row.stageRewards.map(value => {
