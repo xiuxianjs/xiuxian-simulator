@@ -37,9 +37,11 @@ for(const privateChat of [false,true]){
   assert.ok(view.commands.includes('/劫云榜 2'));assert.ok(!view.commands.includes('/劫云榜 0'));
   const markdown=message.nodes.find(n=>n.type==='Markdown');assert.ok(markdown);
   const firstQuote=markdown.value.findIndex(n=>n.type==='MD.blockquote');
-  const ownEntry=markdown.value.findIndex(n=>n.type==='MD.button'&&n.options?.data==='/我的渡劫');
   const nextPage=markdown.value.findIndex(n=>n.type==='MD.button'&&n.options?.data==='/劫云榜 2');
-  assert.ok(ownEntry>=0&&ownEntry<firstQuote);assert.ok(nextPage>firstQuote);
+  // 顶部固定三个筛选入口（当前筛选标记为选中），页脚为刷新与我的劫云。
+  assert.deepEqual(markdown.value.slice(0,firstQuote).filter(n=>n.type==='MD.button').map(n=>n.value),['‹▸全部劫云›','‹可观望›','‹可捣乱›']);
+  assert.deepEqual(markdown.value.slice(nextPage+1).filter(n=>n.type==='MD.button').map(n=>n.value),['‹刷新›','‹我的劫云›']);
+  assert.ok(nextPage>firstQuote); // 分页在条目之后，页脚在分页之后
  });
 }
 test('使用实际下一页按钮保留道号筛选，末页不伪造页数或下一页',async t=>{
@@ -52,7 +54,9 @@ test('使用实际下一页按钮保留道号筛选，末页不伪造页数或�
  const message=last.messages[0];assert.equal(last.actions[message.actionIndex].results?.[0].code,ResultCode.Ok);
  const view=inspectMessage(message.nodes);assert.match(view.text,/第2页/);
  assert.ok(view.commands.includes('/劫云榜 1 道号 张  三'));assert.ok(!view.commands.some(c=>c.startsWith('/劫云榜 3')));
- assert.ok(view.commands.includes('/劫云榜'));assert.equal(cards(message.nodes).length,1);
+ // 切换筛选回第 1 页，但三个筛选入口都保留完整道号搜索条件。
+ for(const item of ['/劫云榜 1 道号 张  三','/劫云榜 1 可观望 道号 张  三','/劫云榜 1 可捣乱 道号 张  三','/我的渡劫'])assert.ok(view.commands.includes(item),item);
+ assert.equal(cards(message.nodes).length,1);
  assert.deepEqual(requests.map(r=>(r.body.arguments as Record<string,unknown>).offset),[0,5]);
 });
 test('空榜提示不创建假条目，后续空页仍能返回上一页',async t=>{
@@ -64,8 +68,36 @@ test('空榜提示不创建假条目，后续空页仍能返回上一页',async 
   const view=inspectMessage(message.nodes);assert.match(view.text,/当前没有匹配的可观望渡劫事件/);
   assert.equal(view.commands.includes('/劫云榜 2 UID 101'),command.includes(' 3 '));
   assert.ok(!view.commands.some(c=>c.startsWith('/观望渡劫 ')));
+  // 空结果仍保留三个筛选入口，可一键切回全部。
+  const markdown=message.nodes.find(n=>n.type==='Markdown');assert.ok(markdown);
+  assert.deepEqual(markdown.value.filter(n=>n.type==='MD.button').slice(0,3).map(n=>n.value),['‹▸全部劫云›','‹可观望›','‹可捣乱›']);
  }
  assert.equal(requests.length,2);
+});
+test('筛选页签切回第 1 页并保留搜索条件，标题显示当前筛选',async t=>{
+ const {app,requests}=await gameFixture(t,r=>businessEnvelope(r.bid,Array.from({length:6},(_,i)=>({...event,eventId:i+7}))));
+ const result=await app.runHandler(handler,app.events.privateMessage({text:'/劫云榜 2 可观望 道号 张  三',platform:'qq-bot'}));
+ assert.equal(result.messages.length,1);const message=result.messages[0];
+ assert.equal(result.actions[message.actionIndex].results?.[0].code,ResultCode.Ok);
+ const view=inspectMessage(message.nodes);
+ assert.match(view.text,/劫云榜 · 可观望/);assert.match(view.text,/第2页/);
+ // 筛选值随业务请求透传，资格仍由服务端 participationOpen/interactionOpen 决定。
+ assert.deepEqual(requests.map(r=>r.body.arguments),[{filter:'watch',kind:'list',limit:6,name:'张  三',offset:5}]);
+ const markdown=message.nodes.find(n=>n.type==='Markdown');assert.ok(markdown);
+ assert.deepEqual(markdown.value.filter(n=>n.type==='MD.button').slice(0,3).map(n=>n.value),['‹全部劫云›','‹▸可观望›','‹可捣乱›']);
+ // 三个筛选入口回第 1 页但保留道号；分页与页脚刷新保留当前筛选与页码。
+ for(const item of ['/劫云榜 1 道号 张  三','/劫云榜 1 可观望 道号 张  三','/劫云榜 1 可捣乱 道号 张  三','/劫云榜 3 可观望 道号 张  三','/劫云榜 2 可观望 道号 张  三','/我的渡劫'])assert.ok(view.commands.includes(item),item);
+});
+test('可捣乱筛选空结果使用可捣乱文案，且保留三个筛选入口',async t=>{
+ const {app}=await gameFixture(t,r=>businessEnvelope(r.bid,[]));
+ const result=await app.runHandler(handler,app.events.privateMessage({text:'/劫云榜 可捣乱',platform:'qq-bot'}));
+ assert.equal(result.messages.length,1);const message=result.messages[0];
+ assert.equal(result.actions[message.actionIndex].results?.[0].code,ResultCode.Ok);
+ const view=inspectMessage(message.nodes);
+ assert.match(view.text,/劫云榜 · 可捣乱/);
+ assert.match(view.text,/当前没有匹配的可捣乱渡劫事件/);
+ assert.doesNotMatch(view.text,/当前没有匹配的可观望渡劫事件/);
+ assert.deepEqual(view.commands.filter(c=>c==='/劫云榜 1'||c.startsWith('/劫云榜 1 ')).slice(0,3),['/劫云榜 1','/劫云榜 1 可观望','/劫云榜 1 可捣乱']);
 });
 test('观望详情把捣乱来源增幅与实际落雷攻击区分，并保留同气泡操作', async t => {
   const { app } = await gameFixture(t, request => businessEnvelope(request.bid, { ...event, disruption: { count: 10, attackBonusPercent: 10 } }));

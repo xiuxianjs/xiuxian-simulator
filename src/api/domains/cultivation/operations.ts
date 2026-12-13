@@ -157,7 +157,8 @@ export const cultivationOperationDefinitions = {
       { name: 'name', required: false, style: 'form', explode: true, schema: { type: 'string' } },
       { name: 'targetStage', required: false, style: 'form', explode: true, schema: { type: 'integer', minimum: 3, maximum: 8 } },
       { name: 'offset', required: false, style: 'form', explode: true, schema: { type: 'integer', minimum: 0, default: 0 } },
-      { name: 'limit', required: false, style: 'form', explode: true, schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 } }
+      { name: 'limit', required: false, style: 'form', explode: true, schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 } },
+      { name: 'filter', required: false, style: 'form', explode: true, schema: { type: 'string', enum: ['watch', 'disrupt'] } }
     ]
   },
   get_tribulation_events_eventId: {

@@ -10,7 +10,7 @@ import YAML from 'yaml';
 import { createClient } from '../src/api/core';
 import { BackendAPIError } from '../src/api/bot/client';
 import { cultivationOperationDefinitions } from '../src/api/domains/cultivation/operations';
-import { parsePublicTribulationEvent, parsePublicTribulationList, type PublicTribulationEvent } from '../src/api/schemas/public-tribulation';
+import { parsePublicTribulationEvent, parsePublicTribulationList, type PublicTribulationEvent, type PublicTribulationFilter } from '../src/api/schemas/public-tribulation';
 import { parsePublicTribulationCommand, runPublicTribulationCommand } from '../src/response-apps/tribulation/public';
 import { renderTribulationPanel } from '../src/response/tribulation/render';
 
@@ -49,6 +49,71 @@ test('UID and complete-name searches are explicit, preserve internal spaces, and
   assert.deepEqual(parsePublicTribulationCommand('/劫云榜 2 道号 101'), { kind: 'list', page: 2, filter: { name: '101' } });
   for (const command of ['/劫云榜 0', '/劫云榜 9007199254740991', '/搜索劫云 UID -1', '/搜索劫云 UID platform-account', '/观望渡劫 0', '/观望渡劫 7 extra', '/搜索劫云 道号 张\n三']) assert.equal(parsePublicTribulationCommand(command), null);
 });
+test('可观望/可捣乱筛选词可与页码和搜索组合，非法组合仍按原固定错误处理', () => {
+  assert.deepEqual(parsePublicTribulationCommand('/劫云榜 可观望'), { kind: 'list', page: 1, filter: {}, view: 'watch' });
+  assert.deepEqual(parsePublicTribulationCommand('/劫云榜 可捣乱'), { kind: 'list', page: 1, filter: {}, view: 'disrupt' });
+  assert.deepEqual(parsePublicTribulationCommand('/劫云榜 全部'), { kind: 'list', page: 1, filter: {} });
+  assert.deepEqual(parsePublicTribulationCommand('/劫云榜 2 可观望 UID 123'), { kind: 'list', page: 2, filter: { playerId: 123 }, view: 'watch' });
+  assert.deepEqual(parsePublicTribulationCommand('/劫云榜 可捣乱 道号 张  三'), { kind: 'list', page: 1, filter: { name: '张  三' }, view: 'disrupt' });
+  // /搜索劫云 仍先等价重写为「劫云榜 1」，因此筛选词与原有搜索写法互不影响。
+  assert.deepEqual(parsePublicTribulationCommand('/搜索劫云 可观望'), { kind: 'list', page: 1, filter: {}, view: 'watch' });
+  for (const command of ['/劫云榜 可观望 可捣乱', '/劫云榜 UID 123 可观望', '/劫云榜 0 可观望', '/劫云榜 可观望 UID -1', '/劫云榜 可观望 道号', '/劫云榜 2 3']) {
+    assert.equal(parsePublicTribulationCommand(command), null);
+  }
+});
+test('筛选值随列表请求透传，机器人不自行推断资格', async () => {
+  const queries: unknown[] = [];
+  const backend = api({ list: async (_bid, query) => { queries.push(query); return [{ ...event }]; } });
+  await runPublicTribulationCommand('/劫云榜 2 可观望 UID 123', 'viewer', backend);
+  assert.deepEqual(queries[0], { playerId: 123, filter: 'watch', offset: 5, limit: 6 });
+  await runPublicTribulationCommand('/劫云榜 可捣乱 道号 张  三', 'viewer', backend);
+  assert.deepEqual(queries[1], { name: '张  三', filter: 'disrupt', offset: 0, limit: 6 });
+  await runPublicTribulationCommand('/劫云榜 全部', 'viewer', backend);
+  assert.deepEqual(queries[2], { offset: 0, limit: 6 });
+});
+test('列表气泡标题按筛选显示，顶部固定三个筛选入口，页脚刷新与我的劫云', async () => {
+  const six = api({ list: async () => Array.from({ length: 6 }, (_, i) => ({ ...event, eventId: i + 1 })) });
+  const all = await runPublicTribulationCommand('/搜索劫云 道号 张  三', 'viewer', six);
+  assert.equal(all.title, '劫云榜');
+  assert.deepEqual(all.header?.map(button => button.label), ['全部劫云', '可观望', '可捣乱']);
+  assert.deepEqual(all.header?.map(button => button.command), ['/劫云榜 1 道号 张  三', '/劫云榜 1 可观望 道号 张  三', '/劫云榜 1 可捣乱 道号 张  三']);
+  assert.deepEqual(all.header?.filter(button => button.selected).map(button => button.label), ['全部劫云']);
+  assert.deepEqual(all.footer?.map(button => button.label), ['刷新', '我的劫云']);
+  assert.equal(all.footer?.[0].command, '/劫云榜 1 道号 张  三');
+  assert.equal(all.footer?.[1].command, '/我的渡劫');
+  assert.equal(all.nav?.command, '/劫云榜 {page} 道号 张  三');
+  const watching = await runPublicTribulationCommand('/劫云榜 2 可观望 道号 张  三', 'viewer', six);
+  assert.equal(watching.title, '劫云榜 · 可观望');
+  assert.deepEqual(watching.header?.filter(button => button.selected).map(button => button.label), ['可观望']);
+  assert.equal(watching.nav?.command, '/劫云榜 {page} 可观望 道号 张  三');
+  assert.equal(watching.footer?.[0].command, '/劫云榜 2 可观望 道号 张  三');
+  const disrupt = await runPublicTribulationCommand('/劫云榜 可捣乱', 'viewer', six);
+  assert.equal(disrupt.title, '劫云榜 · 可捣乱');
+  assert.deepEqual(disrupt.header?.map(button => button.command), ['/劫云榜 1', '/劫云榜 1 可观望', '/劫云榜 1 可捣乱']);
+});
+test('筛选按钮指令含页码与筛选词且不超过 80 个 Unicode 字符', async () => {
+  const longName = '道'.repeat(60);
+  for (const text of ['/劫云榜 1 可观望 UID 9007199254740991', `/劫云榜 1 可捣乱 道号 ${longName}`]) {
+    const panel = await runPublicTribulationCommand(text, 'viewer', api({ list: async () => Array.from({ length: 6 }, () => event) }));
+    const commands = [...(panel.header ?? []).map(button => button.command), ...(panel.footer ?? []).map(button => button.command), ...(panel.nav ? [panel.nav.command.replace('{page}', '2')] : [])];
+    for (const value of commands) assert.ok([...value].length <= 80, `${value} 长度 ${[...value].length}`);
+  }
+});
+test('筛选空结果文案跟随筛选，保留三个筛选入口，且不伪造下一页', async () => {
+  const panel = await runPublicTribulationCommand('/劫云榜 可捣乱', 'viewer', api({ list: async () => [] }));
+  assert.equal(panel.title, '劫云榜 · 可捣乱');
+  assert.equal(strings(panel), '当前没有匹配的可捣乱渡劫事件。');
+  assert.equal(panel.nav, undefined);
+  assert.deepEqual(panel.header?.map(button => button.command), ['/劫云榜 1', '/劫云榜 1 可观望', '/劫云榜 1 可捣乱']);
+  assert.equal(panel.footer?.[0].command, '/劫云榜 1 可捣乱');
+  // 可观望筛选与「全部」沿用既有文案。
+  assert.equal(strings(await runPublicTribulationCommand('/劫云榜 可观望', 'viewer', api({ list: async () => [] }))), '当前没有匹配的可观望渡劫事件。');
+  assert.equal(strings(await runPublicTribulationCommand('/劫云榜', 'viewer', api({ list: async () => [] }))), '当前没有匹配的可观望渡劫事件。');
+  const emptyLaterPage = await runPublicTribulationCommand('/劫云榜 3 可观望', 'viewer', api({ list: async () => [] }));
+  assert.equal(emptyLaterPage.nav?.current, 3);
+  assert.equal(emptyLaterPage.nav?.hasNext, false);
+  assert.equal(emptyLaterPage.nav?.command, '/劫云榜 {page} 可观望');
+});
 test('five-row pages use a sentinel, preserve name filters, and provide only read actions', async () => {
   const queries: unknown[] = [];
   const backend = api({ list: async (_bid, query) => { queries.push(query); return Array.from({ length: 6 }, (_, i) => ({ ...event, eventId: i + 1 })); } });
@@ -60,7 +125,8 @@ test('five-row pages use a sentinel, preserve name filters, and provide only rea
   assert.equal(panel.nav?.command, '/劫云榜 {page} 道号 张  三');
   await runPublicTribulationCommand('/劫云榜 2 道号 张  三', 'viewer', backend);
   assert.deepEqual(queries[1], { name: '张  三', offset: 5, limit: 6 });
-  assert.ok(buttons(panel).every(button => !/开劫|评级|护法|捣乱/.test(button.command)));
+  // 筛选页签「可捣乱」不是写操作；列表页仍不出现开劫/评级/护法/捣乱渡劫等写入口。
+  assert.ok(buttons(panel).every(button => !/开劫|评级|护法|\/捣乱渡劫/.test(button.command)));
   assert.ok(!strings(panel).includes('累计成功'));
 });
 test('last and empty pages do not invent a next page or infer offline/private player status', async () => {
@@ -103,11 +169,14 @@ test('real SDK encodes exact filters using GET and the viewer identity, never a 
   } });
   await client.request('get_tribulation_events', { query: { name: '张  三', offset: 5, limit: 6 } });
   await client.request('get_tribulation_events_eventId', { path: { eventId: 7 } });
+  await client.request('get_tribulation_events', { query: { filter: 'watch', offset: 0, limit: 6 } });
   assert.equal(urls[0].searchParams.get('name'), '张  三');
   assert.equal(urls[0].searchParams.get('offset'), '5');
   assert.equal(urls[1].pathname, '/api/v1/tribulation-events/7');
+  assert.equal(urls[2].searchParams.get('filter'), 'watch');
   await assert.rejects(() => client.request('get_tribulation_events', { query: { offset: -1 } }));
-  assert.equal(urls.length, 2);
+  await assert.rejects(() => client.request('get_tribulation_events', { query: { filter: 'closed' as PublicTribulationFilter } }));
+  assert.equal(urls.length, 3);
 });
 test('native observation bubble includes its action but no injected private fields or settlement buttons', async () => {
   const leaked = { ...event, materials: ['private-cost'], progress: { successful: 2 }, conditions: { conditionVersion: 'private-version' }, battle: { summary: 'private-battle' } };

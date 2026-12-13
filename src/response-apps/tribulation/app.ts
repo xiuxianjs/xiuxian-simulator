@@ -30,7 +30,8 @@ export type TribulationPanel = {
   title: string;
   sections: { lines: string[]; buttons?: { label: string; command: string }[] }[];
   footer?: { label: string; command: string }[];
-  header?: { label: string; command: string }[];
+  /** 顶部筛选/跳转入口；`selected` 仅标记当前视图组的 tab。 */
+  header?: { label: string; command: string; selected?: boolean }[];
   nav?: Parameters<typeof FormatGui>[0]['nav'];
   emptyText?: string;
 };

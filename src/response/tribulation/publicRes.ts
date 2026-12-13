@@ -14,7 +14,13 @@ export default onResponse(selects, async e => {
     command?.kind === 'observe'
       ? command
       : command?.kind === 'list'
-        ? { kind: 'list', ...command.filter, offset: (command.page - 1) * 5, limit: 6 }
+        ? {
+            kind: 'list',
+            ...command.filter,
+            ...(command.view ? { filter: command.view } : {}),
+            offset: (command.page - 1) * 5,
+            limit: 6
+          }
         : { kind: 'invalid' };
   const business = await loadFinalBusiness(e, next, 'tribulation.public', args, value => value);
 

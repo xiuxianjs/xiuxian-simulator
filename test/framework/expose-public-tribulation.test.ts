@@ -13,10 +13,11 @@ test('公开劫云分页、搜索和详情保持事件边界', async t => {
   let data: unknown = Array.from({ length: 6 }, (_, i) => ({ ...row, eventId: i + 1 }));
   let expected: object = { kind: 'list', offset: 5, limit: 6, playerId: 2 };
   const keys: string[] = [];
+  const texts: string[] = [];
   t.mock.method(axios, 'create', () => ({ request: async (request: any) => {
     assert.equal(new URL(request.url).pathname, '/api/v2/robot/business/tribulation.public');
     const body = typeof request.data === 'string' ? JSON.parse(request.data) : request.data;
-    assert.deepEqual(body.arguments, expected); keys.push(request.headers['idempotency-key']);
+    assert.deepEqual(body.arguments, expected); keys.push(request.headers['idempotency-key']); texts.push(body.messageText);
     return { status: 200, headers: {}, data: JSON.stringify({ data: { success: true, branch: 'business', data, middleware: { outcome: 'allow', reason: 'ALLOWED', identity: { bid: 'owner', account: { status: 'registered', playerId: 1 } }, replies: [], contextWarnings: [], entry: { maintenance: { disabled: false }, routeAllowed: true, resourcesSettled: false, nativeComebackProcessed: false } } } }) };
   } }));
   const event = app.events.privateMessage({ platform: 'qq-bot', userId: 'owner' });
@@ -26,6 +27,13 @@ test('公开劫云分页、搜索和详情保持事件边界', async t => {
   if (result.value.ok) { const value = (result.value.data as any).result; assert.equal(value.hasMore, true); assert.equal(value.items.length, 5); }
   await call('get_public_tribulations', { page: 2, playerId: 2 }); assert.notEqual(keys[0], keys[1]);
   assert.equal((await call('get_public_tribulations', { playerId: 2, name: '道友' })).value.ok, false); assert.equal(keys.length, 2);
+  // 筛选值写入业务入参与命令回显；筛选后空列表不伪造 hasMore。
+  expected = { kind: 'list', offset: 0, limit: 6, filter: 'watch' }; data = [];
+  const filtered = await call('get_public_tribulations', { filter: 'watch' });
+  assert.equal(filtered.value.ok, true, JSON.stringify(filtered.value));
+  if (filtered.value.ok) { const value = (filtered.value.data as any).result; assert.equal(value.hasMore, false); assert.equal(value.items.length, 0); }
+  assert.equal(texts[2], '/劫云榜 1 可观望'); assert.equal(keys.length, 3);
+  assert.equal((await call('get_public_tribulations', { filter: 'closed' })).value.ok, false); assert.equal(keys.length, 3);
   expected = { kind: 'observe', eventId: 7 }; data = row;
   const detail = await call('get_public_tribulation', { eventId: 7 }); assert.equal(detail.value.ok, true, JSON.stringify(detail.value));
   if (detail.value.ok) assert.equal((detail.value.data as any).result.canStart, false);

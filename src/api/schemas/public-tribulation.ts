@@ -19,7 +19,15 @@ export type PublicTribulationEvent = {
   disruption?: { count: number; attackBonusPercent: number };
   canStart: false;
 };
-export type PublicTribulationQuery = { playerId?: number; name?: string; targetStage?: number; offset?: number; limit?: number };
+export type PublicTribulationFilter = 'watch' | 'disrupt';
+export type PublicTribulationQuery = {
+  playerId?: number;
+  name?: string;
+  targetStage?: number;
+  filter?: PublicTribulationFilter;
+  offset?: number;
+  limit?: number;
+};
 
 export function parsePublicTribulationEvent(data: unknown): PublicTribulationEvent {
   if (!data || typeof data !== 'object' || Array.isArray(data)) {

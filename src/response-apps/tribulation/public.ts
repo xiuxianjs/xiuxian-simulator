@@ -1,10 +1,19 @@
 import { formatGameTime } from '@src/utils/gameTime';
 import { listBackendPublicTribulations, observeBackendPublicTribulation } from '@src/api/bot/public-tribulation';
-import type { PublicTribulationEvent, PublicTribulationQuery } from '@src/api/schemas/public-tribulation';
+import type { PublicTribulationEvent, PublicTribulationFilter, PublicTribulationQuery } from '@src/api/schemas/public-tribulation';
 import { getCommandErrorMessage } from '@src/utils/commandError';
 import type { TribulationPanel } from './app';
 
 const pageSize = 5;
+// 筛选词与服务端 filter 同名同值；「全部」不带 filter。机器人只透传，不推断资格。
+const viewLabels: Record<PublicTribulationFilter, string> = { watch: '可观望', disrupt: '可捣乱' };
+const viewFilters: Record<string, PublicTribulationFilter | undefined> = { 全部: undefined, 可观望: 'watch', 可捣乱: 'disrupt' };
+const viewTitles: Record<PublicTribulationFilter, string> = { watch: '劫云榜 · 可观望', disrupt: '劫云榜 · 可捣乱' };
+// 空结果文案跟随当前筛选；「全部」沿用既有文案，本批不改。
+const viewEmptyTexts: Record<PublicTribulationFilter, string> = {
+  watch: '当前没有匹配的可观望渡劫事件。',
+  disrupt: '当前没有匹配的可捣乱渡劫事件。'
+};
 const statuses = {
   opened: '已开启，准备中',
   preparing: '准备中',
@@ -22,7 +31,8 @@ const navigation = [
 ];
 
 export type PublicTribulationCommand =
-  { kind: 'list'; page: number; filter: Pick<PublicTribulationQuery, 'playerId' | 'name'> } | { kind: 'observe'; eventId: number };
+  | { kind: 'list'; page: number; filter: Pick<PublicTribulationQuery, 'playerId' | 'name'>; view?: PublicTribulationFilter }
+  | { kind: 'observe'; eventId: number };
 export function parsePublicTribulationCommand(text: string): PublicTribulationCommand | null {
   let command = text.trim().replace(/^[!！/#＃]/, '');
 
@@ -39,7 +49,8 @@ export function parsePublicTribulationCommand(text: string): PublicTribulationCo
 
     return Number.isSafeInteger(eventId) && eventId > 0 ? { kind: 'observe', eventId } : null;
   }
-  const list = command.match(/^劫云榜(?:\s+(\d+))?(?:\s+(UID|道号)\s+(.+))?$/);
+  // 页码、筛选词、搜索条件均可省略；筛选词只能出现在页码之后、搜索条件之前。
+  const list = command.match(/^劫云榜(?:\s+(\d+))?(?:\s+(全部|可观望|可捣乱))?(?:\s+(UID|道号)\s+(.+))?$/);
 
   if (!list) {
     return null;
@@ -51,21 +62,22 @@ export function parsePublicTribulationCommand(text: string): PublicTribulationCo
   }
   const filter: Pick<PublicTribulationQuery, 'playerId' | 'name'> = {};
 
-  if (list[2] === 'UID') {
-    const playerId = Number(list[3]);
+  if (list[3] === 'UID') {
+    const playerId = Number(list[4]);
 
-    if (!/^\d+$/.test(list[3]) || !Number.isSafeInteger(playerId) || playerId <= 0) {
+    if (!/^\d+$/.test(list[4]) || !Number.isSafeInteger(playerId) || playerId <= 0) {
       return null;
     }
     filter.playerId = playerId;
-  } else if (list[2] === '道号') {
-    filter.name = list[3].trim();
+  } else if (list[3] === '道号') {
+    filter.name = list[4].trim();
   }
+  const view = list[2] ? viewFilters[list[2]] : undefined;
 
-  return { kind: 'list', page, filter };
+  return { kind: 'list', page, filter, ...(view ? { view } : {}) };
 }
-function listCommand(page: number | string, filter: Pick<PublicTribulationQuery, 'playerId' | 'name'>) {
-  return `/劫云榜 ${page}${filter.playerId ? ` UID ${filter.playerId}` : filter.name ? ` 道号 ${filter.name}` : ''}`;
+function listCommand(page: number | string, filter: Pick<PublicTribulationQuery, 'playerId' | 'name'>, view?: PublicTribulationFilter) {
+  return `/劫云榜 ${page}${view ? ` ${viewLabels[view]}` : ''}${filter.playerId ? ` UID ${filter.playerId}` : filter.name ? ` 道号 ${filter.name}` : ''}`;
 }
 // 榜单与观望详情的互动风险均与操作按钮放在同一气泡块。
 function eventSection(event: PublicTribulationEvent, detail = false, viewerId?: number): TribulationPanel['sections'][number] {
@@ -136,22 +148,32 @@ export async function runPublicTribulationCommand(text: string, bid?: string, ap
       };
     }
     // Fetch one extra public row to decide whether a next-page button exists.
-    const events = await api.list(bid, { ...command.filter, offset: (command.page - 1) * pageSize, limit: pageSize + 1 });
+    const events = await api.list(bid, {
+      ...command.filter,
+      ...(command.view ? { filter: command.view } : {}),
+      offset: (command.page - 1) * pageSize,
+      limit: pageSize + 1
+    });
     const sections = events.slice(0, pageSize).map(event => eventSection(event, false, viewerId));
 
-    // 与商店一致：顶部入口、条目卡片、底部分页。服务端只返回下一页哨兵，不虚构总页数。
+    // 与商店一致：顶部筛选入口、条目卡片、底部分页、页脚刷新。服务端只返回下一页哨兵，不虚构总页数。
     return {
-      title: '劫云榜',
+      title: command.view ? viewTitles[command.view] : '劫云榜',
+      // 切换筛选固定回第 1 页，但保留当前搜索条件；「全部」按钮不带 filter。
       header: [
-        { label: '我的劫云', command: '/我的渡劫' },
-        { label: '刷新', command: listCommand(command.page, command.filter) },
-        ...(command.filter.playerId || command.filter.name ? [{ label: '全部劫云', command: '/劫云榜' }] : [])
+        { label: '全部劫云', command: listCommand(1, command.filter), selected: !command.view },
+        { label: '可观望', command: listCommand(1, command.filter, 'watch'), selected: command.view === 'watch' },
+        { label: '可捣乱', command: listCommand(1, command.filter, 'disrupt'), selected: command.view === 'disrupt' }
       ],
       sections,
-      emptyText: '当前没有匹配的可观望渡劫事件。',
+      emptyText: command.view ? viewEmptyTexts[command.view] : '当前没有匹配的可观望渡劫事件。',
+      footer: [
+        { label: '刷新', command: listCommand(command.page, command.filter, command.view) },
+        { label: '我的劫云', command: '/我的渡劫' }
+      ],
       ...(events.length || command.page > 1
         ? {
-            nav: { current: command.page, hasNext: events.length > pageSize, command: listCommand('{page}', command.filter) }
+            nav: { current: command.page, hasNext: events.length > pageSize, command: listCommand('{page}', command.filter, command.view) }
           }
         : {})
     };
@@ -162,7 +184,10 @@ export async function runPublicTribulationCommand(text: string, bid?: string, ap
         {
           lines: [getCommandErrorMessage(error)],
           buttons: [
-            { label: '重查原事件或列表', command: command.kind === 'observe' ? `/观望渡劫 ${command.eventId}` : listCommand(command.page, command.filter) },
+            {
+              label: '重查原事件或列表',
+              command: command.kind === 'observe' ? `/观望渡劫 ${command.eventId}` : listCommand(command.page, command.filter, command.view)
+            },
             ...navigation
           ]
         }
