@@ -43,7 +43,7 @@ test('注册和引气使用服务端真实回执并保留结算结果', async t 
     assert.equal(value.presentation.protocol, 'system-guide.v1');
     assert.match(value.presentation.text, /角色已创建/);
     assert.match(value.presentation.text, /当前境界：凡人/);
-    assert.match(value.presentation.text, /灵晶 ×200/);
+    assert.match(value.presentation.text, /灵晶 ×1600/);
     assert.match(value.presentation.text, /\[\[引气入体\]\]/);
     assert.doesNotMatch(value.presentation.text, /陨星荒野|跳过剧情/);
   }
@@ -55,7 +55,7 @@ test('注册和引气使用服务端真实回执并保留结算结果', async t 
     assert.equal((continued.value.data as any).guide.action, 'skipped');
     assert.equal((continued.value.data as any).presentation.protocol, 'system-guide.v1');
     assert.match((continued.value.data as any).presentation.text, /当前境界：炼气一层/);
-    assert.match((continued.value.data as any).presentation.text, /灵晶 ×200/);
+    assert.match((continued.value.data as any).presentation.text, /灵晶 ×1600/);
     assert.deepEqual((continued.value.data as any).guide.progress.version, envelopes.skip.data.middleware.guide.progress.version);
   }
   const firstIntentIndex = requests.length;

@@ -430,7 +430,7 @@ test('注册成功只发送角色与引气预览，等待玩家选择', async t 
   assert.equal(run.actions[run.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   assert.match(run.messages[0].text, /角色已创建/);
   assert.match(run.messages[0].text, /当前境界：凡人/);
-  assert.match(run.messages[0].text, /更名卡 ×1、改性卡 ×1、灵晶 ×200/);
+  assert.match(run.messages[0].text, /更名卡 ×1、改性卡 ×1、灵晶 ×1600/);
   assert.match(run.messages[0].text, /道号：青禾/);
   const nodes = JSON.stringify(run.messages[0].nodes);
   assert.match(nodes, /引气入体/);
