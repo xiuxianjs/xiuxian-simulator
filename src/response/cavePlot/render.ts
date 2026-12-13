@@ -202,10 +202,7 @@ function buildSelfCavePlotContent(
   }
 
   const tendButtons = careCount > 0 || count('收割') > 0 ? [TEND_BUTTON] : [];
-  const accelerateButtons = [
-    ...(batchActions?.canAccelerate ? [ACCELERATION_BUTTON] : []),
-    ...(batchActions?.canRipen ? [RIPEN_BUTTON] : [])
-  ];
+  const accelerateButtons = [...(batchActions?.canAccelerate ? [ACCELERATION_BUTTON] : []), ...(batchActions?.canRipen ? [RIPEN_BUTTON] : [])];
 
   return {
     content: md,
@@ -380,7 +377,7 @@ export function sendCavePlotLogPage(options: SendCavePlotLogPageOptions) {
       bid: targetBid,
       title,
       header: herbalGardenTabs('records'),
-      footer: [{ label: '我的灵田', command: '/灵田' }, MANAGEMENT_BUTTON],
+      footer: [[MANAGEMENT_BUTTON], [{ label: '我的灵田', command: '/灵田' }]],
       content: md,
       nav: totalPages > 1 ? { current: page, total: totalPages, count: total, command: '/灵田记录 {page}' } : undefined
     })
@@ -432,19 +429,23 @@ export function sendPlantSeedPromptPage(options: SendPlantSeedPromptPageOptions)
       content: md,
       nav: pagination.nav,
       footer: [
-        {
-          label: '返回灵田',
-          command: `/我的灵田 页 ${cavePageForPlot(
-            (plots ?? []).filter(plot => plot.plotState !== 'locked'),
-            Number(commandPrefix.match(/^\/播种 (\d+)$/)?.[1])
-          )}`
-        },
         ...(seedOptions.length === 0
           ? [
-              { label: '万宝楼', command: '/商店 万宝楼' },
-              { label: '储物袋', command: '/储物袋' }
+              [
+                { label: '万宝楼', command: '/商店 万宝楼' },
+                { label: '储物袋', command: '/储物袋' }
+              ]
             ]
-          : [])
+          : []),
+        [
+          {
+            label: '返回灵田',
+            command: `/我的灵田 页 ${cavePageForPlot(
+              (plots ?? []).filter(plot => plot.plotState !== 'locked'),
+              Number(commandPrefix.match(/^\/播种 (\d+)$/)?.[1])
+            )}`
+          }
+        ]
       ]
     })
   );
