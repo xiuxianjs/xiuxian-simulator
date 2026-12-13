@@ -1,3 +1,4 @@
+import { isRetiredActivityNotification } from '@src/notification/presentation';
 import { commandText } from '@src/utils/commandPrefix';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { Format, onResponse, useEvent } from 'alemonjs';
@@ -27,7 +28,7 @@ export default onResponse(selects, async e => {
     let categories = await playerNotificationCategories(identity.data);
 
     if (match[1]) {
-      const category = categories.find(item => item.id === match[1] || item.label === match[1]);
+      const category = categories.find(item => !isRetiredActivityNotification(item.id) && (item.id === match[1] || item.label === match[1]));
 
       if (!category) {
         throw new Error('通知分类不存在，请使用列表中的按钮。');
@@ -36,7 +37,7 @@ export default onResponse(selects, async e => {
       md.addText(`${category.label}通知已${match[2]}。`).addNewline();
     }
     md.addText('关闭后停止该分类的个人主动推送，通知记录仍保留。群公共通知由群管理设置控制。').addNewline();
-    for (const item of categories.filter(category => category.id !== 'black-box')) {
+    for (const item of categories.filter(category => !isRetiredActivityNotification(category.id))) {
       const action = item.enabled ? '关闭' : '开启';
       const quote = Format.createMarkdown().addText(`${item.label} · ${item.enabled ? '已开启' : '已关闭'} `);
 

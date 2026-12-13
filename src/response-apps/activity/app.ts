@@ -1,7 +1,6 @@
 import { requestBackend } from '@src/api/bot/client';
 import type { CodeResult } from '@src/types/result';
 export type ActivityPageData = {
-  limitedEvent: { activeCount: number };
   guildCompetition: { phase: 'NOT_STARTED' | 'REGISTRATION' | 'KNOCKOUT' | 'PROMOTION' | 'ENDED' };
   guildSecretRealmWar: {
     phase: 'ACTIVE' | 'LOCKED';
@@ -13,7 +12,7 @@ export type ActivityPageData = {
   };
   tower: { isOpen: boolean; openStartDay: number; openEndDay: number; challengeHpCost: number };
   tianjiao: { isVisible: boolean; canChallenge: boolean; stageName: string; requiredText: string };
-  access: { hasGuild: boolean; canAccessOverseasIsland: boolean; canAccessTower: boolean };
+  access: { hasGuild: boolean; canAccessTower: boolean };
 };
 export type ActivityPageResult = CodeResult<'OK', 'INVALID_USER' | 'LOAD_FAILED', ActivityPageData>;
 function valid(x: unknown): x is ActivityPageData {
@@ -21,7 +20,6 @@ function valid(x: unknown): x is ActivityPageData {
 
   return (
     !!v &&
-    typeof v.limitedEvent?.activeCount === 'number' &&
     typeof v.guildCompetition?.phase === 'string' &&
     typeof v.guildSecretRealmWar?.phase === 'string' &&
     typeof v.tower?.isOpen === 'boolean' &&

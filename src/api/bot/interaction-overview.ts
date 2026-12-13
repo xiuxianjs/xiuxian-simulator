@@ -4,8 +4,6 @@ import { requestBackend, writeContext } from './client';
 import type { BackendRequestContext } from './context';
 import { parseCompanionInfo } from './companion-info-queries';
 import { decodeShopPreview } from './shop-purchase';
-import { parseGachaCatalog, parseGachaGoods, parseGachaHistory } from './queries';
-import { parseGachaPullResult } from './gacha-pull';
 import type { ShopPurchaseOverviewData } from '../schemas/interaction-overview';
 const record = (v: unknown): Record<string, unknown> => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) {
@@ -100,44 +98,7 @@ export async function proposeBackendCompanionOverview(
 
   return { ...mutation(data.mutation), initiatorName: data.initiatorName };
 }
-export async function getBackendNamedGacha(
-  bid: string | undefined,
-  uid: number,
-  poolName: string,
-  view: 'goods' | 'history' | 'pull',
-  count?: 1 | 10,
-  request?: BackendRequestContext
-) {
-  const raw =
-    view === 'pull'
-      ? await requestBackend(identity(bid), 'post_players_id_gacha_named_poolName_pull', {
-          path: { id: uid, poolName },
-          body: { count: count ?? 1 },
-          requestId: request?.requestId,
-          idempotencyKey: request?.idempotencyKey
-        })
-      : await requestBackend(identity(bid), 'get_players_id_gacha_named_poolName_view', { path: { id: uid, poolName, view } });
 
-  return parseNamedGacha(raw, view);
-}
-
-export function parseNamedGacha(raw: unknown, view: 'goods' | 'history' | 'pull') {
-  const data = record(raw);
-  const catalog = parseGachaCatalog(record(data.catalog));
-  const banner =
-    catalog.accessStatus === 'READY'
-      ? { ok: true as const, banner: catalog }
-      : catalog.accessStatus === 'NO_BANNER'
-        ? { ok: false as const, reason: 'no_banner' as const }
-        : { ok: false as const, reason: 'realm_low' as const, minRealmName: catalog.minRealm?.name ?? '' };
-
-  return {
-    banner,
-    goods: data.data !== null && view === 'goods' ? parseGachaGoods(data.data) : [],
-    history: data.data !== null && view === 'history' ? parseGachaHistory(data.data) : [],
-    pull: data.data !== null && view === 'pull' ? parseGachaPullResult(data.data) : null
-  };
-}
 const purchaseResult = (v: unknown) => {
   const data = record(v);
 

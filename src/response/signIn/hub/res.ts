@@ -19,7 +19,6 @@ export default onResponse(selects, async e => {
     日常签到: '/日常签到',
     新人签到: '/新人签到',
     登仙台签到: '/登仙台签到',
-    活动签到: '/活动签到',
     宗门签到: '/宗门签到',
     新人狂欢签到: '/新人狂欢签到',
     初入仙途签到: '/初入仙途签到'
@@ -27,7 +26,6 @@ export default onResponse(selects, async e => {
   const calendars: Record<string, string> = {
     日常签到: '日常',
     新人签到: '新人',
-    活动签到: '活动',
     新人狂欢签到: '狂欢',
     初入仙途签到: '狂欢',
     登仙台签到: '时段'
@@ -59,7 +57,8 @@ export default onResponse(selects, async e => {
     if (loaded.handled) {
       return;
     }
-    const { results, pet } = loaded.data;
+    const { pet } = loaded.data;
+    const results = loaded.data.results.filter(item => item.name !== '活动签到');
 
     settled = results.some(item => item.status === 'done' || item.status === 'skip');
 

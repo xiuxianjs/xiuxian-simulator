@@ -21,7 +21,6 @@ import { Format, onResponse, useEvent } from 'alemonjs';
 // 个人页的即时事件和时空活动由服务端决定是否显示，其余入口按用途排列。
 // 宗门页按日常参与、养成、竞争与商店排列。
 const PERSONAL_ROWS = [
-  // 限时活动
   { label: '半月活动', command: '/半月活动', introduction: '每月第三个周日开启' },
 
   // 新人和回归
@@ -58,7 +57,6 @@ const PERSONAL_ROWS = [
   { label: '杀神榜', command: '/杀神榜', introduction: '管虾不管埋，以虾证道' },
   { label: '风云榜', command: '/排行榜', introduction: '唯有吾，敢称天下第一' }
 
-  // { label: '拍卖会', command: '/黑盒拍卖', introduction: '按场次鉴宝、匿名暗标竞拍' }, // 拍卖会下架
   // { label: '小店', command: '/小店', introduction: '逛逛道友小店' }, // 小店下架
 ];
 

@@ -19,10 +19,10 @@ test('activity hub v2 composes original v1 App and menu facts without repeating 
  const legacy=await oldApp({bid:'player',uid:1});assert.equal(legacy.code,'OK');if(legacy.code!=='OK')throw new Error('missing old projection');
  const realm=await getBackendRealmAccess('player');assert.deepEqual(calls,['/api/v1/players/1/activity-hub','/api/v1/robot/realm-access']);
  const combined=parseRobotActivityHub(receipts.find(r=>r.scenario==='ready-guild')!.result.data);
- for(const key of ['limitedEvent','guildSecretRealmWar'] as const)assert.deepEqual(combined[key],legacy.data[key]);
+ assert.deepEqual(combined.guildSecretRealmWar,legacy.data.guildSecretRealmWar);
  assert.equal('guildCompetition' in combined, false);
- assert.deepEqual(combined.access,{hasGuild:legacy.data.access.hasGuild,canAccessOverseasIsland:legacy.data.access.canAccessOverseasIsland});
+ assert.deepEqual(combined.access,{hasGuild:legacy.data.access.hasGuild});
  const visible=new Set([...realm.moreVisibleCommands,...realm.foldVisibleCommands]);assert.equal(combined.newcomerVisible,visible.has('/新人狂欢'));assert.equal(combined.giftCodesVisible,visible.has('/礼包码'));
- for(const value of [null,{}, {...combined,newcomerVisible:null}, {...combined,guildSecretRealmWar:{}}, {...combined,overseasIsland:'INVALID'}, {...combined,access:{hasGuild:false}}])assert.throws(()=>parseRobotActivityHub(value));
+ for(const value of [null,{}, {...combined,newcomerVisible:null}, {...combined,guildSecretRealmWar:{}} , {...combined,access:{}}])assert.throws(()=>parseRobotActivityHub(value));
  const source=readFileSync(new URL('../src/response/activity/res.ts',import.meta.url),'utf8');for(const removed of ['response-apps','getBackendRealmAccess','getBackendGachaCatalog'])assert.ok(!source.includes(removed));assert.equal((source.match(/runRobotBusiness\(/g)||[]).length,1);
 });

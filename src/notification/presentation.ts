@@ -7,6 +7,10 @@ import { addOptions } from '@src/utils/messageHelper';
 
 type Action = BubbleAction;
 
+export function isRetiredActivityNotification(source = ''): boolean {
+  return /^(?:black-box|limited-event|gacha)(?:[.:]|$)/.test(source);
+}
+
 export const fishingBossNotificationSource = 'fishing.boss.discovered';
 
 export function fishingBossNoticeCommand(eventId: unknown): string | undefined {
@@ -20,38 +24,6 @@ function notificationReference(text: string, pattern: RegExp): string | undefine
 }
 
 function notificationActions(source: string, text: string): Action[] {
-  if (source === 'black-box.announcement') {
-    const match = text.match(/\/(?:黑盒排期|黑盒拍卖) (\d{2}):(\d{2})(?!\d)/);
-    const time = match && Number(match[1]) < 24 && Number(match[2]) < 60 ? ` ${match[1]}:${match[2]}` : '';
-
-    return [{ label: '查看本场', command: `/黑盒排期${time}` }];
-  }
-  if (source === 'black-box.opening' || source === 'black-box.started') {
-    const match = text.match(/\/(黑盒入场|黑盒详情) (\d+) (D\d{2}-\d{4}-[ABC])/);
-    const expected = source === 'black-box.opening' ? '黑盒入场' : '黑盒详情';
-
-    if (match?.[1] === expected && Number.isSafeInteger(Number(match[2])) && Number(match[2]) > 0) {
-      return [{ label: source === 'black-box.opening' ? '参加匹配' : '私聊查看本组', command: `/${expected} ${match[2]} ${match[3]}` }];
-    }
-
-    return [{ label: '查看本人记录', command: '/黑盒记录' }];
-  }
-  if (source === 'black-box.admission') {
-    return [{ label: '查看流拍原因', command: '/黑盒记录' }];
-  }
-  if (source === 'black-box.result') {
-    const match = text.match(/\/黑盒详情 (\d+) (D\d{2}-\d{4}-[ABC])(?=\s|$)/);
-
-    if (match && Number.isSafeInteger(Number(match[1])) && Number(match[1]) > 0) {
-      return [
-        { label: '查看本场结果', command: `/黑盒详情 ${match[1]} ${match[2]}` },
-        { label: '本人记录', command: '/黑盒记录' }
-      ];
-    }
-  }
-  if (source === 'black-box.reminder' || source === 'black-box.result') {
-    return [{ label: source === 'black-box.reminder' ? '查看预约' : '查看结果', command: '/黑盒记录' }];
-  }
   if (source.startsWith('pk.')) {
     // 只链接原战报，是否仍能反击由查看时的服务端状态决定。
     const reportId = notificationReference(text, /战报\s*#(\d+)/);
@@ -422,7 +394,7 @@ function rememberGroupedNotice(data: DataEnums[], source: string, title: string,
 
 /** 兼容旧纯文本通知；已有 Markdown/图片等富内容保留原样，飞信继续使用专用展示。 */
 export function notificationNoticeData(data: DataEnums[], source = '', fishingReference?: unknown): DataEnums[] {
-  if (source.startsWith('guild.competition')) {
+  if (isRetiredActivityNotification(source) || source.startsWith('guild.competition')) {
     return [];
   }
   if (source.startsWith('flymail.')) {
@@ -496,7 +468,6 @@ export function notificationSettingsData(data: DataEnums[], source = ''): DataEn
     team: '队伍',
     guild: '宗门',
     flymail: '飞信',
-    'black-box': '黑盒',
     market: '珍宝楼交易'
   };
   const prefix = source.split(/[.:]/)[0];

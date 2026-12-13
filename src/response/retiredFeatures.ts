@@ -2,13 +2,14 @@
 const retiredGift = /回归礼包|测试礼包|凡人修仙礼包码|回归兑换码|测试兑换码|老玩家签发回归码/;
 
 const retiredOther =
-  /黑盒|拍卖会|宗门大比|挑战宗门|可挑战宗门列表|查看晋级赛队伍|查看押注记录|小店|逛店|命名店铺|店铺简介|玩家店铺|赞助|活动(?:商城|商店|购买|充值)|海外仙岛|海岛|(?:限时活动\s*|任务|特惠)商店|限时活动\s+(?:商店|任务|特惠)/;
+  /黑盒|拍卖会|宗门大比|挑战宗门|可挑战宗门列表|查看晋级赛队伍|查看押注记录|小店|逛店|命名店铺|店铺简介|玩家店铺|赞助|活动(?:商城|商店|购买|充值)|海外仙岛|海岛|(?:限时活动\s*|任务|特惠)商店|限时活动\s+(?:商店|任务|特惠)|查看特殊活动/;
 
 const retiredAppearance = /主题|墨色模式/;
 
 export const mentionsRetiredFeature = (text: string): boolean => retiredGift.test(text) || retiredOther.test(text) || retiredAppearance.test(text);
 
-export const activeFeatureText = (text: string): string => text
+export const activeFeatureText = (text: string): string =>
+  text
     .replaceAll('活动充值相关信息', '充值相关信息')
     .split('\n')
     .filter(line => !mentionsRetiredFeature(line))
@@ -18,6 +19,7 @@ export const activeFeatureText = (text: string): string => text
 // name or feedback must not disable an otherwise supported operation.
 const retiredCommands = new Set([
   '黑盒拍卖',
+  '黑盒拍卖会',
   '黑盒排期',
   '黑盒记录',
   '黑盒详情',
@@ -68,6 +70,12 @@ const retiredCommands = new Set([
   '活动充值领取',
   '海岛',
   '海外仙岛',
+  '限时活动',
+  '查看特殊活动',
+  '活动签到',
+  '活动道具',
+  '活动任务',
+  '活动任务领取',
   '限时活动 商店',
   '限时活动 任务',
   '限时活动 特惠'

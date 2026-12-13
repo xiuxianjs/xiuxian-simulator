@@ -15,7 +15,7 @@ for (const privateChat of [false, true]) test(`旧教学和任务配置不能绕
   t.mock.method(axios, 'create', () => { requests++; throw new Error('retired command reached backend'); });
   const event = privateChat ? app.events.privateMessage({ platform: 'qq-bot', userId: 'bridge', messageId: 'bridge-private' }) : app.events.groupMessage({ platform: 'qq-bot', userId: 'bridge', messageId: 'bridge-group' });
   const run = await app.invoke(event, async () => {
-    for (const prefix of ['', '/', '#', '＃', '！']) for (const command of ['宗门大比', '黑盒出价 1 D01 100', '逛店 123', '切换主题 1', '领取测试礼包 OLD', '海外仙岛 测试 货品', '限时活动 商店']) {
+    for (const prefix of ['', '/', '#', '＃', '！']) for (const command of ['宗门大比', '黑盒出价 1 D01 100', '逛店 123', '切换主题 1', '领取测试礼包 OLD', '海外仙岛 测试 货品', '限时活动', '活动签到', '活动任务领取 1', '限时活动 商店']) {
       const value = prefix + command;
       for (const [action, input] of [
         ['perform_onboarding_action', { version: 1, command: value }],

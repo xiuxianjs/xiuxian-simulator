@@ -6,8 +6,6 @@ import router from '../../src/router';
 import { inspectMessage } from 'alemonjs/testing';
 import themes from '../../src/response/theme/myThemes/res';
 import recharge from '../../src/response/recharge/info/res';
-import eventOverview from '../../src/response/limitedEvent/overview/res';
-import eventTokens from '../../src/response/limitedEvent/tokens/res';
 import tianshu from '../../src/response/tianshu/res';
 import leaderboard from '../../src/response/leaderboard/res';
 import { sendMiddlewareReply } from '../../src/response/middlewareReply';
@@ -16,11 +14,11 @@ import { businessEnvelope, gameFixture } from './fixture';
 before(() => mock.timers.enable({ apis: ['setTimeout'] }));
 after(async () => { mock.timers.reset(); await shutdownLogger(); });
 
-test('下架商城、活动充值和海外仙岛旧指令不调用业务接口', async t => {
+test('已移除玩法的旧指令不调用业务接口', async t => {
   const { app, requests } = await gameFixture(t, () => { throw new Error('retired feature reached the API'); });
   await app.mount({ responseRouter: router });
   for (const prefix of ['/', '#', '＃', '']) {
-    for (const command of ['黑盒拍卖', '黑盒排期', '黑盒记录', '黑盒详情 1 D01-1200-A', '黑盒出价 1 D01-1200-A 100', '黑盒入场 1 D01-1200-A', '黑盒提醒 1 D01-1200-A', '黑盒预约 1 D01-1200-A', '黑盒确认 1 D01-1200-A', '黑盒取消 1 D01-1200-A', '黑盒鉴宝 1 D01-1200-A', '确认黑盒出价 1 D01-1200-A 100', '黑盒撤标 1 D01-1200-A', '宗门大比', '宗门大比报名', '宗门大比战斗记录', '宗门大比战斗详情 1', '可挑战宗门列表', '查看晋级赛队伍', '查看押注记录', '添加宗门大比成员 1 1', '移除宗门大比成员 1', '调整宗门大比位置 1 2', '清空宗门大比队伍', '押注宗门大比 1 10', '追投宗门大比 10', '领取宗门大比奖励', '挑战宗门 1', '小店', '小店排行', '我的小店', '逛店', '逛店 123', '命名店铺', '命名店铺 测试', '店铺简介', '店铺简介 测试', '我的主题', '切换主题 1', '关闭主题', '切换墨色模式 宣纸水墨', '切换墨色模式 深底暗黑', '领取回归礼包', '领取回归礼包 OLD', '领取测试礼包', '领取测试礼包 OLD', '凡人修仙礼包码', '赞助', '赞助购买 30', '活动商城', '活动商店', '海岛', '限时活动 商店', '限时活动 任务', '限时活动 特惠', '活动购买 1 1', '活动充值', '活动充值购买 1 2', '活动充值领取 1 2', '海外仙岛', '海外仙岛 测试 货品', '海外仙岛 测试 记录', '海外仙岛 测试 转盘 10']) {
+    for (const command of ['黑盒拍卖会', '限时活动', '查看特殊活动', '活动签到', '活动道具', '活动任务', '活动任务领取 1', '黑盒拍卖', '黑盒排期', '黑盒记录', '黑盒详情 1 D01-1200-A', '黑盒出价 1 D01-1200-A 100', '黑盒入场 1 D01-1200-A', '黑盒提醒 1 D01-1200-A', '黑盒预约 1 D01-1200-A', '黑盒确认 1 D01-1200-A', '黑盒取消 1 D01-1200-A', '黑盒鉴宝 1 D01-1200-A', '确认黑盒出价 1 D01-1200-A 100', '黑盒撤标 1 D01-1200-A', '宗门大比', '宗门大比报名', '宗门大比战斗记录', '宗门大比战斗详情 1', '可挑战宗门列表', '查看晋级赛队伍', '查看押注记录', '添加宗门大比成员 1 1', '移除宗门大比成员 1', '调整宗门大比位置 1 2', '清空宗门大比队伍', '押注宗门大比 1 10', '追投宗门大比 10', '领取宗门大比奖励', '挑战宗门 1', '小店', '小店排行', '我的小店', '逛店', '逛店 123', '命名店铺', '命名店铺 测试', '店铺简介', '店铺简介 测试', '我的主题', '切换主题 1', '关闭主题', '切换墨色模式 宣纸水墨', '切换墨色模式 深底暗黑', '领取回归礼包', '领取回归礼包 OLD', '领取测试礼包', '领取测试礼包 OLD', '凡人修仙礼包码', '赞助', '赞助购买 30', '活动商城', '活动商店', '海岛', '限时活动 商店', '限时活动 任务', '限时活动 特惠', '活动购买 1 1', '活动充值', '活动充值购买 1 2', '活动充值领取 1 2', '海外仙岛', '海外仙岛 测试 货品', '海外仙岛 测试 记录', '海外仙岛 测试 转盘 10']) {
       assert.equal(isRetiredCommand(prefix + command), true, 'AI 兼容桥必须识别同一停用指令：' + prefix + command);
       for (const privateChat of [false, true]) {
         const event = privateChat
@@ -110,25 +108,6 @@ test('通用服务端提示移除下架导航按钮和建议，保留其他导�
   assert.ok(view.commands.includes('/回归签到'));
   assert.doesNotMatch(JSON.stringify(message.nodes), /回归礼包|测试礼包|凡人修仙礼包码/);
   assert.doesNotMatch(JSON.stringify(message.nodes), retired);
-});
-
-test('限时活动总览隐藏下架阶段，活动余额不再提示充值获取', async t => {
-  const event = { eventId: 1, eventTitle: '节日活动', description: '活动说明\n活动商城兑换', startTime: '2026-10-01T00:00:00+08:00', endTime: '2026-11-01T00:00:00+08:00',
-    paidTokenName: '纪念币', freeTokenName: '任务币', paidToken: 3, freeToken: 4,
-    subActivities: ['活动充值', '活动商店', '海外仙岛', '活动任务'].map((title, i) => ({ id: i + 1, title, startTime: '2026-10-01T00:00:00+08:00', endTime: '2026-11-01T00:00:00+08:00', isActive: true })) };
-  const { app } = await gameFixture(t, request => businessEnvelope(request.bid, [event]));
-  for (const [handler, command] of [[eventOverview, '/限时活动'], [eventTokens, '/活动道具']] as const) {
-    const result = await app.runHandler(handler, app.events.privateMessage({ text: command, platform: 'qq-bot' }));
-    assert.equal(result.messages.length, 1);
-    const message = result.messages[0];
-    assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
-    const text = inspectMessage(message.nodes).text;
-    assert.match(text, /纪念币/);
-    assert.match(text, /任务币/);
-    assert.doesNotMatch(text, /充值获得/);
-    if (command === '/限时活动') assert.match(text, /活动任务/);
-    assert.doesNotMatch(JSON.stringify(message.nodes), retired);
-  }
 });
 
 test('主题页展示服务端给出的VIP等级条件与真实权限状态', async t => {

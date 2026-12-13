@@ -1,5 +1,4 @@
 export interface RobotActivityHub {
-  limitedEvent: { activeCount: number };
   guildSecretRealmWar: {
     phase: string;
     activeStartAt: string;
@@ -12,9 +11,7 @@ export interface RobotActivityHub {
       occupation?: { source: string; top: number; high: number; low: number; total: number };
     } | null;
   };
-  access: { hasGuild: boolean; canAccessOverseasIsland: boolean };
-  overseasIsland?: 'ACTIVE' | 'INACTIVE' | 'UNKNOWN';
-  overseasIslandRequiredRealm?: string;
+  access: { hasGuild: boolean };
   newcomerVisible: boolean;
   giftCodesVisible: boolean;
   fishingBossEventId?: string;
@@ -27,14 +24,7 @@ export function parseRobotActivityHub(value: unknown): RobotActivityHub {
   const row = value as RobotActivityHub | null;
   const finite = (n: unknown) => typeof n === 'number' && Number.isFinite(n);
 
-  if (
-    !row ||
-    !finite(row.limitedEvent?.activeCount) ||
-    typeof row.access?.hasGuild !== 'boolean' ||
-    typeof row.access?.canAccessOverseasIsland !== 'boolean' ||
-    typeof row.newcomerVisible !== 'boolean' ||
-    typeof row.giftCodesVisible !== 'boolean'
-  ) {
+  if (!row || typeof row.access?.hasGuild !== 'boolean' || typeof row.newcomerVisible !== 'boolean' || typeof row.giftCodesVisible !== 'boolean') {
     throw new Error('活动总览响应不完整');
   }
   const war = row.guildSecretRealmWar;
@@ -59,12 +49,14 @@ export function parseRobotActivityHub(value: unknown): RobotActivityHub {
       throw new Error('活动总览响应不完整');
     }
   }
-  if (
-    (row.access.canAccessOverseasIsland && !['ACTIVE', 'INACTIVE', 'UNKNOWN'].includes(row.overseasIsland ?? '')) ||
-    (row.overseasIslandRequiredRealm !== undefined && typeof row.overseasIslandRequiredRealm !== 'string')
-  ) {
-    throw new Error('活动总览响应不完整');
-  }
 
-  return row;
+  return {
+    guildSecretRealmWar: war,
+    access: { hasGuild: row.access.hasGuild },
+    newcomerVisible: row.newcomerVisible,
+    giftCodesVisible: row.giftCodesVisible,
+    fishingBossEventId: row.fishingBossEventId,
+    pursuitAvailable: row.pursuitAvailable,
+    planeActivityVisible: row.planeActivityVisible
+  };
 }

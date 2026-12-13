@@ -54,7 +54,7 @@ import { getBackendEncyclopedia } from '../src/api/bot/queries';
 import { getBackendEmailDetail } from '../src/api/bot/email-detail';
 import { getBackendEmails } from '../src/api/bot/queries';
 import { getBackendGuildMembers } from '../src/api/bot/queries';
-import { getBackendTeamPendingApplications, getBackendTeamApplicationRecords, getBackendTeamBattleDetail, getBackendTeamBattleRecords, getBackendSoulArtifactBag, getBackendLootboxes, getBackendGachaOverview, getBackendGachaHistory, getBackendGachaGoods, getBackendGachaCatalog, getBackendMasterRanking, getBackendGuildLogs, getBackendTeams, getBackendGuilds, getBackendFriends, getBackendAchievements, getBackendGiftRecords, getBackendEnemies } from '../src/api/bot/queries';
+import { getBackendTeamPendingApplications, getBackendTeamApplicationRecords, getBackendTeamBattleDetail, getBackendTeamBattleRecords, getBackendSoulArtifactBag, getBackendLootboxes, getBackendMasterRanking, getBackendGuildLogs, getBackendTeams, getBackendGuilds, getBackendFriends, getBackendAchievements, getBackendGiftRecords, getBackendEnemies } from '../src/api/bot/queries';
 import { getBackendFeedbacks, getBackendFeedbackDetail } from '../src/api/bot/queries';
 import { getBackendGuildStorylineRecords } from '../src/api/bot/queries';
 import { getBackendDungeonCatalog } from '../src/api/bot/queries';
@@ -86,7 +86,6 @@ import { getBackendMarketSellable } from '../src/api/bot/market-trade';
 import { getBackendOwnPlayerShop } from '../src/api/bot/player-shop-own';
 import { getBackendGuildShopPage } from '../src/api/bot/guild-shop-page';
 import { getBackendCheckInShop } from '../src/api/bot/checkin-shop-queries';
-import { getBackendEventShop } from '../src/api/bot/event-shop-queries';
 import { getBackendUnifiedShop } from '../src/api/bot/companion-shop-queries';
 import { getBackendShopList, getBackendShopRanking } from '../src/api/bot/shop-queries';
 import { getBackendCompetitionHome, getBackendCompetitionBattleDetail, getBackendPromotionTeams } from '../src/api/bot/competition-read-projections';
@@ -145,7 +144,6 @@ import { getBackendMasterInfo } from '../src/api/bot/master-info-queries';
 import { getBackendCompanionInfo } from '../src/api/bot/companion-info-queries';
 import { breakupBackendCompanion, upgradeBackendCompanionOath, dualCultivateBackendCompanion } from '../src/api/bot/companion-relationship-actions';
 import { useBackendSkillBookProficiency } from '../src/api/bot/skill-book-proficiency';
-import { claimBackendLimitedEventTask } from '../src/api/bot/limited-event-actions';
 import { claimBackendMonthCardOverview, claimBackendFirstRechargeOverview } from '../src/api/bot/reward-claim-overview';
 import { claimBackendAchievementRewards } from '../src/api/bot/achievement-claim';
 import { claimBackendFirstRewards, claimBackendMonthlyRewards } from '../src/api/bot/tower-reward-claims';
@@ -181,7 +179,6 @@ import { setBackendSkillVisibility } from '../src/api/bot/skill-visibility';
 import { verifyBackendCaptcha } from '../src/api/bot/captcha-state';
 import { cancelBackendGuildApplication } from '../src/api/bot/guild-application-cancel';
 import { rejectBackendFriendRequest } from '../src/api/bot/friend-request-reject';
-import { postBackendLimitedEventCheckin } from '../src/api/bot/limited-event-checkin';
 import { openBackendLootbox } from '../src/api/bot/lootbox-open';
 import { claimAllBackendWorldBossRewards } from '../src/api/bot/world-boss-claim';
 import { sweepBackendDungeon, sweepBackendFreeDungeons } from '../src/api/bot/dungeon-sweep';
@@ -199,7 +196,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { performBackendRealmBreakthrough } from '../src/api/bot/realm-breakthrough';
 
-import { getBackendNormalPaymentSettlement, getBackendLimitedEventPaymentSettlement } from '../src/api/bot/sponsor-payment';
+import { getBackendNormalPaymentSettlement } from '../src/api/bot/sponsor-payment';
 import { getBackendRealmAccess } from '../src/api/bot/realm-access-queries';
 import { getBackendGuildHome } from '../src/api/bot/guild-home-query';
 import { getBackendProfessionDashboard } from '../src/api/bot/profession-dashboard-query';
@@ -1288,10 +1285,6 @@ test('actual Go omitempty and nil-slice JSON passes robot SDK and adapters', asy
     ...['toolBagDefault', 'toolBagB', 'toolBagEmpty', 'toolBagOutOfRange'].map(key => ({ key, run: () => getBackendProfessionToolBag('contract-player', key === 'toolBagEmpty' ? 999 : 1, key === 'toolBagDefault' ? undefined : key === 'toolBagB' ? 'B' : 'A', key === 'toolBagOutOfRange' ? 99 : 1) })),
     ...['artifactBagFull', 'artifactBagEmpty', 'artifactBagOutOfRange'].map(key => ({ key, run: () => getBackendSoulArtifactBag('contract-player', key === 'artifactBagEmpty' ? 999 : 1, key === 'artifactBagOutOfRange' ? 99 : 1) })),
     ...['boxListFull', 'boxListEmpty', 'boxListOutOfRange'].map(key => ({ key, run: () => getBackendLootboxes('contract-player', key === 'boxListEmpty' ? 999 : 1, key === 'boxListOutOfRange' ? 99 : 1) })),
-    ...['lotteryOverviewReady', 'lotteryOverviewLow', 'lotteryOverviewInactive'].map(key => ({ key, run: () => getBackendGachaOverview('contract-player', key === 'lotteryOverviewLow' ? 2 : 1) })),
-    ...['lotteryGoodsEmpty', 'lotteryGoodsFull'].map(key => ({ key, run: () => getBackendGachaGoods('contract-player', 1) })),
-    ...['lotteryHistoryEmpty', 'lotteryHistoryFull'].map(key => ({ key, run: () => getBackendGachaHistory('contract-player', 1, 1) })),
-    ...['lotteryCatalogInactive', 'lotteryCatalogEmpty', 'lotteryCatalogReady', 'lotteryCatalogLow'].map(key => ({ key, run: () => getBackendGachaCatalog('contract-player', key === 'lotteryCatalogLow' ? 2 : 1) })),
     ...['virtueRankingEmpty', 'virtueRankingFull', 'virtueRankingNoSelf'].map(key => ({ key, run: () => getBackendMasterRanking('contract-player', key === 'virtueRankingNoSelf' ? 8888 : 2) })),
     ...([{ key: 'guildLogsFull', uid: 1, page: 1 }, { key: 'guildLogsLast', uid: 1, page: 99 }, { key: 'guildLogsEmpty', uid: 8001, page: 99 }, { key: 'guildLogsMissing', uid: 8002, page: 99 }, { key: 'guildLogsNone', uid: 8888, page: 99 }]).map(entry => ({ key: entry.key, run: () => getBackendGuildLogs('contract-player', entry.uid, entry.page, 1) })),
     ...['teamListEmpty', 'teamListFull', 'teamListOutOfRange'].map(key => ({ key, run: () => getBackendTeams('contract-player', key === 'teamListOutOfRange' ? 99 : 1, 5) })),
@@ -1339,7 +1332,6 @@ test('actual Go omitempty and nil-slice JSON passes robot SDK and adapters', asy
     { key: 'companionPurchaseResult', run: () => purchaseBackendCompanionShop('contract-player', 1, 1, 3, request) },
     ...['catalogShopEmpty', 'catalogShopDiscount', 'catalogShopCooldown'].map(key => ({ key, run: () => getBackendUnifiedShop('contract-player', 1, 1, 'WANBAOLOU') })),
     ...['checkInShopEmpty', 'checkInShopUnlimited', 'checkInShopExhausted'].map(key => ({ key, run: () => getBackendCheckInShop('contract-player', 1) })),
-    ...['eventShopEmpty', 'eventShopUnlimited'].map(key => ({ key, run: () => getBackendEventShop('contract-player', 1, 1) })),
     ...['guildShopPageEmpty', 'guildShopPageItems'].map(key => ({ key, run: () => getBackendGuildShopPage('contract-player', 1) })),
     { key: 'guildShopExchangePrestige', run: () => exchangeBackendGuildShopByIndex('contract-player', 1, 1, request) },
     ...['ownShopNullable', 'ownShopFull'].map(key => ({ key, run: () => getBackendOwnPlayerShop('contract-player', 1, request) })),
@@ -1588,8 +1580,6 @@ test('actual Go omitempty and nil-slice JSON passes robot SDK and adapters', asy
     ...['skillRerollNoCharm', 'skillRerollLastCharm'].map(key => ({ key, run: () => previewBackendSkillBookReroll('contract-player', 1, 1, key === 'skillRerollLastCharm' ? '物攻' : undefined, request) })),
     ...['skillResetEmptyRefund', 'skillResetNoAttrs'].map(key => ({ key, run: () => confirmBackendSkillBookReset('contract-player', 1, 1, request) })),
     ...['proficiencySuccess', 'proficiencyFailure', 'proficiencyInsufficient'].map(key => ({ key, run: () => useBackendSkillBookProficiency('contract-player', 1, '功法', 1, request) })),
-    ...['eventTaskEmpty', 'eventTaskToken'].map(key => ({ key, run: () => claimBackendLimitedEventTask('contract-player', 1, 49, request) })),
-    { key: 'eventCheckinEmpty', run: () => postBackendLimitedEventCheckin('contract-player', 1, request) },
     { key: 'lootboxEmpty', run: () => openBackendLootbox('contract-player', 1, '礼盒', 1, request) },
     { key: 'worldBossClaimEmpty', run: () => claimAllBackendWorldBossRewards('contract-player', 1, request) },
     { key: 'dungeonSweepEmpty', run: () => sweepBackendDungeon('contract-player', 1, '桃花镇', 1, request) },
@@ -1604,7 +1594,6 @@ test('actual Go omitempty and nil-slice JSON passes robot SDK and adapters', asy
     { key: 'tongtianBatch', run: () => batchChallengeBackendTongtianTower('contract-player', 1, request) },
     { key: 'breakthrough', run: () => performBackendRealmBreakthrough('contract-player', 1, request) },
     { key: 'normalSettlement', run: () => getBackendNormalPaymentSettlement('contract-player', 1, 'contract-order') },
-    { key: 'limitedSettlement', run: () => getBackendLimitedEventPaymentSettlement('contract-player', 1, 'contract-order') },
     { key: 'realmAccess', run: () => getBackendRealmAccess('contract-player') },
     { key: 'guildHome', run: () => getBackendGuildHome('contract-player', 1) },
     { key: 'professionDashboard', run: () => getBackendProfessionDashboard('contract-player', 1) },
@@ -3212,12 +3201,6 @@ test('actual Go omitempty and nil-slice JSON passes robot SDK and adapters', asy
       payload = fixture;
       await assert.rejects(claimBackendMonthCardOverview('contract-player', 1, request), /月卡领取响应不完整/);
     }
-    for (const amount of [0, -1, '10', null, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
-      const fixture = structuredClone(fixtures.eventTaskToken);
-      (fixture.issued as Record<string, unknown>[])[0].amount = amount;
-      payload = fixture;
-      await assert.rejects(claimBackendLimitedEventTask('contract-player', 1, 49, request), /活动任务领取奖励响应不完整/);
-    }
     for (const [field, invalid] of [['Winner', undefined], ['Winner', 1], ['Rounds', undefined], ['Rounds', '2'], ['Rounds', -1]] as const) {
       const fixture = structuredClone(fixtures.dungeonWin);
       (fixture.battle as Record<string, unknown>)[field] = invalid;
@@ -3634,22 +3617,6 @@ test('actual Go omitempty and nil-slice JSON passes robot SDK and adapters', asy
         (fixture.products as Record<string, unknown>[])[0][field] = invalid;
         payload = fixture;
         await assert.rejects(getBackendCheckInShop('contract-player', 1), /数值字段不完整/);
-      }
-    }
-    for (const field of ['productId', 'subActivityId', 'priceAmount', 'limitPerUser', 'stockTotal', 'stockRemain', 'userBought']) {
-      for (const invalid of [undefined, null, '1', 1.5, Number.MAX_SAFE_INTEGER + 1]) {
-        const fixture = structuredClone(fixtures.eventShopUnlimited);
-        (fixture as unknown as { products: Record<string, unknown>[] }[])[0].products[0][field] = invalid;
-        payload = fixture;
-        await assert.rejects(getBackendEventShop('contract-player', 1, 1), /接口缺少数值/);
-      }
-    }
-    for (const field of ['rewardSpiritStone', 'rewardSpiritCrystal', 'rewardSpiritMilk', 'rewardCheckInCoin', 'rewardTowerScore', 'rewardReputation', 'rewardTongxin', 'rewardPaidToken', 'rewardFreeToken']) {
-      for (const invalid of [undefined, null, '1', 1.5, Number.MAX_SAFE_INTEGER + 1]) {
-        const fixture = structuredClone(fixtures.eventShopUnlimited);
-        (fixture as unknown as { products: { rewardFields: Record<string, unknown> }[] }[])[0].products[0].rewardFields[field] = invalid;
-        payload = fixture;
-        await assert.rejects(getBackendEventShop('contract-player', 1, 1), /活动奖励字段不完整/);
       }
     }
     for (const field of ['priceAmount', 'quantity', 'used', 'limit', 'remaining', 'itemId', 'secondaryPriceAmount', 'requiredRealmId', 'requiredStars', 'discountPriceAmount']) {
@@ -4344,84 +4311,6 @@ test('actual Go omitempty and nil-slice JSON passes robot SDK and adapters', asy
     }
     payload = { ...fixtures.virtueRankingNoSelf, self: undefined };
     await assert.rejects(getBackendMasterRanking('contract-player', 8888), /查询接口返回格式不完整/);
-    for (const path of [['bannerId'], ['minRealm', 'id'], ['minRealm', 'level'], ['minRealm', 'stageLevel'], ['userRealm', 'id'], ['userRealm', 'level'], ['userRealm', 'stageLevel'], ['pools', '0', 'id'], ['pools', '0', 'realm', 'id'], ['pools', '0', 'realm', 'level'], ['pools', '0', 'realm', 'stageLevel']]) {
-      for (const invalid of [1.5, Number.MAX_SAFE_INTEGER + 1, undefined, '1']) {
-        const fixture = structuredClone(fixtures.lotteryCatalogReady);
-        let target = fixture;
-        for (const field of path.slice(0, -1)) target = target[field] as Record<string, unknown>;
-        target[path[path.length - 1]] = invalid;
-        payload = fixture;
-        await assert.rejects(getBackendGachaCatalog('contract-player', 1), /查询接口缺少数值字段/);
-      }
-    }
-    for (const [field, invalid, pattern] of [['active', 'false', /活动目录接口返回格式不完整/], ['accessStatus', 'UNKNOWN', /活动目录接口返回访问状态无效/], ['minRealm', undefined, /查询接口返回格式不完整/], ['pools', null, /查询接口缺少列表/]] as const) {
-      payload = { ...fixtures.lotteryCatalogReady, [field]: invalid };
-      await assert.rejects(getBackendGachaCatalog('contract-player', 1), pattern);
-    }
-    for (const field of ['tierWeight', 'pityLimit', 'quantity']) {
-      for (const invalid of [1.5, Number.MAX_SAFE_INTEGER + 1, undefined, '1']) {
-        const fixture = structuredClone(fixtures.lotteryGoodsFull) as unknown as Record<string, unknown>[];
-        const target = field === 'quantity' ? (fixture[0].items as Record<string, unknown>[])[0] : fixture[0];
-        target[field] = invalid;
-        payload = fixture;
-        await assert.rejects(getBackendGachaGoods('contract-player', 1), /查询接口缺少数值字段/);
-      }
-    }
-    for (const field of ['probabilityPercent', 'probability', 'actualRatePercent']) {
-      for (const invalid of [null, undefined, '1']) {
-        const fixture = structuredClone(fixtures.lotteryGoodsFull) as unknown as Record<string, unknown>[];
-        const target = field === 'probabilityPercent' ? fixture[0] : (fixture[0].items as Record<string, unknown>[])[0];
-        target[field] = invalid;
-        payload = fixture;
-        await assert.rejects(getBackendGachaGoods('contract-player', 1), /查询接口缺少数值字段/);
-      }
-    }
-    for (const field of ['isUp', 'canViewDetail']) {
-      const fixture = structuredClone(fixtures.lotteryGoodsFull) as unknown as Record<string, unknown>[];
-      (fixture[0].items as Record<string, unknown>[])[0][field] = 'false';
-      payload = fixture;
-      await assert.rejects(getBackendGachaGoods('contract-player', 1), /货品接口返回格式不完整/);
-    }
-    for (const invalid of [1.5, Number.MAX_SAFE_INTEGER + 1, undefined, '1']) {
-      const fixture = structuredClone(fixtures.lotteryHistoryFull) as unknown as Record<string, unknown>[];
-      fixture[0].id = invalid;
-      payload = fixture;
-      await assert.rejects(getBackendGachaHistory('contract-player', 1, 1), /查询接口缺少数值字段/);
-    }
-    for (const [field, invalid, pattern] of [['createdAt', 'invalid', /查询接口日期无效/], ['itemSnapshotJson', null, /查询接口缺少文本字段/], ['isFree', 1, /记录接口返回格式不完整/]] as const) {
-      const fixture = structuredClone(fixtures.lotteryHistoryFull) as unknown as Record<string, unknown>[];
-      fixture[0][field] = invalid;
-      payload = fixture;
-      await assert.rejects(getBackendGachaHistory('contract-player', 1, 1), pattern);
-    }
-    const overviewIntegerPaths = [
-      ...['spiritStone', 'spiritsCrystal', 'spiritsMilk', 'signInCoin', 'towerScore', 'reputation', 'tongxin', 'greenBottle'].map(field => ['currencies', field]),
-      ...['minRealm', 'userRealm'].flatMap(field => ['level', 'stageLevel'].map(key => [field, key])),
-      ...['id', 'poolLevel', 'pricePerPull', 'tenPullCost', 'maxUpPerUser', 'mainPityRemaining', 'subPityRemaining'].map(field => ['banner', 'pools', '0', field]),
-      ...['freeRemaining', 'upObtained'].map(field => ['banner', 'pools', '0', 'pity', field]),
-      ['banner', 'pools', '0', 'pity', 'tierPity', 'main_up'],
-      ['banner', 'pools', '0', 'realm', 'level'], ['banner', 'pools', '0', 'realm', 'stageLevel'],
-      ['banner', 'pools', '0', 'tiers', '0', 'weight'], ['banner', 'pools', '0', 'tiers', '0', 'pityLimit']
-    ];
-    for (const path of overviewIntegerPaths) {
-      const invalidValues = path.includes('tierPity') ? [1.5, Number.MAX_SAFE_INTEGER + 1, '1'] : [1.5, Number.MAX_SAFE_INTEGER + 1, undefined, '1'];
-      for (const invalid of invalidValues) {
-        const fixture = structuredClone(fixtures.lotteryOverviewReady);
-        let target = fixture;
-        for (const field of path.slice(0, -1)) target = target[field] as Record<string, unknown>;
-        target[path[path.length - 1]] = invalid;
-        payload = fixture;
-        await assert.rejects(getBackendGachaOverview('contract-player', 1), /查询接口缺少数值字段/);
-      }
-    }
-    for (const field of ['startTime', 'endTime']) {
-      const fixture = structuredClone(fixtures.lotteryOverviewReady);
-      (fixture.banner as Record<string, unknown>)[field] = 'invalid';
-      payload = fixture;
-      await assert.rejects(getBackendGachaOverview('contract-player', 1), /查询接口日期无效/);
-    }
-    payload = { ...fixtures.lotteryOverviewReady, accessStatus: 'UNKNOWN' };
-    await assert.rejects(getBackendGachaOverview('contract-player', 1), /转盘概览接口返回访问状态无效/);
     const boxIntegerPaths = [['page'], ['total'], ['pageSize'], ...['id', 'lootboxId', 'quantity'].map(field => ['items', '0', field]), ...['requestedCount', 'effectiveCount'].map(field => ['items', '0', 'capabilities', '0', 'options', '0', field])];
     for (const path of boxIntegerPaths) {
       for (const invalid of [1.5, Number.MAX_SAFE_INTEGER + 1, undefined, '1']) {

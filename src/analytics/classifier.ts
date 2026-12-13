@@ -40,7 +40,6 @@ const classificationRules: Array<{
   { pattern: /^(!|！|\/|#|＃)?新人任务/, feature_name: '新人任务', feature_category: '日常系统' },
   // 商店签到必须在签到通配之前（"商店 签到"会被"/签到/"匹配）
   { pattern: /^(!|！|\/|#|＃)?商店\s+签到/, feature_name: '签到商店', feature_category: '经济系统' },
-  { pattern: /^(!|！|\/|#|＃)?活动签到/, feature_name: '活动签到', feature_category: '日常系统' },
   { pattern: /^(!|！|\/|#|＃)?签到/, feature_name: '签到', feature_category: '日常系统' },
   { pattern: /^(!|！|\/|#|＃)?(领取全部|一键领取)日常活跃奖励/, feature_name: '领取全部日常活跃奖励', feature_category: '日常系统' },
   { pattern: /^(!|！|\/|#|＃)?领取日常活跃奖励/, feature_name: '领取日常活跃奖励', feature_category: '日常系统' },
@@ -294,7 +293,6 @@ const classificationRules: Array<{
   { pattern: /^(!|！|\/|#|＃)?取消培元丹/, feature_name: '取消培元丹', feature_category: '经济系统' },
   { pattern: /^(!|！|\/|#|＃)?小绿瓶存储/, feature_name: '小绿瓶存储', feature_category: '经济系统' },
   { pattern: /^(!|！|\/|#|＃)?开启礼盒/, feature_name: '开启礼盒', feature_category: '经济系统' },
-  { pattern: /^(!|！|\/|#|＃)?活动道具$/, feature_name: '活动道具', feature_category: '经济系统' },
 
   // ==================== 成长系统 ====================
   { pattern: /^(!|！|\/|#|＃)?一键装备/, feature_name: '一键装备', feature_category: '成长系统' },
@@ -369,9 +367,6 @@ const classificationRules: Array<{
   { pattern: /^(!|！|\/|#|＃)?我的活动/, feature_name: '活动', feature_category: '信息系统' },
   { pattern: /^(!|！|\/|#|＃)?新人返利$/, feature_name: '新人返利', feature_category: '充值系统' },
   { pattern: /^(!|！|\/|#|＃)?周周返利$/, feature_name: '周周返利', feature_category: '充值系统' },
-  { pattern: /^(!|！|\/|#|＃)?活动任务领取/, feature_name: '活动任务领取', feature_category: '日常系统' },
-  { pattern: /^(!|！|\/|#|＃)?活动任务$/, feature_name: '活动任务', feature_category: '日常系统' },
-  { pattern: /^(!|！|\/|#|＃)?(限时活动|查看特殊活动)$/, feature_name: '限时活动', feature_category: '信息系统' },
   { pattern: /^(!|！|\/|#|＃)?学习丹方/, feature_name: '学习丹方', feature_category: '成长系统' },
   { pattern: /^(!|！|\/|#|＃)?(消耗|服用|炼化)/, feature_name: '消耗', feature_category: '经济系统' },
 

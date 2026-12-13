@@ -184,10 +184,6 @@
     "mode": "adapter"
   },
   {
-    "file": "event-checkin-presentation.test.mjs",
-    "mode": "adapter"
-  },
-  {
     "file": "feedback-presentation.test.mjs",
     "mode": "adapter"
   },
@@ -341,14 +337,6 @@
   },
   {
     "file": "legacy-archive.test.mjs",
-    "mode": "adapter"
-  },
-  {
-    "file": "limited-event-queries-presentation.test.mjs",
-    "mode": "adapter"
-  },
-  {
-    "file": "limited-event-writes-presentation.test.mjs",
     "mode": "adapter"
   },
   {

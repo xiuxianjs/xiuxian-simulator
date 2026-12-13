@@ -1,3 +1,4 @@
+import { isRetiredCommand } from '@src/response/retiredFeatures';
 import { getCurrentEvent } from 'alemonjs';
 import type { RealmAccessQuery } from '../schemas/realm-access-query';
 import { getEventAccessFacts } from './access-facts';
@@ -94,7 +95,6 @@ export const emptyRealmAccess: RealmAccessQuery = {
     '/周常活跃',
     '/我的活动',
     '/新人狂欢',
-    '/限时活动',
     '/充值',
     '/新人返利',
     '/我的权益',
@@ -165,5 +165,9 @@ export function parseBackendRealmAccess(value: unknown): RealmAccessQuery {
     }
   }
 
-  return normalized;
+  return {
+    ...normalized,
+    moreVisibleCommands: normalized.moreVisibleCommands.filter(command => !isRetiredCommand(command)),
+    foldVisibleCommands: normalized.foldVisibleCommands.filter(command => !isRetiredCommand(command))
+  };
 }

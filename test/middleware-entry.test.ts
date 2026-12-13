@@ -98,7 +98,6 @@ import { parseRobotGuildContent, parseRobotGuildEssences } from '../src/api/bot/
 import { parseRobotGuildWorship, parseRobotGuildMining } from '../src/api/bot/guild-activity-robot-query';
 import { parseRobotGuildMilestoneClaim, parseRobotGuildMilestonesClaimAll, parseRobotGuildStipend } from '../src/api/bot/guild-claims-robot-query';
 import { parseRobotGuildCheckin, parseRobotGuildDaily, parseRobotGuildWeekly } from '../src/api/bot/guild-daily-robot-query';
-import { parseRobotLimitedEventCheckin } from '../src/api/bot/limited-event-robot-query';
 import { parseRobotDailyCheckIn, parseRobotNewcomerCheckIn, parseRobotCelestialCheckIn } from '../src/api/bot/signin-robot-query';
 import { parseCheckInHub, parseRobotNewcomerLogin } from '../src/api/bot/checkin-robot-query';
 import { parseRobotTianjiaoLeaderboard, parseRobotTianjiaoRewards, parseRobotTianjiaoChallenge } from '../src/api/bot/tianjiao-robot-query';
@@ -1592,29 +1591,7 @@ test('real standalone sign-in results decode original rewards, suffixes and quot
 });
 
 
-test('limited-event check-in keeps one API for success and rich refusal in all admission branches',async t=>{
- const receipt={results:[{eventTitle:'试炼',subTitle:'当前阶段',dayIndex:2,issued:[{type:'free_token',name:'仙缘',amount:3}]}]};
- const failure={success:false,branch:'business',middleware:{...combinedEntry,replies:[{title:'',heading:'',text:'今日已签到',blocks:[{text:'✅ 第2天：仙缘奖励',quoted:true}],buttons:[],advice:[]}]}};
- let answer:unknown;const calls=transport(t,()=>response(answer));
- for(const mode of ['business','failure','muted','handled','reject'] as const){
-  calls.length=0;answer=mode==='business'?{...business,data:receipt}:mode==='failure'?failure:mode==='muted'?muted:mode==='handled'?handled:rejected;
-  const e=event('/活动签到');await dispatchRouterEvent(e,async()=>{throw new Error('event check-in escaped fallback');});
-  assert.equal(e.__res,undefined);assert.equal(e.uid,1);assert.deepEqual(calls.map(c=>new URL(c.url).pathname),['/api/v2/robot/business/checkin.limited-event']);assert.deepEqual(JSON.parse(calls[0].data!).arguments,{});
- }
- assert.throws(()=>parseRobotMiddlewareResult({...combinedEntry,replies:[{title:'',heading:'',text:'',blocks:[{text:'奖励',quoted:'yes'}],buttons:[],advice:[]}]},'player',false));
-});
 
-test('real event check-in HTTP receipts decode settlement, rich status and failed rollback',()=>{
- const output=execFileSync('go',['test','./internal/httpapi','-run','^TestRobotBusinessEventCheckInStatesRewardsAndReplay$','-v','-count=1'],{cwd:fileURLToPath(new URL('../../xiuxian-game-server/',import.meta.url)),encoding:'utf8',maxBuffer:4*1024*1024});
- let successes=0,failures=0,rich=0;
- for(const match of output.matchAll(/ROBOT_EVENT_CHECKIN_RESPONSE=([^|]+)\|([^|]+)\|(.+)/g)){
-  const result=parseRobotBusinessEnvelope(JSON.parse(match[3]).data,match[2],parseRobotLimitedEventCheckin);
-  if(result.success&&result.branch==='business')successes++;
-  if(!result.success&&result.branch==='business'){failures++;if(result.middleware.replies[0].blocks?.length)rich++;}
- }
- assert.equal(successes,1);assert.equal(failures,4);assert.equal(rich,1);
- assert.throws(()=>parseRobotLimitedEventCheckin({results:[{eventTitle:'试炼',subTitle:'阶段',dayIndex:0,issued:[]}]}));
-});
 
 
 test('guild check-in and task pages keep one API including no-guild and repeat feedback',async t=>{
@@ -4165,29 +4142,7 @@ test('storyline state timers use one combined HTTP, stop on refusals and retain 
  assert.equal(calls.length,1);assert.equal(choiceNext,1);assert.equal(startNext,0);assert.equal(competing,0,'middleware must bypass other subscriptions');assert.equal(choice.__res,undefined);assert.equal(start.__res,undefined);assert.equal(selected.data.status,'paused');
 });
 
-test('limited event query routes use one game HTTP across views, private guard and admission branches',async t=>{
- const output=execFileSync('go',['test','./internal/httpapi','-run','^TestRobotBusinessLimitedEventQueries','-v','-count=1'],{cwd:fileURLToPath(new URL('../../xiuxian-game-server/',import.meta.url)),encoding:'utf8',maxBuffer:64*1024*1024});
- const rows=[...output.matchAll(/ROBOT_LIMITED_EVENT_QUERY=(.+)/g)].map(m=>JSON.parse(m[1]));assert.equal(rows.length,140);
- let answer:unknown;const calls=transport(t,()=>response(answer));
- for(const row of rows.filter(r=>['overview','tasks','tokens'].includes(r.kind)))for(const result of [row.result,muted,handled,rejected]){
-  answer=result;calls.length=0;const e:GameEvent={...event(row.text),isPrivate:row.private};
-  await dispatchRouterEvent(e,async()=>{throw new Error('limited event view escaped fallback')});
-  assert.equal(calls.length,1,row.state+' '+row.text+' '+row.private);assert.equal(new URL(calls[0].url).pathname,'/api/v2/robot/business/limited-event.'+row.kind);assert.deepEqual(JSON.parse(calls[0].data!).arguments,row.arguments);assert.equal(e.__res,undefined);assert.equal(e.uid,1);
- }
- const row=rows.find(r=>r.kind==='overview'&&r.state==='ready');answer=row.result;calls.length=0;
- await dispatchRouterEvent(event('/查看特殊活动'),async()=>{throw new Error('overview alias escaped fallback')});assert.equal(calls.length,1);assert.equal(new URL(calls[0].url).pathname,'/api/v2/robot/business/limited-event.overview');
-});
 
-test('limited event write routes use one HTTP for success, input refusal and outer middleware branches',async t=>{
- const output=execFileSync('go',['test','./internal/httpapi','-run','^TestRobotBusinessLimitedEventWrites','-v','-count=1'],{cwd:fileURLToPath(new URL('../../xiuxian-game-server/',import.meta.url)),encoding:'utf8',maxBuffer:64*1024*1024});
- const rows=[...output.matchAll(/ROBOT_LIMITED_EVENT_WRITE=(.+)/g)].map(m=>JSON.parse(m[1]));assert.equal(rows.length,216);
- let answer:unknown;const calls=transport(t,()=>response(answer));
- for(const row of rows.filter(r=>['task-claim'].includes(r.kind)))for(const result of [row.result,muted,handled,rejected]){
-  answer=result;calls.length=0;const e=event(row.text);
-  await dispatchRouterEvent(e,async()=>{throw new Error('limited event write escaped fallback')});
-  assert.equal(calls.length,1,row.state+' '+row.text);assert.equal(new URL(calls[0].url).pathname,'/api/v2/robot/business/limited-event.'+row.kind);assert.deepEqual(JSON.parse(calls[0].data!).arguments,row.arguments);assert.equal(e.__res,undefined);assert.equal(e.uid,1);
- }
-});
 
 import eventPaymentFallback from '../src/response/mwBusinessFallback';
 

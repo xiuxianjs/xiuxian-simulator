@@ -5,7 +5,6 @@ import { boolean, number, object, text } from './schema';
 
 const activityHub = object(
   {
-    limitedEvent: object({ activeCount: number }),
     guildSecretRealmWar: object(
       {
         phase: text,
@@ -19,19 +18,17 @@ const activityHub = object(
       },
       ['guild']
     ),
-    access: object({ hasGuild: boolean, canAccessOverseasIsland: boolean }),
-    overseasIsland: { type: 'string', enum: ['ACTIVE', 'INACTIVE', 'UNKNOWN'] },
-    overseasIslandRequiredRealm: text,
+    access: object({ hasGuild: boolean }),
     newcomerVisible: boolean,
     giftCodesVisible: boolean,
     fishingBossEventId: text
   },
-  ['overseasIsland', 'overseasIslandRequiredRealm', 'fishingBossEventId']
+  ['fishingBossEventId']
 );
 
 export const activityActions = {
   get_activity_hub: observation(
-    '查询活动中心中的限时活动数量、宗门活动阶段、灵脉攻防状态与入口可见性；可见不代表具备参与资格。',
+    '查询活动中心中的宗门活动阶段、灵脉攻防状态与入口可见性；可见不代表具备参与资格。',
     'activity.hub',
     object({}),
     activityHub,

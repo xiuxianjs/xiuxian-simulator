@@ -34,8 +34,8 @@ for (const fixture of fixtures) test(`活动状态：${fixture.scenario}`, async
     const response = result.value.data as any;
     assert.equal(response.success, fixture.envelope.data.success);
     if (response.success && response.branch === 'business') {
-      assert.equal(response.result.limitedEvent.activeCount, fixture.envelope.data.data.limitedEvent.activeCount);
-      assert.equal(response.result.overseasIsland, fixture.envelope.data.data.overseasIsland);
+      assert.equal('limitedEvent' in response.result, false);
+      assert.equal('overseasIsland' in response.result, false);
       assert.equal(response.result.guildSecretRealmWar.phase, fixture.envelope.data.data.guildSecretRealmWar.phase);
     } else {
       assert.equal(response.result, undefined);
@@ -63,7 +63,7 @@ test('活动中心任务支持已有别名并保留服务端状态', async t => 
   for (command of ['个人活动', '我的活动', '活动大厅', '宗门活动']) {
     const run = await call(command, `activity-${keys.length}`);
     assert.equal(run.value.ok, true, JSON.stringify(run.value));
-    if (run.value.ok) { const result = run.value.data as any; const source = taskFixtures.get(command); assert.deepEqual(result.taskContinuation, source.data.middleware.taskContinuation); assert.equal(result.result.limitedEvent.activeCount, source.data.data.limitedEvent.activeCount); }
+    if (run.value.ok) { const result = run.value.data as any; const source = taskFixtures.get(command); assert.deepEqual(result.taskContinuation, source.data.middleware.taskContinuation); assert.equal('limitedEvent' in result.result, false); }
   }
   const before = keys.length; assert.equal((await call('活动大厅 错误', 'bad')).value.ok, false); assert.equal(keys.length, before);
 });

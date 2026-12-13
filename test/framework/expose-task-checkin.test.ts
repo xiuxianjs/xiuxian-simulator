@@ -201,7 +201,6 @@ test('修炼和灵田步骤只接受与所选操作一致的任务指令', async
     { action: 'claim_combat_power_achievements', op: 'achievements.claim-combat-power', command: '成就 战力 领取', args: {}, input: {} },
     { action: 'claim_world_milestones', op: 'world-milestones.claim-all', command: '里程碑奖励 领取', args: {}, input: {} },
     { action: 'claim_native_comeback', op: 'native-comeback.claim', command: '回归签到', args: {}, input: {} },
-    { action: 'claim_limited_event_task', op: 'limited-event.task-claim', command: '活动任务领取 1', args: { input: '/活动任务领取 1' }, input: { taskId: 1 } },
     { action: 'claim_email', op: 'emails.claim', command: '领取邮件 1', args: { emailId: 1 }, input: { emailId: 1 } },
     { action: 'challenge_tongtian_rank', op: 'ranking.challenge', command: '挑战排名 9', args: { rankArg: '9' }, input: { targetRank: 9 } },
     { action: 'batch_challenge_tongtian', op: 'ranking.batch-challenge', command: '连续爬塔', args: {}, input: {} },
@@ -224,7 +223,6 @@ test('修炼和灵田步骤只接受与所选操作一致的任务指令', async
     { action: 'execute_task_newcomer_activity', op: 'newcomer-activity.overview', command: '初入仙途', args: {}, input: {} },
     { action: 'execute_task_companion', op: 'companion.info', command: '我的道侣', args: {}, input: {} },
     { action: 'execute_task_companion_tasks', op: 'companion.tasks', command: '道侣任务', args: { args: '' }, input: {} },
-    { action: 'execute_task_limited_event_tasks', op: 'limited-event.tasks', command: '活动任务', args: {}, input: {} },
     { action: 'teach_all_disciples', op: 'master.teach-all', command: '一键传功', args: {}, input: {} },
     { action: 'teach_disciple', op: 'master.teach', command: '传功 1', args: { targetArg: '1' }, input: { targetUid: 1 } },
     { action: 'bless_disciple', op: 'master.bless', command: '赐福 1', args: { targetArg: '1' }, input: { targetUid: 1 } },
@@ -233,7 +231,6 @@ test('修炼和灵田步骤只接受与所选操作一致的任务指令', async
     { action: 'execute_task_tianjiao_leaderboard', op: 'tianjiao.leaderboard', command: '登天梯', args: {}, input: {} },
     { action: 'execute_task_tongtian_tower', op: 'ranking.overview', command: '通天塔', args: {}, input: {} },
     { action: 'execute_task_guild_storyline', op: 'guild.storyline-home', command: '宗门主线', args: {}, input: {} },
-    { action: 'execute_task_limited_events', op: 'limited-event.overview', command: '限时活动', args: {}, input: {} },
     { action: 'execute_task_meridians', op: 'meridians.view', command: '经络', args: {}, input: {} },
     { action: 'execute_task_world_boss', op: 'world-boss.info', command: '凶兽', args: {}, input: {} },
     { action: 'execute_task_demon_tower', op: 'demon-tower.info', command: '妖塔', args: {}, input: {} },
@@ -308,7 +305,6 @@ test('修炼和灵田步骤只接受与所选操作一致的任务指令', async
     { action: 'checkin_all', op: 'checkin.hub', command: '一键签到', args: {}, input: {} },
     { action: 'checkin_newcomer', op: 'checkin.newcomer', command: '新人签到', args: {}, input: {} },
     { action: 'checkin_celestial', op: 'checkin.celestial', command: '登仙台签到', args: {}, input: {} },
-    { action: 'checkin_limited_event', op: 'checkin.limited-event', command: '活动签到', args: {}, input: {} },
     { action: 'claim_all_daily_activity', op: 'activity-points.claim-all-daily', command: '一键领取日常活跃奖励', args: {}, input: {} },
     { action: 'claim_all_weekly_activity', op: 'activity-points.claim-all-weekly', command: '一键领取周常活跃奖励', args: {}, input: {} },
     { action: 'claim_all_daily_activity', op: 'activity-points.claim-all-daily', command: '领取全部日常活跃奖励', args: {}, input: {} },
@@ -326,7 +322,7 @@ test('修炼和灵田步骤只接受与所选操作一致的任务指令', async
     { action: 'consume_item', op: 'items.consume', command: '炼化 培元丹 2', args: { itemName: '培元丹', quantity: 2, mode: 'expose' }, input: { itemName: '培元丹', quantity: 2 } },
     { action: 'open_lootbox', op: 'lootboxes.open', command: '开启礼盒 礼盒 1', args: { lootboxName: '礼盒', openCount: 1 }, input: { lootboxName: '礼盒', openCount: 1 } }
   ]) {
-    const call = (taskInput: string) => app.invoke(event, () => Expose.create().call(GAME_EXPOSE_PROTOCOL, 'xiuxian-game', current.action, { ...current.input, taskInput, ...(!['checkin_daily', 'checkin_newcomer', 'checkin_celestial', 'checkin_limited_event'].includes(current.action) ? { intentId: 'first' } : {}) }), 'ai-plugin');
+    const call = (taskInput: string) => app.invoke(event, () => Expose.create().call(GAME_EXPOSE_PROTOCOL, 'xiuxian-game', current.action, { ...current.input, taskInput, ...(!['checkin_daily', 'checkin_newcomer', 'checkin_celestial'].includes(current.action) ? { intentId: 'first' } : {}) }), 'ai-plugin');
     const result = await call(current.command);
     assert.equal(result.value.ok, true, `${current.action}: ${JSON.stringify(result.value)}`);
     if (result.value.ok) assert.equal((result.value.data as any).taskContinuation.outcome, 'expected');

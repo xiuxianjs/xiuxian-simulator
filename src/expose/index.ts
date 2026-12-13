@@ -41,7 +41,6 @@ import { guildRedPacketActions } from './guild-red-packet-actions';
 import { guildRoutineActions } from './guild-routine-actions';
 import { guildStorylineActions } from './guild-storyline-actions';
 import { itemActions } from './item-actions';
-import { limitedEventActions } from './limited-event-actions';
 import { loadoutActions } from './loadout-actions';
 import { marketActions } from './market-actions';
 import { masterActions } from './master-actions';
@@ -157,7 +156,6 @@ export const gameExpose = Expose.create()
       ...guildInformationActions,
       ...guildLeaveActions,
       ...guildRedPacketActions,
-      ...limitedEventActions,
       ...professionActions,
       ...forgeOrderActions,
       ...returnRewardsActions,

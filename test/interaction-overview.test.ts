@@ -8,7 +8,7 @@ import { checkUpgradeOath } from '../src/response-apps/companion/upgradeOath/app
 import { checkBreakup } from '../src/response-apps/companion/breakup/app';
 import { findTargetUser, getOathItemsForPropose, performPropose } from '../src/response-apps/companion/propose/app';
 import { checkShopBuy } from '../src/response-apps/companion/shopBuy/app';
-import { getBackendNamedGacha, purchaseBackendShopOverview } from '../src/api/bot/interaction-overview';
+import { purchaseBackendShopOverview } from '../src/api/bot/interaction-overview';
 import { getBackendOwnPlayerShop } from '../src/api/bot/player-shop-own';
 
 const request = { requestId: 'trace', idempotencyKey: 'message-1' };
@@ -81,28 +81,9 @@ test('own shop initializes and projects in one request', async t => {
   assert.equal(calls.length, 1);
 });
 
-for (const view of ['goods', 'history', 'pull'] as const) {
-  test(`gacha named ${view} returns access short-circuit in one request without write context`, async t => {
-    const calls = setup(t, { catalog: { active: false, accessStatus: 'NO_BANNER', bannerId: 0, minRealm: null, userRealm: null, pools: [] }, data: null });
-    const result = await getBackendNamedGacha('bid', 1, '甲', view, 1);
-    assert.equal(result.banner.ok, false);
-    assert.equal(calls.length, 1);
-  });
-}
 
 test('accept inbox remains one read without write context', async t => {
   const calls = setup(t, { received: [] });
   assert.equal((await accept({ bid: 'bid', uid: 1 })).code, 'LIST');
   assert.equal(calls.length, 1);
 });
-
-for (const view of ['goods', 'history', 'pull'] as const) {
-  test(`gacha ${view} resolves ready pool and returns page facts together`, async t => {
-    const data = view === 'pull' ? { success: true, message: '原结果', items: [], freeUsed: 1, costAmount: 0, costCurrency: 'SPIRIT_CRYSTAL', costCurrencyName: '灵晶' } : [];
-    const calls = setup(t, { catalog: { active: true, accessStatus: 'READY', bannerId: 1, minRealm: null, userRealm: null, pools: [{ id: 2, poolName: '甲', realm: null, merchantTitle: '小友' }] }, data });
-    const result = await getBackendNamedGacha('bid', 1, '甲', view, 1, request);
-    assert.equal(result.banner.ok, true);
-    if (view === 'pull') { assert.equal(result.pull?.success, true); }
-    assert.equal(calls.length, 1);
-  });
-}

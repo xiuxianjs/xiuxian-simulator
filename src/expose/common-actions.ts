@@ -4,7 +4,6 @@ import { intentIdSchema, mutation, observation, taskInputSchema, validateIntentI
 import { boolean, fields, integer, list, object, text } from './schema';
 import { parseDailyCheckIn, parseNewcomerCheckIn } from '../api/bot/daily-checkin';
 import { parseCheckInHub } from '../api/bot/checkin-hub';
-import { parseLimitedEventCheckin } from '../api/bot/limited-event-checkin';
 import { parseRobotGiftCode } from '../api/bot/gift-code-robot-query';
 import { parseEmailDetail } from '../api/bot/email-detail';
 import { parseEmailDelete } from '../api/bot/email-delete';
@@ -167,19 +166,6 @@ export const commonActions = {
     () => ({}),
     input => validateIntentId(input.intentId),
     { taskInput: input => input.taskInput, intentId: input => input.intentId }
-  ),
-  checkin_limited_event: mutation<{ taskInput?: string }>(
-    '执行限时活动签到；返回各活动实际签到天数与发放奖励，已签到或活动不可用时保留服务端反馈。 连锁任务可传入一致的 taskInput，分别检查任务和签到回执。',
-    'checkin.limited-event',
-    object({ taskInput: taskInputSchema }, ['taskInput']),
-    object({
-      results: list(object({ eventTitle: text, subTitle: text, dayIndex: integer, issued: list(object({ ...fields(text, 'type name'), amount: integer })) }))
-    }),
-    () => '/活动签到',
-    parseLimitedEventCheckin,
-    () => ({}),
-    undefined,
-    { taskInput: input => input.taskInput }
   ),
   redeem_gift_code: mutation<{ code: string; intentId?: string; taskInput?: string }>(
     '兑换指定礼包码；奖励按服务端回执发送邮件，兑换成功不代表附件已经领取。同消息新操作使用新 intentId，同次重试沿用原编号。',

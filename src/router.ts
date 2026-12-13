@@ -67,12 +67,12 @@ export function createGameRouter() {
   // 失去朋友、退出群聊、被踢出群聊
   res({ events: ['private.friend.remove', 'guild.exit', 'member.remove'] }, () => import('@src/response/notification/lifecycle/res'));
 
-  // 下架指令在进入游戏分组前终止，避免旧按钮落入限时活动等前缀路由。
+  // 下架指令在进入游戏分组前终止，避免旧按钮误入其他玩法。
   res(
     {
       events: commandEvents,
       regular: commandPattern(
-        /^\s*\/?(?:领取回归礼包|领取测试礼包|凡人修仙礼包码|赞助|活动(?:商城|商店|购买|充值)|海外仙岛|海岛|限时活动\s+(?:商店|任务|特惠))(?:\s|$|购买|领取)/
+        /^\s*\/?(?:领取回归礼包|领取测试礼包|凡人修仙礼包码|赞助|活动(?:商城|商店|购买|充值)|海外仙岛|海岛|限时活动|查看特殊活动|活动签到|活动道具|活动任务(?:领取)?|黑盒(?:拍卖会?|排期|记录|详情|出价|入场|提醒|预约|确认|取消|鉴宝|撤标)|确认黑盒出价)(?:\s|$|购买|领取)/
       )
     },
     () => import('@src/response/commandError/ignore/res')
@@ -679,12 +679,6 @@ export function createGameRouter() {
       withAccessFacts(['social'], () => import('@src/response/friend/blocklist/res'))
     );
     xiuxian.use('飞信', () => import('@src/response/flyMail/home/res'));
-    // 拍卖会下架：保留原指令注册，恢复时统一启用。
-    // xiuxian.use(['黑盒拍卖', '限时活动', '查看特殊活动'], () => import('@src/response/blackBox/overview/res'));
-    // xiuxian.use('黑盒排期', () => import('@src/response/blackBox/schedule/res'));
-    // xiuxian.use('黑盒记录', () => import('@src/response/blackBox/history/res'));
-    // xiuxian.use('黑盒详情', () => import('@src/response/blackBox/room/res'));
-    // xiuxian.use('黑盒出价', () => import('@src/response/blackBox/preview/res'));
     xiuxian.use(['宝物', '上古遗珍', '灵脉租契', '确认宝物', '确认礼包'], () => import('@src/response/treasures/res'));
     xiuxian.use(
       ['垂钓', '储物袋 渔获', '物品详情 渔获', '锁定 渔获', '解锁 渔获', '出售 渔获', '渔获', '钓具', '渔市'],
@@ -692,20 +686,11 @@ export function createGameRouter() {
     );
     xiuxian.use(['时空活动', '位面活动'], () => import('@src/response/planeActivity/res'));
     xiuxian.use('半月活动', () => import('@src/response/halfMonthActivity/res'));
-    xiuxian.use('活动任务', () => import('@src/response/limitedEvent/tasks/res'));
-    xiuxian.use('活动道具', () => import('@src/response/limitedEvent/tokens/res'));
 
     {
       // 验证码
       const captchaMatch = xiuxian.group({});
 
-      // captchaMatch.use('黑盒入场', () => import('@src/response/blackBox/join/res'));
-      // captchaMatch.use(['黑盒提醒', '黑盒预约'], () => import('@src/response/blackBox/reserve/res'));
-      // captchaMatch.use('黑盒确认', () => import('@src/response/blackBox/confirm/res'));
-      // captchaMatch.use('黑盒取消', () => import('@src/response/blackBox/cancel/res'));
-      // captchaMatch.use('黑盒鉴宝', () => import('@src/response/blackBox/probe/res'));
-      // captchaMatch.use('确认黑盒出价', () => import('@src/response/blackBox/bid/res'));
-      // captchaMatch.use('黑盒撤标', () => import('@src/response/blackBox/withdraw/res'));
       captchaMatch.use(['签到日历', '签到概览'], () => import('@src/response/signIn/calendar/res'));
       captchaMatch.use('签到', () => import('@src/response/signIn/hub/res'));
       captchaMatch.use('突破', () => import('@src/response/breakthrough/perform/res'));
@@ -1057,7 +1042,6 @@ export function createGameRouter() {
       captchaMatch.use(['申请出师'], () => import('@src/response/master/graduateApply/res'));
       captchaMatch.use(['叛离师门'], () => import('@src/response/master/rebel/res'));
       captchaMatch.use(['登仙台签到'], () => import('@src/response/signIn/celestial/res'));
-      captchaMatch.use(['活动签到'], () => import('@src/response/limitedEvent/checkin/res'));
       captchaMatch.use(['日常签到'], () => import('@src/response/signIn/daily/res'));
       captchaMatch.use(
         { path: '每日机缘', description: '在机器人 master 开启的群内抽取每日机缘，每个角色每天一次。' },
@@ -1354,7 +1338,6 @@ export function createGameRouter() {
             ],
             () => import('@src/response/flyMail/mute/res')
           );
-          seclusion.use('活动任务领取', () => import('@src/response/limitedEvent/taskClaim/res'));
 
           {
             // 战斗玩法

@@ -1,7 +1,7 @@
 import { createBackendRequestContext } from '@src/api/bot/context';
 import { parseNotificationHistory } from '@src/api/bot/notification-history-queries';
 import { requestRobotBusiness } from '@src/api/bot/robot-business';
-import { fishingBossNoticeCommand, fishingNotificationLayout, notificationTextLayout, pkHistoryReportLayout } from '@src/notification/presentation';
+import { fishingBossNoticeCommand, fishingNotificationLayout, isRetiredActivityNotification, notificationTextLayout, pkHistoryReportLayout } from '@src/notification/presentation';
 import { selects } from '@src/response/config';
 import { mentionsRetiredFeature } from '@src/response/retiredFeatures';
 import { runRobotBusiness } from '@src/response/robotBusiness';
@@ -47,13 +47,11 @@ export default onResponse(selects, async e => {
 
     nav = { current: result.page, total: result.totalPages, hasNext: result.hasNext, command: '/我的通知 {page}', autoEnter: false };
 
-    if (result.items.length === 0) {
+    const items = result.items.filter(item => !isRetiredActivityNotification(item.id) && !item.id.startsWith('guild.competition.') && !mentionsRetiredFeature(item.text));
+    if (items.length === 0) {
       md.addText('本页暂无通知');
     }
-    for (const [index, item] of result.items.entries()) {
-      if (item.id.startsWith('guild.competition.') || mentionsRetiredFeature(item.text)) {
-        continue;
-      }
+    for (const [index, item] of items.entries()) {
       if (item.id.startsWith('flymail.subscription.required:')) {
         md.addBlockquote(createQuoteMarkdown(['旧飞信转发提醒已停用，飞信仅向实际收件人私聊投递。']));
         continue;

@@ -17,13 +17,12 @@ import {
   retryNotificationRelay
 } from '@src/api/bot/notification-relay';
 import { deliverLegacyNotification, deliverPlayerNotification, deliverNotificationOnce } from '@src/notification/service';
-import { fishingBossNotificationSource, notificationNoticeData, notificationSettingsData, notificationNavigationData } from '@src/notification/presentation';
+import { fishingBossNotificationSource, isRetiredActivityNotification, notificationNoticeData, notificationSettingsData, notificationNavigationData } from '@src/notification/presentation';
 import { logger, type DataEnums } from 'alemonjs';
 import { randomUUID } from 'crypto';
 
 type RelayPayload = { messageId?: string; cid?: string; uid?: string; subscriptionUserId?: number; data?: unknown };
 type PlayerNotificationPayload = {
-  blackBoxOptIn?: boolean;
   historyOnly?: boolean;
   source?: string;
   flymail?: unknown;
@@ -200,15 +199,13 @@ async function processPlayerNotification(
 
       return;
     }
-    // 下架期间关闭主动通知，原投递逻辑完整保留，恢复时移除此拦截。
-    if (payload.source?.startsWith('black-box.') || payload.source?.startsWith('guild.competition.')) {
+    // 已移除玩法的旧队列记录仅留在服务端。
+    if (isRetiredActivityNotification(payload.source) || payload.source?.startsWith('guild.competition.')) {
       await acknowledgeNotificationRelay(row.eventId, consumer, { route: 'history', reason: 'proactive_disabled' });
 
       return;
     }
-    const blackBoxNotice = payload.source?.startsWith('black-box.') === true;
-
-    if (!row.recipientBid && !blackBoxNotice && payload.source !== 'flymail.subscription.required' && payload.source !== 'flymail.message.received') {
+    if (!row.recipientBid && payload.source !== 'flymail.subscription.required' && payload.source !== 'flymail.message.received') {
       throw new Error(`通知接收玩家未绑定平台账号: ${payload.recipientUserId}`);
     }
     // 归属必须与服务端下发的一致，订阅查询与私聊地址都按该玩家进行。
@@ -219,20 +216,8 @@ async function processPlayerNotification(
         ? (flyMailNoticeData(payload.flymail, ownerUserId) ?? notificationNoticeData(payload.data, payload.source))
         : notificationNoticeData(payload.data, payload.source, fishingReference);
     const delivery = await deliverNotificationOnce(row.eventId, async () => {
-      // Only explicit per-session subscriptions may initiate a DM.
-      // Old queued announcements and events without consent stay in history.
-      if (
-        blackBoxNotice &&
-        (payload.blackBoxOptIn !== true ||
-          !['black-box.reminder', 'black-box.opening', 'black-box.started', 'black-box.result', 'black-box.admission'].includes(payload.source!))
-      ) {
-        return { route: 'history' as const, reason: 'proactive_disabled' as const };
-      }
       if (!(await playerNotificationEnabled(ownerUserId, payload.source))) {
         return { route: 'history' as const, reason: 'proactive_disabled' as const };
-      }
-      if (blackBoxNotice && !row.recipientBid) {
-        return Promise.resolve({ route: 'history' as const, reason: 'no_target' as const });
       }
       if (payload.source === 'flymail.subscription.required') {
         // 旧管理员告警可能带有正文，只保留历史，不再向其他人转发。
@@ -247,8 +232,7 @@ async function processPlayerNotification(
           ownerUserId,
           row.recipientBid!,
           notificationSettingsData(data, payload.source),
-          proactiveEnabled(),
-          blackBoxNotice ? { privateOnly: true } : undefined
+          proactiveEnabled()
         )
       );
     });

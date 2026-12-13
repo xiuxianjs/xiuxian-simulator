@@ -62,13 +62,6 @@ export type RobotBusinessOperation =
   | 'spirit-vein.overview'
   | 'spirit-vein.calendar'
   | 'alchemy.v2'
-  | 'black-box.overview'
-  | 'black-box.history'
-  | 'black-box.room'
-  | 'black-box.reservation'
-  | 'black-box.probe'
-  | 'black-box.bid-preview'
-  | 'black-box.bid'
   | 'onboarding.view'
   | 'onboarding.action'
   | 'onboarding.exit'
@@ -108,8 +101,6 @@ export type RobotBusinessOperation =
   | 'items.detail'
   | 'shops.list'
   | 'shops.purchase'
-  | 'gacha.overview'
-  | 'gacha.named'
   | 'tribulation.command'
   | 'tribulation.public'
   | 'account.register'
@@ -142,17 +133,6 @@ export type RobotBusinessOperation =
   | 'soul-path.state'
   | 'attributes.panel'
   | 'task-panel.view'
-  | 'limited-event.overview'
-  | 'limited-event.shop'
-  | 'limited-event.recharge'
-  | 'limited-event.tasks'
-  | 'limited-event.tokens'
-  | 'limited-event.task-claim'
-  | 'limited-event.recharge-claim'
-  | 'limited-event.shop-buy'
-  | 'limited-event.payment-create'
-  | 'limited-event.payment-state'
-  | 'limited-event.payment-timeout'
   | 'recharge.weekly-rebate-claim'
   | 'recharge.newcomer-claim'
   | 'recharge.first-claim'
@@ -586,7 +566,6 @@ export type RobotBusinessOperation =
   | 'guild.milestone-claim'
   | 'guild.milestone-claim-all'
   | 'guild.stipend-claim'
-  | 'checkin.limited-event'
   | 'checkin.daily'
   | 'checkin.newcomer'
   | 'checkin.celestial'
@@ -700,13 +679,12 @@ export async function requestRobotBusiness<T>(
         (operation === 'shop-raid.board' ||
         operation === 'checkin.view' ||
         operation === 'storyline.state' ||
-        operation === 'limited-event.payment-state' ||
         operation === 'sponsor.payment-state' ||
         operation === 'normal.payment-state'
           ? createBackendReadRequestContext()
           : createBackendRequestContext(
               event,
-              operation === 'limited-event.payment-timeout' || operation === 'sponsor.payment-timeout' || operation === 'normal.payment-timeout'
+              operation === 'sponsor.payment-timeout' || operation === 'normal.payment-timeout'
                 ? operation
                 : operation.startsWith('onboarding.') || operation.startsWith('shop-raid.')
                   ? operation

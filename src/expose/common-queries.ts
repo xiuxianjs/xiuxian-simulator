@@ -1,4 +1,3 @@
-import { parseBackendLimitedEventCheckinStatus } from '../api/bot/limited-event-checkin-status';
 import { parseSpiritRoot, parseSpiritRootMaterials } from '../api/bot/spirit-root';
 import { ExposeError } from 'alemonjs';
 import { requestBackend } from '../api/bot/client';
@@ -603,36 +602,6 @@ export const commonQueryActions = {
     emails,
     async ({ bid, uid, request }, input) => parseBackendEmails(await requestBackend(bid, 'get_players_id_emails', { path: { id: uid }, query: { page: input.page ?? 1, pageSize: 5 }, ...request })),
     object({ page }, ['page'])
-  ),
-  get_limited_event_checkin_status: query(
-    '查询本人限时活动签到进度、今日资格与奖励状态；不会执行签到。',
-    list(
-      object(
-        {
-          ...fields(text, 'eventTitle subTitle startTime endTime'),
-          ...fields(integer, 'subActivityId totalDays todayDayIndex'),
-          signedDays: list(integer),
-          canClaimToday: boolean,
-          rewards: list(object({ dayIndex: integer, rewardName: text, signed: boolean, quantity: integer }, ['quantity']))
-        },
-        ['endTime', 'todayDayIndex']
-      )
-    ),
-    async ({ bid, uid, request }) => {
-      const raw = await requestBackend(bid, 'get_players_id_limited_events_check_ins', { path: { id: uid }, ...request });
-      const parsed = parseBackendLimitedEventCheckinStatus(raw);
-      const rows = raw as Array<{ endTime?: unknown; todayDayIndex?: unknown; rewards: Array<{ quantity?: unknown }> }>;
-
-      return parsed.map((item, i) => ({
-        ...item,
-        ...(typeof rows[i].endTime === 'string' ? { endTime: rows[i].endTime } : {}),
-        ...(Number.isSafeInteger(rows[i].todayDayIndex) ? { todayDayIndex: rows[i].todayDayIndex } : {}),
-        rewards: item.rewards.map((reward, j) => ({
-          ...reward,
-          ...(Number.isSafeInteger(rows[i].rewards[j].quantity) ? { quantity: rows[i].rewards[j].quantity } : {})
-        }))
-      }));
-    }
   ),
   get_checkin_status: observationQuery('查询每日、新人、宗门和天时签到状态及可用时段，不代为签到。', checkin, ({ bid, uid, request }) => requestBackend(bid, 'get_players_id_check_ins_status', { path: { id: uid }, ...request })
   ),

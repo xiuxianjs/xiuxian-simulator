@@ -1,13 +1,10 @@
 import type { ActivityPointsQueryData } from './activity-points-query';
 import type { CompanionPanelStatusQueryData } from './companion-panel-status-query';
-import type { LimitedEventOverviewQueryItem } from './event-overview-query';
 import type { MonthCardDailyRewardStatusData } from './month-card-daily-rewards';
-import type { LimitedEventCheckinStatus } from '@src/api/bot/limited-event-checkin-status';
 
 /** Pure facts shared by already-audited task-panel tabs. Presentation stays in the bot. */
 export interface TaskPanelSnapshotQueryData {
   event: {
-    limitedEvents: LimitedEventOverviewQueryItem[];
     monthCard: { isActive: boolean };
     monthCardDaily: MonthCardDailyRewardStatusData;
     unreadEmailCount: number;
@@ -27,7 +24,6 @@ export interface TaskPanelSnapshotQueryData {
     runtime: null | { slot: number; alias: string; currentStep: number; totalSteps: number };
   };
   checkIn: {
-    limitedEventCheckins: LimitedEventCheckinStatus[];
     nativeComeback: null | {
       enabled: boolean;
       current: null | { status: string; signIn: { canClaimToday: boolean } };

@@ -25,16 +25,6 @@ test('纯文本通知实际发送 Markdown，业务入口与原文保留在同�
   const app = createTestApp();
   t.after(() => app.dispose());
   const cases = [
-    ['black-box.announcement', '查看本场：/黑盒排期 18:40', '/黑盒排期 18:40'],
-    ['black-box.announcement', '开场召集\n查看本场：/黑盒拍卖 18:20', '/黑盒排期 18:20'],
-    ['black-box.announcement', '查看本场：/黑盒拍卖 25:00', '/黑盒排期'],
-    ['black-box.reminder', '你预约的黑盒拍卖会已进入确认窗口；请私聊查看。', '/黑盒记录'],
-    ['black-box.opening', '点击入场：/黑盒入场 1 D01-1200-C', '/黑盒入场 1 D01-1200-C'],
-    ['black-box.started', '本人查看：/黑盒详情 1 D01-1200-C', '/黑盒详情 1 D01-1200-C'],
-    ['black-box.admission', '仅1人，流拍，未扣款。', '/黑盒记录'],
-    ['black-box.result', '私聊查看退款：/黑盒详情 1 D01-1200-C', '/黑盒详情 1 D01-1200-C'],
-    ['black-box.result', '私聊查看退款：/黑盒详情 1 D01-1200-Cxxx', '/黑盒记录'],
-    ['black-box.result', '你参与的黑盒拍卖会已结算；请私聊查看本人记录。', '/黑盒记录'],
     ['pk.ordinary', '普通被打战报 #42\n反击截止：服务端原文', '/争夺战报 42'],
     ['pk.delivery', '普通打劫战报#42：原物已交付', '/争夺战报 42'],
     ['pk.expired', '旧通知未提供编号', '/打劫记录'],
@@ -107,6 +97,9 @@ test('下架赛事通知不再生成玩家可见内容', () => {
   const notice = notificationNoticeData([{ type: 'Text', value: '奖励待领取' }], 'guild.competition.reward');
 
   assert.deepEqual(notice, []);
+  for (const source of ['black-box.announcement', 'gacha.result', 'limited-event.announcement']) {
+    assert.deepEqual(notificationNoticeData([{ type: 'Text', value: '旧活动通知' }], source), []);
+  }
 });
 
 test('点击通知入口运行真实业务处理器，申请列表继续提供同意拒绝，领奖提交现有接口', async t => {
@@ -268,7 +261,7 @@ for (const [label, privateTarget] of [
   ['有私聊地址', { platform: 'qq-bot', scope: 'c2c', targetId: 'black-box-private', BotId: 'black-box-bot' }],
   ['无私聊地址', null],
   ['旧缓存误存群地址', { platform: 'qq-bot', scope: 'group', targetId: 'black-box-group', BotId: 'black-box-bot' }]
-] as const) test(`拍卖和宗门大比下架后通知仅留历史：${label}，不投递且正常确认`, async t => {
+] as const) test(`已移除玩法的通知仅留历史：${label}，不投递且正常确认`, async t => {
   const scratch = mkdtempSync(join(tmpdir(), 'black-box-notice-contracts-'));
   t.after(() => rmSync(scratch, { recursive: true, force: true }));
   try { goTestFixture(['test', './internal/service', '-run', '^TestBlackBoxNotifications(ReminderBoundary|ResultOnlyAfterCommit)', '-count=1'], {
@@ -289,7 +282,14 @@ for (const [label, privateTarget] of [
     notice.payload.source = 'guild.competition.reward';
     return notice;
   });
-  const queues: Record<string, unknown[]> = { 'platform.message.dispatch': [], 'player.notification.dispatch': [...events, legacy, announcement, ...competitionEvents] };
+  const retiredActivityEvents = ['limited-event.announcement', 'gacha.result'].map(source => {
+    const notice = structuredClone(events[0]);
+    notice.eventId = `${source}:retired`;
+    notice.payload.source = source;
+    return notice;
+  });
+  const queued = [...events, legacy, announcement, ...competitionEvents, ...retiredActivityEvents];
+  const queues: Record<string, unknown[]> = { 'platform.message.dispatch': [], 'player.notification.dispatch': [...queued] };
   const requests: string[] = [], acknowledgements: unknown[] = [];
   let sent = 0;
   const previousLogin = process.env.login;
@@ -314,7 +314,7 @@ for (const [label, privateTarget] of [
     else if (!['/permission/cas', '/permission/failure', '/receipt/store', '/legacy-sent', '/subscription/receipt'].some(suffix => path.endsWith(suffix))) throw new Error(`Unexpected request: ${path}`);
     return { data: { data } };
   } }));
-  const app = createTestApp({ config: { 'xiuxian-game': { backend: { api_url: 'http://black-box-notice.invalid', worker_token: 'offline-token' } } } });
+  const app = createTestApp({ config: { 'qq-bot': { app_id: '123' }, 'xiuxian-game': { backend: { api_url: 'http://black-box-notice.invalid', worker_token: 'offline-token' } } } });
   t.after(() => app.dispose());
   app.actions.on('message.send.target', () => { sent++; return [createResult(ResultCode.Ok, '隔离送达', { id: `black-box-receipt-${sent}` })]; });
   const handler = onResponse('message.create', async () => { await PushMessageTask(); });
@@ -322,8 +322,8 @@ for (const [label, privateTarget] of [
   assert.deepEqual(result.errors, []);
   assert.equal(result.messages.length, 0);
   assert.equal(sent, 0);
-  assert.equal(acknowledgements.length, 7);
+  assert.equal(acknowledgements.length, queued.length);
   assert.ok(!requests.some(path => path.endsWith('/subscription') || path.includes('fallback') || path.endsWith('/private-target/read')));
-  assert.deepEqual(acknowledgements, Array.from({ length: 7 }, () => ({ route: 'history', reason: 'proactive_disabled' })));
+  assert.deepEqual(acknowledgements, Array.from({ length: queued.length }, () => ({ route: 'history', reason: 'proactive_disabled' })));
   assert.ok(!requests.some(path => path.includes('/robot/business/') || path.includes('/black-box/')));
 });

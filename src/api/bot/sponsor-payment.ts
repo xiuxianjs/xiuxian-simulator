@@ -313,79 +313,7 @@ export function parseBackendNormalCheckout(value: unknown): BackendSponsorChecko
     ...(promotionTexts === undefined ? {} : { promotionTexts: promotionTexts as string[] })
   };
 }
-export async function createBackendLimitedEventPayment(
-  bid: string,
-  uid: number,
-  subActivityId: number,
-  tierLevel: number,
-  request: BackendRequestContext
-): Promise<BackendSponsorCheckout> {
-  const value = await requestBackend(bid, 'post_players_id_payments_orders', {
-    path: { id: uid },
-    body: { kind: 'limited_event', subActivityId, tierLevel },
-    ...writeContext(request)
-  });
 
-  return parseBackendLimitedEventCheckout(value);
-}
-export function parseBackendLimitedEventCheckout(value: unknown): BackendSponsorCheckout {
-  const data = asRow(value, '支付收银台响应不完整');
-
-  if (typeof data.payUrl !== 'string' || !data.payUrl) {
-    throw new Error('支付收银台响应不完整');
-  }
-  if (typeof data.packageName !== 'string' || !data.packageName) {
-    throw new Error('支付收银台响应不完整');
-  }
-
-  return { order: order(data.order), payUrl: data.payUrl, packageName: data.packageName };
-}
-export async function getBackendLimitedEventPaymentSettlement(
-  bid: string,
-  uid: number,
-  orderNo: string
-): Promise<{ packageName: string; rewardTexts: string[]; vipUpgrade: { oldLevel: number; newLevel: number } | null }> {
-  return parseBackendLimitedEventSettlement(
-    await requestBackend(bid, 'get_players_id_payments_orders_orderNo_limited_event_settlement', { path: { id: uid, orderNo } })
-  );
-}
-export function parseBackendLimitedEventSettlement(value: unknown): {
-  packageName: string;
-  rewardTexts: string[];
-  vipUpgrade: { oldLevel: number; newLevel: number } | null;
-} {
-  const data = asRow(value, '活动充值结算回执不完整');
-
-  if (typeof data.packageName !== 'string' || !Array.isArray(data.rewardTexts) || !data.rewardTexts.every(x => typeof x === 'string')) {
-    throw new Error('活动充值结算回执不完整');
-  }
-  const vip = data.vipUpgrade === undefined || data.vipUpgrade === null ? null : asRow(data.vipUpgrade, '活动充值结算回执不完整');
-
-  if (vip && (!Number.isInteger(vip.oldLevel) || !Number.isInteger(vip.newLevel))) {
-    throw new Error('活动充值结算回执不完整');
-  }
-
-  return {
-    packageName: data.packageName,
-    rewardTexts: data.rewardTexts,
-    vipUpgrade: vip ? { oldLevel: vip.oldLevel as number, newLevel: vip.newLevel as number } : null
-  };
-}
-
-export function parseRobotLimitedEventPaymentState(value: unknown) {
-  const data = asRow(value, '活动支付状态响应不完整');
-  const paymentOrder = order(data.order);
-
-  if (typeof data.timedOut !== 'boolean' || (data.timedOut && typeof data.cancelled !== 'boolean')) {
-    throw new Error('活动支付状态响应不完整');
-  }
-
-  return {
-    order: paymentOrder,
-    timedOut: data.timedOut,
-    receipt: paymentOrder.status === 'SUCCESS' ? parseBackendLimitedEventSettlement(data.receipt) : undefined
-  };
-}
 
 export function parseRobotSponsorPaymentState(value: unknown) {
   const data = asRow(value, '赞助支付状态响应不完整');
