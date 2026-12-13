@@ -45,9 +45,11 @@ export const createSoulPreviewHandler = (action: 'choose' | 'switch' | 'advance'
       addSoulQuote(md, '尚未执行 · 确认后生效');
       await message.send(
         sendSoulGui(e, `${command}·确认`, md, [
-          { label: '确认执行', command: `/确认神魂 ${action === 'choose' ? `choose:${result.token}` : result.token}` },
-          { label: '返回道途', command: '/元婴道途' },
-          { label: '材料来源', command: '/神魂材料来源' }
+          [{ label: '确认执行', command: `/确认神魂 ${action === 'choose' ? `choose:${result.token}` : result.token}` }],
+          [
+            { label: '材料来源', command: '/神魂材料来源' },
+            { label: '返回道途', command: '/元婴道途' }
+          ]
         ])
       );
     };

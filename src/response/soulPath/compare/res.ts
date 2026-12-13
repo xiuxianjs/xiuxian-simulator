@@ -35,10 +35,5 @@ export default onResponse(selects, async e => {
 
     return;
   }
-  await message.send(
-    sendSoulGui(e, '道途印证', md, [
-      { label: '返回道途', command: '/元婴道途' },
-      { label: '本命物', command: '/我的本命物' }
-    ])
-  );
+  await message.send(sendSoulGui(e, '道途印证', md, [[{ label: '本命物', command: '/我的本命物' }], [{ label: '返回道途', command: '/元婴道途' }]]));
 });
