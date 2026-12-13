@@ -44,20 +44,28 @@ export const realmGrowthTips = (): RecoveryTip[] => [
 /** Navigation only; the original refusal remains authoritative. */
 export function withBusinessRecovery(operation: RobotBusinessOperation, reply: RobotMiddlewareReply): RobotMiddlewareReply {
   if (operation.startsWith('spirit-pet.market-')) {
-    return { ...reply, buttons: [
-      ...reply.buttons,
-      ...(/需要 \d+ 灵晶，现有/.test(reply.text) ? [{ label: '查看灵晶', command: '/我的信息' }] : []),
-      { label: '灵宠上架', command: '/交易上架 灵宠' },
-      { label: '我的上架', command: '/我的上架' }
-    ] };
+    const has = (command: string) => reply.buttons.some(button => button.command === command);
+
+    return {
+      ...reply,
+      buttons: [
+        ...reply.buttons,
+        ...(/需要 \d+ 灵晶，现有/.test(reply.text) ? [{ label: '查看灵晶', command: '/我的信息' }] : []),
+        ...(has('/交易上架 灵宠') ? [] : [{ label: '灵宠上架', command: '/交易上架 灵宠' }]),
+        ...(has('/我的上架') ? [] : [{ label: '我的上架', command: '/我的上架' }])
+      ]
+    };
   }
   if (operation.startsWith('spirit-pet.loadout-') || reply.text.includes('实例配置在灵宠出战位')) {
     const command = '/灵宠配装';
 
-    return reply.buttons.some(button => button.command === command || button.command === '/灵宠选装 装备') ?
-      reply : { ...reply, buttons: [...reply.buttons, { label: '查看灵宠配装', command }] };
+    return reply.buttons.some(button => button.command === command || button.command === '/灵宠选装 装备')
+      ? reply
+      : { ...reply, buttons: [...reply.buttons, { label: '查看灵宠配装', command }] };
   }
-  if (['spirit-pet.encounter-page', 'spirit-pet.claim', 'spirit-pet.claim-page', 'spirit-pet.abandon-preview', 'spirit-pet.abandon-confirm'].includes(operation)) {
+  if (
+    ['spirit-pet.encounter-page', 'spirit-pet.claim', 'spirit-pet.claim-page', 'spirit-pet.abandon-preview', 'spirit-pet.abandon-confirm'].includes(operation)
+  ) {
     const command = '/秘境灵宠事件';
 
     return reply.buttons.some(button => button.command === command) ? reply : { ...reply, buttons: [...reply.buttons, { label: '返回灵宠事件', command }] };
@@ -75,8 +83,13 @@ export function withBusinessRecovery(operation: RobotBusinessOperation, reply: R
 
     return reply.buttons.some(button => button.command === command) ? reply : { ...reply, buttons: [...reply.buttons, { label: '返回灵宠面板', command }] };
   }
-  if (operation.startsWith('spirit-pet.') && !reply.buttons.some(button => ['/灵宠山', '/牧场', '/灵宠牧场', '/我的灵宠'].includes(button.command) ||
-      (operation.startsWith('spirit-pet.growth-') && /^\/灵宠详情 [1-9]\d*$/.test(button.command)))) {
+  if (
+    operation.startsWith('spirit-pet.') &&
+    !reply.buttons.some(
+      button => ['/灵宠山', '/牧场', '/灵宠牧场', '/我的灵宠'].includes(button.command) ||
+        (operation.startsWith('spirit-pet.growth-') && /^\/灵宠详情 [1-9]\d*$/.test(button.command))
+    )
+  ) {
     return { ...reply, buttons: [...reply.buttons, { label: '返回灵宠山', command: '/灵宠山' }] };
   }
   if (operation === 'alchemy.v2') {

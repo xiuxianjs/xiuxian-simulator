@@ -17,7 +17,7 @@ const back = { label: '返回灵宠上架', command: listingCommand };
 const myListings = { label: '我的上架', command: '/我的上架' };
 const spiritPetMarket = { label: '返回珍宝楼灵宠', command: '/珍宝楼 筛选 灵宠' };
 const referencePattern = /^r1_[a-z0-9]{1,13}_sm_[a-z0-9]{1,13}_[a-f0-9]{24}$/;
-const amount = (value: string | undefined) => value && /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : 0;
+const amount = (value: string | undefined) => (value && /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : 0);
 
 export async function spiritPetSell(event: GameEvent, next: Next, args: string[], confirming = false) {
   const [message] = useMessage();
@@ -32,25 +32,35 @@ export async function spiritPetSell(event: GameEvent, next: Next, args: string[]
     if (args.length !== 1 || !referencePattern.test(reference) || [...`${confirmCommand} ${reference}`].length > 80) {
       return invalid('确认编号无效，请重新查看灵宠上架预览。');
     }
-    const result = await runRobotBusiness(event, 'spirit-pet.market-listing-confirm', { confirmationRef: reference }, data => {
-      assertMarketMutationResult(data, '灵宠上架回执不完整');
+    const result = await runRobotBusiness(
+      event,
+      'spirit-pet.market-listing-confirm',
+      { confirmationRef: reference },
+      data => {
+        assertMarketMutationResult(data, '灵宠上架回执不完整');
 
-      return data;
-    }, next);
+        return data;
+      },
+      next
+    );
 
     if (!result.handled) {
       const data = result.data;
       const time = data.lockedUntil ? marketRemainingTime(data.lockedUntil) : '';
 
-      await message.send(resultBubble({
-        ...target, title: '灵宠上架', status: 'done',
-        lines: [
-          `挂单：${data.itemName ?? '灵宠'} #${data.listingId}`,
-          `手续费：已预扣 ${data.feeAmount ?? 0} 灵晶`,
-          time ? `状态：公示剩余 ${time}` : `结果：${data.message}`
-        ],
-        footer: [myListings, spiritPetMarket]
-      }));
+      await message.send(
+        resultBubble({
+          ...target,
+          title: '灵宠上架',
+          status: 'done',
+          lines: [
+            `挂单：${data.itemName ?? '灵宠'} #${data.listingId}`,
+            `手续费：已预扣 ${data.feeAmount ?? 0} 灵晶`,
+            time ? `状态：公示剩余 ${time}` : `结果：${data.message}`
+          ],
+          footer: [myListings, spiritPetMarket]
+        })
+      );
     }
 
     return;
@@ -68,20 +78,26 @@ export async function spiritPetSell(event: GameEvent, next: Next, args: string[]
       const data = result.data;
       const pets = Array.isArray(data.pets) ? data.pets.map(record) : [];
 
-      await message.send(listBubble({
-        ...target, title: '可上架灵宠',
-        items: pets.length ? pets.map(pet => {
-          const id = number(pet.id);
+      await message.send(
+        listBubble({
+          ...target,
+          title: '可上架灵宠',
+          items: pets.length
+            ? pets.map(pet => {
+                const id = number(pet.id);
 
-          return {
-            title: text(pet.displayName), id,
-            lines: [`状态：${pet.state === 'pasture' ? '已入山' : '未入山'}`, `剩余寿命：${petLifeText(number(pet.remainingSeconds))}`],
-            actions: [{ label: '填写售价', command: `${listingCommand} ${id} `, autoEnter: false }]
-          };
-        }) : [{ lines: ['状态：当前没有符合上架条件的灵宠', '条件：灵宠存活、未交易托管、未锁定，剩余寿命超过 3 分钟'] }],
-        nav: { current: number(data.page), total: number(data.pages), count: number(data.total), command: `${listingCommand} 列表 {page}` },
-        footer: [myListings, spiritPetMarket]
-      }));
+                return {
+                  title: text(pet.displayName),
+                  id,
+                  lines: [`状态：${pet.state === 'pasture' ? '已入山' : '未入山'}`, `剩余寿命：${petLifeText(number(pet.remainingSeconds))}`],
+                  actions: [{ label: '填写售价', command: `${listingCommand} ${id} `, autoEnter: false }]
+                };
+              })
+            : [{ lines: ['状态：当前没有符合上架条件的灵宠', '条件：灵宠存活、未交易托管、未锁定、未出战，剩余寿命超过 3 分钟'] }],
+          nav: { current: number(data.page), total: number(data.pages), count: number(data.total), command: `${listingCommand} 列表 {page}` },
+          footer: [myListings, spiritPetMarket]
+        })
+      );
     }
 
     return;
@@ -104,25 +120,29 @@ export async function spiritPetSell(event: GameEvent, next: Next, args: string[]
   if (!referencePattern.test(reference) || [...`${confirmCommand} ${reference}`].length > 80) {
     return invalid('当前报价不可确认，请重新预览。');
   }
-  await message.send(confirmBubble({
-    ...target, title: '灵宠上架预览',
-    target: [`灵宠：${text(quote.itemName)} #${petId}`, ...marketSpiritPetLines(readMarketSpiritPet(quote.pet), true),
-      `价格：${number(quote.price)} 灵晶 · 成交净得 ${number(quote.net)} 灵晶`,
-      `挂单有效：${marketRemainingTime(text(quote.listingEndsAt))}，包含 3 分钟公示`
-    ],
-    costs: [`预扣手续费：${number(quote.fee)} 灵晶`, '成交：灵宠本体和培养进度随宠交接，余寿继续计时'],
-    risks: [
-      ...(quote.clearsSelected === true ? ['上架后移出灵宠山并取消出战，配装留在出战位'] :
-        quote.fromPasture === true ? ['上架后移出灵宠山'] : [])
-    ],
-    actions: [{ label: '确认上架', command: `${confirmCommand} ${reference}` }],
-    back: exitSpiritPetPreview(reference)
-  }));
+  await message.send(
+    confirmBubble({
+      ...target,
+      title: '灵宠上架预览',
+      target: [
+        `灵宠：${text(quote.itemName)} #${petId}`,
+        ...marketSpiritPetLines(readMarketSpiritPet(quote.pet), true),
+        `价格：${number(quote.price)} 灵晶 · 成交净得 ${number(quote.net)} 灵晶`,
+        `挂单有效：${marketRemainingTime(text(quote.listingEndsAt))}，包含 3 分钟公示`
+      ],
+      costs: [`预扣手续费：${number(quote.fee)} 灵晶`, '成交：灵宠本体和培养进度随宠交接，余寿继续计时'],
+      risks: quote.fromPasture === true ? ['上架后移出灵宠山'] : [],
+      actions: [{ label: '确认上架', command: `${confirmCommand} ${reference}` }],
+      back: exitSpiritPetPreview(reference)
+    })
+  );
 }
 
 export default onResponse(selects, async event => {
   const [, next] = useEvent();
-  const args = event.MessageText.trim().replace(/^[/!！#＃]/, '').split(/\s+/);
+  const args = event.MessageText.trim()
+    .replace(/^[/!！#＃]/, '')
+    .split(/\s+/);
 
   await spiritPetSell(event, next, args.slice(1), true);
 });

@@ -27,7 +27,7 @@ test('QQ 珍宝楼灵宠上架、选购和撤单沿用实名例及确认引用',
         return businessEnvelope(request.bid, { page: 1, pages: 1, total: 1, pets: [{ id: 17, displayName: '返祖赤纹狐', state: 'pasture', remainingSeconds: 3600 }] });
       case 'spirit-pet.market-listing-preview':
         return businessEnvelope(request.bid, {
-          petId: 17, itemName: '返祖赤纹狐', pet, price: 100, fee: 5, net: 95, fromPasture: true, clearsSelected: true,
+          petId: 17, itemName: '返祖赤纹狐', pet, price: 100, fee: 5, net: 95, fromPasture: true,
           listingEndsAt: date(3600), confirmBy: date(300), confirmationRef: sellerRef
         });
       case 'spirit-pet.market-listing-confirm':
@@ -70,7 +70,8 @@ test('QQ 珍宝楼灵宠上架、选购和撤单沿用实名例及确认引用',
   assert.match(candidates.text, /返祖赤纹狐.*#17/);
   const sell = await dispatch('/交易上架 灵宠 17 100');
   assert.match(sell.text, /成交净得 95 灵晶/);
-  assert.match(sell.text, /配装留在出战位/);
+  assert.match(sell.text, /上架后移出灵宠山/);
+  assert.doesNotMatch(sell.text, /取消出战/);
   assert.doesNotMatch(sell.text, /主偏|⚠️ 预扣手续费/);
   const confirmSell = sell.commands.find(command => command === `/确认灵宠上架 ${sellerRef}`);
   assert.ok(confirmSell && [...confirmSell].length <= 80);
@@ -108,4 +109,47 @@ test('QQ 珍宝楼灵宠上架、选购和撤单沿用实名例及确认引用',
   assert.match(cancelled.text, /已下架/);
   assert.ok(cancelled.commands.includes('/我的灵宠'));
   assert.ok(cancelled.commands.includes('/灵宠详情 17'));
+});
+
+test('出战中的灵宠不可上架：服务端拒绝气泡带取消出战与返回上架入口', async t => {
+  const { app, requests } = await gameFixture(t, request => {
+    switch (request.path.split('/').at(-1)) {
+      case 'spirit-pet.market-sellable':
+        return businessEnvelope(request.bid, { page: 1, pages: 1, total: 0, pets: [] });
+      case 'spirit-pet.market-listing-preview':
+      case 'spirit-pet.market-listing-confirm':
+        return businessEnvelope(request.bid, undefined, [{
+          title: '灵宠上架', heading: '', text: '这只灵宠正在出战，需先取消出战后上架', advice: [],
+          buttons: [{ label: '取消出战', command: '/灵宠出战 取消' }, { label: '返回灵宠上架', command: '/交易上架 灵宠' }]
+        }]);
+      default:
+        throw new Error(`unexpected operation ${request.path}`);
+    }
+  });
+  await app.mount({ responseRouter: router });
+  const dispatch = async (text: string) => {
+    const run = await app.dispatch(app.events.privateMessage({ text, platform: 'qq-bot' }));
+    assert.deepEqual(run.errors, []);
+    assert.equal(run.messages.length, 1);
+    const reply = run.messages[0];
+
+    assert.equal(run.actions[reply.actionIndex].results?.[0].code, ResultCode.Ok);
+    return reply;
+  };
+
+  const empty = await dispatch('/交易上架 灵宠');
+  assert.match(empty.text, /条件：灵宠存活、未交易托管、未锁定、未出战，剩余寿命超过 3 分钟/);
+
+  const deployed = await dispatch('/交易上架 灵宠 17 100');
+  assert.deepEqual(requests.at(-1)?.body.arguments, { petId: 17, price: 100 });
+  assert.match(deployed.text, /灵宠上架[\s\S]*这只灵宠正在出战，需先取消出战后上架/);
+  // 服务端「返回灵宠上架」已覆盖 /交易上架 灵宠，页脚不得重复追加同一指令。
+  assert.deepEqual(deployed.commands, ['/灵宠出战 取消', '/交易上架 灵宠', '/我的上架']);
+  assert.ok(!deployed.commands.some(command => command.startsWith('/确认灵宠上架')));
+
+  const confirmRef = `r1_${'z'.repeat(13)}_sm_${'a'.repeat(13)}_${'f'.repeat(24)}`;
+  const confirmed = await dispatch(`/确认灵宠上架 ${confirmRef}`);
+  assert.deepEqual(requests.at(-1)?.body.arguments, { confirmationRef: confirmRef });
+  assert.match(confirmed.text, /这只灵宠正在出战，需先取消出战后上架/);
+  assert.deepEqual(confirmed.commands, ['/灵宠出战 取消', '/交易上架 灵宠', '/我的上架']);
 });
