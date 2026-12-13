@@ -14,7 +14,7 @@ import type { CommunityBatch } from '../../src/api/bot/notification-cache';
 
 after(() => shutdownLogger());
 
-test('构建产物用渠道服真实响应恢复原群通知租约', async t => {
+test('构建产物用世界服真实响应恢复原群通知租约', async t => {
   const root = fileURLToPath(new URL('../../', import.meta.url));
   const scratchRoot = join(root, '.tmp');
   mkdirSync(scratchRoot, { recursive: true });

@@ -32,7 +32,7 @@ xiuxian-game:
   official_group_url: 'https://qm.qq.com/q/vdFtnG7SEK'
   # 可选：设为 true 后，将 /更多 的加群入口移到默认五键底栏下方。
   # official_group_button_pinned: true
-  # 可选：仅控制修仙包收到事件后的行为，普通服/渠道服均适用。
+  # 可选：仅控制修仙包收到事件后的行为，普通服/世界服均适用。
   # 不配置 allow = 默认允许全部；allow: [] = 本包不处理任何事件。
   # deny 优先于 allow；使用框架事件名，不使用 QQ 原始事件名。
   # events:
@@ -45,7 +45,7 @@ xiuxian-game:
     # api_base_url: 'https://tatian-online.alemonjs.com'
     # 可选：仅与 api_base_url 搭配，默认 /api。使用渠道网关时可改为 /channel-api。
     # api_base_path: /channel-api
-    # 官服填写 ROBOT_AUTH_TOKEN；渠道服填写商户平台签发的 BOT_TOKEN。
+    # 官服填写 ROBOT_AUTH_TOKEN；世界服填写商户平台签发的 BOT_TOKEN。
     robot_auth_token: ''
     # AppID 自动读取 qq-bot 的框架配置，扫码期间等待配置就绪，无需在本包重复填写。
     # 显式渠道模式
