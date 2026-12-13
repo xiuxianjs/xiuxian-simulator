@@ -226,11 +226,7 @@ export default onResponse(selects, async e => {
                 `穿戴：${r.requiredRealm}${r.canEquip ? ' ✓' : ' · 未满足'} · ${r.tradeable ? '可交易' : '不可交易'}`,
                 `锻造等级：${r.craftRequiredLevel ?? r.requiredLevel}${r.learned ? '' : ' · 未解锁'}`,
                 ...(r.earlyCraft ? [`武器可提前制造 · 配方归属${r.requiredLevel}阶，穿戴门槛不变`] : []),
-                ...(r.craftTool
-                  ? [`工具：${r.craftTool}`]
-                  : r.toolType
-                    ? [`工具：${r.toolType}${r.toolGrade > 0 ? ` · 品阶 ≥ ${r.toolGrade}` : ''}`]
-                    : []),
+                ...(r.craftTool ? [`工具：${r.craftTool}`] : r.toolType ? [`工具：${r.toolType}${r.toolGrade > 0 ? ` · 品阶 ≥ ${r.toolGrade}` : ''}`] : []),
                 ...r.materials.flatMap(m => [
                   `${m.name}：${m.available}/${m.required}${m.listed ? ` · 上架 ${m.listed}` : ''}${m.locked ? ' · 已锁定' : ''}`,
                   ...(m.available < m.required && m.source ? [`来源：${m.source}`] : [])
@@ -464,10 +460,7 @@ export default onResponse(selects, async e => {
     }
     const early = earlyForgeProgress(p);
 
-    footer = [
-      { label: '返回图纸', command: '/锻造图纸' },
-      { label: '锻造', command: '/我的锻造' }
-    ];
+    footer = [[{ label: '锻造', command: '/我的锻造' }], [{ label: '返回图纸', command: '/锻造图纸' }]];
     content.addBlockquote(
       section({
         title: p.recipe.name,
