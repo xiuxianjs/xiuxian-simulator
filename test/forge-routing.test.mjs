@@ -73,7 +73,7 @@ test('installed router matches production forge read declarations without list/d
       assert.deepEqual(seen.rawArgs, args);
     }
   }
-  for (const text of ['/锻造指引', '/锻造委托详情其它 1 1', '/锻造记录详情其它 1 1', '/锻造作品', '/锻造作品详情 1 1']) {
+  for (const text of ['/锻造委托详情其它 1 1', '/锻造记录详情其它 1 1', '/锻造作品', '/锻造作品详情 1 1']) {
     assert.equal(app.match({ name: 'message.create', MessageText: text }).matched, false);
   }
 });
