@@ -52,6 +52,30 @@ function successful(result: Awaited<ReturnType<Awaited<ReturnType<typeof gameFix
   return view;
 }
 
+for (const isPrivate of [false, true]) {
+  test(`pill box shows 自选丹药 and previews without choosing private=${isPrivate}`, async t => {
+    const selection = { kind: 'pill', rarity: 'pill', choices: [
+      { treasureId: 38, name: '精力丹', rarity: 'pill', quantity: 1 },
+      { treasureId: 40, name: '培元丹', rarity: 'pill', quantity: 3 }
+    ] };
+    const item = { ...bag('rare').items[0], lootboxId: 17, name: '丹药自选礼盒', description: '每盒任选一种丹药', selection };
+    const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, request.path.endsWith('/storage.lootboxes')
+      ? { ...bag('rare'), items: [item] }
+      : { lootboxId: item.lootboxId, lootboxName: item.name, openCount: 0, rewards: [], selection }));
+    const event = (text: string) => isPrivate ? app.events.privateMessage({ text, platform: 'qq-bot' }) : app.events.groupMessage({ text, platform: 'qq-bot' });
+    const view = successful(await app.runHandler(list, event('/储物袋 礼盒')));
+    assert.match(view.text, /自选丹药/);
+    assert.doesNotMatch(view.text, /自选宝物/);
+    assert.ok(view.commands.includes('/开启礼盒 17 1'));
+    const choices = successful(await app.runHandler(open, event('/开启礼盒 17 1')));
+    assert.deepEqual(requests[1].body.arguments, { lootboxName: '17', openCount: 1 });
+    for (const choice of selection.choices) {
+      assert.ok(choices.text.includes(`${choice.name} ×${choice.quantity}`));
+      assert.ok(choices.commands.includes(`/开启礼盒 17 1 ${choice.treasureId}`));
+    }
+  });
+}
+
 for (const rarity of ['rare', 'epic', 'mythic'] as const) for (const isPrivate of [false, true]) {
   test(`${labels[rarity]} inventory button only enters one-box preview private=${isPrivate}`, async t => {
     const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, bag(rarity)));
