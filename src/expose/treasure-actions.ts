@@ -228,7 +228,7 @@ export const treasureActions = {
   ),
   preview_maxed_treasure_decomposition: preview(
     'decompose',
-    '预览已满品宝物的可分解清单，服务端固定原清单和库存版本。',
+    '预览升至满品后多余的本体和碎片，服务端固定原清单和库存版本。',
     empty,
     () => '/宝物 一键分解',
     () => ({ allMaxed: true })

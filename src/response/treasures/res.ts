@@ -342,7 +342,7 @@ export default onResponse(selects, async event => {
               {
                 title: '目标',
                 lines: [
-                  `类型：${rarityNames[plan.rarity - 1]}档满品宝物，包含本档所有分页`,
+                  `范围：${rarityNames[plan.rarity - 1]}档所有分页，已预留升至满品所需材料`,
                   `数量：${plan.items.length} 种宝物 · ${number(plan.portions)} 份`,
                   ...plan.items.map(item => `物品：${item.name} #${item.id} · ${number(item.quantity)} 份 · ${number(item.amount)} 仙蕴`)
                 ]

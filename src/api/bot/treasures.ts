@@ -174,6 +174,7 @@ function ownedTreasure(value: unknown) {
     level: integer(item.level),
     fragments: integer(item.fragments),
     duplicates: integer(item.duplicates),
+    autoDecomposePortions: item.autoDecomposePortions === undefined ? undefined : integer(item.autoDecomposePortions),
     attributes: attributes(item.attributes),
     percentAttributes: attributes(item.percentAttributes),
     currentEffect: text(item.currentEffect),

@@ -363,13 +363,23 @@ test('探索空确认正文不生成可执行确认按钮', async t => {
   assert.equal(requests.length, 1);
 });
 
+test('只有未满品宝物有余量时也能预览本档与全部分解', async t => {
+  const data = structuredClone(overview);
+  Object.assign(data.items[1], { grade: 23, duplicates: 3, fragments: 2, autoDecomposePortions: 2 });
+  const { app } = await gameFixture(t, r => businessEnvelope(r.bid, data));
+  const view = facts(await app.runHandler(handler, app.events.privateMessage({ text: '/宝物 分解 品质 5', platform: 'qq-bot' })));
+  assert.match(view.text, /一键分解余量 2份/);
+  assert.ok(view.commands.includes('/宝物 一键分解 品质 5 d5p1'));
+  assert.ok(view.commands.includes('/宝物 一键分解 d5p1'));
+});
+
 test('分解说明准确告知满品一键包含重复本体与碎片', async t => {
   const data = structuredClone(overview);
   const maxed = data.items.find(item => item.definition.id === 504)!;
   maxed.grade = maxed.definition.maxGrade;
   const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, data));
   const view = facts(await app.runHandler(handler, app.events.privateMessage({ text: '/宝物 分解', platform: 'qq-bot' })));
-  assert.match(view.text, /一键只处理满品宝物的全部重复本体与碎片；未满品材料须手动指定/);
+  assert.match(view.text, /预留每件宝物升至满品所需的材料，只分解多余本体和碎片/);
   assert.doesNotMatch(view.text, /不处理碎片/);
   assert.ok(view.commands.some(command => command.startsWith('/宝物 一键分解 d')));
   assert.equal(requests.length, 1);

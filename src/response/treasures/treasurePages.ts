@@ -189,6 +189,7 @@ export function buildTreasureDecompositionPage(data: TreasureOverview, options: 
         lines: [
           `品级：${maxed ? '已满品' : item.owned ? '未满品' : '未激活'}`,
           `物品：本体${number(item.duplicates)} · 碎片${number(item.fragments)}`,
+          ...(!maxed && item.autoDecomposePortions ? [`一键分解余量 ${number(item.autoDecomposePortions)}份`] : []),
           Number.isSafeInteger(portions)
             ? `数量：可分解${number(portions)}份，${rate ? `每份${number(rate.fragmentXianYun)}仙蕴` : '分解价值暂未同步'}`
             : '状态：库存份数暂不可用，请核对后重试。'
@@ -197,7 +198,7 @@ export function buildTreasureDecompositionPage(data: TreasureOverview, options: 
       })
     );
   }
-  const canBatch = (item: OwnedTreasure) => item.owned && item.grade === item.definition.maxGrade;
+  const canBatch = (item: OwnedTreasure) => item.owned && (item.grade === item.definition.maxGrade || (item.autoDecomposePortions ?? 0) > 0);
   const hasBatchStock = stock.some(canBatch);
   const actions: PageButton[] = [];
 
@@ -208,7 +209,7 @@ export function buildTreasureDecompositionPage(data: TreasureOverview, options: 
     actions.push({ label: '一键分解本档满品', command: `/宝物 一键分解 品质 ${selectedRarity} ${origin}` });
   }
   if (hasBatchStock) {
-    content.addBlockquote(section({ lines: ['说明：一键只处理满品宝物的全部重复本体与碎片；未满品材料须手动指定。', '范围：全部满品覆盖所有稀有度。'] }));
+    content.addBlockquote(section({ lines: ['一键分解会预留每件宝物升至满品所需的材料，只分解多余本体和碎片。', '全部满品覆盖所有稀有度，手动分解不预留。'] }));
     actions.push({ label: '一键分解全部满品', command: `/宝物 一键分解 ${origin}` });
   }
 
