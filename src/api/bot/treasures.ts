@@ -114,7 +114,7 @@ function promotion(value: unknown) {
 
   return { duplicates: integer(item.duplicates), xianYun: integer(item.xianYun), requirements: array(item.requirements, text) };
 }
-const promotionRequirementTypes = ['level', 'activated', 'pureYang', 'duplicates', 'xianYun', 'experience', 'unowned'] as const;
+const promotionRequirementTypes = ['level', 'activated', 'pureYang', 'immortal', 'duplicates', 'xianYun', 'experience', 'unowned'] as const;
 const promotionRecoveryPaths = ['relics', 'collection', 'realm', 'upgrade', 'experience', 'decomposition'] as const;
 
 function promotionRequirement(value: unknown) {
@@ -431,7 +431,7 @@ export type TreasureMerchantSku = (typeof treasureMerchantSkus)[number];
 export function parseTreasureMerchant(value: unknown) {
   const data = row(value);
 
-  if (!['treasure-merchant-v1-20261031', 'treasure-merchant-v2-box-prices-20261031'].includes(String(data.rulesVersion))) {
+  if (!['treasure-merchant-v1-20261031', 'treasure-merchant-v2-box-prices-20261031', 'treasure-merchant-v3-tiers-20261215'].includes(String(data.rulesVersion))) {
     return invalid();
   }
   const products = array(data.products, value => {

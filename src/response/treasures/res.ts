@@ -284,6 +284,7 @@ export default onResponse(selects, async event => {
         level: `${block.treasureName}还差 ${number(gap?.missing ?? 0)} 级`,
         activated: '激活宝物种数未达标',
         pureYang: '达到纯阳或以上的宝物种数未达标',
+        immortal: '达到仙藏1阶或以上的宝物总数未达标',
         duplicates: '需要更多同名重复本体',
         xianYun: '需要更多仙蕴',
         experience: '需要更多宝物经验',
@@ -496,7 +497,7 @@ export default onResponse(selects, async event => {
       dailyClaimConfirmed = true;
       title = '每日礼包领取完成';
       quote([data.message, `操作编号 ${data.operationId}`, `收益归属 ${data.grant.businessDate}`]);
-      quote([`灵晶 +${data.grant.spiritCrystal} · 道晶 +${data.grant.daoCrystal} · 藏宝图 +${data.grant.treasureMaps}`]);
+      quote([`灵晶 +${data.grant.spiritCrystal} · 道晶 +${data.grant.daoCrystal}${data.grant.treasureMaps ? ` · 藏宝图 +${data.grant.treasureMaps}` : ''}`]);
       for (const fragment of data.grant.fragments) {
         quote([`${fragment.name}碎片 ×${fragment.quantity}`]);
       }

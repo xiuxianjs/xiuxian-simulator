@@ -115,6 +115,7 @@ export type BackendNormalPaymentSettlement = {
     sku: string;
     businessDate: string;
     treasureMaps: number;
+    pillBoxes?: number;
     fragments: { treasureId: number; name: string; rarity: number; quantity: number }[];
   };
 };
@@ -200,6 +201,7 @@ export function parseBackendNormalPaymentSettlement(value: unknown): BackendNorm
     (!['small', 'medium', 'large', 'all'].includes(String(daily.sku)) ||
       typeof daily.businessDate !== 'string' ||
       !Number.isFinite(Date.parse(daily.businessDate)) ||
+      (daily.pillBoxes !== undefined && (!Number.isSafeInteger(daily.pillBoxes) || Number(daily.pillBoxes) < 0)) ||
       !Number.isSafeInteger(daily.treasureMaps) ||
       Number(daily.treasureMaps) < 0 ||
       !Array.isArray(daily.fragments))
@@ -258,7 +260,7 @@ export function parseBackendNormalPaymentSettlement(value: unknown): BackendNorm
     ...(fishingPack ? { fishingPack } : {}),
     ...(data.periodicPack === undefined || data.periodicPack === null ? {} : { periodicPack: parsePeriodicPackReceipt(data.periodicPack) }),
     ...(daily
-      ? { dailyTreasurePack: { sku: daily.sku as string, businessDate: daily.businessDate as string, treasureMaps: daily.treasureMaps as number, fragments } }
+      ? { dailyTreasurePack: { sku: daily.sku as string, businessDate: daily.businessDate as string, treasureMaps: daily.treasureMaps as number, fragments, ...(daily.pillBoxes ? { pillBoxes: Number(daily.pillBoxes) } : {}) } }
       : {}),
     ...(spiritVein
       ? {

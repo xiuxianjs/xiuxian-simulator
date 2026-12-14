@@ -20,7 +20,7 @@ const previews: Array<{ command: string; text: string; commands: string[]; nodes
 
 function merchant(mapPrice = 10) {
   return {
-    rulesVersion: 'treasure-merchant-v2-box-prices-20261031',
+    rulesVersion: 'treasure-merchant-v3-tiers-20261215',
     poolVersion: 'treasure-36-v2',
     xianYun: 5000,
     weekStart: '2026-10-26',
@@ -28,7 +28,7 @@ function merchant(mapPrice = 10) {
     monthStart: '2026-10-01',
     monthEnd: '2026-11-01',
     products: [
-      { sku: 'treasure_map', name: '藏宝图', kind: 'map', rarity: 0, unitPrice: mapPrice, period: 'weekly', limit: 10, purchased: 0, remaining: 10, maxQuantity: 10, tier: mapPrice === 10 ? 1 : 2, nextUnitPrice: mapPrice === 10 ? 15 : 20 },
+      { sku: 'treasure_map', name: '藏宝图', kind: 'map', rarity: 0, unitPrice: mapPrice, period: 'weekly', limit: 20, purchased: 0, remaining: 20, maxQuantity: 20, tier: mapPrice === 10 ? 1 : 2, nextUnitPrice: mapPrice === 10 ? 15 : 25 },
       { sku: 'rare_fragment', name: '随机稀有碎片', kind: 'fragment', rarity: 4, unitPrice: 12, period: 'weekly', limit: 50, purchased: 0, remaining: 50, maxQuantity: 50 },
       { sku: 'epic_fragment', name: '随机史诗碎片', kind: 'fragment', rarity: 5, unitPrice: 25, period: 'weekly', limit: 20, purchased: 0, remaining: 20, maxQuantity: 20 },
       { sku: 'mythic_fragment', name: '随机神话碎片', kind: 'fragment', rarity: 6, unitPrice: 60, period: 'weekly', limit: 10, purchased: 0, remaining: 10, maxQuantity: 10 },
@@ -100,7 +100,7 @@ test('秘宝商人沿用商店商品引用布局，仅展示一条藏宝图且�
 
   assert.match(view.text, /仙蕴：5000/);
   assert.equal([...view.text.matchAll(/^> 藏宝图$/gm)].length, 1);
-  for (const text of ['价格：10仙蕴', '价格：12仙蕴', '价格：25仙蕴', '价格：60仙蕴', '价格：160仙蕴', '价格：400仙蕴', '价格：1,000仙蕴', '周限购50 · 剩余50', '月限购5 · 剩余5', '开启时自选一件同稀有度完整宝物']) assert.ok(view.text.includes(text), text);
+  for (const text of ['本周第1轮 · 限购20 · 剩余20', '价格：10仙蕴', '价格：12仙蕴', '价格：25仙蕴', '价格：60仙蕴', '价格：160仙蕴', '价格：400仙蕴', '价格：1,000仙蕴', '周限购50 · 剩余50', '月限购5 · 剩余5', '开启时自选一件同稀有度完整宝物']) assert.ok(view.text.includes(text), text);
   assert.deepEqual(view.commands.filter(command => command.startsWith('/上古遗珍 兑换 ')), merchant().products.map(
     product => `/上古遗珍 兑换 ${product.name} 每份${product.unitPrice}仙蕴 1`
   ));
@@ -204,7 +204,7 @@ test('售罄商品保留价格和剩余数量，移除兑换按钮', async t => 
 });
 
 test('商店解析拒绝重复藏宝图和不安全价格，支持最终不限购档', () => {
-  assert.equal(parseTreasureMerchant(merchant()).rulesVersion, 'treasure-merchant-v2-box-prices-20261031');
+  assert.equal(parseTreasureMerchant(merchant()).rulesVersion, 'treasure-merchant-v3-tiers-20261215');
   assert.equal(parseTreasureMerchant({ ...merchant(), rulesVersion: 'treasure-merchant-v1-20261031' }).rulesVersion, 'treasure-merchant-v1-20261031');
   assert.throws(() => parseTreasureMerchant({ ...merchant(), rulesVersion: 'unknown-merchant-version' }));
   const duplicate = merchant();
@@ -217,7 +217,7 @@ test('商店解析拒绝重复藏宝图和不安全价格，支持最终不限�
   assert.throws(() => parseTreasureMerchant(unsafe));
   const unlimited = merchant(50);
 
-  Object.assign(unlimited.products[0], { limit: null, remaining: null, maxQuantity: 1000, nextUnitPrice: undefined, tier: 6 });
+  Object.assign(unlimited.products[0], { limit: null, remaining: null, maxQuantity: 1000, nextUnitPrice: undefined, tier: 5 });
   const result = parseTreasureMerchant(unlimited);
 
   assert.equal(result.products[0].remaining, null);

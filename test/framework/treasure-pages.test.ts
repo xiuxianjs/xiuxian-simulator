@@ -316,8 +316,7 @@ test('详情展示服务端升品条件，属性变化留在确认预览', async
     promotionProgress: {
       targetGradeName: '仙藏1阶',
       requirements: [
-        { type: 'level', required: 60, available: 58, missing: 2 },
-        { type: 'activated', required: 8, available: 7, missing: 1 },
+        { type: 'activated', required: 24, available: 23, missing: 1 },
         { type: 'duplicates', required: 3, available: 3, missing: 0 },
         { type: 'xianYun', required: 500, available: 160, missing: 340 }
       ]
@@ -328,13 +327,35 @@ test('详情展示服务端升品条件，属性变化留在确认预览', async
   assert.match(result.text, /人皇笔 #502/);
   assert.match(result.text, /等级：纯阳5 · 58\/60/);
   assert.match(result.text, /升至 仙藏1/);
-  assert.match(result.text, /激活宝物 8 种 · 现有 7 种 · 还差 1 种/);
+  assert.match(result.text, /激活宝物 24 种 · 现有 23 种 · 还差 1 种/);
   assert.match(result.text, /同名重复本体 3 件 · 现有 3 件/);
   assert.match(result.text, /仙蕴 500 · 现有 160 · 还差 340/);
   assert.doesNotMatch(result.text, /→/);
   for (const command of ['/宝物 升品 502', '/宝物 升级 502', '/宝物 品质 5']) {
     assert.ok(result.commands.includes(command));
   }
+});
+
+test('仙藏突破包含本件并显示仙藏总数的缺口', async t => {
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, {
+    kind: 'promote',
+    promotionBlock: {
+      treasureId: 502,
+      treasureName: '人皇笔',
+      kind: 'hardGate',
+      recoverPath: 'collection',
+      requirement: { type: 'immortal', required: 12, available: 11, missing: 1 }
+    }
+  }));
+  const result = view(await app.runHandler(handler, app.events.privateMessage({ text: '/宝物 升品 502', platform: 'qq-bot' })));
+
+  assert.equal(requests.length, 1);
+  assert.ok(requests[0].path.endsWith('/treasures.preview'));
+  assert.match(result.text, /达到仙藏1阶或以上的宝物总数未达标/);
+  assert.match(result.text, /仙藏宝物总数（含本件） 12 种 · 现有 11 种 · 还差 1 种/);
+  assert.ok(result.commands.includes('/宝物'));
+  assert.ok(result.commands.includes('/宝物 详情 502'));
+  assert.ok(result.commands.every(command => [...command].length <= 80 && !command.startsWith('/确认宝物')));
 });
 
 test('升品只提示服务端给出的首项缺口，保留准确的获取和返回入口', async t => {

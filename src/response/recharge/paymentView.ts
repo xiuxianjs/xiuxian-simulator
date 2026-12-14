@@ -112,6 +112,9 @@ export const buildRechargeSuccessContent = (payResult?: Awaited<ReturnType<typeo
     if (pack.treasureMaps) {
       successMd.addText(`藏宝图 +${pack.treasureMaps}`).addNewline();
     }
+    if (pack.pillBoxes) {
+      successMd.addText(`丹药自选礼盒 ×${pack.pillBoxes}`).addNewline();
+    }
     for (const fragment of pack.fragments) {
       successMd.addText(`${fragment.name}碎片 ×${fragment.quantity}`).addNewline();
     }

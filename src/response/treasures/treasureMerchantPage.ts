@@ -18,10 +18,14 @@ export function buildTreasureMerchantPage(data: TreasureMerchantOverview) {
   for (const product of data.products) {
     const period = product.period === 'monthly' ? '月' : '周';
     const limit = product.remaining === null ? '不限购' : `${period}限购${product.limit} · 剩余${product.remaining}`;
-    const lines = [`价格：${number(product.unitPrice)}仙蕴`, `条件：${limit}`];
+    const round = product.tier ? `本${period}第${product.tier}轮 · ` : '';
+    const lines = [`价格：${number(product.unitPrice)}仙蕴`, `条件：${round}${round ? limit.replace(period, '') : limit}`];
 
     if (product.kind === 'map' && product.nextUnitPrice !== undefined) {
-      lines.push(`本档兑换完后自动更新为每张${number(product.nextUnitPrice)}仙蕴。`);
+      lines.push(`本轮兑完后每张${number(product.nextUnitPrice)}仙蕴。`);
+    }
+    if (product.kind !== 'map' && product.nextUnitPrice !== undefined) {
+      lines.push(`本轮兑完后每份${number(product.nextUnitPrice)}仙蕴，单次只兑换当前轮。`);
     }
     if (product.kind === 'lootbox') {
       lines.push('兑换后放入背包，开启时自选一件同稀有度完整宝物。');
