@@ -715,7 +715,7 @@ export default onResponse(selects, async e => {
 
         return;
       }
-      footer = [{ label: '返回图纸', command: '/锻造图纸' }];
+      footer = [[{ label: '返回委托', command: '/锻造委托' }], [{ label: '返回图纸', command: '/锻造图纸' }]];
       content.addBlockquote(
         section({
           title: p.recipe.name,
@@ -813,8 +813,11 @@ export default onResponse(selects, async e => {
       }
       title = '打造结果';
       footer = [
-        { label: '记录', command: '/锻造记录' },
-        { label: '图纸', command: '/锻造图纸' }
+        [
+          { label: '记录', command: '/锻造记录' },
+          { label: '图纸', command: '/锻造图纸' }
+        ],
+        [{ label: '返回锻造', command: '/我的锻造' }]
       ];
       showResult(response.data);
     } else if (isForgeHistory) {
