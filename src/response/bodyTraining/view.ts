@@ -65,7 +65,7 @@ export function historyScreen(data: TrainingHistory, before: number, requested: 
 
 function myTrainingScreen(v: TrainingView): Screen {
   if (!v.unlocked) {
-    return { title: '百脉淬身', sections: [{ lines: ['炼体于筑基初期开放。'] }] };
+    return { title: '百脉淬身', sections: [{ lines: ['状态：当前炼体尚未开放', '条件：达到筑基初期', '路径：提升境界后重新查看炼体'] }], footer: [myTraining] };
   }
 
   const status: string[] = [];
@@ -132,7 +132,11 @@ export function trainingScreen(v: TrainingView, pane: Pane, page: number): Scree
     return myTrainingScreen(v);
   }
   if (!v.unlocked) {
-    return { title: '百脉淬身', sections: [{ title: '筑基初期开放', lines: [v.hint || '请先提升修为。'] }] };
+    return {
+      title: '百脉淬身',
+      sections: [{ title: '筑基初期开放', lines: ['状态：当前炼体尚未开放', '条件：达到筑基初期', `路径：${v.hint || '提升境界后重新查看炼体'}`] }],
+      footer: [myTraining]
+    };
   }
   const make = (sections: BubbleSection[]): Screen => ({ title: '百脉淬身 · ' + pane, sections, footer: [back] });
 
