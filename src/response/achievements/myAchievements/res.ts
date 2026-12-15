@@ -8,6 +8,7 @@ import { sendFifthLayerLockedPage } from '@src/response/access/fifthLayer';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { section } from '@src/response/presentation/sections';
+import { sendAchievementRegistrationPrompt } from '../registrationPrompt';
 import { Format, onResponse, useEvent } from 'alemonjs';
 
 /**
@@ -36,9 +37,7 @@ export default onResponse(selects, async e => {
     const md = Format.createMarkdown();
 
     if (result.code === 'INVALID_USER') {
-      md.addText('请先踏入仙途');
-
-      void message.send(FormatGui({ isPrivate, bid, title: '我的成就', content: md }));
+      await sendAchievementRegistrationPrompt(message, isPrivate, bid, '我的成就');
 
       return;
     }

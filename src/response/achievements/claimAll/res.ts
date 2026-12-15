@@ -6,6 +6,7 @@ import { sendFifthLayerLockedPage } from '@src/response/access/fifthLayer';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
+import { sendAchievementRegistrationPrompt } from '../registrationPrompt';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -27,7 +28,9 @@ export default onResponse(selects, async e => {
     const md = Format.createMarkdown();
 
     if (result.code === 'INVALID_USER') {
-      md.addText('请先踏入仙途');
+      await sendAchievementRegistrationPrompt(message, isPrivate, bid, '成就奖励');
+
+      return;
     } else if (result.code === 'NO_CLAIMABLE') {
       md.addText('当前没有可领取的成就奖励。');
       appendMiddlewareAdvice(md, achievementRecoveryTips('achievements.claim-all', '当前没有可领取的成就奖励。'));

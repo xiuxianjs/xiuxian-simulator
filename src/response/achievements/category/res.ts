@@ -6,6 +6,7 @@ import { sendFifthLayerLockedPage } from '@src/response/access/fifthLayer';
 import { selects } from '@src/response/config';
 import { FormatGui, type GuiButton } from '@src/utils/messageHelper';
 import { section } from '@src/response/presentation/sections';
+import { sendAchievementRegistrationPrompt } from '../registrationPrompt';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
 
 export default onResponse(selects, async e => {
@@ -24,7 +25,9 @@ export default onResponse(selects, async e => {
     const md = Format.createMarkdown();
 
     if (result.code === 'INVALID_USER') {
-      md.addText('请先踏入仙途');
+      await sendAchievementRegistrationPrompt(message, isPrivate, bid, '成就分类');
+
+      return;
     } else if (result.code === 'INVALID_CATEGORY') {
       md.addText('未找到对应成就分类，可使用 /成就 查看全部分类。');
       appendMiddlewareAdvice(md, achievementRecoveryTips('achievements.category', '未找到对应成就分类，可使用 /成就 查看全部分类。'));
