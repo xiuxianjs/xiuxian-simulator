@@ -29,17 +29,21 @@ for (const page of [1, 2, 3]) {
   });
 }
 
-for (const [stage, count] of [[1, 5], [2, 6], [3, 5]]) {
-  test(`帮助阶段 ${stage} 的独立引用块保留清单序号`, async t => {
-    const { app } = await gameFixture(t, request => businessEnvelope(request.bid, {
-      registered: true, moreVisibleCommands: [], foldVisibleCommands: []
+for (const stage of [1, 2, 3]) {
+  test(`旧帮助指令 ${stage} 查看个人进度`, async t => {
+    const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, {
+      registered: true, moreVisibleCommands: [], foldVisibleCommands: [],
+      progress: { realm: '炼气一层', features: ['profile'], signed: false }
     }));
     const result = await app.runHandler(help, app.events.groupMessage({ text: `/帮助 ${stage}`, platform: 'qq-bot' }));
     assert.equal(result.messages.length, 1);
     const message = result.messages[0];
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
-    const { text } = inspectMessage(message.nodes);
-    for (let index = 1; index <= count; index++) assert.ok(text.includes(`【${index}】 `), text);
-    assert.doesNotMatch(text, /(?:^|\n|>\s*)\d+\.\s/);
+    const { text, commands } = inspectMessage(message.nodes);
+    assert.match(text, /修仙帮助 · 炼气一层/);
+    assert.match(text, /今天还未完成日常签到/);
+    assert.ok(commands.includes('/签到概览'));
+    assert.ok(commands.includes('/帮助 炼气一层'));
+    assert.deepEqual(requests[0]?.body.arguments, { topic: 'overview' });
   });
 }

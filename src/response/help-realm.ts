@@ -2,6 +2,29 @@ import { newcomerArrivalAction } from '@src/constants/newcomerGuide';
 import { buildBubble } from '@src/response/presentation';
 
 const stages = ['凡人', '炼气', '筑基', '金丹', '元婴', '化神', '洞虚', '合体', '大乘', '仙', '金仙', '道祖'];
+const stagesPerPage = 4;
+
+export const helpDirectory = { label: '境界指引', command: '/帮助 境界指引' };
+export const backToHelp = { label: '返回帮助首页', command: '/帮助' };
+export const backToProfile = { label: '返回我的资料', command: '/我的资料' };
+
+export function realmHelpDirectory(context: { bid?: string; isPrivate: boolean }, requestedPage: number, currentRealm?: string) {
+  const total = Math.ceil(stages.length / stagesPerPage);
+  const current = Math.min(total, Math.max(1, requestedPage));
+  const currentStage = currentRealm && helpRealmStage(currentRealm);
+
+  return buildBubble({
+    ...context,
+    title: '修仙帮助 · 境界指引',
+    sections: stages.slice((current - 1) * stagesPerPage, current * stagesPerPage).map(stage => ({
+      title: stage,
+      lines: stage === currentStage ? [`当前境界：${currentRealm}`] : [],
+      actions: [{ label: '查看指引', command: '/帮助 ' + stage }]
+    })),
+    nav: { current, total, command: `${helpDirectory.command} {page}` },
+    footer: [backToHelp]
+  });
+}
 
 export function helpRealmName(value: string): string | undefined {
   const name = value
@@ -142,21 +165,22 @@ export function realmHelpBubble(
   farmNeedsGuide = !next
 ) {
   const stage = helpRealmStage(realm);
+  const directoryPage = Math.floor(stages.indexOf(stage) / stagesPerPage) + 1;
   const layer = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'].indexOf(realm.slice(2, -1)) + 1;
   const guide = realmGuide(stage, realm, layer);
-  const lines = [guide.step];
+  const lines = ['建议：' + guide.step];
   const actions = [stage === '凡人' && next ? newcomerArrivalAction : guide.entry];
 
   if (realm === '筑基中期') {
     if (farm?.mature) {
-      lines.push('先收成熟作物，再按当前缺少的材料选种。');
+      lines.push('灵田：先收成熟作物，再按当前缺少的材料选种。');
     } else if (farm?.abnormal) {
-      lines.push('先处理异常地块。');
+      lines.push('灵田：先处理异常地块。');
     } else if (farm?.empty) {
-      lines.push(`还有 ${farm.empty} 块空地，先查看可播种子。`);
+      lines.push(`灵田：还有 ${farm.empty} 块空地，先查看可播种子。`);
       actions.push({ label: '查看可播种子', command: '/播种' });
     } else if (!farm && farmNeedsGuide) {
-      lines.push('首次打开灵药师会开启灵田。选空地播种，成熟后收获。');
+      lines.push('灵田：首次打开灵药师会开启灵田。选空地播种，成熟后收获。');
       actions.push({ label: '查看灵药师', command: '/灵药师' });
     }
   }
@@ -166,19 +190,20 @@ export function realmHelpBubble(
     title: '修仙帮助 · ' + realm,
     bar: false,
     sections: [
-      ...(next && stage !== '凡人' ? [{ title: '当前下一步', lines: [next.text], actions: [next.action] }] : []),
-      { title: '本境界怎么玩', lines, actions }
+      ...(next && stage !== '凡人' ? [{ title: '当前下一步', lines: ['建议：' + next.text], actions: [next.action] }] : []),
+      { title: next ? '本境界怎么玩' : '境界预览', lines, actions: actions.filter(action => stage === '凡人' || action.command !== next?.action.command) }
     ],
     footer: [
-      [
-        { label: '我的进度', command: '/帮助' },
-        { label: '查看天书', command: stage === '凡人' ? '/天书' : '/天书 ' + (layer > 0 && layer <= 9 ? realm : stage) }
-      ],
       [
         ...(guide.topic ? [{ label: guide.topic, command: '/帮助 ' + guide.topic }] : []),
         ...(stage !== '凡人' ? [{ label: '我离突破还有多远', command: '/帮助 我离突破还有多远' }] : []),
         ...(next && stage !== '凡人' ? [{ label: '怎么获取资源', command: '/帮助 怎么获取资源' }] : []),
         ...(next && stage !== '凡人' && (stage !== '炼气' || layer >= 2) ? [{ label: '怎么提升战力', command: '/帮助 怎么提升战力' }] : [])
+      ],
+      [
+        { label: '查看天书', command: stage === '凡人' ? '/天书' : '/天书 ' + (layer > 0 && layer <= 9 ? realm : stage) },
+        { label: '返回境界指引', command: `${helpDirectory.command} ${directoryPage}` },
+        backToHelp
       ]
     ]
   });

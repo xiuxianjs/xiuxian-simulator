@@ -1,4 +1,4 @@
-import { helpRealmName, helpRealmStage, realmHelpBubble } from '@src/response/help-realm';
+import { backToHelp, helpDirectory, helpRealmName, helpRealmStage, realmHelpBubble, realmHelpDirectory } from '@src/response/help-realm';
 import { helpNextStep, helpTopic, parsePersonalHelp, personalHelpBubble } from '@src/response/help-personal';
 import { selects } from '@src/response/config';
 import { buildBubble, errorBubble } from '@src/response/presentation';
@@ -15,7 +15,8 @@ export default onResponse(selects, async e => {
       .match(/(?:修仙)?帮助(?:\s+(.*))?$/u)?.[1]
       ?.trim() ?? '';
   const realm = helpRealmName(argument);
-  const topic = /^\d+$/.test(argument) ? 'overview' : helpTopic(argument);
+  const directory = /^境界指引(?:\s+(\d+))?$/u.exec(argument);
+  const topic = directory || /^\d+$/.test(argument) ? 'overview' : helpTopic(argument);
   let access;
 
   try {
@@ -26,7 +27,15 @@ export default onResponse(selects, async e => {
     }
     access = result.data;
   } catch {
-    await message.send(errorBubble({ ...context, title: '修仙帮助', reason: '帮助暂时无法打开，请稍后再试。' }));
+    await message.send(errorBubble({ ...context, title: '修仙帮助', reason: '状态：帮助暂时无法打开，请稍后再试。', footer: [backToHelp] }));
+
+    return;
+  }
+
+  if (directory) {
+    const currentRealm = access.progress && helpRealmName(access.progress.realm);
+
+    await message.send(realmHelpDirectory(context, Number(directory[1] ?? 1), currentRealm));
 
     return;
   }
@@ -56,8 +65,14 @@ export default onResponse(selects, async e => {
           ...context,
           title: '修仙帮助',
           bar: false,
-          sections: [{ title: '开始修仙', lines: ['说明：踏入仙途后，即可查看自己的进度和下一步。'] }],
-          footer: [{ label: '踏入仙途', command: '/踏入仙途' }]
+          sections: [
+            {
+              title: '开始修仙',
+              lines: ['状态：尚未踏入仙途。', '说明：创建角色后，可查看个人进度和下一步。'],
+              actions: [{ label: '踏入仙途', command: '/踏入仙途' }]
+            }
+          ],
+          footer: [helpDirectory]
         })
   );
 });

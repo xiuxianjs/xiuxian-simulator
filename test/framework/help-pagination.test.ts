@@ -112,6 +112,8 @@ for (const registered of [false, true]) {
     } else {
       assert.ok(overview.commands.includes('/踏入仙途'));
     }
+    assert.ok(overview.commands.includes('/帮助 境界指引'));
+    if (registered) assert.equal(overview.commands.filter(command => command === '/我的资料').length, 1);
 
     for (const page of [1, 2, 3]) {
       const legacy = await open(`/帮助 ${page}`);
@@ -122,8 +124,10 @@ for (const registered of [false, true]) {
 
     const projected = await open('/帮助 炼气七层');
     assert.match(projected.text, /修仙帮助 · 炼气七层/);
+    assert.match(projected.text, /境界预览/);
     assert.match(projected.text, /可以查看登天梯并发起挑战/);
     assert.ok(projected.commands.includes('/登天梯'));
+    assert.ok(projected.commands.includes('/帮助 境界指引 1'));
     assert.doesNotMatch(projected.text, /8,200|元婴初期/);
     if (registered) {
       const ownStage = await open('/帮助 元婴');
@@ -131,6 +135,7 @@ for (const registered of [false, true]) {
       assert.match(ownStage.text, /当前下一步.*主线 3-3/s);
       assert.ok(ownStage.commands.includes('/查看主线 3'));
       assert.ok(ownStage.commands.includes('/帮助'));
+      assert.ok(ownStage.commands.includes('/帮助 境界指引 2'));
       assert.ok(ownStage.commands.includes('/帮助 怎么提升战力'));
       assert.ok(ownStage.commands.includes('/帮助 怎么获取资源'));
       const tower = await open('/帮助 通天塔和声望怎么用');
@@ -463,5 +468,25 @@ for (const registered of [false, true]) {
       { topic: 'realm' }, { topic: 'soul' }, { topic: 'farm' }
     ]);
     assert.ok(requests.every(request => request.path.endsWith('/navigation.help')));
+
+    const first = await open('/修仙帮助 境界指引');
+    assert.match(first.text, /第1\/3页/);
+    assert.match(first.text, /凡人[\s\S]*炼气[\s\S]*筑基[\s\S]*金丹/);
+    assert.doesNotMatch(first.text, /元婴/);
+    assert.ok(first.commands.includes('/帮助 境界指引 2'));
+    assert.ok(!first.commands.includes('/帮助 境界指引 0'));
+    const second = await open('/帮助 境界指引 2');
+    assert.match(second.text, /第2\/3页/);
+    assert.ok(second.commands.indexOf('/帮助 境界指引 3') < second.commands.indexOf('/帮助'));
+    assert.ok(second.commands.includes('/帮助 元婴'));
+    const last = await open('/帮助 境界指引 99');
+    assert.match(last.text, /第3\/3页/);
+    assert.ok(last.commands.includes('/帮助 道祖'));
+    assert.ok(last.commands.includes('/帮助 境界指引 2'));
+    assert.ok(!last.commands.includes('/帮助 境界指引 4'));
+    const current = await open('/帮助 境界指引 1');
+    if (registered) assert.match(current.text, /当前境界：炼气四层/);
+    else assert.doesNotMatch(current.text, /当前境界：/);
+    assert.deepEqual(requests.at(-1)?.body.arguments, { topic: 'overview' });
   });
 }

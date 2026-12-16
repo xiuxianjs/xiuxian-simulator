@@ -1,4 +1,4 @@
-import { helpRealmName } from '@src/response/help-realm';
+import { backToHelp, backToProfile, helpDirectory, helpRealmName } from '@src/response/help-realm';
 import { parseBackendNavigation } from '@src/api/bot/navigation';
 import { buildBubble, type BubbleAction } from '@src/response/presentation';
 
@@ -219,7 +219,6 @@ export function helpNextStep(progress: Progress) {
 }
 
 export function personalHelpBubble(context: { bid?: string; isPrivate: boolean }, topic: HelpTopic, progress?: Progress) {
-  const back = { label: '返回帮助', command: '/帮助' };
   const tianshu = { label: '下境解锁', command: '/天书' };
 
   if (!progress) {
@@ -227,7 +226,7 @@ export function personalHelpBubble(context: { bid?: string; isPrivate: boolean }
       ...context,
       title: '修仙帮助',
       sections: [{ lines: ['状态：个人进度暂时无法读取。'] }],
-      footer: [topic === 'overview' ? { label: '重试', command: '/帮助' } : back]
+      footer: topic === 'overview' ? [[{ label: '重试', command: '/帮助' }, helpDirectory], [backToProfile]] : [backToHelp]
     });
   }
 
@@ -293,15 +292,20 @@ export function personalHelpBubble(context: { bid?: string; isPrivate: boolean }
       title: '修仙帮助 · ' + progress.realm,
       sections: [
         {
+          title: '当前进度',
           lines: [growthLine, ...liveProgress]
         },
         {
           title: '下一步',
-          lines: [...(topic === 'unknown' ? ['说明：请选择页脚的问题查看具体进度。'] : []), '说明：' + next.text],
+          lines: [...(topic === 'unknown' ? ['说明：可选择下方问题，或打开境界指引。'] : []), '建议：' + next.text],
           actions: [next.action]
-        }
+        },
+        ...(questions.length ? [{ title: '继续了解', lines: [], actions: questions }] : [])
       ],
-      footer: [questions, [...(realm ? [{ label: '本境界怎么玩', command: '/帮助 ' + realm }] : []), tianshu, { label: '更多玩法', command: '/更多' }]]
+      footer: [
+        [...(realm ? [{ label: '本境界怎么玩', command: '/帮助 ' + realm }] : []), helpDirectory, tianshu, { label: '更多玩法', command: '/更多' }],
+        [backToProfile]
+      ]
     });
   }
 
@@ -316,7 +320,7 @@ export function personalHelpBubble(context: { bid?: string; isPrivate: boolean }
       ...context,
       title,
       sections: [{ lines: [realm ? '条件：达到' + realm + '后开放。' : '状态：当前境界下此玩法不可用。'] }],
-      footer: [back, realm ? { label: '查看解锁', command: '/天书 ' + realm } : tianshu, { label: '境界目录', command: '/天书 目录' }]
+      footer: [[realm ? { label: '查看解锁', command: '/天书 ' + realm } : tianshu, { label: '境界目录', command: '/天书 目录' }], [backToHelp]]
     });
   }
   let action: BubbleAction = { label: '查看详情', command };
@@ -532,7 +536,7 @@ export function personalHelpBubble(context: { bid?: string; isPrivate: boolean }
             actions: [{ label: '查看秘境列表', command }]
           }
         ],
-        footer: [back, ...(empty && has('resources') ? [questionButton('resources')] : [])]
+        footer: [empty && has('resources') ? [questionButton('resources')] : [], [backToHelp]]
       });
     }
     const remaining = entries.filter(entry => entry.limit <= 0 || entry.used < entry.limit);
@@ -644,7 +648,7 @@ export function personalHelpBubble(context: { bid?: string; isPrivate: boolean }
       ...context,
       title,
       sections: [...sections, { lines: [hint] }],
-      footer: [back, hasTaskPanel ? { label: '任务面板', command: '/任务面板' } : { label: '查看活动', command: '/活动大厅' }]
+      footer: [[hasTaskPanel ? { label: '任务面板', command: '/任务面板' } : { label: '查看活动', command: '/活动大厅' }], [backToHelp]]
     });
   }
   if (topic === 'farm') {
@@ -692,6 +696,6 @@ export function personalHelpBubble(context: { bid?: string; isPrivate: boolean }
     ...context,
     title,
     sections: [{ lines, actions: [action, ...extraActions] }],
-    footer: [back, ...followUp, ...(topic === 'realm' ? [tianshu] : [])]
+    footer: [[...followUp, ...(topic === 'realm' ? [tianshu] : [])], [backToHelp]]
   });
 }
