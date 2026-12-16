@@ -39,7 +39,9 @@ export default onResponse(selects, async e => {
 
     return;
   }
-  if (await handleFishingMarketSell(e, next)) { return; }
+  if (await handleFishingMarketSell(e, next)) {
+    return;
+  }
 
   type Parsed =
     | { kind: 'choose' }
@@ -518,7 +520,17 @@ export default onResponse(selects, async e => {
 
         md.addText('该分类暂无可上架物品');
 
-        void message.send(FormatGui({ isPrivate, bid, title, content: md, footer: buttons, nav: navConfig }));
+        void message.send(
+          FormatGui({
+            isPrivate,
+            bid,
+            title,
+            content: md,
+            footer: buttons,
+            nav: navConfig,
+            keyboard: [{ label: '查看万宝楼商运', command: '/商运' }]
+          })
+        );
 
         return;
       }
