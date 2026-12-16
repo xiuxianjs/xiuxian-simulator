@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { after, before, mock, test } from 'node:test';
 import { ResultCode, shutdownLogger } from 'alemonjs';
 import { inspectMessage } from 'alemonjs/testing';
+import type { ApiRequestData } from '@alemonjs/qq-bot';
+import { C2C_MESSAGE_CREATE, GROUP_AT_MESSAGE_CREATE } from '../../node_modules/@alemonjs/qq-bot/lib/sends.js';
 import { createGameRouter } from '../../src/router';
 import handler from '../../src/response/lingxu/res';
 import { businessEnvelope, gameFixture } from './fixture';
@@ -79,6 +81,42 @@ test('当前地图：坐标、玩家和怪物的同行前往按钮不直发', as
   assert.ok(view.commands.includes('/灵墟洞天 寻人 1216 411982 2 1'));
   assert.ok(view.commands.includes('/灵墟洞天 追踪 1216 395859 105062400000'));
   assert.doesNotMatch(JSON.stringify(message.nodes), /"autoEnter":true|qqbot-cmd-enter[^"]*show/);
+});
+
+test('入墟、移动和接管在 QQ 群聊与私聊均发送三行九键', async t => {
+  let active = true;
+  const { app } = await gameFixture(t, request => businessEnvelope(request.bid, {
+    title: '灵墟洞天', mapScreen: true, lines: ['你位于废弃坊市(448,108) · 感知 44 格'],
+    targets: [{ number: 1, kind: '地标', name: '归返石阶', x: 448, y: 108, distance: 0, direction: '同格', label: '查看', command: '目标 1216 97324' }].slice(0, active ? 1 : 0),
+    buttons: active ? [{ label: '行动', command: '行动' }] : [{ label: '刷新附近', command: '附近' }]
+  }));
+  for (const text of ['灵墟洞天 进入', '灵墟洞天 移动 上', '灵墟洞天 接管']) {
+    active = !text.includes('移动');
+    for (const direct of [false, true]) {
+      const event = direct ? app.events.privateMessage({ text, platform: 'qq-bot' }) : app.events.groupMessage({ text, platform: 'qq-bot' });
+      const result = await app.runHandler(handler, event);
+      assert.equal(result.messages.length, 1);
+      const sent: ApiRequestData[] = [];
+      const send = async (_id: string, payload: ApiRequestData) => {
+        sent.push(payload);
+        return { id: 'test' };
+      };
+      const client = { usersOpenMessages: send, groupOpenMessages: send } as Parameters<typeof C2C_MESSAGE_CREATE>[0];
+      await app.run(() => direct ? C2C_MESSAGE_CREATE(client, event, result.messages[0].nodes) :
+        GROUP_AT_MESSAGE_CREATE(client, { ...event, ChannelId: 'test-room' }, result.messages[0].nodes));
+      assert.equal(sent.length, 1);
+      const rows = sent[0].keyboard?.content?.rows;
+      assert.ok(rows);
+      assert.deepEqual(rows.map(row => row.buttons.map(button => button.render_data.label)), [
+        ['自动', '上', '地图'], ['左', active ? '行动' : '休息', '右'], ['设置', '下', '行记']
+      ]);
+      assert.ok(rows.every(row => row.buttons.every(button => !button.action.enter && typeof button.action.data === 'string' && button.action.data.startsWith('/灵墟洞天 '))));
+      const content = sent[0].markdown?.content ?? '';
+      assert.match(content, /灵墟洞天[\s\S]*你位于废弃坊市[\s\S]*点击按键进行操作/);
+      assert.doesNotMatch(content, /qqbot-cmd-enter/);
+      if (active) assert.match(decodeURIComponent(content), /①【地标】归返石阶\(448,108\).*前往/);
+    }
+  }
 });
 
 test('洞天请求失败只提示核对，不回显原文', async t => {
