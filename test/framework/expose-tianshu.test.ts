@@ -87,8 +87,8 @@ test('实际炼气目录逐页压缩并以气泡按钮翻页', async t => {
   const layers = [
     ['炼气一层', '炼气二层'],
     ['炼气三层', '炼气四层'],
-    ['炼气五层', '炼气七层'],
-    ['炼气九层']
+    ['炼气五层', '炼气六层'],
+    ['炼气七层']
   ];
   let text = '/天书 炼气';
   for (const [index, expectedLayers] of layers.entries()) {
@@ -103,11 +103,24 @@ test('实际炼气目录逐页压缩并以气泡按钮翻页', async t => {
     assert.deepEqual(view.commands.filter(command => command.startsWith('/帮助 炼气') && command.endsWith('层')),
       expectedLayers.map(layer => '/帮助 ' + layer));
     assert.equal(view.text.split('\n').filter(line => line.includes('玩法：')).length, expectedLayers.length);
-    if (expectedLayers.includes('炼气九层')) {
+    if (expectedLayers.includes('炼气六层')) {
       assert.match(view.text, /宗门挖矿和宗门主线须先入宗/);
-      assert.match(view.text, /开塘需 10,000 灵石/);
+      assert.doesNotMatch(view.text, /开塘需/);
     }
-    assert.ok([...view.text].length <= 260, `第 ${index + 1} 页长度 ${[...view.text].length}`);
+    // The copy budget covers the layer headings and facts, excluding navigation and button chrome.
+    const copy = view.text.split('\n')
+      .filter(line => line.startsWith('> '))
+      .map(line => line.slice(2).trim())
+      .filter(line => line && !line.startsWith('‹'))
+      .join('\n');
+    assert.ok([...copy].length <= 260, `第 ${index + 1} 页正文长度 ${[...copy].length}\n${view.text}`);
+    const back = view.commands.indexOf('/天书');
+    const directory = view.commands.indexOf('/天书 目录');
+    assert.ok(directory >= 0 && back > directory);
+    for (const page of [index, index + 2].filter(page => page >= 1 && page <= layers.length)) {
+      const pagination = view.commands.indexOf('/天书 炼气 ' + page);
+      assert.ok(pagination >= 0 && pagination < directory);
+    }
     if (index + 1 < layers.length) {
       const next = view.commands.find(command => command === '/天书 炼气 ' + (index + 2));
       assert.ok(next);

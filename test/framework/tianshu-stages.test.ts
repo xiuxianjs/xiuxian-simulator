@@ -43,10 +43,12 @@ for (const isPrivate of [true, false]) {
       return inspectMessage(message.nodes);
     }
     const summary = await open('/天书');
+    assert.match(summary.text, /当前境界.*境界：筑基初期.*下一境界解锁.*境界：筑基中期/s);
     assert.match(summary.text, /筑基中期.*暂无新增玩法/s);
     assert.doesNotMatch(summary.text, /玩法[23]-|需持有对应材料/);
     assert.ok(summary.commands.includes('/天书 目录'));
     assert.ok(summary.commands.includes('/帮助 筑基中期'));
+    assert.ok(summary.commands.includes('/帮助 筑基初期'));
     const foundation = await open('/天书 筑基中期');
     assert.match(foundation.text, /天书 · 筑基.*玩法2-0/s);
     assert.match(foundation.text, /百脉淬身.*筑基初期.*在「我」面板的「炼体」一栏点「升级」/s);
@@ -65,6 +67,8 @@ for (const isPrivate of [true, false]) {
     assert.match(second.text, /玩法1-11.*第2\/2页/s);
     assert.doesNotMatch(second.text, /玩法1-0/);
     assert.ok(second.commands.includes('/天书 炼气 1'));
+    assert.ok(second.commands.indexOf('/天书 炼气 1') < second.commands.indexOf('/天书 目录'));
+    assert.equal((await open('/天书 炼气三层 1')).text, first.text);
     assert.match((await open('/天书 1')).text, /玩法1-0/);
     assert.match((await open('/天书 通用')).text, /玩法0-0/);
     assert.match((await open('/天书 99999999999999999999999')).text, /此境界暂无新增玩法/);
@@ -72,7 +76,12 @@ for (const isPrivate of [true, false]) {
     assert.match(invalid.text, /境界目录/);
     assert.doesNotMatch(invalid.text, /占位文本/);
     assert.ok(invalid.commands.includes('/天书 炼气'));
-    assert.equal(requests.length, 8);
+    const last = await open('/天书 元婴');
+    assert.ok(last.commands.includes('/天书 目录 2'));
+    const directory = await open('/天书 目录 2');
+    assert.match(directory.text, /元婴.*第2\/2页/s);
+    assert.ok(directory.commands.indexOf('/天书 目录 1') < directory.commands.indexOf('/天书'));
+    assert.equal(requests.length, 11);
   });
 }
 for (const guest of [true, false]) {
@@ -138,6 +147,7 @@ test('天书境界按钮进入个人帮助并可返回对应解锁页', async t 
   assert.match(overview.text, /炼气二层.*主线 1-3/s);
   assert.ok(overview.commands.includes('/帮助 炼气二层'));
   const unlocks = await open('/天书 炼气');
+  assert.match(unlocks.text, /炼气二层 · 当前境界/);
   const guideCommand = unlocks.commands.find(command => command === '/帮助 炼气二层');
   assert.ok(guideCommand);
   const guide = await open(guideCommand);
