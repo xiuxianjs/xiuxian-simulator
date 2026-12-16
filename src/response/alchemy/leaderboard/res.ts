@@ -2,12 +2,12 @@ import { formatNumber } from '@src/utils/formatHelper';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
 import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
 import { leaderboardRecoveryTips } from '@src/response/leaderboardRecovery';
-import { rankingView, rankingSelfText, rankingFeedbackMarkdown, rankingFailureMarkdown } from '@src/response/leaderboard/view';
+import { backToRankings, rankingEntry, rankingView, rankingSelfText, rankingFeedbackMarkdown, rankingFailureMarkdown } from '@src/response/leaderboard/view';
 import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotAlchemyLeaderboard } from '@src/api/bot/alchemy-robot-query';
 import { selects } from '@src/response/config';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
+import { FormatGui } from '@src/utils/messageHelper';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -54,17 +54,21 @@ export default onResponse(selects, async e => {
       appendMiddlewareAdvice(md, leaderboardRecoveryTips('leaderboard.alchemy', '暂无排行数据'));
     } else {
       for (const item of items) {
-        const icon = item.rank === 1 ? '🥇' : item.rank === 2 ? '🥈' : item.rank === 3 ? '🥉' : `【${item.rank}】`;
-
-        const btns: { label: string; command: string }[] = [{ label: '查看', command: `/查看信息 ${item.uid}` }];
+        const btns: { label: string; command: string }[] = [{ label: '查看资料', command: `/查看信息 ${item.uid}` }];
 
         if (item.canLike) {
           btns.push({ label: '点赞', command: `/点赞人气 ${item.uid} alchemy` });
         }
 
-        const detail = `ID:${item.uid} Lv.${item.level} 经验:${formatNumber(item.exp)} 炼制:${formatNumber(item.totalCrafts)} 成功率:${item.successRate}%`;
-
-        md.addBlockquote(createQuoteMarkdown([`${icon} ${item.name}  ${item.title}`, detail], btns));
+        md.addBlockquote(
+          rankingEntry(item.rank, {
+            title: item.name,
+            id: item.uid,
+            suffix: `· ${item.title}`,
+            lines: [`等级：${item.level} · 经验：${formatNumber(item.exp)}`, `炼制：${formatNumber(item.totalCrafts)} · 成功率：${item.successRate}%`],
+            actions: btns
+          })
+        );
       }
     }
 
@@ -75,6 +79,7 @@ export default onResponse(selects, async e => {
         title: '丹师排行榜',
         content: md,
 
+        footer: [backToRankings],
         nav:
           result.page.total > 1
             ? {

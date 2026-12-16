@@ -2,7 +2,7 @@ import { adviceRenderer } from '@src/response/feedbackRenderer';
 import type { RobotMiddlewareReply } from '@src/api/bot/middleware-entry';
 import { leaderboardRecoveryTips } from '@src/response/leaderboardRecovery';
 import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
-import { rankingSelfText, rankingFeedbackMarkdown } from '@src/response/leaderboard/view';
+import { backToRankings, rankingEntry, rankingSelfText, rankingFeedbackMarkdown } from '@src/response/leaderboard/view';
 import { useMessage } from '@src/utils/useMessage';
 /**
  * 主线排行榜
@@ -12,7 +12,7 @@ import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseStorylineRankingQuery } from '@src/api/bot/storyline-ranking-queries';
 import { selects } from '@src/response/config';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
+import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent, logger } from 'alemonjs';
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -85,15 +85,21 @@ export default onResponse(selects, async e => {
     appendMiddlewareAdvice(md, leaderboardRecoveryTips('leaderboard.storyline', '暂无排行数据'));
   } else {
     for (const item of items) {
-      const icon = item.rank === 1 ? '🥇' : item.rank === 2 ? '🥈' : item.rank === 3 ? '🥉' : `【${item.rank}】`;
-
-      const btns: { label: string; command: string }[] = [{ label: '查看', command: `/查看信息 ${item.uid}` }];
+      const btns: { label: string; command: string }[] = [{ label: '查看资料', command: `/查看信息 ${item.uid}` }];
 
       if (currentUid && currentUid !== item.uid) {
         btns.push({ label: '点赞', command: `/点赞人气 ${item.uid} storyline` });
       }
 
-      md.addBlockquote(createQuoteMarkdown([`${icon} ${item.name}${item.uid === currentUid ? ' 👈我' : ''}`, `ID:${item.uid} 星数:${item.totalStars}`], btns));
+      md.addBlockquote(
+        rankingEntry(item.rank, {
+          title: item.name,
+          id: item.uid,
+          suffix: item.uid === currentUid ? '· 我' : undefined,
+          lines: [`星数：${item.totalStars}`],
+          actions: btns
+        })
+      );
     }
   }
 
@@ -104,6 +110,7 @@ export default onResponse(selects, async e => {
       title: '主线排行榜',
       content: md,
 
+      footer: [backToRankings],
       nav:
         result.data.totalPages > 1
           ? {

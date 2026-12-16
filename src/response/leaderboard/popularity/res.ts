@@ -1,12 +1,12 @@
 import { adviceRenderer } from '@src/response/feedbackRenderer';
 import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
 import { leaderboardRecoveryTips } from '@src/response/leaderboardRecovery';
-import { rankingView, rankingSelfText, rankingFeedbackMarkdown, rankingFailureMarkdown } from '@src/response/leaderboard/view';
+import { backToRankings, rankingEntry, rankingView, rankingSelfText, rankingFeedbackMarkdown, rankingFailureMarkdown } from '@src/response/leaderboard/view';
 import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotPopularity } from '@src/api/bot/popularity-queries';
 import { selects } from '@src/response/config';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
+import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -78,10 +78,13 @@ export default onResponse(selects, async e => {
     appendMiddlewareAdvice(md, leaderboardRecoveryTips('leaderboard.popularity', '暂无排行数据'));
   } else {
     for (const item of slice) {
-      const icon = item.rank === 1 ? '🥇' : item.rank === 2 ? '🥈' : item.rank === 3 ? '🥉' : `【${item.rank}】`;
-
       md.addBlockquote(
-        createQuoteMarkdown([`${icon} ${item.name}`, `ID:${item.uid} 人气：${item.popularity}`], [{ label: '查看', command: `/查看信息 ${item.uid}` }])
+        rankingEntry(item.rank, {
+          title: item.name,
+          id: item.uid,
+          lines: [`人气：${item.popularity}`],
+          actions: [{ label: '查看资料', command: `/查看信息 ${item.uid}` }]
+        })
       );
     }
   }
@@ -93,6 +96,7 @@ export default onResponse(selects, async e => {
       title: '人气排行榜',
       content: md,
 
+      footer: [backToRankings],
       nav:
         totalPages > 1
           ? {

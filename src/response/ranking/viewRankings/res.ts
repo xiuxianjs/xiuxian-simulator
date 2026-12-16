@@ -7,7 +7,9 @@ import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotTowerOverview } from '@src/api/bot/ranking-robot-query';
 import { selects } from '@src/response/config';
-import { addOptions, FormatGui } from '@src/utils/messageHelper';
+import { backToRankings, rankingEntry } from '@src/response/leaderboard/view';
+import type { BubbleAction } from '@src/response/presentation/sections';
+import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
 
 const formatCompactPower = (power: number): string => {
@@ -61,30 +63,49 @@ export default onResponse(selects, async e => {
     const md = Format.createMarkdown();
 
     md.addText(result.data.message ?? '通天塔暂未开放');
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer: tianjiaoButtons }));
+    void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer: [...(tianjiaoButtons.length ? [tianjiaoButtons] : []), [backToRankings]] }));
 
     return;
   }
   const md = Format.createMarkdown();
+  const { myRank } = result.data;
+
+  md.addText(myRank > 0 ? `我的排名：第 ${myRank} 名` : '我的排名：未入榜');
+  md.addNewline();
+  md.addNewline();
+
+  const appendPlayer = (player: (typeof result.data.nearby)[number], nearby: boolean) => {
+    const actions: BubbleAction[] = [];
+
+    if (!(nearby && player.isMe)) {
+      if (!player.isFake) {
+        actions.push({ label: '查看资料', command: `/查看信息 ${player.id}` });
+      }
+      if (player.rank > myRank) {
+        actions.push({ label: '扫荡 5 次', command: `/扫荡排名 ${player.rank} 5` });
+        actions.push({ label: '扫荡 10 次', command: `/扫荡排名 ${player.rank} 10` });
+      } else if (nearby) {
+        actions.push({ label: '挑战', command: `/挑战排名 ${player.rank}` });
+      }
+    }
+
+    md.addBlockquote(
+      rankingEntry(player.rank, {
+        title: player.name,
+        id: player.isFake ? undefined : player.id,
+        suffix: player.isMe ? '· 我' : undefined,
+        lines: [`战力：${formatCompactPower(player.power)}`],
+        actions
+      })
+    );
+    md.addNewline();
+  };
 
   md.addText('前三甲');
   md.addNewline();
 
   for (const player of result.data.top3) {
-    const rankIcon = player.rank === 1 ? '🥇' : player.rank === 2 ? '🥈' : '🥉';
-
-    md.addText(`${rankIcon} ${player.name} ✊${formatCompactPower(player.power)} `);
-    const topBtns: { label: string; command: string }[] = [];
-
-    if (!player.isFake) {
-      topBtns.push({ label: '查看', command: `/查看信息 ${player.id}` });
-    }
-    if (player.rank > result.data.myRank) {
-      topBtns.push({ label: '扫荡', command: `/扫荡排名 ${player.rank} 5` });
-      topBtns.push({ label: 'X10', command: `/扫荡排名 ${player.rank} 10` });
-    }
-
-    addOptions(md, topBtns);
+    appendPlayer(player, false);
   }
 
   if (result.data.nearby.length > 0) {
@@ -92,27 +113,7 @@ export default onResponse(selects, async e => {
     md.addNewline();
 
     for (const player of result.data.nearby) {
-      const powerText = `✊${formatCompactPower(player.power)}`;
-
-      if (player.isMe) {
-        md.addText(`【${player.rank}】${player.name}${powerText} 👈`);
-        md.addNewline();
-      } else {
-        md.addText(`【${player.rank}】${player.name}${powerText} `);
-        const nearBtns: { label: string; command: string }[] = [];
-
-        if (!player.isFake) {
-          nearBtns.push({ label: '查看', command: `/查看信息 ${player.id}` });
-        }
-        if (player.rank > result.data.myRank) {
-          nearBtns.push({ label: '扫荡', command: `/扫荡排名 ${player.rank} 5` });
-          nearBtns.push({ label: 'X10', command: `/扫荡排名 ${player.rank} 10` });
-        } else {
-          nearBtns.push({ label: '挑战', command: `/挑战排名 ${player.rank}` });
-        }
-
-        addOptions(md, nearBtns);
-      }
+      appendPlayer(player, true);
     }
   } else {
     md.addText('周围排名');
@@ -143,10 +144,8 @@ export default onResponse(selects, async e => {
       ],
       content: md,
       footer: [
-        ...tianjiaoButtons,
-        { label: '连续爬', command: '/连续爬塔' },
-        { label: '月度奖', command: '/月度排名奖励' },
-        { label: '扫荡', command: '/扫荡排名' }
+        [...tianjiaoButtons, { label: '连续爬', command: '/连续爬塔' }, { label: '月度奖', command: '/月度排名奖励' }, { label: '扫荡', command: '/扫荡排名' }],
+        [backToRankings]
       ]
     })
   );

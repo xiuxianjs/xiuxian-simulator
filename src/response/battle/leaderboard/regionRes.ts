@@ -3,12 +3,12 @@ import { adviceRenderer } from '@src/response/feedbackRenderer';
 import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
 import { leaderboardRecoveryTips } from '@src/response/leaderboardRecovery';
 import { formatGameTime } from '@src/utils/gameTime';
-import { rankingView, rankingSelfText, rankingFeedbackMarkdown, rankingFailureMarkdown } from '@src/response/leaderboard/view';
+import { backToRankings, rankingEntry, rankingView, rankingSelfText, rankingFeedbackMarkdown, rankingFailureMarkdown } from '@src/response/leaderboard/view';
 import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotBattleLeaderboard } from '@src/api/bot/battle-leaderboard-queries';
 import { selects } from '@src/response/config';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
+import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
 
 export default onResponse(selects, async e => {
@@ -81,7 +81,7 @@ export default onResponse(selects, async e => {
     );
   }
   for (const item of list) {
-    const buttons: { label: string; command: string }[] = [{ label: '查看', command: `/查看信息 ${item.uid}` }];
+    const buttons: { label: string; command: string }[] = [{ label: '查看资料', command: `/查看信息 ${item.uid}` }];
 
     if (result.data.canUseSpar && currentUid !== item.uid) {
       buttons.push({ label: '比试', command: `/比试 ${item.uid}` });
@@ -89,7 +89,7 @@ export default onResponse(selects, async e => {
     if (currentUid && currentUid !== item.uid) {
       buttons.push({ label: '点赞', command: `/点赞人气 ${item.uid} regionBattle` });
     }
-    md.addBlockquote(createQuoteMarkdown([`【${item.rank}】${item.name ?? '未知玩家'}`, `ID:${item.uid} 战力✊${formatNumber(item.power)}`], buttons));
+    md.addBlockquote(rankingEntry(item.rank, { title: item.name ?? '未知玩家', id: item.uid, lines: [`战力：${formatNumber(item.power)}`], actions: buttons }));
   }
   void message.send(
     FormatGui({
@@ -102,6 +102,7 @@ export default onResponse(selects, async e => {
         { label: '本区', selected: true, command: '/区战力排行榜' }
       ],
 
+      footer: [backToRankings],
       nav: totalPages > 1 ? { current: result.data.page, total: totalPages, count: total, command: '/区战力排行榜 {page}' } : undefined
     })
   );

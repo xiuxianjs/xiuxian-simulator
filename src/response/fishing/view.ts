@@ -4,6 +4,7 @@ import { fishingBaits, fishingChums, validFishingEventID } from '@src/api/bot/fi
 import { FormatGui, type GuiFooter } from '@src/utils/messageHelper';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { renderSubTabs } from '@src/response/storage/newBag/tabs';
+import { backToRankings } from '@src/response/leaderboard/view';
 import { isPrivateEvent } from '@src/utils/privateEvent';
 import type { GameEvent } from '@src/types/event';
 
@@ -17,6 +18,12 @@ const parentCommands = new Map([
   ['catalog', '/储物袋 渔获']
 ]);
 const footerRows = (data: FishingView, actions: FishingAction[]): GuiFooter => {
+  if (data.view === 'contest-ranking') {
+    const links = actions.filter(action => !action.label.startsWith('返回'));
+    const returns = actions.filter(action => action.label.startsWith('返回'));
+
+    return [manual(links.slice(0, 3)), manual(links.slice(3)), manual([...returns, backToRankings])].filter(row => row.length > 0);
+  }
   if (data.view === 'overview' && data.status !== 'home-compact') {
     return [actions.slice(0, 3), actions.slice(3)].filter(row => row.length > 0).map(manual);
   }
@@ -139,6 +146,7 @@ export function fishingBubble(data: FishingView, event: GameEvent, confirmationC
       Boolean(section.title) &&
       !data.confirmationRef &&
       (objectList ||
+        data.view === 'contest-ranking' ||
         (data.view === 'probabilities' && ['渔获与杂获', '鱼的境界', '鱼的稀有度'].includes(section.title)) ||
         (Boolean(section.id) && !recordView) ||
         Object.hasOwn(fishingBaits, section.title) ||
@@ -304,7 +312,16 @@ export function fishingBubble(data: FishingView, event: GameEvent, confirmationC
     if (data.navRows?.length) {
       md.addNewline();
     }
-    data.sections.slice(intro ? 1 : 0).forEach(section => block(section, { quote: Boolean(section.title || section.id) }));
+    data.sections.slice(intro ? 1 : 0).forEach(section => {
+      // Older contest replies put the server-provided rank in the title.
+      const ranked = data.view === 'contest-ranking' ? /^第(\d+)名 · (.+)$/u.exec(section.title) : null;
+
+      if (ranked) {
+        block({ ...section, title: ranked[2], lines: [`排名：第 ${ranked[1]} 名`, ...section.lines] }, { quote: true });
+      } else {
+        block(section, { quote: Boolean(section.title || section.id) });
+      }
+    });
   } else if (data.view === 'net-receipt') {
     const result = Format.createMarkdown();
 

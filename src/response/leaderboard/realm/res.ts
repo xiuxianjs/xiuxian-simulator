@@ -1,7 +1,7 @@
 import { adviceRenderer } from '@src/response/feedbackRenderer';
 import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
 import { leaderboardRecoveryTips } from '@src/response/leaderboardRecovery';
-import { rankingView, rankingSelfText, rankingFeedbackMarkdown, rankingFailureMarkdown } from '@src/response/leaderboard/view';
+import { backToRankings, rankingEntry, rankingView, rankingSelfText, rankingFeedbackMarkdown, rankingFailureMarkdown } from '@src/response/leaderboard/view';
 import { useMessage } from '@src/utils/useMessage';
 /**
  * 境界排行榜
@@ -12,7 +12,6 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotRealmRanking } from '@src/api/bot/realm-ranking-queries';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
-import { section } from '@src/response/presentation/sections';
 import { Format, onResponse, useEvent } from 'alemonjs';
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -87,9 +86,7 @@ export default onResponse(selects, async e => {
     appendMiddlewareAdvice(md, leaderboardRecoveryTips('leaderboard.realm', '暂无排行数据'));
   } else {
     for (const item of slice) {
-      const icon = item.rank === 1 ? '🥇' : item.rank === 2 ? '🥈' : item.rank === 3 ? '🥉' : `【${item.rank}】`;
-
-      const btns: { label: string; command: string }[] = [{ label: '查看', command: `/查看信息 ${item.uid}` }];
+      const btns: { label: string; command: string }[] = [{ label: '查看资料', command: `/查看信息 ${item.uid}` }];
 
       if (result.data.canUseSpar && currentUid !== item.uid) {
         btns.push({ label: '比试', command: `/比试 ${item.uid}` });
@@ -100,10 +97,10 @@ export default onResponse(selects, async e => {
       }
 
       md.addBlockquote(
-        section({
-          title: `${icon} ${item.name}`,
-          suffix: item.uid === currentUid ? '👈我' : '',
+        rankingEntry(item.rank, {
+          title: item.name,
           id: item.uid,
+          suffix: item.uid === currentUid ? '· 我' : undefined,
           lines: [`境界：${item.realmName}`, `修为：${item.experience.toLocaleString()}`],
           actions: btns
         })
@@ -124,6 +121,7 @@ export default onResponse(selects, async e => {
           ]
         : undefined,
 
+      footer: [backToRankings],
       nav:
         totalPages > 1
           ? {

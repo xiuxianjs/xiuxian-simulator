@@ -1,3 +1,4 @@
+import { section, type BubbleSection } from '@src/response/presentation/sections';
 import { Format } from 'alemonjs';
 import type { RobotMiddlewareReply } from '@src/api/bot/middleware-entry';
 import { appendMiddlewareAdvice, appendMiddlewareBlocks } from '@src/response/middlewareReply';
@@ -37,5 +38,11 @@ export function rankingView(text: string) {
 }
 
 export function rankingSelfText(self?: { rank: number } | null): string | null {
-  return self && Number.isInteger(self.rank) && self.rank >= 1 && self.rank <= RANKING_LIMIT ? `我的排名：第${self.rank}名` : null;
+  return self && Number.isInteger(self.rank) && self.rank >= 1 && self.rank <= RANKING_LIMIT ? `我的排名：第 ${self.rank} 名` : null;
+}
+
+export const backToRankings = { label: '返回排行榜', command: '/排行榜' };
+
+export function rankingEntry(rank: number, entry: BubbleSection) {
+  return section({ ...entry, lines: [`排名：第 ${rank} 名`, ...entry.lines] });
 }

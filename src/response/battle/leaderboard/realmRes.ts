@@ -2,7 +2,7 @@ import { onResponse, useEvent } from 'alemonjs';
 import { parseBackendBattleLeaderboard } from '@src/api/bot/battle-leaderboard-queries';
 import { selects } from '@src/response/config';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
-import { rankingFeedbackMarkdown } from '@src/response/leaderboard/view';
+import { backToRankings, rankingFeedbackMarkdown } from '@src/response/leaderboard/view';
 import { buildBubble } from '@src/response/presentation';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { formatNumber } from '@src/utils/formatHelper';
@@ -12,10 +12,7 @@ import { useMessage } from '@src/utils/useMessage';
 
 const title = '同境战力榜';
 const command = '/同境战力榜';
-const footer = [
-  { label: '返回排行榜', command: '/排行榜' },
-  { label: '全服战力榜', command: '/战力排行榜' }
-];
+const footer = [[{ label: '全服战力榜', command: '/战力排行榜' }], [backToRankings]];
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -42,9 +39,7 @@ export default onResponse(selects, async e => {
       })
     );
   } catch {
-    await message.send(
-      buildBubble({ ...view, title, sections: [{ plain: true, lines: ['状态：查看同境战力榜失败，请稍后再试'] }], footer })
-    );
+    await message.send(buildBubble({ ...view, title, sections: [{ plain: true, lines: ['状态：查看同境战力榜失败，请稍后再试'] }], footer }));
 
     return;
   }
@@ -54,9 +49,7 @@ export default onResponse(selects, async e => {
   const { access, leaderboard: board } = response.data;
 
   if (!board || !access.realmName) {
-    await message.send(
-      buildBubble({ ...view, title, sections: [{ plain: true, lines: ['状态：当前境界信息暂不可用'] }], footer })
-    );
+    await message.send(buildBubble({ ...view, title, sections: [{ plain: true, lines: ['状态：当前境界信息暂不可用'] }], footer }));
 
     return;
   }

@@ -135,22 +135,24 @@ for (const entry of entries) for (const isPrivate of [false, true]) {
       assert.ok(markdown && Array.isArray(markdown.value));
       const row = markdown.value.find(node => node.type === 'MD.blockquote');
       assert.ok(row?.type === 'MD.blockquote' && Array.isArray(row.value));
-      assert.deepEqual(row.value.map(node => node.type), ['MD.button', 'MD.text']);
-      const [button, description] = row.value;
-      assert.ok(button.type === 'MD.button' && button.options);
-      assert.ok(description.type === 'MD.text');
+      assert.deepEqual(row.value.slice(0, 2).map(node => 'value' in node ? node.value : undefined), ['境界榜', ' #1']);
+      const button = row.value.find(node => node.type === 'MD.button');
+      const description = row.value.find(node => node.type === 'MD.text' && node.value === '说明：原描述');
+      assert.ok(button?.type === 'MD.button' && button.options);
+      assert.ok(description);
       assert.equal(button.options.data, '/境界排行榜');
       assert.equal(button.options.autoEnter, false);
-      assert.equal(description.value, ' — 原描述');
     } else {
       assert.ok(view.text.includes('原道友'));
-      assert.ok(view.text.includes(entry.handler === realm ? '#88' : 'ID:88'));
+      assert.ok(view.text.includes('原道友 #88'));
+      assert.ok(view.text.includes('排名：第 1 名'));
+      assert.ok(view.commands.includes('/排行榜'));
       assert.ok(view.commands.includes('/查看信息 88'));
       assert.ok(!view.commands.some(command => command.startsWith('/比试 ')));
       if (entry.handler === battle || entry.handler === regionBattle) assert.ok(view.text.includes('555'));
       if (entry.handler === realm || entry.handler === regionRealm) assert.ok(view.text.includes('123'));
-      if (entry.handler === alchemy) { assert.ok(view.text.includes('成功率:75%')); assert.ok(!view.commands.some(command => command.startsWith('/点赞人气 '))); }
-      if (entry.handler === storyline) assert.ok(view.text.includes('星数:6'));
+      if (entry.handler === alchemy) { assert.ok(view.text.includes('成功率：75%')); assert.ok(!view.commands.some(command => command.startsWith('/点赞人气 '))); }
+      if (entry.handler === storyline) assert.ok(view.text.includes('星数：6'));
     }
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   });

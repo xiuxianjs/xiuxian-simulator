@@ -1,4 +1,4 @@
-import { rankingView, rankingSelfText } from '@src/response/leaderboard/view';
+import { backToRankings, rankingEntry, rankingView, rankingSelfText } from '@src/response/leaderboard/view';
 import { useMessage } from '@src/utils/useMessage';
 /**
  * 妖塔排行榜
@@ -9,7 +9,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseTowerRanking } from '@src/api/bot/tower-ranking-queries';
 import { sendDemonTowerLockedPage } from '@src/response/demonTower/access';
 import { selects } from '@src/response/config';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
+import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -47,19 +47,20 @@ export default onResponse(selects, async e => {
     md.addText('暂无排行数据');
   } else {
     for (const item of items) {
-      const icon = item.rank === 1 ? '🥇' : item.rank === 2 ? '🥈' : item.rank === 3 ? '🥉' : `【${item.rank}】`;
-
-      const btns: { label: string; command: string }[] = [{ label: '查看', command: `/查看信息 ${item.playerId}` }];
+      const btns: { label: string; command: string }[] = [{ label: '查看资料', command: `/查看信息 ${item.playerId}` }];
 
       if (currentUid && currentUid !== item.playerId) {
         btns.push({ label: '点赞', command: `/点赞人气 ${item.playerId} demonTower` });
       }
 
       md.addBlockquote(
-        createQuoteMarkdown(
-          [`${icon} ${item.name}${item.playerId === currentUid ? ' 👈我' : ''}`, `ID:${item.playerId} 星数:${item.totalStars} 最高层:${item.highestLayer}`],
-          btns
-        )
+        rankingEntry(item.rank, {
+          title: item.name,
+          id: item.playerId,
+          suffix: item.playerId === currentUid ? '· 我' : undefined,
+          lines: [`星数：${item.totalStars} · 最高层：${item.highestLayer}`],
+          actions: btns
+        })
       );
     }
   }
@@ -71,6 +72,7 @@ export default onResponse(selects, async e => {
       title: '妖塔排行榜',
       content: md,
 
+      footer: [backToRankings],
       nav:
         d.totalPages > 1
           ? {

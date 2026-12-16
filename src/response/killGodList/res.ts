@@ -9,6 +9,7 @@ import { useMessage } from '@src/utils/useMessage';
 import { parseBackendKillGodRanking } from '@src/api/bot/shaqi-queries';
 import { MSG_PVP } from '@src/constants/messages';
 import { selects } from '@src/response/config';
+import { backToRankings, rankingEntry } from '@src/response/leaderboard/view';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
 import { isPrivateEvent } from '@src/utils/privateEvent';
@@ -48,6 +49,9 @@ export default onResponse(selects, async e => {
   ];
   const md = Format.createMarkdown();
 
+  md.addText(myRank > 0 ? `我的排名：第 ${myRank} 名` : '我的排名：未上榜');
+  md.addNewline();
+
   if (shaQiInfo) {
     md.addText(`煞气：${shaQiInfo.shaQi} · 打劫剩余${robberyRemaining}/${robberyDailyMax}次`);
     md.addNewline();
@@ -59,7 +63,14 @@ export default onResponse(selects, async e => {
     md.addText(MSG_PVP.KILL_GOD_EMPTY);
   }
   for (const entry of list) {
-    md.addBlockquote(createQuoteMarkdown([`第${entry.rank}名 ${entry.name} · 煞气${entry.shaQi}`], [{ label: '查看', command: `/查看信息 ${entry.uid}` }]));
+    md.addBlockquote(
+      rankingEntry(entry.rank, {
+        title: entry.name,
+        id: entry.uid,
+        lines: [`煞气：${entry.shaQi}`],
+        actions: [{ label: '查看资料', command: `/查看信息 ${entry.uid}` }]
+      })
+    );
   }
   const selfEntry = myRank > 0 ? list.find(entry => entry.rank === myRank) : undefined;
   const myShaQi = selfEntry?.shaQi ?? shaQiInfo?.shaQi;
@@ -80,11 +91,14 @@ export default onResponse(selects, async e => {
       title: '杀神榜',
       header: [{ label: '悬赏榜', command: '/悬赏榜' }, ...pkNavigation],
       footer: [
-        { label: '洞府仓库', command: '/洞府仓库' },
-        ...(hasKillGodTitle ? [{ label: '我的称号', command: '/我的称号' }] : []),
-        { label: '打劫记录', command: '/打劫记录' },
-        { label: '仇人', command: '/仇人' },
-        { label: '煞气', command: '/煞气' }
+        [
+          { label: '洞府仓库', command: '/洞府仓库' },
+          ...(hasKillGodTitle ? [{ label: '我的称号', command: '/我的称号' }] : []),
+          { label: '打劫记录', command: '/打劫记录' },
+          { label: '仇人', command: '/仇人' },
+          { label: '煞气', command: '/煞气' }
+        ],
+        [backToRankings]
       ],
       content: md
     })

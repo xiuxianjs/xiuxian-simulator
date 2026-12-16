@@ -1,5 +1,6 @@
 import { presentTianjiaoLeaderboard } from '@src/api/bot/tianjiao-robot-query';
 import { getBackendTianjiaoLeaderboard } from '@src/api/bot/tianjiao-leaderboard-queries';
+import type { TianjiaoLeaderboardQuery } from '@src/api/schemas/tianjiao-leaderboard-query';
 
 export type TianjiaoLeaderboardAppResult =
   | { code: 'NO_MATCH' }
@@ -13,7 +14,7 @@ export type TianjiaoLeaderboardAppResult =
         suggestedTarget: number | null;
         canChallenge: boolean;
         requiredText: string;
-        entries: { text: string; challengeRank: number | null; challengeLabel: '挑战' | '占位' }[];
+        entries: (TianjiaoLeaderboardQuery['entries'][number] & { challengeRank: number | null; challengeLabel: '挑战' | '占位' })[];
       };
     };
 

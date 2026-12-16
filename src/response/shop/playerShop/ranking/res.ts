@@ -1,6 +1,7 @@
 import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseBackendShopRanking } from '@src/api/bot/shop-queries';
+import { backToRankings, rankingEntry } from '@src/response/leaderboard/view';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
@@ -11,13 +12,6 @@ const SHOP_HEADER = [
   { label: '热度榜', command: '/小店排行' },
   { label: '珍宝楼', command: '/珍宝楼' }
 ];
-
-/** 排名标识 */
-const RANK_MEDAL: Record<number, string> = {
-  1: '🥇',
-  2: '🥈',
-  3: '🥉'
-};
 
 /**
  * 小店排行指令
@@ -70,7 +64,7 @@ export default onResponse(selects, async e => {
           title: '小店热度榜',
           header: SHOP_HEADER,
           content: contentMd,
-          footer: [{ label: '我的小店', command: '/我的小店' }]
+          footer: [[{ label: '我的小店', command: '/我的小店' }], [backToRankings]]
         })
       );
 
@@ -82,11 +76,13 @@ export default onResponse(selects, async e => {
     const page = Math.min(/^\d+$/.test(token) ? Math.max(1, Number(token)) : 1, totalPages);
 
     ranking.slice((page - 1) * 5, page * 5).forEach(item => {
-      const medal = RANK_MEDAL[item.rank] ?? `【${item.rank}】`;
-
-      contentMd.addText(`${medal} 「${item.shopName}」 ${item.levelName}`);
+      contentMd.addBlockquote(
+        rankingEntry(item.rank, {
+          title: item.shopName,
+          lines: [`掌柜：${item.ownerName} · 店铺等级：${item.levelName}`, `热度：${item.heatScore} · 成交：${item.totalSales} 笔`]
+        })
+      );
       contentMd.addNewline();
-      contentMd.addBlockquote(Format.createMarkdown().addText(`${item.ownerName}  热度：${item.heatScore}  成交：${item.totalSales}笔`));
     });
 
     void message.send(
@@ -97,9 +93,11 @@ export default onResponse(selects, async e => {
         header: SHOP_HEADER,
         content: contentMd,
         footer: [
-          { label: '我的小店', command: '/我的小店' },
-          { label: '小店列表', command: '/小店' },
-          { label: '返回排行榜', command: '/排行榜' }
+          [
+            { label: '我的小店', command: '/我的小店' },
+            { label: '小店列表', command: '/小店' }
+          ],
+          [backToRankings]
         ],
         nav: totalPages > 1 ? { current: page, total: totalPages, count: ranking.length, command: '/小店排行 {page}' } : undefined
       })

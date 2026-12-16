@@ -22,8 +22,8 @@ for (const page of [1, 2, 3]) {
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
     const { text } = inspectMessage(message.nodes);
     for (let rank = (page - 1) * 5 + 1; rank <= Math.min(page * 5, 12); rank++) {
-      const marker = rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : `【${rank}】`;
-      assert.ok(text.includes(`${marker} 「店铺${rank}」 小店`), text);
+      assert.ok(text.includes(`店铺${rank}`), text);
+      assert.ok(text.includes(`排名：第 ${rank} 名`), text);
     }
     assert.doesNotMatch(text, /(?:^|\n)\d+\.\s/);
   });

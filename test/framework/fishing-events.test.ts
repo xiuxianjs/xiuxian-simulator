@@ -154,6 +154,16 @@ for (const key of ['contest', 'contest-species', 'contest-ranking', 'contest-rew
     assert.deepEqual(data.navRows.map((row: unknown[]) => row.length), [3, 2]);
     assert.ok(page.text.indexOf('金须鲤') < page.text.indexOf('第1名'));
   }
+  if (key === 'contest-ranking') {
+    for (const section of data.sections) {
+      const ranked = /^第(\d+)名 · (.+)$/u.exec(section.title);
+      if (ranked) {
+        assert.ok(page.text.includes(ranked[2]));
+        assert.ok(page.text.includes(`排名：第 ${ranked[1]} 名`));
+      }
+    }
+    assert.ok(page.commands.includes('/排行榜'));
+  }
   if (key === 'contest') {
     const markdown = result.messages[0].nodes.find(node => node.type === 'Markdown');
     assert.ok(markdown && Array.isArray(markdown.value));

@@ -39,8 +39,8 @@ const view={isOpen:true,myRank:2,top3:[{rank:1,id:'4',name:'青云',power:12000,
 
 test('tower overview preserves ranking text, power formatting, self and same-response navigation',async()=>{
  const nodes=await render('overview','/通天塔',{view,tianjiaoVisible:true});
- for(const part of ['前三甲','青云','1.2w','本人','9k','👈','挑战范围','5点元力','原奖励说明'])assert.ok(textOf(nodes).includes(part),part);
- for(const command of ['/查看信息 4','/登天梯','/连续爬塔','/月度排名奖励','/扫荡排名'])assert.ok(commands(nodes).includes(command),command);
+ for(const part of ['前三甲','青云',' #4','1.2w','本人','9k','· 我','我的排名：第 2 名','挑战范围','5点元力','原奖励说明'])assert.ok(textOf(nodes).includes(part),part);
+ for(const command of ['/查看信息 4','/登天梯','/连续爬塔','/月度排名奖励','/扫荡排名','/排行榜'])assert.ok(commands(nodes).includes(command),command);
  assert.ok(!commands(await render('overview','/通天塔',{view,tianjiaoVisible:false})).includes('/登天梯'));
  const stopped=await render('overview','/通天塔',{text:'通天塔榜数据未初始化',buttons:[{label:'登天梯',command:'/登天梯'}]},true);
  assert.ok(textOf(stopped).includes('通天塔榜数据未初始化'));assert.ok(commands(stopped).includes('/登天梯'));

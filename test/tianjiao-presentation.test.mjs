@@ -37,23 +37,25 @@ const board={isVisible:true,canChallenge:false,lockedMessage:'尚未开放',requ
 const reward={isVisible:true,stageLevel:1,stageName:'炼气',configs:[],records:[],view:{lockedMessage:'尚未开放',tiers:[{rank:2,rewardText:'灵石 x11',claimedAt:'2026-10-08T12:00:00+08:00'}],records:[{stageLevel:1,stageName:'炼气',rank:2,rewardText:'灵石 x11',claimedAt:'2026-10-08T12:00:00+08:00'}],recordTotal:21}};
 test('leaderboard preserves preview, self marker, attempts and original navigation',async()=>{
  const nodes=await render('leaderboard','/登天梯',board);
- for(const part of ['青云','· 你','今日剩余次数：9','当前仅可预览榜单与奖励','第3名：空位'])assert.ok(textOf(nodes).includes(part),part);
+ for(const part of ['青云','· 我','今日剩余次数：9','当前仅可预览榜单与奖励','空位','排名：第 3 名'])assert.ok(textOf(nodes).includes(part),part);
  for(const command of ['/登天奖励','/排行榜'])assert.ok(commands(nodes).includes(command),command);
  assert.ok(!commands(nodes).some(command=>command.startsWith('/登天挑战 ')));
  assert.ok(textOf(await render('leaderboard','/登天梯',{...board,isVisible:false})).includes('尚未开放'));
 });
 test('leaderboard attaches each eligible challenge to its own rank quote',async()=>{
- const entries=Array.from({length:10},(_,index)=>({rank:index+1,occupied:index!==1,userName:`道友${index+1}`,realmName:'炼气圆满',power:123,isMe:index===3}));
+ const entries=Array.from({length:10},(_,index)=>({rank:index+1,occupied:index!==1,userId:100+index,userName:`道友${index+1}`,realmName:'炼气圆满',power:123,isMe:index===3}));
  const ranked={...board,canChallenge:true,myRank:4,suggestedTarget:3,entries};
  const nodes=await render('leaderboard','/登天梯',ranked);
  assert.deepEqual(commands(nodes).filter(command=>command.startsWith('/登天挑战 ')),['/登天挑战 1','/登天挑战 2','/登天挑战 3']);
  const quotes=state.sent[0].flatMap(node=>Array.isArray(node.value)?node.value:[]).filter(node=>node.type==='MD.blockquote');
  for(const rank of [1,2,3]) {
-   assert.ok(quotes.some(quote=>{const parts=flatten(quote.value);return textOf(parts).includes(`第${rank}名：`)&&commands(parts).includes(`/登天挑战 ${rank}`);}));
+   assert.ok(quotes.some(quote=>{const parts=flatten(quote.value);return textOf(parts).includes(`排名：第 ${rank} 名`)&&commands(parts).includes(`/登天挑战 ${rank}`);}));
  }
- const vacantQuote=quotes.find(quote=>textOf(flatten(quote.value)).includes('第2名：空位'));
+ const vacantQuote=quotes.find(quote=>textOf(flatten(quote.value)).includes('空位'));
  assert.ok(vacantQuote);assert.ok(flatten(vacantQuote.value).some(node=>node.type==='MD.button'&&node.value==='‹占位›'&&node.options.data==='/登天挑战 2'));
- const occupiedQuote=quotes.find(quote=>textOf(flatten(quote.value)).includes('第1名：'));
+ assert.ok(!textOf(flatten(vacantQuote.value)).includes('#101'));
+ const occupiedQuote=quotes.find(quote=>textOf(flatten(quote.value)).includes('排名：第 1 名'));
+ assert.ok(textOf(flatten(occupiedQuote.value)).includes('道友1 #100'));
  assert.ok(flatten(occupiedQuote.value).some(node=>node.type==='MD.button'&&node.value==='‹挑战›'));
  const unranked=await render('leaderboard','/登天梯',{...ranked,myRank:null,entries:entries.map(entry=>({...entry,isMe:false}))});
  assert.deepEqual(commands(unranked).filter(command=>command.startsWith('/登天挑战 ')),Array.from({length:10},(_,index)=>`/登天挑战 ${index+1}`));
@@ -69,8 +71,7 @@ test('rank outside the top ten exposes every higher seat and marks self correctl
  const entries=Array.from({length:20},(_,index)=>({rank:index+1,occupied:index!==11,userName:`道友${index+1}`,realmName:'炼气圆满',power:123,isMe:index===17}));
  const nodes=await render('leaderboard','/登天梯',{...board,canChallenge:true,myRank:18,entries});
  assert.deepEqual(commands(nodes).filter(command=>command.startsWith('/登天挑战 ')),Array.from({length:17},(_,index)=>`/登天挑战 ${index+1}`));
- assert.ok(textOf(nodes).includes('第12名：空位'));
- assert.ok(textOf(nodes).includes('第18名：道友18（炼气圆满，战力123） · 你'));
+ for(const part of ['空位','排名：第 12 名','道友18 · 我','我的排名：第 18 名','境界：炼气圆满 · 战力：123'])assert.ok(textOf(nodes).includes(part),part);
  assert.ok(!textOf(nodes).includes('未展示在前10'));
 });
 test('rewards preserve tier, dates, history total and navigation',async()=>{

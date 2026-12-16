@@ -38,8 +38,6 @@ export function presentTianjiaoLeaderboard(access: ReturnType<typeof parseTianji
   const result = access;
 
   const entries = result.entries.map(entry => {
-    const selfTag = entry.isMe ? ' · 你' : '';
-    const text = entry.occupied ? `第${entry.rank}名：${entry.userName}（${entry.realmName}，战力${entry.power ?? 0}）${selfTag}` : `第${entry.rank}名：空位`;
     const canChallenge =
       result.canChallenge &&
       result.attemptsLeft > 0 &&
@@ -47,7 +45,7 @@ export function presentTianjiaoLeaderboard(access: ReturnType<typeof parseTianji
       entry.rank >= 1 &&
       (result.myRank === null ? entry.rank <= 10 : entry.rank < result.myRank && entry.rank <= 20);
 
-    return { text, challengeRank: canChallenge ? entry.rank : null, challengeLabel: entry.occupied ? ('挑战' as const) : ('占位' as const) };
+    return { ...entry, challengeRank: canChallenge ? entry.rank : null, challengeLabel: entry.occupied ? ('挑战' as const) : ('占位' as const) };
   });
 
   return {

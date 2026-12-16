@@ -5,6 +5,7 @@ import { useMessage } from '@src/utils/useMessage';
  */
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotWorldBossRanking } from '@src/api/bot/world-boss-robot-query';
+import { backToRankings, rankingEntry } from '@src/response/leaderboard/view';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
@@ -43,21 +44,16 @@ export default onResponse(selects, async e => {
     md.addBlockquote(Format.createMarkdown().addText('暂无挑战记录'));
   } else {
     for (const item of ranking) {
-      const medal = item.rank <= 3 ? ['🥇', '🥈', '🥉'][item.rank - 1] : `【${item.rank}】`;
-
-      md.addText(`${medal} ${item.name}  ${item.damage}`);
+      md.addBlockquote(rankingEntry(item.rank, { title: item.name, lines: [`伤害：${item.damage}`] }));
       md.addNewline();
     }
   }
 
   md.addNewline();
-  md.addText('【我的排名】');
-  md.addNewline();
-
   if (myRank) {
-    md.addBlockquote(Format.createMarkdown().addText(`第 ${myRank} 名 | 伤害：${myDamage}`));
+    md.addBlockquote(Format.createMarkdown().addText(`我的排名：第 ${myRank} 名`).addNewline().addText(`我的伤害：${myDamage}`));
   } else {
-    md.addBlockquote(Format.createMarkdown().addText('暂未参与'));
+    md.addBlockquote(Format.createMarkdown().addText('我的排名：暂未参与'));
   }
 
   md.addNewline();
@@ -69,11 +65,13 @@ export default onResponse(selects, async e => {
       isPrivate,
       bid,
       title: '凶兽排行',
-      header: [{ label: '返回', command: '/凶兽' }],
       content: md,
       footer: [
-        { label: '凶兽信息', command: '/凶兽' },
-        { label: '挑战凶兽', command: '/挑战凶兽' }
+        [
+          { label: '凶兽信息', command: '/凶兽' },
+          { label: '挑战凶兽', command: '/挑战凶兽' }
+        ],
+        [backToRankings]
       ]
     })
   );

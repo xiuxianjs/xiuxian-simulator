@@ -47,7 +47,7 @@ test('the directory opens the spirit pet ranking and the ranking paginates', asy
     if (input.endsWith(' 2')) {
       const score = new Intl.NumberFormat('zh-CN').format(payload.items[0].power);
       assert.ok(view.text.includes('战力：' + score), view.text);
-      assert.ok(view.text.includes('#7'), view.text);
+      assert.ok(view.text.includes('排名：第 7 名'), view.text);
     }
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
   }

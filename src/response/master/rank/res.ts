@@ -1,12 +1,11 @@
 import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
 import { masterRecoveryTips } from '@src/response/masterRecovery';
 import { useMessage } from '@src/utils/useMessage';
-import { rankingView, rankingSelfText } from '@src/response/leaderboard/view';
+import { backToRankings, rankingEntry, rankingView, rankingSelfText } from '@src/response/leaderboard/view';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseMasterRanking } from '@src/api/bot/queries';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
-import { section } from '@src/response/presentation/sections';
 import { Format, onResponse, useEvent } from 'alemonjs';
 
 export default onResponse(selects, async e => {
@@ -60,12 +59,12 @@ export default onResponse(selects, async e => {
     }
     list.forEach(row => {
       md.addBlockquote(
-        section({
+        rankingEntry(row.rank, {
           title: row.userName,
           id: row.userId,
           suffix: `· ${row.virtueTitle}${row.userId === uid ? ' · 我' : ''}`,
-          lines: [`排名：第${row.rank}名`, `师德：${row.masterVirtueExp} · 徒弟：${row.totalGraduatedCount + row.activeDiscipleCount}人`],
-          actions: [{ label: '查看', command: `/查看信息 ${row.userId}` }]
+          lines: [`师德：${row.masterVirtueExp} · 徒弟：${row.totalGraduatedCount + row.activeDiscipleCount}人`],
+          actions: [{ label: '查看资料', command: `/查看信息 ${row.userId}` }]
         })
       );
     });
@@ -78,6 +77,7 @@ export default onResponse(selects, async e => {
       title: '圣人榜',
       content: md,
 
+      footer: [backToRankings],
       nav: totalPages > 1 ? { current: page, total: totalPages, count: Math.min(50, result.top.length), command: '/圣人排行榜 {page}' } : undefined
     })
   );

@@ -2,7 +2,8 @@ import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotTianjiaoLeaderboard } from '@src/api/bot/tianjiao-robot-query';
 import { selects } from '@src/response/config';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
+import { backToRankings, rankingEntry } from '@src/response/leaderboard/view';
+import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
 
 export default onResponse(selects, async e => {
@@ -32,12 +33,12 @@ export default onResponse(selects, async e => {
   if (result.code === 'LOCKED') {
     md.addText(result.message);
 
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer: [{ label: '我的活动', command: '/我的活动' }] }));
+    void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer: [[{ label: '我的活动', command: '/我的活动' }], [backToRankings]] }));
 
     return;
   }
 
-  const myRankText = result.data.myRank ? `第${result.data.myRank}名` : '未入榜';
+  const myRankText = result.data.myRank ? `第 ${result.data.myRank} 名` : '未入榜';
   const challengeStatus = !result.data.canChallenge
     ? `${result.data.requiredText}，当前仅可预览榜单与奖励`
     : result.data.attemptsLeft <= 0
@@ -57,15 +58,23 @@ export default onResponse(selects, async e => {
 
   result.data.entries.forEach(entry => {
     md.addBlockquote(
-      createQuoteMarkdown([entry.text], entry.challengeRank !== null ? [{ label: entry.challengeLabel, command: `/登天挑战 ${entry.challengeRank}` }] : [])
+      rankingEntry(entry.rank, {
+        title: entry.occupied ? entry.userName : '空位',
+        id: entry.occupied && entry.userId ? entry.userId : undefined,
+        suffix: entry.isMe ? '· 我' : undefined,
+        lines: entry.occupied ? [`境界：${entry.realmName} · 战力：${entry.power}`] : [],
+        actions: entry.challengeRank !== null ? [{ label: entry.challengeLabel, command: `/登天挑战 ${entry.challengeRank}` }] : []
+      })
     );
     md.addNewline();
   });
 
   const footer = [
-    { label: '登天奖励', command: '/登天奖励' },
-    { label: '我的活动', command: '/我的活动' },
-    { label: '排行榜', command: '/排行榜' }
+    [
+      { label: '登天奖励', command: '/登天奖励' },
+      { label: '我的活动', command: '/我的活动' }
+    ],
+    [backToRankings]
   ];
 
   void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer }));

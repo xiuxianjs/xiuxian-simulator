@@ -75,8 +75,7 @@ export default onResponse(selects, async e => {
           items.length > 0
             ? items.map(row => ({
                 title: row.species,
-                id: row.rank,
-                lines: [`战力：${formatPower.format(row.power)} · 境界：${row.realm}`, `主人：${row.owner || '道友'}`]
+                lines: [`排名：第 ${row.rank} 名`, `战力：${formatPower.format(row.power)} · 境界：${row.realm}`, `主人：${row.owner || '道友'}`]
               }))
             : [{ lines: ['状态：当前暂无上榜灵宠'] }],
         nav: totalPages > 1 ? { current, total: totalPages, count: total, command: `${command} {page}` } : undefined

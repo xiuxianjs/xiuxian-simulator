@@ -2,7 +2,7 @@ import { formatNumber } from '@src/utils/formatHelper';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
 import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
 import { leaderboardRecoveryTips } from '@src/response/leaderboardRecovery';
-import { rankingView, rankingSelfText, rankingFeedbackMarkdown, rankingFailureMarkdown } from '@src/response/leaderboard/view';
+import { backToRankings, rankingEntry, rankingView, rankingSelfText, rankingFeedbackMarkdown, rankingFailureMarkdown } from '@src/response/leaderboard/view';
 import { useMessage } from '@src/utils/useMessage';
 /**
  * 区境界排行榜
@@ -12,7 +12,7 @@ import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotRegionalRealmRanking } from '@src/api/bot/realm-ranking-queries';
 import { selects } from '@src/response/config';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
+import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
 
 export default onResponse(selects, async e => {
@@ -88,9 +88,7 @@ export default onResponse(selects, async e => {
     appendMiddlewareAdvice(md, leaderboardRecoveryTips('leaderboard.realm-region', '暂无排行数据'));
   } else {
     for (const item of slice) {
-      const icon = item.rank === 1 ? '🥇' : item.rank === 2 ? '🥈' : item.rank === 3 ? '🥉' : `【${item.rank}】`;
-
-      const btns: { label: string; command: string }[] = [{ label: '查看', command: `/查看信息 ${item.uid}` }];
+      const btns: { label: string; command: string }[] = [{ label: '查看资料', command: `/查看信息 ${item.uid}` }];
 
       if (result.data.canUseSpar && currentUid !== item.uid) {
         btns.push({ label: '比试', command: `/比试 ${item.uid}` });
@@ -101,10 +99,13 @@ export default onResponse(selects, async e => {
       }
 
       md.addBlockquote(
-        createQuoteMarkdown(
-          [`${icon} ${item.name}${item.uid === currentUid ? ' 👈我' : ''}  ${item.realmName}`, `ID:${item.uid} 修为:${formatNumber(item.experience)}`],
-          btns
-        )
+        rankingEntry(item.rank, {
+          title: item.name,
+          id: item.uid,
+          suffix: item.uid === currentUid ? '· 我' : undefined,
+          lines: [`境界：${item.realmName}`, `修为：${formatNumber(item.experience)}`],
+          actions: btns
+        })
       );
     }
   }
@@ -120,6 +121,7 @@ export default onResponse(selects, async e => {
         { label: '本区', selected: true, command: '/区境界排行榜' }
       ],
 
+      footer: [backToRankings],
       nav:
         totalPages > 1
           ? {

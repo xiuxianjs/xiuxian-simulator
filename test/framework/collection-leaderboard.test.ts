@@ -39,7 +39,7 @@ for (const [title, operation, home, score] of [
     assert.deepEqual(requests[0].body.arguments, operation === 'leaderboard.spirit-war' ? { page: 5, battlefield: 2 } : { page: 5 });
     assert.equal(result.messages.length, 1);
     const view = inspectMessage(result.messages[0].nodes);
-    for (const fact of [title, '青崖', '#41', '第 66 名', score]) assert.ok(view.text.includes(fact), view.text);
+    for (const fact of [title, '青崖 #101', '排名：第 41 名', '第 66 名', score]) assert.ok(view.text.includes(fact), view.text);
     for (const command of [home, '/排行榜', `/${title} 4${operation === 'leaderboard.spirit-war' ? ' 2' : ''}`]) assert.ok(view.commands.includes(command), view.commands.join(','));
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   });

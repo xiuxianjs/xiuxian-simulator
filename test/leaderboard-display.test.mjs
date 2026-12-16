@@ -17,6 +17,11 @@ const bundle = await build({
  stdin: { contents: Object.entries(files).map(([name,path])=>`export {default as ${name}} from './src/response/${path}.ts';`).join('\n'), resolveDir: process.cwd() },
  bundle:true,write:false,platform:'node',format:'esm',
  plugins:[{name:'top50-display',setup(builder){
+  builder.onResolve({filter:/^[^./@][^:]*$|^@[^/]+\//}, args => {
+   if (args.path.startsWith('@src/')) return;
+   const resolved = import.meta.resolve(args.path);
+   if (resolved.startsWith('file:')) return {path:resolved,external:true};
+  });
   builder.onResolve({filter:/^alemonjs$/},()=>({path:pathToFileURL(resolve('node_modules/alemonjs/lib/index.js')).href,external:true}));
   builder.onResolve({filter:/^@src\/(utils\/useMessage|response\/config|response\/robotBusiness)$/},args=>({path:args.path,namespace:'test'}));
   builder.onLoad({filter:/.*/,namespace:'test'},()=>({contents:`export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];export { useMessage } from 'alemonjs';export const runRobotBusiness=async(e,op,args)=>{globalThis.__top50Display.args=args;return {handled:false,data:globalThis.__top50Display.data};};`}));
@@ -44,11 +49,21 @@ test('all shared boards show ten entries, suppress unranked self, and use normal
   const text=nodes.filter(node=>typeof node.value==='string').map(node=>node.value).join('\n');
   assert.equal((text.match(/(?:#|ID:)\d+/g)??[]).length,10,name);
   const ranked = rank !== null && rank >= 1 && rank <= 50;
-  assert.equal(text.includes(`我的排名：第${rank}名`),ranked,name);
+  assert.equal(text.includes(`我的排名：第 ${rank} 名`),ranked,name);
   if(!ranked)assert.doesNotMatch(text,/我的排名|暂无个人|尚无.*记录|个人排名正在/);
   assert.doesNotMatch(text,/我的附近|附近排名|第51名/);
   assert.match(text,/第2\/5页/);
   assert.match(text,/(?:#|ID:)11\b/);assert.match(text,/(?:#|ID:)20\b/);
+  const markdown = state.sent[0].find(node => node.type === 'Markdown');
+  const entries = markdown.value.filter(node => node.type === 'MD.blockquote' && node.value.some(child => child.value === '道友11'));
+  assert.equal(entries.length, 1, name);
+  assert.deepEqual(entries[0].value.slice(0, 2).map(node => node.value), ['道友11', ' #11']);
+  assert.ok(entries[0].value.some(node => node.value === '排名：第 11 名'), name);
+  assert.ok(entries[0].value.some(node => node.options?.data === '/查看信息 11'), name);
+  const navIndex = markdown.value.findIndex(node => node.options?.data === `/${commands[name]} 1`);
+  const backIndex = markdown.value.findIndex(node => node.options?.data === '/排行榜');
+  assert.ok(navIndex >= 0 && backIndex > navIndex, name);
+  assert.ok(markdown.value.slice(navIndex + 1, backIndex).some(node => node.type === 'MD.newline'), name);
   if(['battle','regionalBattle','tower','alchemy','storyline'].includes(name))assert.equal(state.args.top50,true,name);
  }
 });

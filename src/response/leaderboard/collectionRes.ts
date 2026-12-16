@@ -7,7 +7,7 @@ import { useMessage } from '@src/utils/useMessage';
 import { listBubble } from '@src/response/presentation/index';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { logger, onResponse, useEvent } from 'alemonjs';
-import { rankingFeedbackMarkdown } from './view';
+import { backToRankings, rankingFeedbackMarkdown } from './view';
 
 type Board = {
   operation: Parameters<typeof runRobotBusiness>[1];
@@ -74,7 +74,7 @@ export default onResponse(selects, async e => {
     isPrivate: e.isPrivate ?? false,
     bid: e.UserId,
     title,
-    footer: [...(board.home ? [board.home] : []), { label: '返回排行榜', command: '/排行榜' }]
+    footer: [...(board.home ? [[board.home]] : []), [backToRankings]]
   };
 
   try {
@@ -85,7 +85,9 @@ export default onResponse(selects, async e => {
       parseCollectionLeaderboard,
       next,
       adviceRenderer(async reply => {
-        await message.send(FormatGui({ ...frame, content: rankingFeedbackMarkdown(reply), footer: [...reply.buttons, ...frame.footer] }));
+        await message.send(
+          FormatGui({ ...frame, content: rankingFeedbackMarkdown(reply), footer: [...(reply.buttons.length ? [reply.buttons] : []), ...frame.footer] })
+        );
       })
     );
 
@@ -100,8 +102,12 @@ export default onResponse(selects, async e => {
         ...frame,
         items: [
           ...(scope ? [{ lines: [`范围：${scope}`] }] : []),
-          { lines: self ? [`排名：第 ${self.rank} 名`, ...board.score(self)] : ['状态：当前未上榜'], title: board.guild ? '本宗成绩' : '我的成绩' },
-          ...items.map(row => ({ title: row.name || (board.guild ? `宗门${row.playerId}` : `道友${row.playerId}`), id: row.rank, lines: board.score(row) })),
+          { lines: self ? [`${board.guild ? '本宗排名' : '我的排名'}：第 ${self.rank} 名`, ...board.score(self)] : ['状态：当前未上榜'] },
+          ...items.map(row => ({
+            title: row.name || (row.hidden ? '匿名道友' : board.guild ? '未知宗门' : '未知道友'),
+            id: row.hidden ? undefined : row.playerId,
+            lines: [`排名：第 ${row.rank} 名`, ...board.score(row)]
+          })),
           ...(items.length === 0 ? [{ lines: ['状态：暂无排行数据'] }] : [])
         ],
         nav: totalPages > 1 ? { current, total: totalPages, count: total, command: `${command} {page}${field ? ` ${field}` : ''}` } : undefined
