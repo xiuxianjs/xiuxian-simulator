@@ -87,7 +87,16 @@ for (const [index, entry] of entries.entries()) {
     const result = await app.dispatch(event);
     const view = inspectMessage(result.messages[0].nodes);
     assert.equal(requests.length, 1);
-    if (index === 0) { assert.ok(view.text.includes('有效期60秒')); assert.ok(view.commands.includes('/确认本命物洗涤')); assert.ok(view.commands.includes('/取消本命物洗涤')); assert.ok(view.text.includes('气血 +10')); }
+    if (index === 0) {
+      assert.match(view.text, /有效期60秒，生成预览时已消耗洗涤石/);
+      assert.match(view.text, /放弃：保留当前词条，已消耗的洗涤石不返还/);
+      assert.ok(view.text.includes('气血 +10'));
+      const nodes = result.messages[0].nodes.flatMap(node => node.type === 'Markdown' ? node.value : []);
+      const decision = nodes.find(node => node.type === 'MD.blockquote' && JSON.stringify(node).includes('已消耗的洗涤石不返还'));
+      assert.ok(decision?.type === 'MD.blockquote');
+      assert.deepEqual(inspectMessage([{ type: 'Markdown', value: [decision] }]).commands, ['/确认本命物洗涤', '/取消本命物洗涤']);
+      assert.deepEqual(nodes.filter(node => node.type === 'MD.button').map(node => node.options?.data), ['/本命物信息']);
+    }
     if (index === 1) { assert.ok(view.text.includes('已保留 1 次')); assert.ok(view.commands.includes('/本命物信息')); }
     if (index === 2) { assert.ok(view.text.includes('洗涤石不返还')); assert.ok(view.commands.includes('/本命物洗涤')); }
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);

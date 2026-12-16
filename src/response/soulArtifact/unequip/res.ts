@@ -15,6 +15,7 @@ import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
 import { sendMiddlewareReply } from '@src/response/middlewareReply';
+import { confirmBubble } from '@src/response/presentation';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -82,32 +83,16 @@ export default onResponse(selects, async e => {
   const result = response.data;
 
   if (result.code === 'CONFIRM') {
-    const md = Format.createMarkdown();
-
-    md.addText('⚠️ 分离本命物确认');
-    md.addNewline();
-    md.addNewline();
-    md.addText(`本命物：${result.data.name}`);
-    md.addNewline();
-    md.addText(`当前等级：Lv.${result.data.level}`);
-    md.addNewline();
-    md.addText(`投入筑灵石：${result.data.totalCost}`);
-    md.addNewline();
-    md.addText(`退还筑灵石：${result.data.refundQty}（60%）`);
-    md.addNewline();
-    md.addNewline();
-    md.addText('分离后等级将重置为 Lv.0，品级和洗涤附加保留');
-
     void message.send(
-      FormatGui({
+      confirmBubble({
         isPrivate,
         bid,
-        title: '',
-        content: md,
-        footer: [
-          { label: '确认分离', command: '/分离 确认' },
-          { label: '取消', command: '/储物袋 本命' }
-        ]
+        title: '分离本命物确认',
+        target: [`本命物：${result.data.name || '当前本命物'}`],
+        costs: [`投入筑灵石：${result.data.totalCost}`, `退还筑灵石：${result.data.refundQty}（60%）`],
+        risks: [`分离后等级从 Lv.${result.data.level} 重置为 Lv.0，品级和洗涤附加保留`],
+        actions: [{ label: '确认分离', command: '/分离 确认' }],
+        back: { label: '取消', command: '/储物袋 本命' }
       })
     );
 

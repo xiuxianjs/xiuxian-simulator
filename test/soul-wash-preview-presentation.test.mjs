@@ -1,5 +1,5 @@
 import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
-import { withoutSoulWashRecovery, removeExpectedWashNode } from './helpers/soul-wash-recovery-delta.mjs';
+import { withoutSoulWashRecovery } from './helpers/soul-wash-recovery-delta.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import {readFileSync} from 'node:fs';
@@ -38,8 +38,16 @@ test('soul wash single preview preserves original group/private rendering for th
    continue;
   }
   assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'soul-artifacts.wash',args:row.arguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
-  const reviewed = row.result.success ? removeExpectedWashNode(actual, 'expiry') : withoutSoulWashRecovery(actual, row.result.middleware.replies.at(-1).text);
-  assert.deepEqual(reviewed,await run('original',row,isPrivate),row.state+' '+row.text);
+  const expected = await run('original',row,isPrivate);
+  if (row.result.success) {
+   const before = bubbleSemantics(expected);
+   const after = bubbleSemantics(actual);
+   assert.deepEqual(after.commands, before.commands);
+   assert.ok(after.text.includes(row.result.data.pending.finalMessage));
+   assert.ok(after.text.includes('已消耗的洗涤石不返还'));
+  } else {
+   assert.deepEqual(withoutSoulWashRecovery(actual, row.result.middleware.replies.at(-1).text), expected, row.state+' '+row.text);
+  }
  }
 });
 test('middleware invokes parent next; transport and malformed receipts end with original error and no extra API',async()=>{

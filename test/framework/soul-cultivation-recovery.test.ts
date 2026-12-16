@@ -70,7 +70,15 @@ for (const confirmed of [false,true,'compact'] as const) {
     const result = await app.runHandler(unequip, app.events.groupMessage({ text: confirmed === 'compact' ? '/分离确认' : confirmed ? '/分离 确认' : '/分离', platform: 'qq-bot' }));
     const view = inspectMessage(result.messages[0].nodes);
     assert.equal(requests.length, 1); assert.deepEqual(requests[0].body.arguments, { confirmed: Boolean(confirmed) });
-    if (!confirmed) { assert.ok(view.text.includes('60%')); assert.ok(view.text.includes('Lv.0')); assert.ok(view.commands.includes('/分离 确认')); }
+    if (!confirmed) {
+      assert.match(view.text, /本命物：青莲/);
+      assert.match(view.text, /投入筑灵石：500[\s\S]*退还筑灵石：300（60%）/);
+      assert.match(view.text, /从 Lv\.5 重置为 Lv\.0，品级和洗涤附加保留/);
+      const nodes = result.messages[0].nodes.flatMap(node => node.type === 'Markdown' ? node.value : []);
+      const risk = nodes.find(node => node.type === 'MD.blockquote' && JSON.stringify(node).includes('Lv.0'));
+      assert.ok(JSON.stringify(risk).includes('/分离 确认'));
+      assert.deepEqual(nodes.filter(node => node.type === 'MD.button').map(node => node.options?.data), ['/储物袋 本命']);
+    }
     else { assert.ok(view.text.includes('返还筑灵石300')); assert.ok(!view.commands.includes('/分离 确认')); }
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   });

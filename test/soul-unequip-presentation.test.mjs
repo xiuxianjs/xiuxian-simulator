@@ -39,7 +39,16 @@ test('soul separation preserves original preview, refund, empty/undefined names 
   }
   assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'soul-artifacts.unequip',args:row.arguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
   const expected=await run('original',row,isPrivate);
-  if(row.result.success)assert.deepEqual(actual,expected,row.state+' '+row.text);
+  if (row.result.success && row.result.data.mode === 'confirmation') {
+   const before = bubbleSemantics(expected);
+   const after = bubbleSemantics(actual);
+   assert.deepEqual(after.commands, before.commands);
+   for (const line of ['投入筑灵石：', '退还筑灵石：', 'Lv.0', '品级和洗涤附加保留']) assert.ok(after.text.includes(line), line);
+  }
+  else if (row.result.success) {
+   assert.deepEqual(bubbleSemantics(actual), bubbleSemantics(expected), row.state+' '+row.text);
+   assert.ok(bubbleSemantics(actual).commands.includes('/储物袋 本命'));
+  }
   else {
    const text=row.result.middleware.replies.at(-1).text;
    const tips=/请先炼化本命物|当前未装备本命物/.test(text)?[{command:'/储物袋 本命',text:'没有装备时不能据此推断'}]:[{command:'/本命物信息',text:'不直接重放'},{command:'/储物袋 本命',text:'不把结果未知当作材料丢失'},{command:'/储物袋 材料 本命物材料',text:'不重复提交补领'}];

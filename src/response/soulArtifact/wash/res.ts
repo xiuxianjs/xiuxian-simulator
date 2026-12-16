@@ -8,7 +8,8 @@ import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseSoulArtifactWashPreview } from '@src/api/bot/soul-artifact-wash';
 import { selects } from '@src/response/config';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
+import { FormatGui } from '@src/utils/messageHelper';
+import { section } from '@src/response/presentation/sections';
 import { Format, onResponse, useEvent } from 'alemonjs';
 
 export default onResponse(selects, async e => {
@@ -72,15 +73,14 @@ export default onResponse(selects, async e => {
   md.addText(previewMessage);
   md.addNewline();
   md.addBlockquote(
-    createQuoteMarkdown(
-      ['原预览有效期60秒，生成预览已消耗洗涤石', '确认：保留本次洗涤结果', '取消：放弃本次洗涤结果，洗涤石不返还'],
-      [
+    section({
+      lines: ['有效期60秒，生成预览时已消耗洗涤石', '确认：应用本次词条变化', '放弃：保留当前词条，已消耗的洗涤石不返还'],
+      actions: [
         { label: '确认保留', command: '/确认本命物洗涤' },
-        { label: '放弃结果', command: '/取消本命物洗涤' },
-        { label: '本命物信息', command: '/本命物信息' }
+        { label: '放弃结果', command: '/取消本命物洗涤' }
       ]
-    )
+    })
   );
 
-  void message.send(FormatGui({ isPrivate, bid, title: '本命物洗涤预览', content: md }));
+  void message.send(FormatGui({ isPrivate, bid, title: '本命物洗涤预览', content: md, footer: [{ label: '查看本命物', command: '/本命物信息' }] }));
 });
