@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { after, test, type TestContext } from 'node:test';
 import axios from 'axios';
 import { createResult, Format, onResponse, ResultCode, shutdownLogger } from 'alemonjs';
@@ -56,6 +59,14 @@ test('同对象固定 2s 窗口不被新消息续期，不同机器人和群不�
 });
 
 test('飞信每批最多 5 条，处理中最多 32 条，剩余留在服务端且全部独立 ack', async t => {
+  // 稳定的测试事件 ID 不能读取之前运行留下的投递回执。
+  const cwd = process.cwd();
+  const directory = await mkdtemp(join(tmpdir(), 'flymail-batch-'));
+  process.chdir(directory);
+  t.after(async () => {
+    process.chdir(cwd);
+    await rm(directory, { recursive: true, force: true });
+  });
   const app = fixture(t);
   const queue = Array.from({ length: 35 }, (_, i) => ({ eventId: `flymail.message:${i + 1}:received:7`, recipientUserId: 7, recipientBid: 'recipient', payload: {
     version: 1, recipientUserId: 7, source: 'flymail.message.received', data: [{ type: 'Text', value: `正文${i + 1}结束` }],
@@ -64,16 +75,22 @@ test('飞信每批最多 5 条，处理中最多 32 条，剩余留在服务端�
   } }));
   let release!: () => void;
   const blocked = new Promise<void>(resolve => { release = resolve; });
-  const receipts: unknown[] = [];
+  const receipts: Record<string, unknown>[] = [];
+  const retries: string[] = [];
   let claimed = 0, sends = 0;
   t.mock.method(axios, 'create', () => ({ async post(path: string, body: Record<string, unknown>) {
     let data: unknown = null;
-    if (path.endsWith('/claim')) { const event = queue.shift() ?? null; if (event) claimed++; data = { event }; }
-    else if (path.endsWith('/delivery-check')) data = { allowed: true };
+    if (path.endsWith('/claim')) {
+      assert.equal(body.eventType, 'player.notification.dispatch');
+      assert.equal(body.lane, 'flymail');
+      const event = queue.shift() ?? null;
+      if (event) claimed++;
+      data = { event };
+    }
     else if (path.endsWith('/delivery-start')) data = { allowed: true, token: 'a'.repeat(64) };
     else if (path.endsWith('/delivery-finish')) data = { ok: true };
     else if (path.endsWith('/ack')) { await blocked; receipts.push(body); }
-    else if (path.endsWith('/retry')) throw new Error(String(body.error));
+    else if (path.endsWith('/retry')) retries.push(String(body.error));
     else if (path.endsWith('/player/categories')) data = { enabled: true };
     else if (path.endsWith('/subscription')) data = { platform: 'qq-bot', channelId: 'group', botId: 'bot', targetScope: 'group', isEnabled: true, failureCount: 0, lastDeliveryAt: null, lastError: null };
     else if (path.endsWith('/private-target/read')) data = { platform: 'qq-bot', scope: 'c2c', targetId: 'private-recipient', BotId: 'bot' };
@@ -89,7 +106,7 @@ test('飞信每批最多 5 条，处理中最多 32 条，剩余留在服务端�
     await turn();
     assert.equal(claimed, 32);
     assert.equal(queue.length, 3);
-    assert.equal(sends, 6, '每 5 条提前发送，不等 2s');
+    assert.equal(sends, 6, `每 5 条提前发送，不等 2s。重试记录：${retries.join('；')}`);
     assert.equal(receipts.length, 0);
     t.mock.timers.tick(2_000);
     await turn();
@@ -101,11 +118,13 @@ test('飞信每批最多 5 条，处理中最多 32 条，剩余留在服务端�
     await running;
   }), app.events.groupMessage({ platform: 'qq-bot' }));
   assert.deepEqual(result.errors, []);
+  assert.deepEqual(retries, []);
   assert.equal(receipts.length, 35);
-  assert.equal(new Set(receipts.map(row => (row as {eventId:string}).eventId)).size, 35);
+  assert.equal(new Set(receipts.map(row => row.eventId)).size, 35);
+  assert.ok(receipts.every(row => (row.delivery as { route: string; reason: string }).route === 'private'));
   assert.equal(result.messages.length, 8);
   const texts = result.messages.map(message => inspectMessage(message.nodes).text);
-  for (const text of texts) assert.ok((text.match(/正文\d+结束/g) ?? []).length <= 5);
+  assert.deepEqual(texts.map(text => (text.match(/正文\d+结束/g) ?? []).length), [5, 5, 5, 5, 5, 5, 2, 3]);
   for (let i = 1; i <= 35; i++) assert.equal(texts.filter(text => text.includes(`正文${i}结束`)).length, 1);
   for (const message of result.messages) assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
 });
