@@ -1,10 +1,9 @@
-import { commandCharacterLength, commandText } from '@src/utils/commandPrefix';
-import { markdownButtonLabel } from '@src/utils/buttonLabel';
+import { commandCharacterLength } from '@src/utils/commandPrefix';
 import { mentionsRetiredFeature } from '@src/response/retiredFeatures';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
 import { rankingFeedbackMarkdown, rankingFailureMarkdown } from './view';
 import { useMessage } from '@src/utils/useMessage';
-import { BUBBLE_LIMITS } from '@src/response/presentation/index';
+import { BUBBLE_LIMITS, listBubble } from '@src/response/presentation';
 import { selects } from '@src/response/config';
 import { parseLeaderboardMenu } from '@src/api/bot/leaderboard-catalog';
 import { runRobotBusiness } from '@src/response/robotBusiness';
@@ -51,7 +50,7 @@ const tabs = [
 ] satisfies { label: string; groups: string[]; boards: [string, string][] }[];
 
 const namedCommands = new Set(tabs.flatMap(tab => tab.boards.map(([command]) => command)));
-const pageSize = 12;
+const pageSize = 5;
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -113,27 +112,23 @@ export default onResponse(selects, async e => {
   const total = Math.max(1, Math.ceil(items.length / pageSize));
   const current = Math.min(total, Math.max(1, Number(selection?.[2] ?? 1)));
 
-  // Match the activity hub: one quoted row per entry, with the action and description side by side.
-  for (const item of items.slice((current - 1) * pageSize, current * pageSize)) {
-    md.addBlockquote(
-      Format.createMarkdown()
-        .addButton(markdownButtonLabel(item.label), { data: commandText(item.command), autoEnter: false })
-        .addText(` — ${item.description}`)
-    );
-  }
-
-  if (items.length === 0) {
-    md.addText('状态：暂无可用榜单');
-  }
+  const offset = (current - 1) * pageSize;
+  const entries = items.slice(offset, offset + pageSize).map((item, index) => ({
+    title: item.label,
+    id: offset + index + 1,
+    lines: item.description ? [`说明：${item.description}`] : [],
+    actions: [{ label: '查看榜单', command: item.command, autoEnter: false }]
+  }));
 
   await message.send(
-    FormatGui({
+    listBubble({
       isPrivate,
       bid,
       title: '排行榜',
       header: tabs.map(entry => ({ label: entry.label, selected: entry === tab, command: `/排行榜 ${entry.label}` })),
-      content: md,
-      nav: total > 1 ? { current, total, count: items.length, command: `/排行榜 ${tab.label} {page}` } : undefined
+      items: entries.length ? entries : [{ lines: ['状态：暂无可用榜单'] }],
+      nav: total > 1 ? { current, total, count: items.length, command: `/排行榜 ${tab.label} {page}`, autoEnter: false } : undefined,
+      footer: [{ label: '返回我的资料', command: '/我的资料' }]
     })
   );
 });

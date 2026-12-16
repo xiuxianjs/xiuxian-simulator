@@ -53,7 +53,7 @@ test('leaderboard menu exposes the current fishing, world boss and collection bu
       menu: { group: index < 2 ? '竞技与活动' : '修仙百业', label: command.slice(1), command, description: '查看榜单' }
     })))
   );
-  const result = await app.runHandler(menu, app.events.privateMessage({ text: '/排行榜', platform: 'qq-bot' }));
+  const result = await app.runHandler(menu, app.events.privateMessage({ text: '/排行榜 玩法榜', platform: 'qq-bot' }));
   assert.equal(result.messages.length, 1);
   const view = inspectMessage(result.messages[0].nodes);
   for (const command of commands) assert.ok(view.commands.includes(command), view.commands.join(','));
@@ -69,14 +69,32 @@ test('paginated catalog exposes all twenty-two buttons through the real router',
     })))
   );
   await app.mount({ responseRouter: app.run(createGameRouter).router });
-  for (const page of [1, 2]) {
-    const sent = await app.dispatch(app.events.privateMessage({ text: `/排行榜 ${page}`, platform: 'qq-bot' }));
+  for (const [tabIndex, tab] of ['综合榜', '玩法榜'].entries()) for (const page of [1, 2, 3]) {
+    const sent = await app.dispatch(app.events.privateMessage({ text: `/排行榜 ${tab} ${page}`, platform: 'qq-bot' }));
     assert.deepEqual(sent.errors, []);
-    const view = inspectMessage(sent.messages[0].nodes);
-    assert.deepEqual(view.commands.filter(command => command.startsWith('/测试榜')), names.slice((page - 1) * 11, page * 11));
-    assert.ok(view.commands.includes(`/排行榜 ${3 - page}`));
+    assert.equal(sent.messages.length, 1);
+    const [message] = sent.messages;
+    assert.equal(sent.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
+    const view = inspectMessage(message.nodes);
+    const offset = (page - 1) * 5;
+    const expected = names.slice(tabIndex * 11, (tabIndex + 1) * 11).slice(offset, offset + 5);
+    assert.deepEqual(view.commands.filter(command => command.startsWith('/测试榜')), expected);
+    assert.deepEqual(view.text.match(/‹▸[^›]+›/g), [`‹▸${tab}›`]);
+    const nodes = message.nodes.flatMap(node => node.type === 'Markdown' ? node.value : []);
+    const blocks = nodes.filter(node => node.type === 'MD.blockquote');
+    blocks.forEach((block, index) => {
+      const entry = inspectMessage([{ type: 'Markdown', value: [block] }]);
+      assert.match(entry.text, new RegExp(`${expected[index].slice(1)} #${offset + index + 1}\\b`));
+      assert.deepEqual(entry.commands, [expected[index]]);
+    });
+    const navIndex = nodes.findIndex(node => node.type === 'MD.button' && node.options?.data === `/排行榜 ${tab} ${page === 3 ? 2 : page + 1}`);
+    const backIndex = nodes.findIndex(node => node.type === 'MD.button' && node.options?.data === '/我的资料');
+    assert.ok(navIndex >= 0 && backIndex > navIndex);
+    assert.ok(nodes.slice(navIndex + 1, backIndex).some(node => node.type === 'MD.newline'));
   }
-  assert.equal(requests.length, 2);
+  const legacy = await app.dispatch(app.events.privateMessage({ text: '/排行榜 2', platform: 'qq-bot' }));
+  assert.deepEqual(inspectMessage(legacy.messages[0].nodes).commands.filter(command => command.startsWith('/测试榜')), names.slice(11, 16));
+  assert.equal(requests.length, 7);
 });
 
 for (const [currency, operation] of [

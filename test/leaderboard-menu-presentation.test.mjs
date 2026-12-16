@@ -17,7 +17,7 @@ const bundle=await build({stdin:{contents:`export {default as current} from './s
  b.onResolve({filter:/^@src\/(utils\/useMessage|response\/(config|robotBusiness))$/},a=>({path:a.path,namespace:'seam'}));
  b.onResolve({filter:/^\.\/client$/},()=>({path:'client',namespace:'seam'}));
  b.onLoad({filter:/.*/,namespace:'seam'},()=>({resolveDir:process.cwd(),contents:`
- import {withBusinessRecovery} from '${resolve('src/response/businessRecovery.ts')}';
+ import {withBusinessRecovery} from ${JSON.stringify(resolve('src/response/businessRecovery.ts'))};
  export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];
  export const requestBackend=async(bid,operation,args)=>{const s=globalThis.__leaderboardMenu;if(!s.kind.startsWith('old'))throw new Error('supplementary API');s.legacyCalls++;s.query=args?.query;if(s.row.status!==200)throw new Error(s.row.v1?.error?.message??'query failed');return s.row.v1.data};
  export { useMessage } from 'alemonjs';
@@ -28,7 +28,7 @@ const handlers=await import('data:text/javascript;base64,'+Buffer.from(bundle.ou
 const output=goTestFixture(['test','./internal/httpapi','-run','^TestRobotBusinessLeaderboardMenu','-v','-count=1'], {cwd:fileURLToPath(new URL('../../xiuxian-game-server/',import.meta.url)),encoding:'utf8',maxBuffer:64*1024*1024});
 const rows=[...output.matchAll(/ROBOT_LEADERBOARD_MENU=(.+)/g)].map(m=>JSON.parse(m[1]));assert.equal(rows.length,12);
 async function run(kind,row,isPrivate){Object.assign(state,{kind,row,sent:[],calls:[],next:0,legacyCalls:0});const e={name:'message.create',UserId:'player',uid:1,MessageText:row.text,isPrivate};await framework.run(handlers[kind], e, ()=>state.next++);return structuredClone(state.sent);}
-test('leaderboard tabs use the activity hub layout and reach every active board', async () => {
+test('leaderboard tabs number entries and reach every active board', async () => {
  const tabs=['/排行榜 综合榜','/排行榜 玩法榜'];
  const toolbar=['/我','/属性面板','/查看主线','/我的活动','/商店'];
  for(const row of rows.filter(r=>r.state==='ready')) for(const isPrivate of [false,true]){
@@ -47,26 +47,41 @@ test('leaderboard tabs use the activity hub layout and reach every active board'
    const markdown=actual[0].find(node=>node.type==='Markdown');
    const blocks=markdown.value.filter(node=>node.type==='MD.blockquote');
    const commands=blocks.map(({value})=>{
-    assert.deepEqual(value.map(node=>node.type),['MD.button','MD.text']);
-    const [button,description]=value;
+    assert.equal(value[0].type, 'MD.bold');
+    assert.match(value[1].value, /^ #\d+$/u);
+    const [button] = value.filter(node => node.type === 'MD.button');
+    assert.equal(button.value, '‹查看榜单›');
     assert.equal(button.options.autoEnter,false);
     assert.ok([...button.options.data].length<=80);
-    assert.equal(description.value,' — '+descriptions.get(button.options.data));
+    const description = descriptions.get(button.options.data);
+    if (description) assert.ok(value.some(node => node.type === 'MD.text' && node.value === '说明：' + description));
     return button.options.data;
    });
-   assert.deepEqual(view.commands.slice(2,-5),commands);
+   assert.deepEqual(view.commands.slice(2, 2 + commands.length),commands);
+   assert.equal(view.commands.at(-6), '/我的资料');
    return {view,commands};
   };
   const general=await render('/排行榜');
   assert.ok(general.view.text.includes('▸综合榜'));
-  assert.match(general.view.text,/个人主线榜/);
-  assert.match(general.view.text,/宗门主线榜/);
-  assert.deepEqual(general.commands.slice(6,9),['/灵石榜','/灵晶榜','/珍宝楼商誉榜']);
   const gameplay=await render(tabs[1]);
   assert.ok(gameplay.view.text.includes('▸玩法榜'));
   assert.deepEqual((await render('/排行榜 2')).view.commands,gameplay.view.commands);
   assert.deepEqual((await render(tabs[0])).view.commands,general.view.commands);
-  assert.deepEqual([...general.commands,...gameplay.commands].sort(),entries.map(entry=>entry.command).sort());
+  const pages = [];
+  for (const tab of tabs) {
+   let page = 1;
+   let result = await render(tab);
+   pages.push(result);
+   while (result.view.commands.includes(`${tab} ${page + 1}`)) {
+    page++;
+    result = await render(`${tab} ${page}`);
+    pages.push(result);
+   }
+  }
+  const allText = pages.map(result => result.view.text).join('\n');
+  assert.match(allText, /个人主线榜/);
+  assert.match(allText, /宗门主线榜/);
+  assert.deepEqual(pages.flatMap(result => result.commands).sort(),entries.map(entry=>entry.command).sort());
  }
 });
 test('leaderboard middleware calls parent next; transport or invalid receipt ends with original failure bubble',async()=>{
