@@ -54,6 +54,6 @@
     "test:framework:audit": "node tools/audit-framework-tests.mjs"
   },
   "type": "module",
-  "version": "0.0.840-lingxu.1",
-  "gitHead": "6e72535e16c6d5c801643bf6607b24bbecbeeff3"
+  "version": "0.0.840-lingxu.2",
+  "gitHead": "c8ec9ccdf5cfd084a2c895409076afc61adab763"
 }
