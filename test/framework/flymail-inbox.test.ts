@@ -24,7 +24,7 @@ for (const privateChat of [true]) {
       return businessEnvelope(r.bid, args.view === 'messages' ? thread(Number(args.page)) : inbox(Number(args.page)));
     });
     const event = (text: string) => privateChat ? app.events.privateMessage({ text, platform: 'qq-bot' }) : app.events.groupMessage({ text, platform: 'qq-bot' });
-    const first = await app.runHandler(handler, event('/飞信'));
+    const first = await app.runHandler(handler, event('/飞信 查看'));
     assert.equal(first.messages.length, 1);
     assert.equal(first.actions[first.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
     const view = inspectMessage(first.messages[0].nodes);
@@ -94,11 +94,59 @@ test('好友空会话与会话内空记录分别展示，错误会话响应不�
 });
 
 test('会话解析校验安全编号、所选会话与响应视图', () => {
+  assert.deepEqual(parseFlyMailHomeCommand('/飞信 查看'), { scope: 'friend', page: 1 });
   assert.deepEqual(parseFlyMailHomeCommand('/飞信 会话 41 2'), { scope: 'friend', conversationId: 41, page: 2 });
   assert.equal(parseFlyMailHomeCommand('/飞信 会话 0'), null);
   assert.equal(parseFlyMailHomeCommand('/飞信 会话 9007199254740992'), null);
   assert.throws(() => parseRobotFriendInbox({ ...inbox(), view: 'messages' }), /不完整/);
   assert.throws(() => parseRobotFriendInbox(thread(), 42), /不完整/);
+});
+
+test('五个飞信页签两行显示，翻页、刷新和返回各占一行', async t => {
+  const { app, requests } = await gameFixture(t, r => {
+    const args = r.body.arguments as { scope: string };
+    const page = { page: 2, total: 11, totalPage: 3 };
+    return businessEnvelope(r.bid, args.scope === 'friend' ? { ...inbox(2), ...page } : { ...base, ...page, scope: args.scope });
+  });
+  const tabs = ['好友', '师门', '宗门', '道侣', '队伍'];
+  for (const [index, tab] of tabs.entries()) {
+    const path = index === 0 ? '/飞信' : `/飞信 ${tab}`;
+    const result = await app.runHandler(handler, app.events.privateMessage({ text: path + ' 9', platform: 'qq-bot' }));
+    const markdown = result.messages[0].nodes.find(node => node.type === 'Markdown');
+    assert.ok(markdown && Array.isArray(markdown.value));
+    const rows: string[][] = [[]];
+    for (const node of markdown.value) {
+      if (node.type === 'MD.newline') rows.push([]);
+      if (node.type === 'MD.button') rows.at(-1)?.push(String(node.value));
+    }
+    const group = rows.filter(row => row.length > 0);
+    const labels = tabs.map(label => label === tab ? `‹▸${label}›` : `‹${label}›`);
+    assert.deepEqual(group.slice(0, 2), [labels.slice(0, 3), labels.slice(3)]);
+    assert.deepEqual(group.slice(-3), [['‹上一页›', '‹下一页›'], ['‹刷新›'], ['‹返回飞信›']]);
+    const controls = markdown.value.filter(node => node.type === 'MD.button').slice(-4);
+    assert.deepEqual(controls.map(node => node.options?.data), [path + ' 1', path + ' 3', path + ' 2', '/飞信']);
+    assert.equal((requests.at(-1)?.body.arguments as { page: string }).page, '9');
+  }
+});
+
+test('飞信读取失败保留所选会话及页码，境界入口在提示内', async t => {
+  const reason = '炼气三层及以上方可开启该功能，当前境界：炼气二层';
+  let locked = false;
+  const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, undefined, [{
+    title: '', heading: '', text: locked ? reason : '飞信暂不可用', advice: [], buttons: []
+  }]));
+  for (const command of ['/飞信 会话 41 2', '/飞信 队伍 3']) {
+    locked = command.includes('队伍');
+    const result = await app.runHandler(handler, app.events.privateMessage({ text: command, platform: 'qq-bot' }));
+    const markdown = result.messages[0].nodes.find(node => node.type === 'Markdown');
+    assert.ok(markdown && Array.isArray(markdown.value));
+    const quote = markdown.value.find(node => node.type === 'MD.blockquote');
+    assert.ok(quote?.type === 'MD.blockquote' && Array.isArray(quote.value));
+    assert.equal(quote.value.some(node => node.type === 'MD.button' && node.options?.data === '/我的境界'), locked);
+    const footer = markdown.value.filter(node => node.type === 'MD.button').slice(-2);
+    assert.deepEqual(footer.map(node => [node.value, node.options?.data]), [['‹重试›', command], [locked ? '‹返回飞信›' : '‹返回会话列表›', '/飞信']]);
+    assert.equal(requests.at(-1)?.body.messageText, command);
+  }
 });
 
  test('群内查看飞信不查询历史、不显示会话或正文',async t=>{

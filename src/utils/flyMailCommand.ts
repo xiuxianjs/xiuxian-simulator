@@ -13,7 +13,7 @@ export const parseFlyMailHomeCommand = (messageText: string): { scope: FlyMailSc
       ? { scope: 'friend', conversationId, page }
       : null;
   }
-  const match = text.match(/^[!！/#＃]?飞信(?:\s+(师门|宗门|道侣|队伍))?(?:\s+(\d+))?$/);
+  const match = text.match(/^[!！/#＃]?飞信(?:\s+(查看|师门|宗门|道侣|队伍))?(?:\s+(\d+))?$/);
 
   if (!match) {
     return null;

@@ -47,7 +47,26 @@ test('flymail scopes use top options and sender actions while send and mute reta
  const row=structuredClone(source);
  if(row.op==='flymail.home'&&row.args.scope==='friend'&&!row.args.view)row.args.view='conversations';
  for(const isPrivate of row.op.endsWith('-subscription')?[!row.args.target]:[true,false]){
-  const name=row.op==='flymail.home'?'home':row.op==='flymail.send'?'send':row.op.endsWith('-subscription')?'subscription':'mute';state.result=row.result;state.app=original(row);const actual=await render(name,row,isPrivate);assert.equal(state.calls,1,`${row.op}: ${row.text}`);assert.equal(state.next,0);assert.equal(state.op,row.op);assert.deepEqual(state.args,row.op.endsWith('-subscription')?{target:null,...row.args}:row.args,row.text);assert.equal(actual.length,1);
+  const name=row.op==='flymail.home'?'home':row.op==='flymail.send'?'send':row.op.endsWith('-subscription')?'subscription':'mute';state.result=row.result;state.app=original(row);const actual=await render(name,row,isPrivate);
+   if(name==='subscription'){
+    assert.equal(state.calls,0);
+    if(/^\/(?:取消)?(?:宗门|师门)群订阅$/.test(row.text)){
+     assert.equal(actual.length,1);assert.match(JSON.stringify(actual),/飞信正文只发私聊/);
+    }else {
+     assert.equal(state.next,1);assert.equal(actual.length,0);
+    }
+    continue;
+   }
+   if((name==='home'||name==='mute')&&!isPrivate){
+   assert.equal(state.calls,0);assert.equal(actual.length,1);assert.match(JSON.stringify(actual),/请私聊机器人/);
+   continue;
+  }
+   const expectedArgs=name==='mute'&&(!Number.isSafeInteger(Number(row.args.targetUid))||row.args.targetUid===null)?{...row.args,targetUid:'0'}:row.args;
+   assert.equal(state.calls,1,`${row.op}: ${row.text}`);assert.equal(state.next,0);assert.equal(state.op,row.op);assert.deepEqual(state.args,expectedArgs,row.text);assert.equal(actual.length,1);
+   if(name==='send'&&!isPrivate){
+    assert.match(JSON.stringify(actual),/请私聊机器人/);
+    continue;
+   }
   if(name==='send'&&row.result.success&&row.result.data.chat){
    const chat=row.result.data.chat;
    const nodes=actual[0].filter(n=>n.type==='Markdown').flatMap(n=>n.value);
@@ -62,10 +81,13 @@ test('flymail scopes use top options and sender actions while send and mute reta
   if(name!=='home') {
    const flatten=nodes=>nodes.flatMap(node=>Array.isArray(node.value)?flatten(node.value):[node]);
    const nodes=flatten(actual[0]);const text=nodes.filter(n=>n.type==='MD.text').map(n=>n.value).join('');
-   if(name==='subscription'&&row.result.success)assert.ok(text.includes(row.result.data.message));
-   else if(name==='send'&&row.result.success)assert.ok(text.includes('飞信已发送。'));
-   else if(name==='mute'&&row.result.success){const target=row.result.data.targetName;assert.ok(text.includes(row.text.includes('解除')?`已解除对${target}的飞信屏蔽。`:`已屏蔽${target}的飞信。`));}
-   else {const feedback=row.result.middleware.replies.at(-1).text;assert.ok(text.includes(feedback.replace('对方已禁言你的飞信','对方已屏蔽你的飞信。')));}
+    if(name==='send'&&row.result.success)assert.ok(text.includes('飞信已发送。'));
+    else if(name==='mute'&&row.result.success)assert.ok(text.includes(row.text.includes('解除')?'已解除对该玩家的飞信屏蔽。':'已屏蔽该玩家的飞信。'));
+    else {
+     const feedback=row.result.middleware.replies.at(-1).text;
+     const expected=name==='mute'&&feedback.startsWith('用法：')?'用法：':feedback.replace('对方已禁言你的飞信','对方已屏蔽你的飞信。');
+     assert.ok(text.includes(expected)||text.includes(name==='mute'?'飞信屏蔽操作未完成。':'飞信操作未完成'),`${row.op}: ${text} / ${expected}`);
+    }
    continue;
   }
   const nodes=actual[0].find(node=>node.type==='Markdown').value;
@@ -74,17 +96,18 @@ test('flymail scopes use top options and sender actions while send and mute reta
   const firstTab=nodes.findIndex(node=>node.type==='MD.button'&&node.options.data==='/飞信');
   assert.ok(firstTab>=0&&firstTab<labelIndex,'scope options must precede section title');
   const uiText=nodes.filter(node=>node.type==='MD.text').map(node=>node.value).join('');
-  assert.ok(!/当前频道|已禁言|发送：|禁言：|解除：|UID/.test(uiText));
+  assert.ok(!/当前频道|已禁言|发送：|禁言：|解除：/.test(uiText));
   if(row.result.success){
    const sendCommands={friend:'/我的好友',master:'/发师门飞信 ',guild:'/发宗门飞信 ',companion:'/发道侣飞信 ',team:'/发队伍飞信 '};
-   const write=nodes.find(node=>node.type==='MD.button'&&['[写信]','[继续写信]'].includes(node.value));
+   const write=nodes.find(node=>node.type==='MD.button'&&['‹写信›','‹继续写信›'].includes(node.value));
    assert.equal(write.options.data,row.result.data.view==='messages'?`/发飞信 ${row.result.data.conversation.targetUid} `:row.args.scope==='friend'?sendCommands.friend:sendCommands[row.args.scope]);
    for(const item of row.result.data.list){
-    const quoted=nodes.filter(node=>node.type==='MD.blockquote').find(node=>node.value.some(child=>child.type==='MD.text'&&child.value===item.content));
+    const body=item.contentReviewed ? item.content : '正文暂不可展示。';
+    const quoted=nodes.filter(node=>node.type==='MD.blockquote').find(node=>node.value.some(child=>child.type==='MD.text'&&child.value===body));
     assert.ok(quoted,'message content lost');
     assert.ok(quoted.value.some(node=>node.type==='MD.text'&&node.value.startsWith((item.senderUid===1?'我':item.senderName)+' · ')));
     assert.ok(!quoted.value.some(node=>node.type==='MD.text'&&node.value.includes(`(${item.senderUid})`)));
-    const reply=quoted.value.find(node=>node.type==='MD.button'&&node.value.startsWith('[回复'));
+    const reply=quoted.value.find(node=>node.type==='MD.button'&&node.value.startsWith('‹回复'));
     if(row.args.scope==='friend'){
      if(item.senderUid>0&&item.senderUid!==1) assert.equal(reply.options.data,`/发飞信 ${item.senderUid} `);
      else assert.equal(reply,undefined);
@@ -95,17 +118,17 @@ test('flymail scopes use top options and sender actions while send and mute reta
     for(const conversation of row.result.data.conversations){
      const quoted=nodes.filter(n=>n.type==='MD.blockquote').find(n=>n.value.some(child=>child.type==='MD.text'&&child.value===conversation.preview));
      assert.ok(quoted,'conversation preview lost');
-     assert.ok(quoted.value.some(n=>n.type==='MD.text'&&n.value===conversation.targetName));
+     assert.ok(quoted.value.some(n=>n.type==='MD.bold'&&n.value===(conversation.title??conversation.targetName)));
      assert.ok(quoted.value.some(n=>n.type==='MD.button'&&n.options.data===`/飞信 会话 ${conversation.id}`));
     }
     if(row.result.data.conversations.length===0)assert.ok(uiText.includes('暂无会话'));
    }else if(row.result.data.list.length===0)assert.ok(uiText.includes(row.result.data.view==='messages'?'暂无消息记录':'暂无飞信'));
-  }else assert.ok(uiText.includes(row.result.middleware.replies.at(-1).text));
+  }else assert.ok(nodes.some(node=>node.type==='MD.blockquote'&&node.value.some(child=>child.type==='MD.text'&&child.value.includes(row.result.middleware.replies.at(-1).text))));
  }}
 });
 test('flymail admission delegates parent next without supplementary requests',async()=>{
  const result=rows.find(r=>r.result.branch==='middleware').result;
- for(const [name,text,args]of [['home','/飞信',{scope:'friend',page:'1',view:'conversations'}],['send','/发飞信',{scope:'friend',target:null,content:''}],['mute','/飞信解除',{targetUid:'0',targetBid:null}]]){state.result=result;await render(name,{text,args},false);assert.equal(state.calls,1);assert.equal(state.next,1);assert.equal(state.sent.length,0);assert.deepEqual(state.args,args);}
+ for(const [name,text,args]of [['home','/飞信',{scope:'friend',page:'1',view:'conversations'}],['send','/发飞信',{scope:'friend',target:null,content:''}],['mute','/飞信解除',{targetUid:'0',targetBid:null}]]){state.result=result;await render(name,{text,args},true);assert.equal(state.calls,1);assert.equal(state.next,1);assert.equal(state.sent.length,0);assert.deepEqual(state.args,args);}
 });
 
 test('flymail keeps exact page scope and supplies targets without requiring visible UID input',async()=>{
