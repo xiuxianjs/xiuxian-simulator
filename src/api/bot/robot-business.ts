@@ -29,6 +29,7 @@ export type RobotBusinessOperation =
   | 'bodyTraining.history'
   | 'bodyTraining.preview'
   | 'bodyTraining.action'
+  | 'lingxu.command'
   | 'fishing.query'
   | 'fishing.contest-claim'
   | 'fishing.daily-supply'
