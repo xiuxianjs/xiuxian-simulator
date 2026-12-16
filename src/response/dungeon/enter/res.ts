@@ -16,6 +16,7 @@ import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
 import { dungeonNoRewardText } from '@src/response/adventureRecovery';
 import { appendTreasureEffects } from '@src/response/treasureEffects';
 import { dungeonExperienceBonusLines } from '@src/response/dungeon/experienceBonus';
+import { section } from '@src/response/presentation';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -38,8 +39,9 @@ export default onResponse(selects, async e => {
     sendFailure
   ).catch(async () => {
     await sendFailure({
-      text: '秘境挑战结果暂不可确认，请查看秘境。',
+      text: '状态：秘境挑战结果暂不可确认，请查看秘境进度或队伍战斗记录。',
       buttons: [
+        { label: '队伍战斗记录', command: '/队伍战斗记录' },
         { label: '我的队伍', command: '/我的队伍' },
         { label: '查看秘境', command: '/查看秘境' }
       ]
@@ -106,10 +108,12 @@ export default onResponse(selects, async e => {
       }).advice
     );
   }
-  const footer = [
-    ...(data.logId ? [{ label: '文字记录', command: `/查看战斗过程 ${data.logId}` }] : []),
-    ...(data.won && ownReward?.eligible && data.dungeonId > 0 ? [{ label: '继续挑战', command: `/秘境挑战 #${data.dungeonId}` }] : [])
-  ];
+  if (data.won && ownReward?.eligible && data.dungeonId > 0) {
+    md.addNewline().addBlockquote(
+      section({ lines: ['下一步：可再次挑战本秘境。'], actions: [{ label: '继续挑战', command: `/秘境挑战 #${data.dungeonId}` }] })
+    );
+  }
+  const footer = [...(data.logId ? [[{ label: '查看战报', command: `/查看战斗过程 ${data.logId}` }]] : []), [{ label: '返回秘境', command: '/查看秘境' }]];
 
   const battleReceipt = message.send(
     await BattleFormatGui(
@@ -118,10 +122,7 @@ export default onResponse(selects, async e => {
         bid,
         title: '秘境结算',
         content: md,
-        header: [
-          { label: '返回', command: '/查看秘境' },
-          { label: '队伍', command: '/我的队伍' }
-        ],
+        header: [{ label: '队伍', command: '/我的队伍' }],
         footer
       },
       [{ id: data.logId }]
@@ -130,14 +131,24 @@ export default onResponse(selects, async e => {
 
   if (pet) {
     await battleReceipt;
-    await message.send(await spiritPetEncounterCard(e, {
-      title: '秘境获得灵宠', name: pet.name, species: pet.species, bloodline: pet.bloodline, id: pet.petId,
-      lines: [`境界：${pet.realmName}`, `剩余寿命：${pet.lifeDays} 天`],
-      choices: [
-        { label: '查看灵宠', command: `/灵宠详情 ${pet.petId}` },
-        { label: '加入灵宠山', command: spiritPetAdmissionCommand('新增', pet.petId) }
-      ]
-    }, isPrivate));
+    await message.send(
+      await spiritPetEncounterCard(
+        e,
+        {
+          title: '秘境获得灵宠',
+          name: pet.name,
+          species: pet.species,
+          bloodline: pet.bloodline,
+          id: pet.petId,
+          lines: [`境界：${pet.realmName}`, `剩余寿命：${pet.lifeDays} 天`],
+          choices: [
+            { label: '查看灵宠', command: `/灵宠详情 ${pet.petId}` },
+            { label: '加入灵宠山', command: spiritPetAdmissionCommand('新增', pet.petId) }
+          ]
+        },
+        isPrivate
+      )
+    );
   } else {
     void battleReceipt;
   }

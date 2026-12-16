@@ -15,6 +15,7 @@ import { Format, onResponse, useEvent } from 'alemonjs';
 import type { RobotBusinessFollowup } from '@src/api/bot/robot-business';
 import { sendOnboardingFollowup } from '@src/response/onboarding/followup';
 import { appendTreasureEffects } from '@src/response/treasureEffects';
+import { errorBubble, section } from '@src/response/presentation';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -43,16 +44,15 @@ export default onResponse(selects, async e => {
     }
     data = response.data;
     followup = response;
-  } catch (error) {
-    const text = error instanceof Error ? error.message : '主线扫荡失败';
-
+  } catch {
     await message.send(
-      FormatGui({
+      errorBubble({
         isPrivate,
         bid,
-        title: '主线扫荡',
-        content: Format.createMarkdown().addText(text),
-        footer: text.includes('精力不足') ? [{ label: '服用精力丹', command: '/服用 精力丹 3' }] : undefined
+        title: '主线扫荡 · 结果待核对',
+        reason: '状态：暂未确认本次扫荡结果。可核对关卡进度和当前奖励。',
+        actions: [{ label: '查看关卡进度', command: '/查看主线' }],
+        footer: [{ label: '查看秘境', command: '/查看秘境' }]
       })
     );
 
@@ -108,18 +108,23 @@ export default onResponse(selects, async e => {
   if (await sendOnboardingFollowup(e, followup, '主线扫荡', contentMd, checkAfterDelivery)) {
     return;
   }
+  contentMd.addNewline().addBlockquote(
+    section({
+      lines: ['下一步：可再次扫荡本关。'],
+      actions: [{ label: `继续扫荡×${times}`, command: `/主线扫荡 ${chapterNumber}-${stageNumber} ${times}` }]
+    })
+  );
   const sent = message.send(
     FormatGui({
       isPrivate,
       bid,
       title: '主线扫荡',
       header: [
-        { label: '返回', command: `/查看主线 ${chapterNumber}` },
         { label: '主线', command: '/查看主线' },
         { label: '秘境', command: '/查看秘境' }
       ],
       content: contentMd,
-      footer: [{ label: `继续扫荡×${times}`, command: `/主线扫荡 ${chapterNumber}-${stageNumber} ${times}` }]
+      footer: [{ label: '返回本章', command: `/查看主线 ${chapterNumber}` }]
     })
   );
 

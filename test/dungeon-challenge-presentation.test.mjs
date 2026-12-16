@@ -84,7 +84,8 @@ test('silent unmatched input and transport failures end after one attempt',async
   state.transportError=true;
   try{
     const nodes=await render('challenge','/秘境挑战 试炼',{});
-    assert.ok(textOf(nodes).includes('秘境挑战结果暂不可确认，请查看秘境'));
+    assert.ok(textOf(nodes).includes('秘境挑战结果暂不可确认，请查看秘境进度或队伍战斗记录'));
+    assert.ok(commands(nodes).includes('/队伍战斗记录'));
     assert.ok(commands(nodes).includes('/我的队伍'));
   }finally{state.transportError=false;}
 });

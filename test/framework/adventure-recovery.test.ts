@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, mock, test } from 'node:test';
-import { ResultCode, shutdownLogger } from 'alemonjs';
+import { ResultCode, shutdownLogger, type DataEnums } from 'alemonjs';
 import { inspectMessage } from 'alemonjs/testing';
 import sweepStory from '../../src/response/storyline/sweep/res';
 import challengeStory from '../../src/response/storyline/challenge/res';
@@ -19,6 +19,39 @@ after(async () => {
   mock.timers.reset();
   await shutdownLogger();
 });
+
+function assertSettlementNavigation(message: DataEnums[], report: string, back: string, next?: string) {
+  const nodes = message.flatMap(node => node.type === 'Markdown' ? node.value : []);
+  const reportIndex = nodes.findIndex(node => node.type === 'MD.button' && node.options?.data === report);
+  const backIndex = nodes.findIndex(node => node.type === 'MD.button' && node.options?.data === back);
+  assert.ok(reportIndex >= 0 && backIndex > reportIndex);
+  assert.ok(nodes.slice(reportIndex + 1, backIndex).some(node => node.type === 'MD.newline'));
+  const nextIndex = nodes.findIndex(node => node.type === 'MD.blockquote' && JSON.stringify(node).includes('下一步：'));
+  if (next) {
+    assert.ok(nextIndex >= 0 && nextIndex < reportIndex);
+    assert.ok(JSON.stringify(nodes[nextIndex]).includes(next));
+  } else {
+    assert.equal(nextIndex, -1);
+  }
+}
+
+for (const [handler, text, operation] of [
+  [challengeStory, '/主线挑战 1-1', 'storyline.challenge'],
+  [challengeDungeon, '/秘境挑战 #1', 'dungeon.challenge']
+] as const) {
+  test(`${operation} 结果待核对时提供只读记录入口`, async t => {
+    const { app, requests } = await gameFixture(t, () => ({ code: 'INTERNAL', message: 'fixture error' }), 500);
+    const result = await app.runHandler(handler, app.events.privateMessage({ text, platform: 'qq-bot' }));
+    assert.equal(result.messages.length, 1);
+    const [message] = result.messages;
+    assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
+    const view = inspectMessage(message.nodes);
+    assert.match(view.text, /结果待核对|结果暂不可确认/);
+    assert.ok(view.commands.includes('/队伍战斗记录'));
+    assert.ok(!view.commands.some(command => /^\/(主线挑战|秘境挑战)/u.test(command)));
+    assert.deepEqual(requests.map(request => request.path), [`/api/v2/robot/business/${operation}`]);
+  });
+}
 
 const cases = [
   { handler: catalogStory, command: '/查看主线 2', reason: '第2章尚未解锁，需通关第1章精英关卡', commands: ['/查看主线'] },
@@ -238,6 +271,7 @@ for (const won of [false, true]) {
         outcome: 'result',
         data: {
           dungeonId: 1,
+          logId: 'dungeon-log-1',
           won,
           experienceGained: won ? 30 : 0,
           spiritStoneGained: 0,
@@ -254,6 +288,7 @@ for (const won of [false, true]) {
     assert.ok(view.text.includes('精力 -3'));
     assert.ok(!view.commands.includes('/秘境挑战 幽谷'));
     assert.equal(view.commands.includes('/秘境挑战 #1'), won);
+    assertSettlementNavigation(message.nodes, '/查看战斗过程 dungeon-log-1', '/查看秘境', won ? '/秘境挑战 #1' : undefined);
     if (!won) assert.ok(view.commands.includes('/我的功法'));
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
   });
@@ -293,6 +328,7 @@ for (const won of [false, true]) {
     assert.ok(view.text.includes('消耗精力：3'));
     assert.ok(view.commands.includes('/查看战斗过程 log-1'));
     assert.ok(view.commands.includes('/主线挑战 1-1'));
+    assertSettlementNavigation(message.nodes, '/查看战斗过程 log-1', '/查看主线 1', '/主线挑战 1-1');
     if (!won) assert.ok(view.commands.includes('/我的境界'));
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
   });

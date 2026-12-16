@@ -11,12 +11,13 @@ import { requestRobotBusiness } from '@src/api/bot/robot-business';
 import type { GameEvent } from '@src/types/event';
 import type { Next } from 'alemonjs';
 import { selects } from '@src/response/config';
-import { addOptions, FormatGui, type GuiButton } from '@src/utils/messageHelper';
+import { addOptions, FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useSubscribe, useEvent } from 'alemonjs';
 import { withBusinessRecovery } from '@src/response/businessRecovery';
 import { appendMiddlewareAdvice, sendMiddlewareReply } from '@src/response/middlewareReply';
 import { appendTreasureEffects } from '@src/response/treasureEffects';
 import { parseTreasureEffects } from '@src/api/bot/treasure-effects';
+import { errorBubble, section, type BubbleAction } from '@src/response/presentation';
 
 const routeChoice = (text: string): string | null => {
   if (!hasCommandPrefix(text)) {
@@ -39,20 +40,28 @@ export default onResponse(selects, async e => {
   const isPrivate = e.isPrivate ?? false;
   const [, parentNext] = useEvent();
   let started: ReturnType<typeof parseStorylineChallengeBusiness>;
+  const sendUnconfirmed = (logId?: string) => message.send(
+      errorBubble({
+        isPrivate,
+        bid,
+        title: '主线 · 结果待核对',
+        reason: '状态：暂未确认本次结果。请先核对战斗记录或关卡进度。',
+        actions: [logId ? { label: '查看战报', command: `/查看战斗过程 ${logId}` } : { label: '队伍战斗记录', command: '/队伍战斗记录' }],
+        footer: [{ label: '返回主线', command: '/查看主线' }]
+      })
+    );
 
   try {
     const response = await runRobotBusiness(e, 'storyline.challenge', { input: e.MessageText }, parseStorylineChallengeBusiness, parentNext, async reply => {
-      await message.send(FormatGui({ isPrivate, bid, title: reply.title, content: Format.createMarkdown().addText(reply.text) }));
+      await message.send(FormatGui({ isPrivate, bid, title: reply.title, content: Format.createMarkdown().addText(reply.text), footer: reply.buttons }));
     });
 
     if (response.handled) {
       return;
     }
     started = response.data;
-  } catch (error) {
-    await message.send(
-      FormatGui({ isPrivate, bid, title: '主线挑战', content: Format.createMarkdown().addText(error instanceof Error ? error.message : '主线挑战失败') })
-    );
+  } catch {
+    await sendUnconfirmed();
 
     return;
   }
@@ -82,8 +91,7 @@ export default onResponse(selects, async e => {
       const drops = Array.isArray(settlement.drops) ? settlement.drops : [];
       const chapterNumber = typeof settlement.chapterNumber === 'number' ? settlement.chapterNumber : 0;
       const stageNumber = typeof settlement.stageNumber === 'number' ? settlement.stageNumber : 0;
-      const topRowButtons: GuiButton[] = [];
-      const actionRowButtons: GuiButton[] = [];
+      const actionRowButtons: BubbleAction[] = [];
 
       if (settlement.teamId) {
         md.addNewline();
@@ -92,9 +100,9 @@ export default onResponse(selects, async e => {
       md.addNewline();
       const battleRounds = (settlement.battle as { Rounds?: unknown } | undefined)?.Rounds;
       const outcome = Format.createMarkdown()
-        .addText(`对手：${monsterName}`)
+        .addText(`结果：${won ? '胜利' : '失败'}`)
         .addNewline()
-        .addText(`结果：${won ? '胜利' : '失败'}`);
+        .addText(`对手：${monsterName}`);
 
       if (typeof battleRounds === 'number') {
         outcome.addNewline().addText(`回合数：${battleRounds}`);
@@ -130,12 +138,6 @@ export default onResponse(selects, async e => {
         }
       }
       appendTreasureEffects(md, parseTreasureEffects(settlement.treasureEffects));
-      if (state.logId) {
-        topRowButtons.push({ label: '文字记录', command: `/查看战斗过程 ${state.logId}` });
-      }
-      if (chapterNumber > 0) {
-        topRowButtons.push({ label: '打开章节', command: `/查看主线 ${chapterNumber}` });
-      }
       if (!won) {
         appendMiddlewareAdvice(
           md,
@@ -159,6 +161,9 @@ export default onResponse(selects, async e => {
           actionRowButtons.push({ label: '下一章', command: `/查看主线 ${chapterNumber + 1}` });
         }
       }
+      if (actionRowButtons.length) {
+        md.addNewline().addBlockquote(section({ lines: ['下一步：选择要执行的关卡操作。'], actions: actionRowButtons }));
+      }
       const sent = message.send(
         await BattleFormatGui(
           {
@@ -166,7 +171,10 @@ export default onResponse(selects, async e => {
             bid,
             title: `主线结算 ${stageLabel}`,
             content: md,
-            footer: [topRowButtons, actionRowButtons].filter(row => row.length > 0)
+            footer: [
+              ...(state.logId ? [[{ label: '查看战报', command: `/查看战斗过程 ${state.logId}` }]] : []),
+              [{ label: chapterNumber > 0 ? '返回本章' : '返回主线', command: chapterNumber > 0 ? `/查看主线 ${chapterNumber}` : '/查看主线' }]
+            ]
           },
           [{ id: state.logId }]
         )
@@ -267,7 +275,9 @@ export default onResponse(selects, async e => {
               }
             },
             async reply => {
-              await message.send(FormatGui({ isPrivate, bid, title: reply.title, content: Format.createMarkdown().addText(reply.text) }));
+              await message.send(
+                FormatGui({ isPrivate, bid, title: reply.title, content: Format.createMarkdown().addText(reply.text), footer: reply.buttons })
+              );
             }
           );
 
@@ -281,15 +291,8 @@ export default onResponse(selects, async e => {
               subscribe.cancel(subscription);
             }
           });
-        } catch (error) {
-          await message.send(
-            FormatGui({
-              isPrivate,
-              bid,
-              title: '主线挑战',
-              content: Format.createMarkdown().addText(error instanceof Error ? error.message : '技能提交失败')
-            })
-          );
+        } catch {
+          await sendUnconfirmed(state.logId);
         }
       },
       ['UserId']

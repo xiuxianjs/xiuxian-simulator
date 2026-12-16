@@ -14,7 +14,7 @@ import { Format, onResponse, useEvent } from 'alemonjs';
 import { withBusinessRecovery } from '@src/response/businessRecovery';
 import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
 import { appendTreasureEffects } from '@src/response/treasureEffects';
-import { buildBubble } from '@src/response/presentation';
+import { buildBubble, section } from '@src/response/presentation';
 import { freeSweepSections } from './freeView';
 import { spiritPetBatchAction } from './view';
 
@@ -49,12 +49,14 @@ export default onResponse(selects, async e => {
       return;
     }
     const data = loaded.data;
-    const footer = [
-      { label: '查看秘境', command: '/查看秘境' },
-      ...(data.skippedDungeons.length ? [] : [{ label: '再次结算', command: '/扫荡免费秘境' }])
-    ];
+    const sections = freeSweepSections(data);
 
-    const sent = message.send(buildBubble({ isPrivate, bid, title: '秘境免费扫荡', sections: freeSweepSections(data), footer }));
+    if (!data.skippedDungeons.length) {
+      sections.push({ lines: ['下一步：可再次结算。'], actions: [{ label: '再次结算', command: '/扫荡免费秘境' }] });
+    }
+    const footer = [{ label: '返回秘境', command: '/查看秘境' }];
+
+    const sent = message.send(buildBubble({ isPrivate, bid, title: '秘境免费扫荡', sections, footer }));
 
     if (data.totalTimes > 0) {
       await checkEncounterAfterPanel(e, 'dungeon-sweep', message, sent);
@@ -67,7 +69,7 @@ export default onResponse(selects, async e => {
 
   const sweepArgs = dungeonSweepArguments(e.MessageText || '');
   const loaded = await runRobotBusiness(e, 'dungeon.sweep', sweepArgs, parseRobotDungeonSweep, next, sendFailure).catch(async () => {
-    await sendFailure({ text: '秘境扫荡结果暂不可确认，请查看秘境。', buttons: [] });
+    await sendFailure({ text: '秘境扫荡结果暂不可确认，请查看秘境进度。', buttons: [{ label: '查看秘境进度', command: '/查看秘境' }] });
 
     return { handled: true as const };
   });
@@ -121,21 +123,22 @@ export default onResponse(selects, async e => {
     );
   }
 
+  const nextActions = [
+    ...(d.spiritPetBatch ? [spiritPetBatchAction(d.spiritPetBatch)] : []),
+    ...(!partial && dungeonId && [1, 5, 10].includes(d.times) ? [{ label: '继续扫荡', command: `/扫荡秘境 #${dungeonId} ${d.times}` }] : [])
+  ];
+
+  if (nextActions.length) {
+    contentMd.addNewline().addBlockquote(section({ lines: ['下一步：选择要执行的操作。'], actions: nextActions }));
+  }
   const sent = message.send(
     FormatGui({
       isPrivate,
       bid,
       title: '秘境扫荡',
-      header: [
-        { label: '返回', command: '/查看秘境' },
-        { label: '副本', command: '/查看主线' }
-      ],
+      header: [{ label: '副本', command: '/查看主线' }],
       content: contentMd,
-      footer: [
-        ...(d.spiritPetBatch ? [spiritPetBatchAction(d.spiritPetBatch)] : []),
-        ...(!partial && dungeonId && [1, 5, 10].includes(d.times) ? [{ label: '继续扫荡', command: `/扫荡秘境 #${dungeonId} ${d.times}` }] : []),
-        { label: '秘境列表', command: '/查看秘境' }
-      ]
+      footer: [{ label: '返回秘境', command: '/查看秘境' }]
     })
   );
 
