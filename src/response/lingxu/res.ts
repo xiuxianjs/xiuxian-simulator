@@ -1,4 +1,4 @@
-import { Format, onResponse, ResultCode, useEvent } from 'alemonjs';
+import { Format, onResponse, ResultCode, useEvent, useMedia, type ActionContext } from 'alemonjs';
 import { createBackendRequestContext } from '@src/api/bot/context';
 import { selects } from '@src/response/config';
 import { buildBubble, errorBubble, type BubbleAction } from '@src/response/presentation';
@@ -25,7 +25,7 @@ type NearbyTarget = {
   command: string;
 };
 
-function nearbyRow(item: NearbyTarget) {
+function nearbyRow(item: NearbyTarget, mapScreen: boolean) {
   const coordinate = (value: number) => Number.isInteger(value) && value >= 0 && value <= 896;
   const validCategory = /^(怪物|灵兽|玩家|NPC|资源|事件|地标|路标|足迹|眺望)$/u.test(item.kind);
   const validPlace = coordinate(item.x) && coordinate(item.y) && /^(东北|东南|西北|西南|东|南|西|北|同格)$/u.test(item.direction);
@@ -39,14 +39,14 @@ function nearbyRow(item: NearbyTarget) {
   const where = item.distance === 0 ? '同格' : item.direction + ' ' + item.distance + '格';
 
   return {
-    line: item.number + '【' + item.kind + '】' + name + '  ' + where + ' (' + item.x + ',' + item.y + ')',
+    line: mapScreen ? '①②③④⑤'[item.number - 1] + '【' + item.kind + '】' + name + '(' + item.x + ',' + item.y + ')　' : item.number + '【' + item.kind + '】' + name + '  ' + where + ' (' + item.x + ',' + item.y + ')',
     sameCell: item.distance === 0,
-    action: { label: item.label, command: commandPrefix + item.command, autoEnter: false }
+    action: { label: mapScreen ? '前往' : item.label, command: commandPrefix + item.command, autoEnter: false }
   };
 }
 
 function decode(payload: unknown) {
-  const data = payload as { title?: unknown; lines?: unknown; buttons?: unknown; targets?: unknown; image?: unknown };
+  const data = payload as { mapScreen?: unknown; title?: unknown; lines?: unknown; buttons?: unknown; targets?: unknown; image?: unknown };
 
   if (!plain(data?.title) || !Array.isArray(data.lines) || !data.lines.every(plain) || !Array.isArray(data.buttons) || data.buttons.length > 9) {
     throw new Error('洞天画面暂不可用');
@@ -64,10 +64,31 @@ function decode(payload: unknown) {
   if (data.targets !== undefined && (!Array.isArray(data.targets) || data.targets.length > 5)) {
     throw new Error('附近目标已变化');
   }
-  const nearby = (data.targets ?? []).map(nearbyRow);
+  const mapScreen = data.mapScreen === true || data.title.startsWith('当前地图 · ');
+  const nearby = (data.targets ?? []).map(item => nearbyRow(item, mapScreen));
   const image = typeof data.image === 'string' && data.image.length < 180000 && data.image.startsWith('iVBORw0KGgo') ? Buffer.from(data.image, 'base64') : null;
 
-  return { title: data.title, lines: data.lines, buttons, nearby, image };
+  return { mapScreen, title: data.title, lines: data.lines, buttons, nearby, image };
+}
+
+async function inlineMap(event: ActionContext, png: Buffer) {
+  if (event.Platform !== 'qq-bot') return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const [media] = useMedia(event);
+    const result = await Promise.race([
+      media.upload({ type: 'image', usage: 'markdown', data: png.toString('base64'), name: 'lingxu.png' }),
+      new Promise<undefined>(resolve => { timer = setTimeout(() => resolve(undefined), 2500); })
+    ]);
+    const url = result?.data?.reference;
+    if (result?.code === ResultCode.Ok && url?.startsWith('qqbot-media://image/v1/')) {
+      return { url, width: 360, height: 360 };
+    }
+  } catch {
+    return;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export default onResponse(selects, async event => {
@@ -108,10 +129,11 @@ export default onResponse(selects, async event => {
     if (result.handled) {
       return;
     }
-    const { title, lines, buttons, nearby, image } = result.data;
+    const { mapScreen, title, lines, buttons, nearby, image } = result.data;
+    const inline = mapScreen && image ? await inlineMap(event, image) : undefined;
     let sentImage = false;
 
-    if (image) {
+    if (image && !inline) {
       try {
         const receipts = await message.send({ format: Format.create().addImage(image) });
 
@@ -120,31 +142,39 @@ export default onResponse(selects, async event => {
         sentImage = false;
       }
     }
-    const summary = sentImage ? lines : lines.filter(line => !line.includes('金星是你'));
+    const summary = sentImage || inline ? lines : lines.filter(line => !line.includes('金星是你'));
     const sections = [{ lines: summary }, ...nearby.map(row => ({ lines: [row.line], lineActions: [[row.action]] }))];
-    if (title.startsWith('当前地图 · ')) {
+    if (mapScreen) {
       const key = (label: string, action: string) => ({ label, command: commandPrefix + action, autoEnter: false });
       const direction = (label: string) => key(label, '移动 ' + label);
       const hasAction = nearby.some(row => row.sameCell) || buttons.some(button => button.label === '行动');
       const center = hasAction ? key('行动', '行动') : key('休息', '休息');
-      const links = buttons.filter(button => !['自由移动', '大地图', '行动'].includes(button.label));
-      links.push(home);
-      const navigation: Array<{ lines: string[]; actions: BubbleAction[] }> = [];
-      for (let index = 0; index < links.length; index += 3) {
-        navigation.push({ lines: [], actions: links.slice(index, index + 3) });
-      }
-      await message.send(buildBubble({
+      const links = buttons.filter(button => ['上一页', '下一页', '查看进度', '停下接管'].includes(button.label));
+      const rows = [
+        [key('自动', '托管'), direction('上'), key('地图', '地图')],
+        [direction('左'), center, direction('右')],
+        [key('设置', '设置'), direction('下'), key('行记', '行记')]
+      ];
+      const mapBubble = (withImage: boolean) => buildBubble({
         ...target,
-        title,
-        sections: [...sections, ...navigation, { lines: ['点击按键进行操作'] }],
-        keyboard: [
-          [key('自动', '托管'), direction('上'), key('地图', '地图')],
-          [direction('左'), center, direction('右')],
-          [key('设置', '托管设置'), direction('下'), key('行记', '行记')]
+        title: '灵墟洞天',
+        image: withImage ? inline : undefined,
+        sections: [
+          ...sections.map(section => ({ ...section, plain: true })),
+          { plain: true, lines: ['点击按键进行操作'], lineActions: [links] }
         ],
+        keyboard: rows,
         bar: false
-      }));
-
+      });
+      try {
+        const receipts = await message.send(mapBubble(true));
+        if (inline && !receipts.some(item => item.code === ResultCode.Ok)) {
+          await message.send(mapBubble(false));
+        }
+      } catch (error) {
+        if (!inline) throw error;
+        await message.send(mapBubble(false));
+      }
       return;
     }
     const actions = buttons.filter(button => !button.label.startsWith('返回'));
