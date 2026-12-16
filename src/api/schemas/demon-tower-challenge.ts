@@ -9,6 +9,7 @@ export type DemonTowerChallengeBuff = {
   label: string;
   minStars: number;
   cnKey: string;
+  increment?: number;
 };
 
 /** A buff the server enabled by itself; the player can still switch it. */

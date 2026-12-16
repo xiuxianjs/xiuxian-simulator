@@ -38,7 +38,13 @@ function boolean(value: unknown): boolean {
 function buffOption(value: unknown): DemonTowerChallengeBuff {
   const row = record(value);
 
-  return { key: text(row.key), label: text(row.label), minStars: number(row.minStars), cnKey: text(row.cnKey) };
+  return {
+    key: text(row.key),
+    label: text(row.label),
+    minStars: number(row.minStars),
+    cnKey: text(row.cnKey),
+    ...(row.increment === undefined ? {} : { increment: number(row.increment) })
+  };
 }
 function parseBuffGap(value: unknown): DemonTowerBuffGap {
   const row = record(value);

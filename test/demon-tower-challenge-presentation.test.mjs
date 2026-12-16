@@ -29,7 +29,10 @@ async function render(name, text, raw, failure=false) {
   await framework.run(handlers[name], event, async () => { throw new Error('unexpected next'); });
   assert.equal(state.calls, 1); assert.equal(state.sent.length, raw.outcome === 'no_match' ? 0 : 1);
   if (!state.sent.length) return [];
-  return flatten(state.sent[0]);
+  const nodes = flatten(state.sent[0]);
+  const markdown = state.sent[0].find(node => node.type === 'Markdown');
+  nodes.blocks = markdown?.value.filter(node => node.type === 'MD.blockquote') ?? [];
+  return nodes;
 }
 const textOf = nodes => nodes.map(node => String(node.value ?? '')).join('');
 const commands = nodes => nodes.filter(node => ['MD.button', 'Button'].includes(node.type)).map(node => node.options.data);
@@ -56,18 +59,50 @@ test('real wins keep original progression, rewards, buff choices and battle memo
     if(d.spiritStoneEarned>0){assert.ok(textOf(nodes).includes(`通层奖励：+${d.spiritStoneEarned} 灵石`));}
     if(d.allCleared){assert.ok(textOf(nodes).includes('恭喜！全塔通关！'));}
     assert.ok(commands(nodes).includes('/妖塔'));
-    assert.equal(commands(nodes).includes('/妖塔挑战 1'),!d.needSelectBuff);
-    for(const buff of d.availableBuffs){assert.ok(commands(nodes).includes(`/妖塔选buff ${buff.cnKey} 1`));}
+    for (const stars of [1, 2, 3]) {
+      const command = `/妖塔挑战 ${stars}`;
+      const offered = !d.needSelectBuff && !d.allCleared;
+      assert.equal(commands(nodes).includes(command), offered);
+      if (offered) assert.match(nodes.find(node => node.options?.data === command).value, /继续挑战/);
+    }
+    for (const buff of d.availableBuffs) {
+      const command = `/妖塔选buff ${buff.cnKey} 1`;
+      const block = nodes.blocks.find(node => commands(flatten(node.value)).includes(command));
+      assert.ok(block, command);
+      const content = flatten(block.value);
+      assert.equal(buff.increment, 5);
+      assert.ok(textOf(content).includes(`效果：${buff.cnKey} +5%`));
+      assert.ok(textOf(content).includes(`需要：累计 ${buff.minStars}🌟`));
+      assert.match(content.find(node => node.options?.data === command).value, /^‹选择.*›$/u);
+      assert.equal(commands(nodes).filter(value => value === command).length, 1);
+    }
+    assert.ok(!nodes.some(node => node.type === 'MD.text' && node.value.includes('[次数]')));
     assert.ok(commands(nodes).includes(`/查看战斗过程 ${d.logId}`));
     assert.ok(commands(nodes).includes(`https://tatian-online.alemonjs.com/components/battle-memory/${d.logId}`));
   }
 });
+test('historical receipts without increment still offer the original buff option', async () => {
+  const match = receipts.find(({ result }) => result.success && result.data.data?.availableBuffs?.length);
+  assert.ok(match, 'missing receipt with available buffs');
+  const row = match.result;
+  const receipt = structuredClone(row.data);
+  const [buff] = receipt.data.availableBuffs;
+  delete buff.increment;
+  const nodes = await render('challenge', '/妖塔挑战 3', receipt);
+  assert.ok(textOf(nodes).includes(`效果：${buff.label}`));
+  assert.ok(commands(nodes).includes(`/妖塔选buff ${buff.cnKey} 1`));
+});
 test('a settled loss remains a normal battle bubble without another challenge button',async()=>{
-  const row=receipts.find(r=>r.result.success&&r.result.data.data?.success===false).result;
-  const nodes=await render('challenge','/妖塔挑战 3',row.data);
-  assert.ok(textOf(nodes).includes('战斗落败，今日闯塔结束'));
-  assert.ok(!commands(nodes).includes('/妖塔挑战 1'));
-  assert.ok(commands(nodes).includes(`/查看战斗过程 ${row.data.data.logId}`));
+  const settledFailures = receipts.filter(({ result }) => result.success && result.data.data?.success === false && result.data.data.logId);
+  assert.ok(settledFailures.length);
+  for (const { result: row } of settledFailures) {
+    const d = row.data.data;
+    const nodes = await render('challenge', '/妖塔挑战 3', row.data);
+    const reason = d.battleWinner === 'A' ? `未满足三星条件「${d.conditionLabel}」，今日闯塔结束` : '战斗落败，今日闯塔结束';
+    assert.ok(textOf(nodes).includes(reason));
+    assert.ok(!commands(nodes).some(command => /^\/妖塔(?:挑战|选buff)\s/u.test(command)));
+    assert.ok(commands(nodes).includes(`/查看战斗过程 ${d.logId}`));
+  }
 });
 test('refusals preserve invalid-star, qualification, repeat and safe internal-error feedback',async()=>{
   for(const {result:row} of receipts.filter(r=>!r.result.success)){

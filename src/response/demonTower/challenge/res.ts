@@ -9,7 +9,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { demonTowerChallengeArguments, parseRobotDemonTowerChallenge } from '@src/api/bot/demon-tower-challenge-robot-query';
 import type { DemonTowerBuffGap } from '@src/api/schemas/demon-tower-challenge';
 import { selects } from '@src/response/config';
-import { errorBubble, type BubbleAction } from '@src/response/presentation';
+import { errorBubble, section, type BubbleAction } from '@src/response/presentation';
 import type { GuiButton } from '@src/utils/messageHelper';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
@@ -50,7 +50,7 @@ export default onResponse(selects, async e => {
     }
     lines.push('说明：层间加成只在本轮生效，可随时用 /妖塔选buff 更换。');
 
-    const actions: BubbleAction[] = gap.candidates.slice(0, 3).map(buff => ({ label: `用${buff.cnKey}继续`, command: `/妖塔选buff ${buff.cnKey} 1` }));
+    const actions: BubbleAction[] = gap.candidates.slice(0, 3).map(buff => ({ label: `选择${buff.cnKey}`, command: `/妖塔选buff ${buff.cnKey} 1` }));
 
     await message.send(
       errorBubble({
@@ -135,10 +135,7 @@ export default onResponse(selects, async e => {
       lines.push('🎉 恭喜！全塔通关！');
     } else if (d.needSelectBuff) {
       lines.push('');
-      lines.push('通层成功！请选择层间 Buff：');
-      for (const buff of d.availableBuffs) {
-        lines.push(`  · ${buff.label}（需 ${buff.minStars}🌟）→ /妖塔选buff ${buff.cnKey} [次数]`);
-      }
+      lines.push('下一步：选完层间加成后，再挑战下一层。');
     } else {
       lines.push(`下一关：第 ${d.nextLayer} 层第 ${d.nextStage} 关`);
     }
@@ -157,14 +154,23 @@ export default onResponse(selects, async e => {
   }
 
   md.addText(lines.join('\n'));
-  if (d.needSelectBuff) {
+  if (d.success && !d.allCleared && d.needSelectBuff) {
     for (const buff of d.availableBuffs) {
-      footer[0].push({ label: buff.cnKey, command: `/妖塔选buff ${buff.cnKey} 1` });
+      md.addNewline().addBlockquote(
+        section({
+          title: buff.cnKey,
+          lines: [`效果：${buff.increment === undefined ? buff.label : `${buff.cnKey} +${buff.increment}%`}`, `需要：累计 ${buff.minStars}🌟`],
+          actions: [{ label: `选择${buff.cnKey}`, command: `/妖塔选buff ${buff.cnKey} 1` }]
+        })
+      );
     }
-  } else if (d.success) {
-    footer[0].push({ label: '挑战1🌟', command: '/妖塔挑战 1' });
-    footer[0].push({ label: '挑战2🌟', command: '/妖塔挑战 2' });
-    footer[0].push({ label: '挑战3🌟', command: '/妖塔挑战 3' });
+  } else if (d.success && !d.allCleared) {
+    md.addNewline().addBlockquote(
+      section({
+        lines: ['下一步：选择星级继续挑战。'],
+        actions: [1, 2, 3].map(stars => ({ label: `继续挑战 ${stars}🌟`, command: `/妖塔挑战 ${stars}` }))
+      })
+    );
   }
   footer.push([{ label: '返回妖塔', command: '/妖塔' }]);
 
