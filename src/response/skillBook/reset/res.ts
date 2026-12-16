@@ -8,6 +8,7 @@ import { parseSkillBookResetPreview, parseSkillBookResetConfirm, parseSkillBookR
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
 import { addOptions, FormatGui } from '@src/utils/messageHelper';
+import { confirmBubble } from '@src/response/presentation';
 import { Format, onResponse, useEvent } from 'alemonjs';
 
 export default onResponse(selects, async e => {
@@ -191,42 +192,23 @@ export default onResponse(selects, async e => {
     return;
   }
 
-  md.addBold('功法重制预览');
-  md.addNewline();
-  md.addText(`功法：【${pending.skillBookName}】【${pending.gradeName}】【${pending.realmName}】`);
-  md.addNewline();
-  md.addText(`类型：${pending.skillType}`);
-  md.addNewline();
-  md.addText(`重制等级：${pending.upgradeCount} -> 0`);
-  md.addNewline();
-  md.addNewline();
-  md.addText(`返还经验：${result.refundInfo.exp}（升级消耗的80%）`);
-  md.addNewline();
-  md.addText(`返还灵石：${result.refundInfo.spiritStone}（升级消耗的70%）`);
-  md.addNewline();
-  md.addBlockquote(Format.createMarkdown().addText('经验将按功法残页返还，不足最低残页面额的尾差会舍弃'));
-  md.addText('重制词条');
-  md.addNewline();
+  const { exp, spiritStone, affectedAttrs } = result.refundInfo;
 
-  if (result.refundInfo.affectedAttrs.length > 0) {
-    md.addBlockquote(
-      Format.createMarkdown()
-        .addText(`${result.refundInfo.affectedAttrs.join('、')}`)
-        .addNewline()
-        .addText('整数词条将降为1，百分比词条将降为0.01')
-    );
-  } else {
-    md.addBlockquote(Format.createMarkdown().addText('无激活词条，仅重置等级'));
-  }
-
-  md.addNewline();
-  md.addNewline();
-  md.addText('预览有效期60秒 · 确认后重置，取消不执行');
-
-  const footer = [
-    { label: '确认重制', command: '/确认重制功法' },
-    { label: '取消', command: '/取消重制功法' }
-  ];
-
-  void message.send(FormatGui({ isPrivate, bid, title: '功法重制', content: md, footer }));
+  void message.send(
+    confirmBubble({
+      isPrivate,
+      bid,
+      title: '功法重制预览',
+      target: [
+        `功法：${pending.skillBookName} · ${pending.gradeName} · ${pending.realmName}`,
+        `类型：${pending.skillType}`,
+        `重制等级：${pending.upgradeCount} → 0`,
+        ...(affectedAttrs.length ? [`重置词条：${affectedAttrs.join('、')}`, '整数词条重置为 1，百分比词条重置为 0.01'] : ['词条：无激活词条，仅重置等级'])
+      ],
+      costs: [`预计返还经验：${exp}（升级消耗的 80%）`, '经验以功法残页返还，低于最低残页面额的尾差会舍弃。', `预计返还灵石：${spiritStone}（升级消耗的 70%）`],
+      risks: ['预览有效期60秒。确认后才重制并结算返还。', '取消只放弃本次预览，功法等级和词条保持原状，经验和灵石不会返还。'],
+      actions: [{ label: '确认重制', command: '/确认重制功法' }],
+      back: { label: '取消重制', command: '/取消重制功法' }
+    })
+  );
 });

@@ -102,9 +102,16 @@ for (const current of modes) for (const isPrivate of [false, true]) {
     assert.deepEqual(requests[0].body.arguments, { mode: current.mode, bookId: current.bookId });
     assert.ok(view.text.includes('测试心法'));
     if (current.mode === 'preview') {
-      for (const text of ['3200', '140', '2 -> 0', '80%', '70%', '60秒', '尾差会舍弃']) assert.ok(view.text.includes(text));
-      assert.ok(view.commands.includes('/确认重制功法'));
-      assert.ok(view.commands.includes('/取消重制功法'));
+      for (const text of [
+        '重制等级：2 → 0', '重置词条：物理攻击、暴击率', '整数词条重置为 1，百分比词条重置为 0.01',
+        '预计返还经验：3200（升级消耗的 80%）', '预计返还灵石：140（升级消耗的 70%）', '60秒', '尾差会舍弃',
+        '取消只放弃本次预览，功法等级和词条保持原状，经验和灵石不会返还'
+      ]) assert.ok(view.text.includes(text), text);
+      const nodes = result.messages[0].nodes.flatMap(node => node.type === 'Markdown' ? node.value : []);
+      const decision = nodes.find(node => node.type === 'MD.blockquote' && JSON.stringify(node).includes('预计返还经验'));
+      assert.ok(decision?.type === 'MD.blockquote');
+      assert.deepEqual(inspectMessage([{ type: 'Markdown', value: [decision] }]).commands, ['/确认重制功法']);
+      assert.deepEqual(nodes.filter(node => node.type === 'MD.button').map(node => node.options?.data), ['/取消重制功法']);
       assert.ok(!view.text.includes('重制完成'));
     } else if (current.mode === 'confirm') {
       for (const text of ['重制完成', '3200', '140', '功法残页 x3', '1000经验/个']) assert.ok(view.text.includes(text));
