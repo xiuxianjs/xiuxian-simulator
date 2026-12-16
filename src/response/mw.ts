@@ -1,4 +1,5 @@
 import { formatGameTime } from '@src/utils/gameTime';
+import { internalCommandText } from '@src/utils/commandPrefix';
 import { sendRegistrationNamePrompt } from './start/namePrompt';
 import type { GameEvent } from '@src/types/event';
 import type { RobotMiddlewareResult } from '@src/api/bot/middleware-entry';
@@ -15,7 +16,13 @@ export default async (event: GameEvent, result: RobotMiddlewareResult): Promise<
   if (result.reason === 'UNREGISTERED') {
     for (const reply of result.replies) {
       if (reply.buttons.some(button => button.command === '/我是')) {
-        await sendRegistrationNamePrompt(event);
+        const command = internalCommandText(event.MessageText ?? '')
+          .trim()
+          .replace(/^[!！/#＃]/u, '')
+          .trim();
+        const achievementTitle = /^成就\s+战力$/u.test(command) ? '战力成就' : undefined;
+
+        await sendRegistrationNamePrompt(event, achievementTitle);
       } else {
         await sendMiddlewareReply(event, reply);
       }

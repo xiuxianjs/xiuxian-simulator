@@ -46,7 +46,19 @@ for (const privateChat of [false, true]) {
   test(`师门默认只显示总览，日常、管理和旧履历不再混入（${privateChat ? '私聊' : '群聊'}）`, async t => {
     const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, data()));
     const event = privateChat ? app.events.privateMessage({ text: '/我的师门', platform: 'qq-bot' }) : app.events.groupMessage({ text: '/我的师门', platform: 'qq-bot' });
-    const view = inspect(await app.runHandler(info, event));
+    const result = await app.runHandler(info, event);
+    const view = inspect(result);
+    const rows: string[][] = [];
+    let buttons: string[] = [];
+    for (const node of result.messages[0].nodes.flatMap(node => node.type === 'Markdown' ? node.value : [])) {
+      if (node.type === 'MD.blockquote') break;
+      if (node.type === 'MD.button') buttons.push(String(node.value));
+      if (node.type === 'MD.newline' && buttons.length) {
+        rows.push(buttons);
+        buttons = [];
+      }
+    }
+    assert.deepEqual(rows, [['‹▸总览›', '‹日常›', '‹师父›'], ['‹徒弟›', '‹履历›', '‹管理›']]);
     assert.match(view.text, /师父 · 云师/);
     assert.deepEqual(view.text.match(/‹▸[^›]+›/g), ['‹▸总览›']);
     assert.match(view.text, /门下 6\/8/);

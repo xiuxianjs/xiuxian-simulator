@@ -32,7 +32,7 @@ export type CombatPowerData = {
   historicalUnclaimed: boolean;
 };
 
-export type CombatPowerResult = CodeResult<'OK', 'INVALID_USER' | 'LOAD_FAILED', CombatPowerData>;
+export type CombatPowerResult = CodeResult<'OK', 'LOAD_FAILED', CombatPowerData>;
 
 export default async function App(params: { event: GameEvent; next: Next }): Promise<CombatPowerResult | AchievementLockedResult | undefined> {
   try {

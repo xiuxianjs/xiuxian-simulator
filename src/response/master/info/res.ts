@@ -1,4 +1,6 @@
 import { formatGameDate, formatGameTime } from '@src/utils/gameTime';
+import { commandText } from '@src/utils/commandPrefix';
+import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
 import { masterRecoveryTips } from '@src/response/masterRecovery';
 import { useMessage } from '@src/utils/useMessage';
@@ -69,6 +71,16 @@ export default onResponse(selects, async e => {
   const rawPage = Number(args[1] ?? 1);
   const requestedPage = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1;
   const md = Format.createMarkdown();
+
+  for (const row of [TABS.slice(0, 3), TABS.slice(3)]) {
+    for (const label of row) {
+      const command = label === '总览' ? '/我的师门' : `/我的师门 ${label}`;
+
+      md.addButton(markdownButtonLabel(label, label === tab), { data: commandText(command) }).addText(' ');
+    }
+    md.addNewline();
+  }
+  md.addNewline();
   const block = (lines: string[], buttons: Button[] = []) => md.addBlockquote(createQuoteMarkdown(lines, buttons));
   const teacher = result.discipleSide;
   const master = result.masterSide;
@@ -303,7 +315,6 @@ export default onResponse(selects, async e => {
       isPrivate,
       bid,
       title: '我的师门',
-      header: TABS.map(label => ({ label, selected: label === tab, command: label === '总览' ? '/我的师门' : `/我的师门 ${label}` })),
       content: md,
       nav,
       footer: [

@@ -53,14 +53,6 @@ export default onResponse(selects, async e => {
     }
     const md = Format.createMarkdown();
 
-    if (result.code === 'INVALID_USER') {
-      md.addText('请先踏入仙途');
-
-      void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
-
-      return;
-    }
-
     if (result.code !== 'OK') {
       md.addText('查询战力成就失败，请稍后再试。');
       appendMiddlewareAdvice(md, achievementRecoveryTips('achievements.combat-power', '查询战力成就失败，请稍后再试。'));

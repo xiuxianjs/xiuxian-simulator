@@ -10,6 +10,7 @@ import combat from '../../src/response/achievements/combatPower/res';
 import claim from '../../src/response/achievements/claimAll/res';
 import combatClaim from '../../src/response/achievements/claimCombatPower/res';
 import route from '../../src/response/achievements/route/res';
+import router from '../../src/router';
 import { businessEnvelope, gameFixture } from './fixture';
 
 before(() => mock.timers.enable({ apis: ['setTimeout'] }));
@@ -24,6 +25,33 @@ const entries = [
   { handler: combatClaim, op: 'achievements.claim-combat-power', command: '/成就 战力 领取', args: {} }
 ];
 const access = { canUseFifthLayerFeature: true, realmName: '炼气五层' };
+for (const isPrivate of [false, true]) {
+  test(`战力成就未注册时显示道号注册入口 private=${isPrivate}`, async t => {
+    const { app, requests } = await gameFixture(t, ({ bid }) => ({
+      success: true,
+      branch: 'middleware',
+      middleware: {
+        outcome: 'allow',
+        reason: 'UNREGISTERED',
+        identity: { bid, account: { status: 'unregistered', playerId: null } },
+        replies: [{ title: '踏入仙途', heading: '', text: '请输入你的道号，开始修仙之旅。', buttons: [{ label: '我是', command: '/我是' }], advice: [] }],
+        contextWarnings: []
+      }
+    }));
+    await app.mount({ responseRouter: router });
+    const input = { text: '/成就 战力', platform: 'qq-bot' as const };
+    const result = await app.dispatch(isPrivate ? app.events.privateMessage(input) : app.events.groupMessage(input));
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.messages.length, 1);
+    const [message] = result.messages;
+    assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
+    const view = inspectMessage(message.nodes);
+    assert.match(view.text, /战力成就[\s\S]*状态：尚未踏入仙途[\s\S]*请输入你的道号/);
+    assert.equal(view.commands.length, 1);
+    assert.match(view.commands[0], /^\/我是 /);
+    assert.deepEqual(requests.map(request => request.path), ['/api/v2/robot/business/achievements.combat-power']);
+  });
+}
 const guarded = (data: unknown) => ({ access, data });
 for (const entry of entries) for (const isPrivate of [false, true]) for (const mode of ['http', 'feedback', 'structured', 'malformed']) {
   test(`${entry.op} ${mode} private=${isPrivate}`, async t => {
