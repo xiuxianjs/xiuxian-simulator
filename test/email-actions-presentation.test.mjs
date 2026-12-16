@@ -53,7 +53,8 @@ test('delete confirmation retains the original raw command and 60-second window'
 test('single claims keep the backpack and return buttons after authoritative settlement',async()=>{
   for(const {result:row} of receipts.filter(r=>r.op==='emails.claim'&&r.result.success)){
     const nodes=await render('claim',`/领取邮件 ${row.data.emailId}`,row.data);
-    assert.ok(textOf(nodes).includes('领取成功！物品已添加到背包'));
+    assert.ok(textOf(nodes).includes('状态：领取成功'));
+    for (const reward of row.data.issued) assert.ok(textOf(nodes).includes(`奖励：${reward.name} ×${reward.amount}`));
     assert.ok(commands(nodes).includes('/储物袋'));
     assert.ok(commands(nodes).includes('/我的邮件'));
   }
@@ -61,9 +62,11 @@ test('single claims keep the backpack and return buttons after authoritative set
 test('batch claims show actual success and per-mail failures',async()=>{
   for(const {result:row} of receipts.filter(r=>r.op==='emails.claim-all'&&r.result.success)){
     const nodes=await render('claimAll','/一键领取邮件',row.data);
-    assert.ok(textOf(nodes).includes(`成功领取 ${row.data.claimed} 封邮件的附件！`));
-    assert.equal(textOf(nodes).includes('封未领取成功，请先核对邮件状态'),row.data.skipped>0);
-    assert.ok(commands(nodes).includes('/储物袋'));
+    const { claimed, skipped } = row.data;
+    assert.equal(textOf(nodes).includes(`奖励：成功领取 ${claimed} 封邮件的附件`), claimed > 0);
+    assert.equal(textOf(nodes).includes('未确认领取，请在邮件列表查看附件状态'), claimed > 0 && skipped > 0);
+    assert.equal(commands(nodes).includes('/储物袋'), claimed > 0);
+    assert.ok(commands(nodes).includes('/我的邮件'));
   }
 });
 test('batch deletion renders actual count without claiming attachments',async()=>{

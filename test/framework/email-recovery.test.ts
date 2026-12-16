@@ -48,6 +48,9 @@ for (const entry of cases) for (const isPrivate of [false, true]) for (const mod
     assert.ok(view.text.includes(entry.reason));
     assert.ok(view.text.includes(entry.text), view.text);
     assert.ok(view.commands.includes(entry.expected));
+    if (entry.operation === 'emails.claim' || entry.operation === 'emails.claim-all') {
+      assert.ok(!view.commands.some(command => /^\/(领取邮件|一键领取邮件)(?:\s|$)/u.test(command)));
+    }
     assert.ok(!view.commands.some(command => /^\/(领取邮件|删除邮件)\s/.test(command)));
     if (entry.reason.includes('重复提醒')) assert.equal(view.text.split('重复提醒').length - 1, 1);
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
@@ -63,6 +66,10 @@ for (const entry of entries) for (const isPrivate of [false, true]) {
     assert.equal(result.messages.length, 1);
     assert.ok(view.text.includes(entry.fallback), view.text);
     assert.ok(view.commands.includes(entry.expected));
+    if (entry.operation === 'emails.claim') assert.ok(view.commands.includes('/查看邮件 101'));
+    if (entry.operation === 'emails.claim' || entry.operation === 'emails.claim-all') {
+      assert.ok(!view.commands.some(command => /^\/(领取邮件|一键领取邮件)(?:\s|$)/u.test(command)));
+    }
     assert.ok(!view.text.includes('领取成功'));
     assert.ok(!view.text.includes('删除完成'));
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
@@ -82,6 +89,26 @@ for (const total of [0, 7]) for (const isPrivate of [false, true]) {
   });
 }
 for (const isPrivate of [false, true]) {
+  for (const [claimed, skipped, total, status] of [
+    [2, 0, 5, '本次全部领取'],
+    [0, 0, 0, '暂无可领取附件'],
+    [0, 5, 5, '领取结果待核对']
+  ] as const) {
+    test(`batch mail settlement ${status} private=${isPrivate}`, async t => {
+      const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, { claimed, skipped, total }));
+      const input = { text: '/一键领取邮件', platform: 'qq-bot' as const };
+      const result = await app.runHandler(claimAll, isPrivate ? app.events.privateMessage(input) : app.events.groupMessage(input));
+      assert.equal(result.messages.length, 1);
+      const [message] = result.messages;
+      assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
+      const view = inspectMessage(message.nodes);
+      assert.ok(view.text.includes(`状态：${status}`));
+      assert.equal(view.commands.includes('/储物袋'), claimed > 0);
+      assert.ok(!view.text.includes('5 封未领取'));
+      assert.ok(!view.commands.includes('/一键领取邮件'));
+      assert.equal(requests.length, 1);
+    });
+  }
   test(`partial email claim retains committed count without replay private=${isPrivate}`, async t => {
     const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, { claimed: 2, skipped: 1, total: 5 }));
     const event = isPrivate ? app.events.privateMessage({ text: '/一键领取邮件', platform: 'qq-bot' }) : app.events.groupMessage({ text: '/一键领取邮件', platform: 'qq-bot' });
@@ -89,11 +116,18 @@ for (const isPrivate of [false, true]) {
     const view = inspectMessage(result.messages[0].nodes);
     assert.equal(requests.length, 1);
     assert.ok(view.text.includes('成功领取 2 封邮件的附件'));
-    assert.ok(view.text.includes('1 封未领取成功'));
+    assert.ok(view.text.includes('状态：部分领取'));
+    assert.ok(view.text.includes('1 封未确认领取'));
     assert.ok(view.text.includes('不会因其他邮件失败而回滚'));
     assert.ok(!view.commands.includes('/一键领取邮件'));
     assert.ok(view.commands.includes('/我的邮件'));
     assert.ok(view.commands.includes('/储物袋'));
+    const nodes = result.messages[0].nodes.flatMap(node => node.type === 'Markdown' ? node.value : []);
+    const blocks = nodes.filter(node => node.type === 'MD.blockquote');
+    assert.equal(blocks.length, 3);
+    assert.match(JSON.stringify(blocks[1]), /奖励：成功领取 2 封/);
+    assert.match(JSON.stringify(blocks[2]), /待核对邮件：1 封/);
+    assert.deepEqual(nodes.filter(node => node.type === 'MD.button').map(node => node.options?.data), ['/我的邮件']);
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   });
   test(`delete confirmation preserves original ID and server window private=${isPrivate}`, async t => {
