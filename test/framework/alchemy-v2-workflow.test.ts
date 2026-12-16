@@ -125,8 +125,9 @@ test('真实机器人路由到Go事务：炼丹、重放、天工入口及翻页
   assert.ok(unEquip);
   await run(unEquip);
   const blocked = await run('/炼丹 预览 1 1');
-  assert.match(blocked.text, /单炉需/);
-  assert.ok(blocked.commands.includes('/储物袋 材料 草药'));
+  assert.match(blocked.text, /状态：聚灵丹暂不可炼制/);
+  assert.ok(blocked.commands.includes('/炼丹 天工'));
+  assert.ok(!blocked.commands.includes('/储物袋 材料 草药'));
   assert.ok(!blocked.commands.some(command => command.startsWith('/炼丹 确认 ')), 'missing equipment must block craft');
   await run(unEquip.replace('卸下', '装备'));
   for (const command of ['/炼丹 来源', '/炼丹 对比 1']) {
@@ -139,6 +140,10 @@ test('真实机器人路由到Go事务：炼丹、重放、天工入口及翻页
     assert.match((await run(text)).text, /聚灵丹 · 请求\d+炉/);
   }
   assert.equal((await audit()).crafts, 1, 'old commands must open preview rather than charge');
+  const entryBlocked = await run('/炼丹 预览 1 1', true, 'v2-two');
+  assert.match(entryBlocked.text, /请先完成炼丹师入门/);
+  assert.ok(entryBlocked.commands.includes('/炼丹 指引'));
+  assert.ok(!entryBlocked.commands.includes('/炼丹 入门'));
   const beginner = await run('/炼丹', true, 'v2-two');
   assert.match(beginner.text, /炼丹师/);
   const beginnerTools = await run('/炼丹 天工', true, 'v2-two');

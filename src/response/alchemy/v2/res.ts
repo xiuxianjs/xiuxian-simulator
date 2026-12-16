@@ -30,7 +30,7 @@ export default onResponse(selects, async event => {
       }
       const key = JSON.stringify([event.Platform, event.BotId, event.UserId, event.uid]);
       const command = event.MessageText ?? '';
-      const panel = /^\/炼丹(?:\s+(丹方|记录)(?:\s|$)|$)/.exec(command);
+      const panel = /^\/炼丹(?:\s+(丹方|记录|指引)(?:\s|$)|$)/.exec(command);
       const header = panel
         ? [
             { label: '职业', command: '/炼丹', selected: !panel[1], autoEnter: false },
@@ -40,7 +40,12 @@ export default onResponse(selects, async event => {
         : undefined;
 
       if (header) {
-        result.data.buttons = result.data.buttons.filter(button => button.command !== '/炼丹 丹方');
+        const guideTab = { label: '指引', command: '/炼丹 指引', selected: panel?.[1] === '指引', autoEnter: false };
+
+        result.data.buttons = [
+          guideTab,
+          ...result.data.buttons.filter(button => !header.some(tab => tab.command === button.command) && button.command !== '/炼丹 指引')
+        ];
       }
       const preview = /^\/炼丹 预览 ([1-9]\d*) ([1-9]\d*)$/.exec(command);
 

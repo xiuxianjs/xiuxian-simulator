@@ -68,7 +68,7 @@ for (const privateChat of [false, true]) {
     assert.match(message.text, /点击丹方下方的炉数按钮查看材料，再确认炼制/);
     assert.match(message.text, /第2\/2页 · 共7条/);
     const footer = nodes.slice(nodes.indexOf(quotes[1]) + 1).filter(node => node.type === 'MD.button');
-    assert.deepEqual(footer.map(node => node.options?.data), ['/炼丹 丹方 1', '/我的洞府']);
+    assert.deepEqual(footer.map(node => node.options?.data), ['/炼丹 丹方 1', '/炼丹 指引', '/我的洞府']);
   });
   test(`即时预览保持材料与确认同一引用块 private=${privateChat}`, async t => {
     const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, reply));
@@ -186,7 +186,7 @@ test('炼丹记录与指引选中对应标签，保留手动分页与返回洞�
     assert.equal(result.messages.length, 1);
     const message = result.messages[0];
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
-    assert.match(message.text, history ? /‹职业›\s*‹丹方›\s*‹▸记录›\s*‹指引›/ : /‹职业›\s*‹丹方›\s*‹记录›\s*‹▸指引›/);
+    assert.match(message.text, history ? /‹职业›\s*‹丹方›\s*‹▸记录›[\s\S]*‹指引›/ : /‹职业›\s*‹丹方›\s*‹记录›[\s\S]*‹▸指引›/);
     assert.match(message.text, history ? /聚灵丹[\s\S]*第2\/2页 · 共6条/ : /炼丹方式：在丹方中选择炉数/);
     for (const action of ['/炼丹', '/炼丹 丹方', '/炼丹 记录', '/炼丹 指引', '/我的洞府']) {
       assert.ok(message.commands.includes(action), action);
@@ -262,7 +262,7 @@ test('炼丹首页显示等级经验、当前等级效果和天工', async t => 
   const equipment = inspectMessage([{ type: 'Markdown', value: [quotes[2]] }]).text;
   assert.match(equipment, /丹火：青纹火 ‹切换›\n> 丹炉：青纹鼎 ‹切换›/);
   const footer = nodes.slice(nodes.indexOf(quotes[2]) + 1).filter(node => node.type === 'MD.button');
-  assert.deepEqual(footer.map(node => node.options?.data), ['/我的洞府']);
+  assert.deepEqual(footer.map(node => node.options?.data), ['/炼丹 指引', '/我的洞府']);
   assert.ok(message.commands.includes('/炼丹 天工'));
   assert.ok(!message.commands.includes('/炼丹 来源'));
   assert.ok(!message.commands.includes('/炼丹 进阶'));
