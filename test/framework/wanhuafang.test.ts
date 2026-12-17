@@ -5,6 +5,7 @@ import { createGameRouter } from '../../src/router';
 import { businessEnvelope, gameFixture } from './fixture';
 
 after(() => shutdownLogger());
+const wallet = { remaining: 200000, minStake: 1000, maxStake: 10000, resetAt: '2026-12-18T00:00:00+08:00' };
 
 test('万花坊开关缺省关闭，只接受布尔值 true 并立即更新入口', async t => {
   const { app, requests } = await gameFixture(t, request => {
@@ -20,7 +21,7 @@ test('万花坊开关缺省关闭，只接受布尔值 true 并立即更新入�
     }
     assert.match(request.path, /wanhuafang\.command$/);
 
-    return businessEnvelope(request.bid, { state: 'home' });
+    return businessEnvelope(request.bid, { ...wallet, state: 'home' });
   });
   await app.mount({ responseRouter: app.run(createGameRouter).router });
   const initial = app.run(() => getConfig().value);
@@ -43,24 +44,24 @@ test('万花坊开关缺省关闭，只接受布尔值 true 并立即更新入�
   assert.ok(!(await send('/我的活动')).commands.includes('/万花坊'));
 
   configure('true');
-  assert.match((await send('/万花坊 猜大')).text, /万花坊暂未开放/);
+  assert.match((await send('/万花坊 押大')).text, /万花坊暂未开放/);
   assert.equal(requests.filter(request => request.path.endsWith('wanhuafang.command')).length, 0);
 
   configure(true);
-  assert.ok((await send('/万花坊')).commands.includes('/万花坊 猜大'));
+  assert.ok((await send('/万花坊')).commands.includes('/万花坊 押大'));
   assert.ok((await send('/我的活动')).commands.includes('/万花坊'));
   assert.ok(!(await send('/我的活动', false)).commands.includes('/万花坊'));
 
   configure(false);
-  assert.match((await send('/万花坊 猜小')).text, /万花坊暂未开放/);
+  assert.match((await send('/万花坊 押小')).text, /万花坊暂未开放/);
   assert.match((await send('/万花坊 确认 r1_1_wh_myp9kc10_00aabbccddeeff1122334455')).text, /万花坊暂未开放/);
   assert.ok(!(await send('/我的活动')).commands.includes('/万花坊'));
   assert.equal(requests.filter(request => request.path.endsWith('wanhuafang.command')).length, 1);
 });
 
-test('万花坊仅限私聊，免费观象先发 GIF，重复及历史查询只发文字', async t => {
+test('万花坊仅限私聊，确认结算先发 GIF，重复及历史查询只发文字', async t => {
   const reference = 'r1_1_wh_myp9kc10_00aabbccddeeff1122334455';
-  const result = { side: '大', face: 5, won: true, correct: 7, streak: 7, praise: true };
+  const result = { side: '大', face: 5, won: true, net: 2500, return: 7500, streak: 7, suspicion: true };
   let rejectImage = false;
   const { app, requests } = await gameFixture(t, request => {
     assert.match(request.path, /wanhuafang\.command$/);
@@ -68,17 +69,14 @@ test('万花坊仅限私聊，免费观象先发 GIF，重复及历史查询只�
     assert.match((request.body.privateTarget as { scope: string })?.scope ?? '', /^(c2c|direct)$/);
     const args = request.body.arguments as Record<string, unknown>;
 
-    if (args.action === 'confirm') {
-      assert.equal(args.reference, reference);
-
-      return businessEnvelope(request.bid, { state: 'legacy-result', replayed: true, result: { ...result, net: 2500 } });
+    if (args.action === 'home') return businessEnvelope(request.bid, { ...wallet, state: 'home' });
+    if (args.action === 'recent') return businessEnvelope(request.bid, { ...wallet, state: 'result', replayed: true, result });
+    if (args.action === 'preview') {
+      assert.deepEqual(args, {action:'preview',side:'大',amount:'5000'});
+      return businessEnvelope(request.bid,{...wallet,state:'preview',side:'大',reference,stake:5000,return:7500,profit:2500,expiresAt:wallet.resetAt});
     }
-    assert.equal(args.mode, 'observation');
-    if (args.action === 'home') return businessEnvelope(request.bid, { state: 'home' });
-    if (args.action === 'recent') return businessEnvelope(request.bid, { state: 'result', replayed: true, result });
-    assert.deepEqual(args, { action: 'guess', mode: 'observation', side: '大' });
-
-    return businessEnvelope(request.bid, { state: 'result', result });
+    assert.deepEqual(args,{action:'confirm',reference});
+    return businessEnvelope(request.bid, { ...wallet,state: 'result', result });
   }, 200, { wanhuafang: { enabled: true } });
   await app.mount({ responseRouter: app.run(createGameRouter).router });
   const send = async (text: string, privateChat = true) => {
@@ -88,39 +86,38 @@ test('万花坊仅限私聊，免费观象先发 GIF，重复及历史查询只�
 
     return run.messages;
   };
-  for (const command of ['/万花坊', '/万花坊 猜大', `/万花坊 确认 ${reference}`]) {
+  for (const command of ['/万花坊', '/万花坊 押大', `/万花坊 确认 ${reference}`]) {
     const group = await send(command, false);
     assert.match(group[0].text, /请私聊机器人/);
     assert.equal(group.length, 1);
     assert.equal(requests.length, 0);
   }
   const home = await send('/万花坊');
-  assert.match(home[0].text, /免费参与/);
-  assert.ok(home[0].commands.includes('/万花坊 猜大'));
-  assert.ok(home[0].commands.includes('/万花坊 猜小'));
-  const first = await send('/万花坊 猜大');
+  assert.match(home[0].text, /灵石/);
+  assert.ok(home[0].commands.includes('/万花坊 押大'));
+  assert.ok(home[0].commands.includes('/万花坊 押小'));
+  const preview = await send('/万花坊 押大 5000');
+  assert.ok(preview[0].commands.includes(`/万花坊 确认 ${reference}`));
+  assert.match(preview[0].text,/5,000/);
+  const first = await send(`/万花坊 确认 ${reference}`);
   assert.equal(first.length, 2);
   const img = first[0].nodes.find(node => node.type === 'Image');
   assert.equal(img?.type, 'Image');
   assert.match(img.value, /^base64:\/\/R0lGOD/);
-  assert.match(first[1].text, /累计猜中 7 次/);
-  assert.match(first[1].text, /连着看准了 7 象/);
-  assert.doesNotMatch(first[1].text, /灵石|净赚|额度/);
+  assert.match(first[1].text, /本局净赚 2,500/);
+  assert.match(first[1].text, /连胜/);
+
 
   const replay = await send('/万花坊 最近结果');
   assert.equal(replay.length, 1);
-  assert.match(replay[0].text, /玉骰停在 5 点/);
-  const legacy = await send(`/万花坊 确认 ${reference}`);
-  assert.equal(legacy.length, 1);
-  assert.match(legacy[0].text, /原灵石变动 \+2,500/);
-
+  assert.match(replay[0].text, /开出 5 点/);
   app.actions.on('message.send', request => {
     const skipped = JSON.stringify(request).includes('base64://R0lGOD');
     if (skipped) rejectImage = true;
 
     return [createResult(skipped ? ResultCode.Fail : ResultCode.Ok, skipped ? 'GIF rejected' : 'ok', {})];
   });
-  const fallback = await send('/万花坊 猜大');
+  const fallback = await send(`/万花坊 确认 ${reference}`);
   assert.equal(rejectImage, true);
-  assert.match(fallback.at(-1)?.text ?? '', /累计猜中 7 次/);
+  assert.match(fallback.at(-1)?.text ?? '', /本局净赚 2,500/);
 });

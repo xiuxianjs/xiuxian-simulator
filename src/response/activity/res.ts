@@ -48,7 +48,7 @@ const PERSONAL_ROWS = [
 
   // 休闲
   { label: '怡红院', command: '/怡红院', introduction: '调息、勾栏与听曲' },
-  { label: '万花坊', command: '/万花坊', introduction: '观玉骰，猜大小' },
+  { label: '万花坊', command: '/万花坊', introduction: '押灵石，猜大小' },
 
   // 悬赏与榜单
   { label: '悬赏', command: '/悬赏榜', introduction: '今日恩怨，今日了' },
