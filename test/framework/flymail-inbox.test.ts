@@ -160,9 +160,11 @@ test('飞信读取失败保留所选会话及页码，境界入口在提示内',
 
 test('群内屏蔽设置不查询或展示飞信联系人',async t=>{
  const {app,requests}=await gameFixture(t,()=>{throw new Error('must not query');});
- const result=await app.runHandler(muteHandler,app.events.groupMessage({text:'/飞信禁言 141',platform:'qq-bot'}));
- assert.deepEqual(result.errors,[]);assert.equal(requests.length,0);assert.equal(result.messages.length,1);
- const view=inspectMessage(result.messages[0].nodes);assert.match(view.text,/私聊机器人/);assert.doesNotMatch(view.text,/141/);assert.deepEqual(view.commands,[]);
+ for (const text of ['/飞信禁言 141', '/飞信解除 141']) {
+   const result=await app.runHandler(muteHandler,app.events.groupMessage({text,platform:'qq-bot'}));
+   assert.deepEqual(result.errors,[]);assert.equal(requests.length,0);assert.equal(result.messages.length,1);
+   const view=inspectMessage(result.messages[0].nodes);assert.match(view.text,/私聊机器人/);assert.doesNotMatch(view.text,/141/);assert.deepEqual(view.commands,[]);
+ }
 });
 
 test('旧飞信会话预览和详情隐藏无审核标记的正文', async t => {
@@ -209,8 +211,8 @@ test('飞信屏蔽回执不展示旧道号、自由文本或服务器按钮', as
   });
 
   for (const [command, pattern, buttons] of [
-    ['/飞信禁言 141', /已屏蔽该玩家的飞信/, ['/飞信解除 141', '/飞信']],
-    ['/飞信解除 141', /已解除对该玩家的飞信屏蔽/, ['/飞信']],
+    ['/飞信禁言 141', /状态：已屏蔽该玩家的飞信/, ['/飞信解除 141', '/飞信']],
+    ['/飞信解除 141', /状态：已解除对该玩家的飞信屏蔽/, ['/飞信']],
     ['/飞信禁言 142', /飞信屏蔽操作未完成/, ['/飞信']]
   ] as const) {
     const result = await app.runHandler(muteHandler, app.events.privateMessage({ text: command, platform: 'qq-bot' }));
@@ -221,7 +223,31 @@ test('飞信屏蔽回执不展示旧道号、自由文本或服务器按钮', as
     assert.doesNotMatch(view.text, /占位词/);
     assert.ok(view.commands.every(command => !command.includes('占位词')));
     assert.deepEqual(view.commands.filter(command => command.startsWith('/飞信')), buttons);
+    const markdown = sent.nodes.find(node => node.type === 'Markdown');
+    assert.ok(markdown?.type === 'Markdown' && Array.isArray(markdown.value));
+    const quote = markdown.value.find(node => node.type === 'MD.blockquote');
+    assert.ok(quote?.type === 'MD.blockquote' && Array.isArray(quote.value));
+    assert.equal(quote.value.some(node => node.type === 'MD.button' && node.options?.data === '/飞信解除 141'), command === '/飞信禁言 141');
+    assert.ok(markdown.value.some(node => node.type === 'MD.button' && node.value === '‹返回飞信›' && node.options?.data === '/飞信'));
   }
+});
+
+test('屏蔽和解除的写入结果待核对时只提供返回飞信', async t => {
+  const { app, requests } = await gameFixture(t, () => { throw new Error('私有异常占位词'); });
+  for (const [text, operation, state] of [
+    ['/飞信禁言 141', 'flymail.mute', '屏蔽结果待核对'],
+    ['/飞信解除 141', 'flymail.unmute', '解除屏蔽结果待核对']
+  ] as const) {
+    const result = await app.runHandler(muteHandler, app.events.privateMessage({ text, platform: 'qq-bot' }));
+    assert.equal(result.messages.length, 1);
+    const view = inspectMessage(result.messages[0].nodes);
+    assert.ok(view.text.includes('状态：' + state));
+    assert.doesNotMatch(view.text, /已屏蔽|已解除|私有异常占位词/);
+    assert.deepEqual(view.commands, ['/飞信']);
+    assert.ok(requests.at(-1)?.path.endsWith('/' + operation));
+    assert.deepEqual(requests.at(-1)?.body.arguments, { targetUid: '141', targetBid: null });
+  }
+  assert.equal(requests.length, 2);
 });
 
 test('飞信查看拒绝使用固定提示和当前会话刷新按钮', async t => {

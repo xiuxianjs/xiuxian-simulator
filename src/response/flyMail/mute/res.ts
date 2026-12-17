@@ -4,10 +4,12 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { useMessage } from '@src/utils/useMessage';
 import { parseFlyMailMuteCommand } from '@src/utils/flyMailCommand';
 import { selects } from '@src/response/config';
+import { resultBubble, type BubbleAction, type BubbleStatus } from '@src/response/presentation';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useMention, useEvent } from 'alemonjs';
 
 const MUTE_FEEDBACK = new Set(['不能对自己进行操作', '该用户不存在', '参数无效', '飞信服务暂不可用']);
+const backToFlyMail = { label: '返回飞信', command: '/飞信' };
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -42,64 +44,49 @@ export default onResponse(selects, async e => {
     }
   }
 
+  const mute = parsed.action === 'mute';
+  const sendReceipt = (status: BubbleStatus, lines: string[], actions?: BubbleAction[]) => message.send(
+      resultBubble({
+        isPrivate,
+        bid,
+        title: '飞信 · 屏蔽设置',
+        bar: false,
+        status,
+        lines,
+        actions,
+        footer: [backToFlyMail]
+      })
+    );
+  let response;
+
   try {
-    const response = await runRobotBusiness(
+    response = await runRobotBusiness(
       e,
-      parsed.action === 'mute' ? 'flymail.mute' : 'flymail.unmute',
+      mute ? 'flymail.mute' : 'flymail.unmute',
       { targetUid: String(targetUid), targetBid: targetBid ?? null },
       parseRobotFlyMailMute,
       next,
       async reply => {
         const locked = /^(?:需达到.+后开放|炼气.+及以上方可开启该功能)/.test(reply.text);
-        const text =
-          reply.text === parsed.usageText || MUTE_FEEDBACK.has(reply.text)
-            ? reply.text
-            : locked
-              ? reply.text
-              : '飞信屏蔽操作未完成。';
+        const text = reply.text === parsed.usageText || MUTE_FEEDBACK.has(reply.text) ? reply.text : locked ? reply.text : '飞信屏蔽操作未完成。';
 
-        await message.send(
-          FormatGui({
-            isPrivate,
-            bid,
-            title: '飞信 · 屏蔽设置',
-            content: Format.createMarkdown().addText(text),
-            footer: [...(locked ? [{ label: '我的境界', command: '/我的境界' }] : []), { label: '查看飞信', command: '/飞信' }]
-          })
-        );
+        await sendReceipt('fail', ['状态：操作未完成', text], locked ? [{ label: '我的境界', command: '/我的境界' }] : undefined);
       }
     );
-
-    if (response.handled) {
-      return;
-    }
-    const confirmation = parsed.action === 'mute' ? '已屏蔽该玩家的飞信。' : '已解除对该玩家的飞信屏蔽。';
-
-    const md = Format.createMarkdown();
-
-    md.addBlockquote(Format.createMarkdown().addText(confirmation));
-
-    await message.send(
-      FormatGui({
-        isPrivate,
-        bid,
-        title: '飞信 · 屏蔽设置',
-        content: md,
-        footer: [
-          ...(parsed.action === 'mute' && targetUid > 0 ? [{ label: '解除屏蔽', command: `/飞信解除 ${targetUid}` }] : []),
-          { label: '查看飞信', command: '/飞信' }
-        ]
-      })
-    );
   } catch {
-    await message.send(
-      FormatGui({
-        isPrivate,
-        bid,
-        title: '飞信 · 屏蔽设置',
-        content: Format.createMarkdown().addText('操作结果待确认，请稍后查看。'),
-        footer: [{ label: '查看飞信', command: '/飞信' }]
-      })
-    );
+    const operation = mute ? '屏蔽' : '解除屏蔽';
+
+    await sendReceipt('warn', [`状态：${operation}结果待核对。`, '说明：暂时无法确认设置是否已生效。']);
+
+    return;
   }
+  if (response.handled) {
+    return;
+  }
+
+  await sendReceipt(
+    'done',
+    [mute ? '状态：已屏蔽该玩家的飞信。' : '状态：已解除对该玩家的飞信屏蔽。'],
+    mute && targetUid > 0 ? [{ label: '解除屏蔽', command: `/飞信解除 ${targetUid}` }] : undefined
+  );
 });
