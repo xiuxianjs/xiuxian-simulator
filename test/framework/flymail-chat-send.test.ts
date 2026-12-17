@@ -30,8 +30,8 @@ for (const privateChat of [true]) {
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
     const view = inspectMessage(message.nodes);
     assert.match(view.text, /柳如烟（MID QX000888）/);
-    assert.doesNotMatch(view.text, /发送成功|返回飞信/);
-    assert.deepEqual(view.commands, ['/飞信', '/发飞信 1000005 ', '/发飞信 1000005 ']);
+    assert.match(view.text, /状态：飞信已发送/);
+    assert.deepEqual(view.commands, ['/发飞信 1000005 [会话:41] ', '/飞信 会话 41', '/发飞信 1000005 [会话:41] ', '/飞信']);
     const quotes = message.nodes.flatMap(node => node.type === 'Markdown' ? node.value.filter(child => child.type === 'MD.blockquote') : []);
     assert.equal(quotes.length, 3);
     for (const [index, [name, content]] of [['我', '你好哟'], ['柳如烟', '你好'], ['我', '在吗在吗']].entries()) {
@@ -41,7 +41,8 @@ for (const privateChat of [true]) {
       assert.match(detail.text, new RegExp(name));
       assert.match(detail.text, new RegExp(content));
       assert.match(detail.text, /11:51/);
-      assert.deepEqual(detail.commands, index === 1 ? ['/发飞信 1000005 '] : []);
+      assert.match(detail.text, index === 1 ? /收到/ : /发出/);
+      assert.deepEqual(detail.commands, index === 1 ? ['/发飞信 1000005 [会话:41] '] : []);
       if (index === 1) {
         assert.ok(detail.text.indexOf(content) < detail.text.indexOf('回复'));
         assert.ok(quote.value.some(node => node.type === 'MD.button' && !node.options?.autoEnter));
@@ -107,6 +108,19 @@ test('发送接口中断只引导查看，不暴露异常也不提供重复发�
   assert.match(view.text, /结果待确认/);
   assert.doesNotMatch(view.text, /socket|重新发送/);
   assert.deepEqual(view.commands, ['/飞信']);
+});
+
+test('回复结果待确认时可直接核对原会话，无正文回显或重发按钮', async t => {
+  const { app, requests } = await gameFixture(t, () => { throw new Error('socket lost after commit'); });
+  const event = app.events.privateMessage({ text: '/发飞信 1000005 [会话:41] 测试正文', platform: 'qq-bot' });
+  const result = await app.runHandler(handler, event);
+  assert.equal(requests.length, 1);
+  assert.ok(requests[0].path.endsWith('/flymail.reply'));
+  assert.deepEqual(requests[0].body.arguments, { scope: 'friend', target: { uid: 1000005 }, content: '测试正文', originConversationId: 41 });
+  const view = inspectMessage(result.messages[0].nodes);
+  assert.match(view.text, /发送结果待确认/);
+  assert.doesNotMatch(view.text, /测试正文|socket|重发/);
+  assert.deepEqual(view.commands, ['/飞信 会话 41']);
 });
 
 test('明确拒绝只保留原收件人，收信人屏蔽时不提供解除操作', async t => {

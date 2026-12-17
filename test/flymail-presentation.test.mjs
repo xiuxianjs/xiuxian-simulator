@@ -73,8 +73,12 @@ test('flymail scopes use top options and sender actions while send and mute reta
    const quotes=nodes.filter(n=>n.type==='MD.blockquote');
    const chronological=[...chat.history.list].sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt)||a.id-b.id);
    assert.equal(quotes.length,chronological.length);
-   chronological.forEach((item,index)=>{assert.ok(quotes[index].value.some(n=>n.type==='MD.text'&&n.value.startsWith((item.senderUid===1?'我':item.senderName)+' · ')));assert.ok(quotes[index].value.some(n=>n.type==='MD.text'&&n.value===item.content));});
-   assert.deepEqual(nodes.filter(n=>n.type==='MD.button').map(n=>n.options.data),['/飞信',`/发飞信 ${chat.targetUid} `]);
+   chronological.forEach((item,index)=>{
+    const quote=quotes[index].value;
+    assert.ok(quote.some(n=>n.type==='MD.bold'&&n.value===(item.senderUid===1?'我':item.senderName)));
+    assert.ok(quote.some(n=>n.type==='MD.text'&&n.value===(item.contentReviewed?item.content:'正文暂不可展示。')));
+   });
+   assert.deepEqual(nodes.filter(n=>n.type==='MD.button').map(n=>n.options.data),[`/飞信 会话 ${chat.conversationId}`,`/发飞信 ${chat.targetUid} [会话:${chat.conversationId}] `,'/飞信']);
    assert.ok(!nodes.some(n=>n.type==='MD.text'&&n.value===row.result.data.message));
    continue;
   }
@@ -99,17 +103,19 @@ test('flymail scopes use top options and sender actions while send and mute reta
   assert.ok(!/当前频道|已禁言|发送：|禁言：|解除：/.test(uiText));
   if(row.result.success){
    const sendCommands={friend:'/我的好友',master:'/发师门飞信 ',guild:'/发宗门飞信 ',companion:'/发道侣飞信 ',team:'/发队伍飞信 '};
-   const write=nodes.find(node=>node.type==='MD.button'&&['‹写信›','‹继续写信›'].includes(node.value));
-   assert.equal(write.options.data,row.result.data.view==='messages'?`/发飞信 ${row.result.data.conversation.targetUid} `:row.args.scope==='friend'?sendCommands.friend:sendCommands[row.args.scope]);
+   const write=nodes.find(node=>node.type==='MD.button'&&['‹写信›','‹回复会话›'].includes(node.value));
+   const conversation=row.result.data.conversation;
+   assert.equal(write.options.data,conversation?`/发飞信 ${conversation.targetUid} [会话:${conversation.id}] `:sendCommands[row.args.scope]);
    for(const item of row.result.data.list){
     const body=item.contentReviewed ? item.content : '正文暂不可展示。';
     const quoted=nodes.filter(node=>node.type==='MD.blockquote').find(node=>node.value.some(child=>child.type==='MD.text'&&child.value===body));
     assert.ok(quoted,'message content lost');
-    assert.ok(quoted.value.some(node=>node.type==='MD.text'&&node.value.startsWith((item.senderUid===1?'我':item.senderName)+' · ')));
+    const sender=item.senderUid===1?'我':item.senderName;
+    assert.ok(quoted.value.some(node=>conversation?node.type==='MD.bold'&&node.value===sender:node.type==='MD.text'&&node.value.startsWith(sender+' · ')));
     assert.ok(!quoted.value.some(node=>node.type==='MD.text'&&node.value.includes(`(${item.senderUid})`)));
     const reply=quoted.value.find(node=>node.type==='MD.button'&&node.value.startsWith('‹回复'));
     if(row.args.scope==='friend'){
-     if(item.senderUid>0&&item.senderUid!==1) assert.equal(reply.options.data,`/发飞信 ${item.senderUid} `);
+     if(item.senderUid>0&&item.senderUid!==1) assert.equal(reply.options.data,`/发飞信 ${item.senderUid} [会话:${conversation.id}] `);
      else assert.equal(reply,undefined);
     }else if(item.senderUid===1)assert.equal(reply,undefined);else assert.equal(reply.options.data,sendCommands[row.args.scope]);
    }
@@ -147,6 +153,6 @@ test('flymail keeps exact page scope and supplies targets without requiring visi
  const flatten=nodes=>nodes.flatMap(node=>Array.isArray(node.value)?flatten(node.value):[node]);
  const buttons=flatten(nodes).filter(node=>node.type==='MD.button');
  assert.ok(buttons.some(node=>node.options.data===`/飞信 会话 ${conversationId} 1`));assert.ok(buttons.some(node=>node.options.data===`/飞信 会话 ${conversationId} 3`));
- assert.ok(buttons.some(node=>node.options.data==='/发飞信 27 '));assert.ok(!buttons.some(node=>node.options.data==='/发飞信 1 '));
+ assert.ok(buttons.some(node=>node.options.data===`/发飞信 27 [会话:${conversationId}] `));assert.ok(!buttons.some(node=>node.options.data.startsWith('/发飞信 1 ')));
  assert.equal(state.calls,1);
 });

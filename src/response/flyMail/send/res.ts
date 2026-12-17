@@ -3,7 +3,8 @@ import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotFlyMailSend } from '@src/api/bot/flymail-send';
 import { parseFlyMailSendCommand } from '@src/utils/flyMailCommand';
-import { flyMailDraft, flyMailLabels, flyMailQuote, flyMailViewCommand } from '@src/utils/flyMailPresentation';
+import { flyMailConversationQuote, flyMailDraft, flyMailLabels, flyMailViewCommand } from '@src/utils/flyMailPresentation';
+import type { BubbleAction } from '@src/response/presentation/sections';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { resolveRobotTargetFromArg } from '@src/utils/targetUid';
@@ -44,8 +45,12 @@ export default onResponse(selects, async e => {
   }
   const target = parsed.scope === 'friend' ? await resolveRobotTargetFromArg(parsed.targetArg, mention) : null;
   const view = flyMailViewCommand(parsed.scope);
+  const viewAction = (id?: number) => ({
+    label: parsed.scope === 'friend' && id ? '查看会话' : parsed.scope === 'friend' ? '查看会话列表' : '查看飞信',
+    command: flyMailViewCommand(parsed.scope, id)
+  });
   const targetUidFromInput = target && 'uid' in target ? target.uid : undefined;
-  const send = async (text: string, footer: { label: string; command: string }[]) => {
+  const send = async (text: string, actions: BubbleAction[], back?: BubbleAction) => {
     if (!isPrivateEvent(e)) {
       await message.send(FormatGui({ bid: e.UserId, bar: false, content: Format.createMarkdown().addText('请私聊机器人查看飞信操作结果。') }));
 
@@ -58,7 +63,7 @@ export default onResponse(selects, async e => {
         title: flyMailLabels[parsed.scope],
         bar: false,
         content: Format.createMarkdown().addText(text),
-        footer
+        footer: back ? [actions, [back]] : actions
       })
     );
   };
@@ -102,13 +107,15 @@ export default onResponse(selects, async e => {
             ? resolvedUid
             : undefined);
         const command =
-          flyMailDraft(parsed.scope, recipient) +
-          (parsed.originConversationId && (parsed.scope !== 'friend' || recipient) ? `[会话:${parsed.originConversationId}] ` : '');
-        const edit = { label: parsed.content ? '重新编辑' : '继续写信', command };
+          flyMailDraft(parsed.scope, recipient, parsed.originConversationId) +
+          (parsed.originConversationId && parsed.scope !== 'friend' ? `[会话:${parsed.originConversationId}] ` : '');
+        const edit = { label: parsed.content ? '重新编辑' : '继续写信', command, autoEnter: false };
 
         await send(text, [
           ...(editable ? [edit] : []),
-          ...(reason === '请选择收信人' ? [{ label: '我的好友', command: '/我的好友' }] : [{ label: '查看飞信', command: view }])
+          ...(reason === '请选择收信人'
+            ? [{ label: '我的好友', command: '/我的好友' }]
+            : [viewAction(reason.startsWith('原会话已失效') ? undefined : parsed.originConversationId)])
         ]);
       }
     );
@@ -119,16 +126,19 @@ export default onResponse(selects, async e => {
     result = response.data;
   } catch {
     // A transport failure cannot prove the write failed. Never invite a resend.
-    await send('飞信发送结果待确认，请先查看会话。', [{ label: '查看飞信', command: view }]);
+    await send('状态：发送结果待确认。请查看飞信记录核对。', [viewAction(parsed.originConversationId)]);
 
     return;
   }
   const targetUid = result.chat?.targetUid ?? result.targetUid;
-  const conversationId = result.conversationId;
-  const footer = [
-    { label: parsed.scope === 'friend' ? '会话列表' : '查看飞信', command: view },
-    ...((parsed.scope !== 'friend' && conversationId) || targetUid ? [{ label: '继续写信', command: flyMailDraft(parsed.scope, targetUid) }] : [])
+  const conversationId = result.chat?.conversationId ?? result.conversationId ?? parsed.originConversationId;
+  const actions = [
+    viewAction(conversationId),
+    ...((parsed.scope !== 'friend' && conversationId) || targetUid
+      ? [{ label: '继续写信', command: flyMailDraft(parsed.scope, targetUid, conversationId), autoEnter: false }]
+      : [])
   ];
+  const back = parsed.scope === 'friend' && conversationId ? { label: '返回会话列表', command: view } : undefined;
 
   if (!isPrivateEvent(e)) {
     await send('飞信已发送。', []);
@@ -136,20 +146,25 @@ export default onResponse(selects, async e => {
     return;
   }
   if (result.chat) {
-    const md = Format.createMarkdown();
-
-    if (result.chat.title) {
-      md.addText(result.chat.title).addNewline();
-    }
+    const md = Format.createMarkdown().addText('状态：飞信已发送。').addNewline().addText('会话：').addBold(result.chat.title).addNewline();
 
     const items = [...result.chat.history.list].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id - b.id);
 
     for (const item of items) {
-      md.addBlockquote(flyMailQuote(item, e.uid)).addNewline();
+      md.addBlockquote(flyMailConversationQuote(item, e.uid)).addNewline();
     }
-    await message.send(FormatGui({ isPrivate: e.isPrivate, bid: e.UserId, bar: false, header: footer, content: md }));
+    await message.send(
+      FormatGui({
+        isPrivate: e.isPrivate,
+        bid: e.UserId,
+        bar: false,
+        title: flyMailLabels[parsed.scope],
+        content: md,
+        footer: back ? [actions, [back]] : actions
+      })
+    );
 
     return;
   }
-  await send('飞信已发送。', footer);
+  await send('状态：飞信已发送。', actions, back);
 });

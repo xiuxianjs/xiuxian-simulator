@@ -1,5 +1,5 @@
 import { isPrivateEvent } from '@src/utils/privateEvent';
-import { flyMailDraft, flyMailLabels, flyMailQuote, flyMailTime, flyMailViewCommand } from '@src/utils/flyMailPresentation';
+import { flyMailConversationQuote, flyMailDraft, flyMailLabels, flyMailQuote, flyMailTime, flyMailViewCommand } from '@src/utils/flyMailPresentation';
 import { useMessage } from '@src/utils/useMessage';
 import { parseFlyMailHomeCommand } from '@src/utils/flyMailCommand';
 import { parseRobotFlyMailHome, parseRobotFriendInbox } from '@src/api/bot/fly-mail-queries';
@@ -115,15 +115,19 @@ export default onResponse(selects, async e => {
   const inbox = 'view' in data ? data : undefined;
   const conversation = inbox?.conversation;
 
+  if (conversation) {
+    md.addNewline()
+      .addText('会话：')
+      .addBold(conversation.title ?? conversation.targetName)
+      .addNewline();
+  }
   addOptions(md, [
     {
-      label: conversation ? '继续写信' : '写信',
-      command: flyMailDraft(parsed.scope, conversation?.targetUid)
+      label: conversation ? '回复会话' : '写信',
+      command: flyMailDraft(parsed.scope, conversation?.targetUid, conversation?.id),
+      ...(conversation ? { autoEnter: false } : {})
     }
   ]);
-  if (conversation) {
-    md.addText(conversation.title ?? conversation.targetName).addNewline();
-  }
   if (inbox?.view === 'conversations') {
     if (inbox.conversations.length === 0) {
       md.addText('状态：暂无会话');
@@ -135,7 +139,7 @@ export default onResponse(selects, async e => {
           lines: [`时间：${flyMailTime(item.lastMessageAt)}`, item.previewReviewed ? item.preview : '正文暂不可展示。'],
           actions: [
             { label: '打开会话', command: `/飞信 会话 ${item.id}` },
-            { label: '回复', command: flyMailDraft('friend', item.targetUid) }
+            { label: '回复', command: flyMailDraft('friend', item.targetUid, item.id), autoEnter: false }
           ]
         })
       );
@@ -144,7 +148,7 @@ export default onResponse(selects, async e => {
     md.addText(conversation ? '状态：暂无消息记录' : '状态：暂无飞信');
   }
   data.list.forEach(item => {
-    md.addBlockquote(flyMailQuote(item, e.uid));
+    md.addBlockquote(conversation ? flyMailConversationQuote(item, e.uid) : flyMailQuote(item, e.uid));
   });
 
   void message.send(
