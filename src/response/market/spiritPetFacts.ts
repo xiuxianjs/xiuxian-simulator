@@ -27,6 +27,7 @@ export function marketSpiritPetLines(pet: MarketSpiritPet, summary = false) {
     `境界：${pet.realmName ?? `境界 ${pet.realmLevel}`}${summary ? '' : ` · 修为 ${pet.cultivation}`}`,
     ...spiritPetBloodlineFacts(pet.bloodline, pet.bloodlineRefinement),
     ...(summary ? [] : [naturalTalentLine(pet.naturalTalent)]),
+    ...(pet.coTalent ? [`共斗天赋：${pet.coTalent}`] : []),
     `剩余寿命：${marketRemainingTime(pet.expiresAt)}`
   ].filter(Boolean);
 }

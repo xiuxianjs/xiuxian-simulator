@@ -11,7 +11,7 @@ after(() => shutdownLogger());
 
 test('我的灵宠筛选分页、详情返回及空页入口', async t => {
   const pet = {
-    id: 15, displayName: '赤纹狐', state: 'listed', realmName: '筑基初期', remainingSeconds: 120,
+    id: 15, coTalent: '天毒 · 主人法术攻击 +6%', displayName: '赤纹狐', state: 'listed', realmName: '筑基初期', remainingSeconds: 120,
     bloodline: 1, rank: 0, affection: 0, relation: '陌生'
   };
   const { app, requests } = await gameFixture(t, request => {
@@ -44,6 +44,8 @@ test('我的灵宠筛选分页、详情返回及空页入口', async t => {
   const link = '/灵宠详情 15 持有 已上架 2';
   assert.ok(listed.commands.includes(link));
   const detail = await dispatch(link);
+  assert.match(listed.text, /共斗天赋：天毒 · 主人法术攻击 \+6%/);
+  assert.match(detail.text, /共斗天赋：天毒 · 主人法术攻击 \+6%/);
   assert.ok(detail.commands.includes('/我的灵宠 已上架 2'));
   assert.ok(!detail.commands.includes('/我的上架'));
   assert.deepEqual(requests[1].body.arguments, { petId: 15 });

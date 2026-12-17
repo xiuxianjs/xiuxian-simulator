@@ -140,7 +140,7 @@ export default onResponse(selects, async e => {
           species: pet.species,
           bloodline: pet.bloodline,
           id: pet.petId,
-          lines: [`境界：${pet.realmName}`, `剩余寿命：${pet.lifeDays} 天`],
+          lines: [`境界：${pet.realmName}`, `剩余寿命：${pet.lifeDays} 天`, ...(pet.coTalent ? [`共斗天赋：${pet.coTalent}`] : [])],
           choices: [
             { label: '查看灵宠', command: `/灵宠详情 ${pet.petId}` },
             { label: '加入灵宠山', command: spiritPetAdmissionCommand('新增', pet.petId) }
