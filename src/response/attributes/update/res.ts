@@ -15,7 +15,7 @@ const formatBattlePercent = new Intl.NumberFormat('en-US', { maximumFractionDigi
 const pillActions = [
   { label: '+3', command: '/服用 培元丹 3' },
   { label: '+5', command: '/服用 培元丹 5' },
-  { label: '+N', command: '/一键服用 陪元丹 99' }
+  { label: '+N', command: '/一键服用 培元丹 99' }
 ];
 
 /**

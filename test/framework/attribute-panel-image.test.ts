@@ -105,7 +105,7 @@ for (const mode of ['group', 'private', 'render-failed', 'send-failed', 'text', 
     assert.deepEqual(pillShortcuts, [
       ['/服用 培元丹 3', '‹+3›'],
       ['/服用 培元丹 5', '‹+5›'],
-      ['/一键服用 陪元丹 99', '‹+N›']
+      ['/一键服用 培元丹 99', '‹+N›']
     ]);
     for (const command of ['/我的装备', '/我的功法', '/天师宝录', '/经络', '/道途印证']) {
       assert.ok(controls.commands.includes(command), command);
