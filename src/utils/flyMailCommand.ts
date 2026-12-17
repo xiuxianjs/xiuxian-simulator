@@ -1,6 +1,8 @@
 import type { FlyMailScope } from '@src/api/schemas/fly-mail-query';
 import type { FlyMailMuteStateResult } from '@src/api/schemas/flymail-mute';
 
+export const flyMailMuteListCommand = '/飞信 屏蔽名单';
+
 export const parseFlyMailHomeCommand = (messageText: string): { scope: FlyMailScope; page: number; conversationId?: number } | null => {
   const text = String(messageText ?? '').trim();
   const conversation = text.match(/^[!！/#＃]?飞信\s+会话\s+(\d+)(?:\s+(\d+))?$/);

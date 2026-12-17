@@ -211,8 +211,8 @@ test('飞信屏蔽回执不展示旧道号、自由文本或服务器按钮', as
   });
 
   for (const [command, pattern, buttons] of [
-    ['/飞信禁言 141', /状态：已屏蔽该玩家的飞信/, ['/飞信解除 141', '/飞信']],
-    ['/飞信解除 141', /状态：已解除对该玩家的飞信屏蔽/, ['/飞信']],
+    ['/飞信禁言 141', /状态：已屏蔽该玩家的飞信/, ['/飞信解除 141', '/飞信 屏蔽名单', '/飞信']],
+    ['/飞信解除 141', /状态：已解除对该玩家的飞信屏蔽/, ['/飞信 屏蔽名单', '/飞信']],
     ['/飞信禁言 142', /飞信屏蔽操作未完成/, ['/飞信']]
   ] as const) {
     const result = await app.runHandler(muteHandler, app.events.privateMessage({ text: command, platform: 'qq-bot' }));
@@ -232,7 +232,7 @@ test('飞信屏蔽回执不展示旧道号、自由文本或服务器按钮', as
   }
 });
 
-test('屏蔽和解除的写入结果待核对时只提供返回飞信', async t => {
+test('屏蔽和解除的写入结果待核对时可查看名单或返回飞信', async t => {
   const { app, requests } = await gameFixture(t, () => { throw new Error('私有异常占位词'); });
   for (const [text, operation, state] of [
     ['/飞信禁言 141', 'flymail.mute', '屏蔽结果待核对'],
@@ -242,12 +242,64 @@ test('屏蔽和解除的写入结果待核对时只提供返回飞信', async t 
     assert.equal(result.messages.length, 1);
     const view = inspectMessage(result.messages[0].nodes);
     assert.ok(view.text.includes('状态：' + state));
+    assert.match(view.text, /对象：道友 #141/);
     assert.doesNotMatch(view.text, /已屏蔽|已解除|私有异常占位词/);
-    assert.deepEqual(view.commands, ['/飞信']);
+    assert.deepEqual(view.commands, ['/飞信 屏蔽名单', '/飞信']);
     assert.ok(requests.at(-1)?.path.endsWith('/' + operation));
     assert.deepEqual(requests.at(-1)?.body.arguments, { targetUid: '141', targetBid: null });
   }
   assert.equal(requests.length, 2);
+});
+
+test('从飞信主页打开屏蔽名单，分页并用原指令逐条解除', async t => {
+  let ids = [146, 143, 145, 141, 144, 142];
+  const { app, requests } = await gameFixture(t, request => {
+    const args = request.body.arguments as Record<string, unknown>;
+    if (request.path.endsWith('/flymail.unmute')) {
+      ids = ids.filter(id => id !== Number(args.targetUid));
+      return businessEnvelope(request.bid, { outcome: 'updated', targetName: '旧名字占位词', realmName: null });
+    }
+    if (args.view === 'conversations') return businessEnvelope(request.bid, inbox());
+    assert.deepEqual(args, { scope: 'friend', page: '1' });
+    return businessEnvelope(request.bid, { ...base, muteList: ids.map(uid => ({ uid, name: '旧名字占位词' })), list: [message(1)] });
+  });
+  const open = async (text: string, response = handler) => {
+    const result = await app.runHandler(response, app.events.privateMessage({ text, platform: 'qq-bot' }));
+    assert.equal(result.messages.length, 1);
+    return inspectMessage(result.messages[0].nodes);
+  };
+  const home = await open('/飞信');
+  assert.ok(home.commands.includes('/飞信 屏蔽名单'));
+  const first = await open('/飞信 屏蔽名单');
+  assert.match(first.text, /第1\/2页/);
+  assert.doesNotMatch(first.text, /旧名字占位词|会话41记录1/);
+  assert.deepEqual(first.commands.slice(0, 5), [141, 142, 143, 144, 145].map(id => '/飞信解除 ' + id));
+  const second = await open('/飞信 屏蔽名单 2');
+  assert.deepEqual(second.commands, ['/飞信解除 146', '/飞信 屏蔽名单 1', '/飞信']);
+  const receipt = await open(second.commands[0], muteHandler);
+  assert.ok(receipt.commands.includes('/飞信 屏蔽名单'));
+  assert.deepEqual(requests.at(-1)?.body.arguments, { targetUid: '146', targetBid: null });
+  const updated = await open('/飞信 屏蔽名单 2');
+  assert.doesNotMatch(updated.text, /#146/);
+  assert.ok(!updated.commands.includes('/飞信解除 146'));
+  ids = [];
+  assert.match((await open('/飞信 屏蔽名单')).text, /当前没有屏蔽/);
+
+  const count = requests.length;
+  const group = await app.runHandler(handler, app.events.groupMessage({ text: '/飞信 屏蔽名单', platform: 'qq-bot' }));
+  assert.equal(requests.length, count);
+  const groupView = inspectMessage(group.messages[0].nodes);
+  assert.match(groupView.text, /私聊机器人/);
+  assert.deepEqual(groupView.commands, []);
+});
+
+test('屏蔽名单加载失败保留重试与返回，避免显示成空名单', async t => {
+  const { app } = await gameFixture(t, r => businessEnvelope(r.bid, { ...base, muteList: [{ uid: 0, name: '占位词' }] }));
+  const result = await app.runHandler(handler, app.events.privateMessage({ text: '/飞信 屏蔽名单 2', platform: 'qq-bot' }));
+  const view = inspectMessage(result.messages[0].nodes);
+  assert.match(view.text, /屏蔽名单暂时无法读取/);
+  assert.doesNotMatch(view.text, /当前没有屏蔽|占位词/);
+  assert.deepEqual(view.commands, ['/飞信 屏蔽名单 2', '/飞信']);
 });
 
 test('飞信查看拒绝使用固定提示和当前会话刷新按钮', async t => {

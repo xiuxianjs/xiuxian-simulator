@@ -2,7 +2,7 @@ import { isPrivateEvent } from '@src/utils/privateEvent';
 import { parseRobotFlyMailMute } from '@src/api/bot/flymail-mute';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { useMessage } from '@src/utils/useMessage';
-import { parseFlyMailMuteCommand } from '@src/utils/flyMailCommand';
+import { flyMailMuteListCommand, parseFlyMailMuteCommand } from '@src/utils/flyMailCommand';
 import { selects } from '@src/response/config';
 import { resultBubble, type BubbleAction, type BubbleStatus } from '@src/response/presentation';
 import { FormatGui } from '@src/utils/messageHelper';
@@ -10,6 +10,7 @@ import { Format, onResponse, useMention, useEvent } from 'alemonjs';
 
 const MUTE_FEEDBACK = new Set(['不能对自己进行操作', '该用户不存在', '参数无效', '飞信服务暂不可用']);
 const backToFlyMail = { label: '返回飞信', command: '/飞信' };
+const viewMuteList = { label: '查看屏蔽名单', command: flyMailMuteListCommand };
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -76,7 +77,11 @@ export default onResponse(selects, async e => {
   } catch {
     const operation = mute ? '屏蔽' : '解除屏蔽';
 
-    await sendReceipt('warn', [`状态：${operation}结果待核对。`, '说明：暂时无法确认设置是否已生效。']);
+    await sendReceipt(
+      'warn',
+      [`状态：${operation}结果待核对。`, ...(targetUid > 0 ? [`对象：道友 #${targetUid}`] : []), '说明：查看屏蔽名单，核对该道友是否仍在名单内。'],
+      [viewMuteList]
+    );
 
     return;
   }
@@ -87,6 +92,6 @@ export default onResponse(selects, async e => {
   await sendReceipt(
     'done',
     [mute ? '状态：已屏蔽该玩家的飞信。' : '状态：已解除对该玩家的飞信屏蔽。'],
-    mute && targetUid > 0 ? [{ label: '解除屏蔽', command: `/飞信解除 ${targetUid}` }] : undefined
+    [...(mute && targetUid > 0 ? [{ label: '解除屏蔽', command: `/飞信解除 ${targetUid}` }] : []), viewMuteList]
   );
 });
