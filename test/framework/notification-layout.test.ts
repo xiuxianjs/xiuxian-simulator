@@ -248,7 +248,7 @@ test('旧飞信通知历史只显示固定提示和查看入口', async t => {
   const message = result.messages[0];
   assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
   const view = inspectMessage(message.nodes);
-  assert.match(view.text, /你有飞信记录，请查看飞信/);
+  assert.match(view.text, /旧飞信记录.*正文暂不可展示/s);
   assert.doesNotMatch(view.text, /回显标题占位词|回显正文占位词/);
   assert.ok(view.commands.includes('/飞信'));
 });

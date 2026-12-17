@@ -119,6 +119,7 @@ export const settingsActions = {
     object(
       {
         page: integer,
+        totalPages: integer,
         hasNext: boolean,
         nextCursor: text,
         items: list(
@@ -142,7 +143,7 @@ export const settingsActions = {
           )
         )
       },
-      ['nextCursor']
+      ['nextCursor', 'totalPages']
     ),
     input => `/我的通知 ${input.page ?? 1}`,
     (data, input) => {

@@ -87,7 +87,7 @@ test('私聊地址缺失时只在订阅群提醒收件人，不泄露正文、�
  assert.deepEqual(subscriptionQueries,[7]);
  assert.ok(!requests.some(path=>path.endsWith('/activity/candidates')));
  const view=inspectMessage(result.messages[0].nodes);
- assert.match(view.text,/你有新的飞信/);assert.doesNotMatch(view.text,/秘密|41|宗门|师门|队伍/);assert.deepEqual(view.commands,['/通知设置 flymail 关闭']);
+ assert.match(view.text,/你有新的飞信。请私聊机器人发送 \/飞信 查看/);assert.doesNotMatch(view.text,/秘密|41|宗门|师门|队伍/);assert.deepEqual(view.commands,['/通知设置 flymail 关闭']);
  assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code,ResultCode.Ok);
 });
 test('飞信群提醒按收件人限频，冷却期间仍逐封尝试私聊', async t => {
@@ -173,6 +173,11 @@ test('真实任务忽略旧组织群和管理员路由，旧告警不再转发�
  for(const message of result.messages) {
   assert.equal(message.target?.scope,'c2c');assert.equal(message.target?.targetId,'private-recipient');
   assert.equal(result.actions[message.actionIndex].results?.[0].code,ResultCode.Ok);
+  const view = inspectMessage(message.nodes);
+  assert.match(view.text, /旧飞信记录/);
+  assert.doesNotMatch(view.text, /秘密|会话号41/);
+  assert.ok(view.commands.includes('/飞信'));
+  assert.ok(!view.commands.some(command => command.startsWith('/发')));
  }
  const old=acknowledgements.find(row=>row.eventId==='flymail.subscription.required:99');assert.equal(old.delivery.route,'history');
 });

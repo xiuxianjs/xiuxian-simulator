@@ -1,13 +1,20 @@
 import { createBackendRequestContext } from '@src/api/bot/context';
 import { parseNotificationHistory } from '@src/api/bot/notification-history-queries';
 import { requestRobotBusiness } from '@src/api/bot/robot-business';
-import { fishingBossNoticeCommand, fishingNotificationLayout, isRetiredActivityNotification, notificationTextLayout, pkHistoryReportLayout } from '@src/notification/presentation';
+import {
+  fishingBossNoticeCommand,
+  fishingNotificationLayout,
+  isRetiredActivityNotification,
+  notificationTextLayout,
+  pkHistoryReportLayout
+} from '@src/notification/presentation';
 import { selects } from '@src/response/config';
 import { mentionsRetiredFeature } from '@src/response/retiredFeatures';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { commandText } from '@src/utils/commandPrefix';
-import { flyMailNoticeQuote, flyMailViewCommand, parseFlyMailNotice } from '@src/utils/flyMailPresentation';
+import { flyMailNoticeQuote, flyMailPrivateReminder, parseFlyMailNotice } from '@src/utils/flyMailPresentation';
+import { section } from '@src/response/presentation/sections';
 import { formatGameTime } from '@src/utils/gameTime';
 import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
 import { isPrivateEvent } from '@src/utils/privateEvent';
@@ -47,30 +54,26 @@ export default onResponse(selects, async e => {
 
     nav = { current: result.page, total: result.totalPages, hasNext: result.hasNext, command: '/我的通知 {page}', autoEnter: false };
 
-    const items = result.items.filter(item => !isRetiredActivityNotification(item.id) && !item.id.startsWith('guild.competition.') && !mentionsRetiredFeature(item.text));
+    const items = result.items.filter(
+      item => !isRetiredActivityNotification(item.id) && !item.id.startsWith('guild.competition.') && !mentionsRetiredFeature(item.text)
+    );
+
     if (items.length === 0) {
       md.addText('本页暂无通知');
     }
     for (const [index, item] of items.entries()) {
       if (item.id.startsWith('flymail.subscription.required:')) {
-        md.addBlockquote(createQuoteMarkdown(['旧飞信转发提醒已停用，飞信仅向实际收件人私聊投递。']));
+        md.addBlockquote(section({ title: '旧飞信提醒', lines: ['状态：旧飞信转发提醒已停用。'] }));
         continue;
       }
       if (!isPrivateEvent(e) && (item.flymail || item.id.startsWith('flymail.'))) {
-        md.addBlockquote(createQuoteMarkdown(['你有飞信记录，请私聊机器人发送 /飞信 查看。']));
+        md.addBlockquote(section({ title: '飞信提醒', lines: [`说明：${flyMailPrivateReminder}`] }));
         continue;
       }
       const mail = parseFlyMailNotice(item.flymail);
 
-      if (mail) {
-        const quote = flyMailNoticeQuote(mail, e.uid);
-
-        quote.addText(' ').addButton(markdownButtonLabel('查看飞信'), { data: commandText(flyMailViewCommand(mail.scope, mail.conversationId)) });
-        md.addBlockquote(quote);
-        continue;
-      }
-      if (item.id.startsWith('flymail.')) {
-        md.addBlockquote(createQuoteMarkdown(['你有飞信记录，请查看飞信。'], [{ label: '查看飞信', command: '/飞信' }]));
+      if (item.flymail || item.id.startsWith('flymail.')) {
+        md.addBlockquote(flyMailNoticeQuote(mail, e.uid));
         continue;
       }
       const fishingCastId = item.fishingCastId ?? /^fishing\.result:(fc_[0-9a-f]{32}):[1-9]\d*$/.exec(item.id)?.[1];

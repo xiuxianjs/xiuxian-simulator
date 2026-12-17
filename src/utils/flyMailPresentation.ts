@@ -2,7 +2,7 @@ import { Format } from 'alemonjs';
 import type { FlyMailScope } from '@src/api/schemas/fly-mail-query';
 import { parseGameTime, type GameTimeInput } from './gameTime';
 import { createQuoteMarkdown, FormatGui } from './messageHelper';
-import { section } from '@src/response/presentation/sections';
+import { section, type BubbleAction } from '@src/response/presentation/sections';
 
 export const flyMailLabels = { friend: '好友飞信', master: '师门飞信', guild: '宗门飞信', companion: '道侣飞信', team: '队伍飞信' } as const;
 export const flyMailViewCommand = (scope: FlyMailScope, conversationId?: number) => scope === 'friend'
@@ -86,24 +86,48 @@ export function parseFlyMailNotice(raw: unknown): FlyMailNotice | undefined {
 
   return item as unknown as FlyMailNotice;
 }
-export function flyMailNoticeQuote(item: FlyMailNotice, viewerUid: number | undefined) {
-  return item.contentReviewed === true
-    ? flyMailQuote({ ...item, senderName: item.senderNameReviewed === true ? item.senderName : `道友（UID ${item.senderUid}）` }, viewerUid)
-    : createQuoteMarkdown(['你有飞信记录，请查看飞信。']);
+export const flyMailPrivateReminder = '请私聊机器人发送 /飞信 查看。';
+
+export function flyMailNoticeQuote(item?: FlyMailNotice, viewerUid?: number) {
+  const view = {
+    label: item?.scope === 'friend' ? '查看会话' : '查看飞信',
+    command: item ? flyMailViewCommand(item.scope, item.conversationId) : '/飞信',
+    autoEnter: false
+  };
+
+  if (item?.contentReviewed !== true) {
+    return section({ title: '旧飞信记录', lines: ['状态：正文暂不可展示。'], actions: [view] });
+  }
+
+  const own = item.senderUid === viewerUid;
+  const sender = item.senderNameReviewed === true ? item.senderName : `道友（UID ${item.senderUid}）`;
+  const actions: BubbleAction[] = [view];
+
+  if (!own) {
+    actions.push({
+      label: '回复',
+      command: flyMailDraft(item.scope, item.senderUid, item.conversationId),
+      autoEnter: false
+    });
+  }
+
+  return section({
+    title: flyMailLabels[item.scope],
+    lines: [`发件人：${own ? '我' : sender}`, `时间：${flyMailTime(item.createdAt)}`, '', item.content],
+    actions
+  });
+}
+
+export function flyMailHistoryNoticeData(item?: FlyMailNotice, viewerUid?: number) {
+  return FormatGui({
+    mention: false,
+    bar: false,
+    content: Format.createMarkdown().addBlockquote(flyMailNoticeQuote(item, viewerUid))
+  }).format.value;
 }
 
 export function flyMailNoticeData(raw: unknown, viewerUid: number) {
   const item = parseFlyMailNotice(raw);
 
-  if (!item || item.senderUid === viewerUid) {
-    return;
-  }
-
-  return FormatGui({
-    mention: false,
-    bar: false,
-    title: flyMailLabels[item.scope],
-    content: Format.createMarkdown().addBlockquote(flyMailNoticeQuote(item, viewerUid)),
-    footer: [{ label: item.scope === 'friend' ? '查看会话' : '查看飞信', command: flyMailViewCommand(item.scope, item.conversationId) }]
-  }).format.value;
+  return item?.senderUid === viewerUid ? undefined : flyMailHistoryNoticeData(item, viewerUid);
 }

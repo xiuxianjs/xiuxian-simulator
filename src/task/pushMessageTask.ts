@@ -2,7 +2,7 @@ import { playerNotificationEnabled } from '@src/api/bot/notification-cache';
 import { getBackendConfig } from '@src/api/bot/config';
 import { withFlyMailBuffer, withNotificationBuffer, withNotificationDeliveryCheck } from '@src/notification/flymailBuffer';
 import type { NotificationDelivery, NotificationRelayEvent } from '@src/api/bot/notification-relay';
-import { flyMailNoticeData } from '@src/utils/flyMailPresentation';
+import { flyMailHistoryNoticeData, flyMailNoticeData } from '@src/utils/flyMailPresentation';
 import { deliverFlyMailNotification } from '@src/notification/flymailDelivery';
 import { getAppConfig } from '@src/utils/appConfig';
 import {
@@ -17,7 +17,13 @@ import {
   retryNotificationRelay
 } from '@src/api/bot/notification-relay';
 import { deliverLegacyNotification, deliverPlayerNotification, deliverNotificationOnce } from '@src/notification/service';
-import { fishingBossNotificationSource, isRetiredActivityNotification, notificationNoticeData, notificationSettingsData, notificationNavigationData } from '@src/notification/presentation';
+import {
+  fishingBossNotificationSource,
+  isRetiredActivityNotification,
+  notificationNoticeData,
+  notificationSettingsData,
+  notificationNavigationData
+} from '@src/notification/presentation';
 import { logger, type DataEnums } from 'alemonjs';
 import { randomUUID } from 'crypto';
 
@@ -213,7 +219,7 @@ async function processPlayerNotification(
     const fishingReference = payload.source === fishingBossNotificationSource ? payload.fishingBossEventId : payload.fishingCastId;
     const data =
       payload.source === 'flymail.message.received'
-        ? (flyMailNoticeData(payload.flymail, ownerUserId) ?? notificationNoticeData(payload.data, payload.source))
+        ? (flyMailNoticeData(payload.flymail, ownerUserId) ?? flyMailHistoryNoticeData())
         : notificationNoticeData(payload.data, payload.source, fishingReference);
     const delivery = await deliverNotificationOnce(row.eventId, async () => {
       if (!(await playerNotificationEnabled(ownerUserId, payload.source))) {
@@ -224,16 +230,15 @@ async function processPlayerNotification(
         return Promise.resolve({ route: 'history' as const, reason: 'no_target' as const });
       }
       if (payload.source === 'flymail.message.received') {
-        return deliverWithCurrentRecipient(row, consumer, ownerUserId, () => deliverFlyMailNotification(row.eventId, row.recipientBid ?? '', notificationSettingsData(data, payload.source), proactiveEnabled(), ownerUserId)
+        const notice = notificationSettingsData(data, payload.source);
+
+        return deliverWithCurrentRecipient(row, consumer, ownerUserId, () => deliverFlyMailNotification(row.eventId, row.recipientBid ?? '', notice, proactiveEnabled(), ownerUserId)
         );
       }
 
-      return deliverWithCurrentRecipient(row, consumer, ownerUserId, () => deliverPlayerNotification(
-          ownerUserId,
-          row.recipientBid!,
-          notificationSettingsData(data, payload.source),
-          proactiveEnabled()
-        )
+      const notice = notificationSettingsData(data, payload.source);
+
+      return deliverWithCurrentRecipient(row, consumer, ownerUserId, () => deliverPlayerNotification(ownerUserId, row.recipientBid!, notice, proactiveEnabled())
       );
     });
 

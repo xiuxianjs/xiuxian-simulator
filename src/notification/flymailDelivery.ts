@@ -7,6 +7,7 @@ import { notificationChannel, getNotificationPrivateTarget } from './channel';
 import { deliverNotification, legacyNotificationTarget } from './delivery';
 import { withFlyMailGroupReminder } from './flymailBuffer';
 import { deliverNotificationOnce } from './service';
+import { flyMailPrivateReminder } from '@src/utils/flyMailPresentation';
 
 /** 所有飞信仅向收件人私聊发送正文；群内仅发送不含会话信息的提醒。 */
 export async function deliverFlyMailNotification(
@@ -43,7 +44,7 @@ export async function deliverFlyMailNotification(
   if (!group) {
     return { route: 'history', reason: 'no_target' };
   }
-  const reminder = Format.create().addMarkdown(Format.createMarkdown().addText('你有新的飞信，请私聊机器人发送 /飞信 查看。')).value;
+  const reminder = Format.create().addMarkdown(Format.createMarkdown().addText(`你有新的飞信。${flyMailPrivateReminder}`)).value;
 
   if (!(await acquireFlyMailGroupReminder(platform, bid))) {
     return { route: 'history', reason: 'group_reminder_cooldown' };

@@ -433,9 +433,7 @@ export function notificationNoticeData(data: DataEnums[], source = '', fishingRe
       ? [{ label: encounter ? '查看奇遇' : '查看战报', command, autoEnter: false }]
       : []
     : notificationActions(source, text);
-  const body = source === 'market.listing.expired'
-    ? text.replace(/(?:\r?\n){2}查看：\/(?:我的灵宠|灵宠历史)[ \t]*(?:\r?\n)?$/, '')
-    : text;
+  const body = source === 'market.listing.expired' ? text.replace(/(?:\r?\n){2}查看：\/(?:我的灵宠|灵宠历史)[ \t]*(?:\r?\n)?$/, '') : text;
   const { title, lines } = fishing ?? notificationTextLayout(body);
   const built = noticeBubble({
     title: fishingNotice ? '修仙 · 通知' : noticeTitle(title),
@@ -670,12 +668,12 @@ function notificationBody(data: DataEnums[]): DataEnums[] {
 }
 
 /** 导航只由实际发送批次追加一次，不能放进各通知条目。 */
-export function notificationNavigationData(data: DataEnums[]): DataEnums[] {
+export function notificationNavigationData(data: DataEnums[], historyLabel = '我的通知'): DataEnums[] {
   const navigation = Format.createMarkdown();
 
   addOptions(navigation, [
     { label: '通知设置', command: '/通知设置', autoEnter: false },
-    { label: '我的通知', command: '/我的通知', autoEnter: false }
+    { label: historyLabel, command: '/我的通知', autoEnter: false }
   ]);
 
   const heading = Format.create().addMarkdown(Format.createMarkdown().addBold('修仙 · 通知').addNewline().addNewline()).value;

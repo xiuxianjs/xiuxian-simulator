@@ -246,7 +246,10 @@ export default onResponse(selects, async e => {
               command: pageCommand
             }
           : undefined,
-      footer: [[{ label: '刷新', command: commandForPage(data.page) }], [back(data.page)]]
+      footer: [
+        [{ label: '刷新', command: commandForPage(data.page) }],
+        [back(data.page), ...(conversation ? [{ label: '返回通知列表', command: '/我的通知' }] : [])]
+      ]
     })
   );
 });

@@ -115,7 +115,10 @@ test('SSE 飞信按固定窗口推送，普通消息认领阻塞时也不等待�
   assert.deepEqual(result.errors, []);
   assert.equal(sendCount, 1);
   assert.equal(result.messages.length, 1);
-  assert.match(inspectMessage(result.messages[0].nodes).text, /实时飞信内容/);
+  const view = inspectMessage(result.messages[0].nodes);
+  assert.match(view.text, /实时飞信内容/);
+  assert.match(view.text, /返回通知列表/);
+  assert.equal(view.commands.filter(command => command === '/我的通知').length, 1);
   assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   assert.deepEqual(receipts, [{ route: 'private', reason: 'sent' }]);
 });

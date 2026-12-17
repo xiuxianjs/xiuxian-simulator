@@ -22,7 +22,14 @@ export const NOTIFICATION_BUFFER_MS = 30_000;
 export const withNotificationBuffer = <T>(owner: string, send: () => Promise<T>): Promise<T> => context.run({ mode: `standard:${owner}` }, send);
 
 type Item = { data: DataEnums[]; reminderBid?: string; canSend?: SendCheck; resolve: () => void; reject: (error: unknown) => void };
-type Batch = { items: Item[]; size: number; timer: ReturnType<typeof setTimeout>; send: (data: DataEnums[]) => Promise<void>; prepare?: Prepare };
+type Batch = {
+  items: Item[];
+  size: number;
+  timer: ReturnType<typeof setTimeout>;
+  send: (data: DataEnums[]) => Promise<void>;
+  prepare?: Prepare;
+  historyLabel?: string;
+};
 const batches = new Map<string, Batch>();
 const sending = new Map<string, Promise<void>>();
 
@@ -76,7 +83,7 @@ function batchData(items: Item[]): DataEnums[] {
   return Format.create().addMarkdown(markdown).value;
 }
 
-async function sendItems(items: Item[], send: Batch['send'], prepare: Prepare | undefined, decorate: boolean): Promise<void> {
+async function sendItems(items: Item[], send: Batch['send'], prepare: Prepare | undefined, decorate: boolean, historyLabel?: string): Promise<void> {
   try {
     await prepare?.();
   } catch (error) {
@@ -101,15 +108,19 @@ async function sendItems(items: Item[], send: Batch['send'], prepare: Prepare | 
       void check.value.finish().catch(() => {});
     } else {
       permitted.push(item);
-      if (check.value !== true) { permits.push(check.value); }
+      if (check.value !== true) {
+        permits.push(check.value);
+      }
     }
   }
-  if (!permitted.length) { return; }
+  if (!permitted.length) {
+    return;
+  }
 
   try {
     const data = batchData(permitted);
 
-    await send(decorate ? notificationNavigationData(data) : data);
+    await send(decorate ? notificationNavigationData(data, historyLabel) : data);
     // A success can end the hold immediately. Uncertain platform results
     // leave the hold in place until its server-side expiry.
     await Promise.allSettled(permits.map(permit => permit.finish()));
@@ -128,7 +139,7 @@ function flush(key: string, batch: Batch): void {
 
   // 同对象按批发送，前一批失败不能阻止后一批；每批独立回传结果。
   const previous = sending.get(key) ?? Promise.resolve();
-  const delivery = previous.catch(() => {}).then(() => sendItems(batch.items, batch.send, batch.prepare, true));
+  const delivery = previous.catch(() => {}).then(() => sendItems(batch.items, batch.send, batch.prepare, true, batch.historyLabel));
 
   sending.set(key, delivery);
   void delivery.finally(() => {
@@ -141,8 +152,9 @@ function flush(key: string, batch: Batch): void {
 /** 仅通知消费链启用；按玩家和实际目标合并，所有原事件分别确认。 */
 export function bufferFlyMailSend(target: NotificationTarget, data: DataEnums[], send: Batch['send'], prepare?: Prepare): Promise<void> {
   const { mode, reminderBid, canSend } = context.getStore() ?? {};
+  const historyLabel = mode === 'flymail' ? '返回通知列表' : undefined;
   const sendChecked = (decorate: boolean) => new Promise<void>((resolve, reject) => {
-      void sendItems([{ data, reminderBid, canSend, resolve, reject }], send, prepare, decorate);
+      void sendItems([{ data, reminderBid, canSend, resolve, reject }], send, prepare, decorate, historyLabel);
     });
 
   if (!mode) {
@@ -169,6 +181,7 @@ export function bufferFlyMailSend(target: NotificationTarget, data: DataEnums[],
       size: 0,
       send,
       prepare,
+      historyLabel,
       timer: setTimeout(() => flush(key, created), mode.startsWith('flymail') ? FLYMAIL_BUFFER_MS : NOTIFICATION_BUFFER_MS)
     };
 

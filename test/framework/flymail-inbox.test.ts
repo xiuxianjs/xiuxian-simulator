@@ -45,6 +45,7 @@ for (const privateChat of [true]) {
     assert.match(history.text, /会话41记录6/);
     assert.doesNotMatch(history.text, /会话42|最新摘要/);
     assert.ok(history.commands.includes('/飞信'));
+    assert.ok(history.commands.includes('/我的通知'));
     assert.ok(history.commands.includes('/发飞信 141 [会话:41] '));
     assert.ok(!history.commands.some(command => command.startsWith('/发飞信 1 ')));
     assert.match(history.text, /我 · 发出/);

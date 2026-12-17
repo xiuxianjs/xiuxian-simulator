@@ -13,7 +13,7 @@ const notice = { contentReviewed: true, senderNameReviewed: true, messageId: 3, 
 
 test('收到飞信按各自范围回复，按钮在正文后且仅预填，旧载荷不猜目标', async t => {
   const app = createTestApp(); t.after(() => app.dispose());
-  for (const [scope, command] of [['friend', '/发飞信 5 '], ['companion', '/发道侣飞信 '], ['guild', '/发宗门飞信 '], ['master', '/发师门飞信 '], ['team', '/发队伍飞信 ']]) {
+  for (const [scope, command] of [['friend', '/发飞信 5 [会话:41] '], ['companion', '/发道侣飞信 '], ['guild', '/发宗门飞信 '], ['master', '/发师门飞信 '], ['team', '/发队伍飞信 ']]) {
     const result = await app.runHandler(async () => {
       const data = flyMailNoticeData({ ...notice, scope }, 1); assert.ok(data);
       const [message] = useMessage(); await message.send(data);
@@ -30,7 +30,10 @@ test('收到飞信按各自范围回复，按钮在正文后且仅预填，旧�
     assert.ok(text.text.indexOf('秘境见') < text.text.indexOf('回复'));
     assert.ok(quote.value.some(node => node.type === 'MD.button' && !node.options?.autoEnter));
   }
-  assert.equal(flyMailNoticeData({ messageId: 1, conversationId: 41 }, 1), undefined);
+  const legacy = flyMailNoticeData({ messageId: 1, conversationId: 41 }, 1);
+  assert.ok(legacy);
+  assert.match(inspectMessage(legacy).text, /旧飞信记录/);
+  assert.deepEqual(inspectMessage(legacy).commands, ['/飞信']);
   assert.equal(flyMailNoticeData({ ...notice, senderUid: 1 }, 1), undefined);
 });
 
@@ -43,11 +46,11 @@ test('通知历史飞信保留正文和回复，隐藏投递状态，旧通知�
   assert.equal(result.messages.length, 1);
   assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   const view = inspectMessage(result.messages[0].nodes);
-  assert.match(view.text, /清霜.*09:00/);
+  assert.match(view.text, /发件人：清霜[\s\S]*时间：.*09:00/);
   assert.match(view.text, /秘境见/);
   assert.doesNotMatch(view.text, /已保存在此处|历史记录/);
   assert.match(view.text, /旧通知正文/);
-  assert.ok(view.commands.includes('/发飞信 5 '));
+  assert.ok(view.commands.includes('/发飞信 5 [会话:41] '));
   assert.ok(view.commands.includes('/飞信 会话 41'));
 });
 
@@ -67,6 +70,7 @@ test('群内通知历史隐藏飞信正文与旧管理员告警，不提供会�
  const result=await app.runHandler(historyHandler,app.events.groupMessage({text:'/我的通知',platform:'qq-bot'}));
  assert.deepEqual(result.errors,[]);assert.equal(result.messages.length,1);
  const view=inspectMessage(result.messages[0].nodes);assert.doesNotMatch(view.text,/秘密|清霜|秘境见|09:00/);
+ assert.match(view.text,/飞信提醒.*私聊机器人/s);
  assert.ok(!view.commands.some(c=>c.startsWith('/飞信')||c.startsWith('/发')));
 });
 
@@ -94,7 +98,7 @@ test('缺少审核标记的结构化旧通知只显示固定提示，保留查�
     const message = result.messages[0];
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
     const view = inspectMessage(message.nodes);
-    assert.match(view.text, /你有飞信记录，请查看飞信/);
+    assert.match(view.text, /旧飞信记录.*正文暂不可展示/s);
     assert.doesNotMatch(view.text, /旧名称占位词|旧正文占位词/);
     assert.deepEqual(view.commands.filter(command => command.startsWith('/飞信') || command.startsWith('/发')), ['/飞信 会话 41']);
   }
