@@ -336,6 +336,7 @@ const robotBusinessOperations = [
   'newcomer-activity.claim-task',
   'newcomer-activity.overview',
   'normal.payment-create',
+  'normal.payment-gift',
   'normal.payment-state',
   'normal.payment-timeout',
   'notifications.group-disable',

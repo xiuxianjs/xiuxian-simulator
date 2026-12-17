@@ -34,6 +34,9 @@ export async function getPaymentOrders(bid: string, uid: number, page: number) {
 
     return {
       orderNo: row.orderNo,
+      ...(typeof row.giftRecipient === 'number' && Number.isSafeInteger(row.giftRecipient) && row.giftRecipient > 0
+        ? { giftRecipient: row.giftRecipient }
+        : {}),
       crystalFen: typeof row.crystalFen === 'number' ? row.crystalFen : 0,
       status: row.status,
       payAmount: row.payAmount,

@@ -1,3 +1,4 @@
+import { detailBubble } from '@src/response/presentation';
 import { parseRobotNormalPaymentState } from '@src/api/bot/normal-payment';
 import { requestRobotBusiness } from '@src/api/bot/robot-business';
 import type { BackendSponsorCheckout } from '@src/api/bot/sponsor-payment';
@@ -42,39 +43,55 @@ export async function presentPaymentCheckout(
   const yuan = (checkout.order.payAmount / 100).toFixed(2);
 
   const funding = orderNo.startsWith('GX');
-  const content = Format.createMarkdown().addBlockquote(
-    createQuoteMarkdown(
-      [
-        `商品：${packageName}`,
-        `支付：¥${yuan}`,
-        `订单号：${orderNo}`,
-        '说明：请使用下方支付二维码。',
-        ...(checkout.promotionTexts ? ['本订单返利参与说明', ...checkout.promotionTexts] : [])
-      ],
-      [
-        { label: '查询订单', command: `/查询充值订单 ${orderNo}`, autoEnter: false },
-        { label: '恢复支付二维码', command: `/继续支付 ${orderNo}`, autoEnter: false }
-      ]
-    )
-  );
+  const gift = checkout.order.giftRecipient;
+  const query = { label: '订单详情', command: `/查询充值订单 ${orderNo}`, autoEnter: false };
 
-  if (funding) {
-    content.addNewline().addText('请扫码或在外部浏览器打开').addLink('支付链接', checkout.payUrl);
+  if (gift) {
+    await message.send(
+      detailBubble({
+        isPrivate,
+        bid,
+        bar: false,
+        title: '扫码支付 · ¥' + yuan,
+        groups: [{ title: packageName, lines: [], actions: [query, { label: '刷新二维码', command: `/继续支付 ${orderNo}`, autoEnter: false }] }],
+        footer: navigation
+      })
+    );
+  } else {
+    const content = Format.createMarkdown().addBlockquote(
+      createQuoteMarkdown(
+        [
+          `商品：${packageName}`,
+          `支付：¥${yuan}`,
+          `订单号：${orderNo}`,
+          '说明：请使用下方支付二维码。',
+          ...(checkout.promotionTexts ? ['本订单返利参与说明', ...checkout.promotionTexts] : [])
+        ],
+        [
+          { label: '查询订单', command: `/查询充值订单 ${orderNo}`, autoEnter: false },
+          { label: '恢复支付二维码', command: `/继续支付 ${orderNo}`, autoEnter: false }
+        ]
+      )
+    );
+
+    if (funding) {
+      content.addNewline().addText('请扫码或在外部浏览器打开').addLink('支付链接', checkout.payUrl);
+    }
+    await message.send(
+      FormatGui({
+        isPrivate,
+        bid,
+        title: '订单待支付',
+        content,
+        footer: funding
+          ? [
+              { label: '我的钱包', command: '/我的钱包', autoEnter: false },
+              { label: '我的订单', command: '/我的订单', autoEnter: false }
+            ]
+          : navigation
+      })
+    );
   }
-  await message.send(
-    FormatGui({
-      isPrivate,
-      bid,
-      title: '订单待支付',
-      content,
-      footer: funding
-        ? [
-            { label: '我的钱包', command: '/我的钱包', autoEnter: false },
-            { label: '我的订单', command: '/我的订单', autoEnter: false }
-          ]
-        : navigation
-    })
-  );
   try {
     await sendPaymentQr(client, checkout);
   } catch {
@@ -113,6 +130,20 @@ export async function presentPaymentCheckout(
 
         if (order.status === 'SUCCESS') {
           clearInterval(pollTimer);
+          if (gift) {
+            await message.send(
+              detailBubble({
+                isPrivate,
+                bid,
+                bar: false,
+                title: '赠送成功',
+                groups: [{ title: packageName, lines: ['状态：已到账'], actions: [query] }],
+                footer: navigation
+              })
+            );
+
+            return;
+          }
           if (orderNo.startsWith('GX')) {
             await feedback('已到账 ' + yuan + ' 创世结晶，可在我的权益中查看。');
 

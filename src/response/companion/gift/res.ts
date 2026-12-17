@@ -1,10 +1,14 @@
+import { listBubble, type BubbleSection } from '@src/response/presentation';
+import { giftProducts, presentGift } from '@src/response/recharge/gift';
+import { isPrivateEvent } from '@src/utils/privateEvent';
 import { useMessage } from '@src/utils/useMessage';
 /**
  * 赠送礼物指令
  * /赠送                      → 显示支持类别
  * /赠送 丹药 筑基丹 [uid|@目标] [数量] → 直接转赠，数量默认1
  * /赠送 礼物 <名字> [uid|@目标] → 好友赠礼
- * /赠送 <uid|@目标>          → 显示礼物列表供挑选
+ * /赠送 <uid> [月卡|闭关卡|灵脉] → 私聊显示普通礼物和特权，指定特权直接预览
+ * /赠送 <uid|@目标>          → 群聊显示礼物列表供挑选
  * /赠送 <礼物名称>           → 显示我的好友供挑选
  * /赠送 <uid|@目标> <礼物名称> → 直接赠送
  */
@@ -20,7 +24,7 @@ export default onResponse(selects, async e => {
   const [message] = useMessage();
   const [mention] = useMention();
   const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
+  const isPrivate = isPrivateEvent(e);
   const [, next] = useEvent();
 
   const text = e.MessageText?.trim() ?? '';
@@ -35,6 +39,10 @@ export default onResponse(selects, async e => {
     .trim()
     .split(/\s+/)
     .filter(Boolean);
+
+  if ((/^\d+$/.test(parts[0]) && giftProducts.includes(parts[1])) || parts[0] === '确认') {
+    return presentGift(e, next);
+  }
 
   if (['丹方', '图纸', '锻造图纸'].includes(parts[0])) {
     const content = Format.createMarkdown().addText('丹方和锻造图纸不可赠送');
@@ -80,6 +88,11 @@ export default onResponse(selects, async e => {
     firstParam = hasTarget ? targetArg : giftName;
     secondParam = hasTarget ? giftName : undefined;
   }
+  const pageMatch = isPrivate && !category && !targetBid && /^\d+$/.test(parts[0]) && parts.length === 2 ? /^第([1-9]\d{0,5})页$/.exec(parts[1]) : null;
+
+  if (pageMatch) {
+    secondParam = undefined;
+  }
   const response = await runRobotBusiness(
     e,
     'companion.gift',
@@ -121,6 +134,9 @@ export default onResponse(selects, async e => {
       md.addBlockquote(createQuoteMarkdown([`${label}：${detail}`], example ? [{ label: '赠送', command: `/赠送 ${label} ${example}` }] : []));
     }
     md.addText('用法：/赠送 类别 名字 UID或@道友 [数量]');
+    if (isPrivate) {
+      md.addNewline().addText('私聊发送 /赠送 玩家UID，可选择月卡、闭关卡或灵脉。').addNewline();
+    }
     md.addText('数量默认1，无需同宗门或好友关系。');
     md.addText('丹方和锻造图纸不可赠送。道侣道具转赠不自动触发使用效果。');
     await message.send(FormatGui({ isPrivate, bid, title: '赠送 · 支持类别', content: md }));
@@ -203,6 +219,55 @@ export default onResponse(selects, async e => {
       }
 
       const d = giftListResult;
+
+      if (isPrivate) {
+        const pageSize = 3;
+        const total = Math.max(1, Math.ceil(d.gifts.length / pageSize));
+        const current = Math.min(Number(pageMatch?.[1] ?? 1), total);
+        const groups: BubbleSection[] = [{ title: d.targetName ?? '道友', id: d.targetId, suffix: '· 接收人', lines: [], plain: true }];
+
+        for (const gift of d.gifts.slice((current - 1) * pageSize, current * pageSize)) {
+          const limit = gift.isPremium
+            ? `今日已送：${d.dailyPremiumGiftUsed}/${d.dailyPremiumGiftLimit}`
+            : `本周灵契：${d.weeklyIntimacyUsed}/${d.weeklyIntimacyLimit}`;
+
+          groups.push({
+            title: gift.name,
+            suffix: `×${gift.quantity}`,
+            lines: [`灵契：+${gift.intimacy} · ${limit}`],
+            lineActions: [[{ label: '赠送', command: `/赠送 礼物 ${gift.name} ${d.targetId}` }]]
+          });
+        }
+        if (!d.gifts.length) {
+          groups.push({ lines: ['储物袋里暂无礼物，可前往万宝楼选购。'] });
+        }
+        groups.push({
+          plain: true,
+          lines: ['丹药：', '特权：'],
+          lineActions: [
+            [{ label: '赠送筑基丹 ×1', command: `/赠送 丹药 筑基丹 ${d.targetId}` }],
+            giftProducts.map(label => ({ label, command: `/赠送 ${d.targetId} ${label}`, autoEnter: false }))
+          ]
+        });
+        await message.send(
+          listBubble({
+            isPrivate,
+            bid,
+            bar: false,
+            title: '赠送礼物',
+            items: groups,
+            nav: total > 1 ? { current, total, count: d.gifts.length, command: `/赠送 ${d.targetId} 第{page}页`, autoEnter: false } : undefined,
+            footer: [
+              { label: '万宝楼', command: '/商店 万宝楼' },
+              { label: '赠礼记录', command: '/赠礼记录' },
+              { label: '返回赠送', command: '/赠送' }
+            ]
+          })
+        );
+
+        return;
+      }
+
       const contentMd = Format.createMarkdown();
 
       contentMd.addBlockquote(Format.createMarkdown().addText(`赠送给：${d.targetName ?? d.targetId}`));

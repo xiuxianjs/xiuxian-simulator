@@ -11,7 +11,15 @@ const asRow = (value: unknown, message: string): Row => {
   return value as Row;
 };
 
-export type BackendSponsorOrder = { crystalFen?: number; orderNo: string; payAmount: number; status: string; createdAt?: string; resolutionState?: string };
+export type BackendSponsorOrder = {
+  giftRecipient?: number;
+  crystalFen?: number;
+  orderNo: string;
+  payAmount: number;
+  status: string;
+  createdAt?: string;
+  resolutionState?: string;
+};
 const order = (value: unknown): BackendSponsorOrder => {
   const data = asRow(value, '支付订单响应不完整');
   const payAmount = data.payAmount;
@@ -30,6 +38,7 @@ const order = (value: unknown): BackendSponsorOrder => {
 
   return {
     orderNo: data.orderNo,
+    ...(data.giftSenderUid && typeof data.uid === 'number' && Number.isSafeInteger(data.uid) && data.uid > 0 ? { giftRecipient: data.uid } : {}),
     crystalFen: typeof data.crystalFen === 'number' ? data.crystalFen : 0,
     payAmount,
     status: data.status,
@@ -260,7 +269,15 @@ export function parseBackendNormalPaymentSettlement(value: unknown): BackendNorm
     ...(fishingPack ? { fishingPack } : {}),
     ...(data.periodicPack === undefined || data.periodicPack === null ? {} : { periodicPack: parsePeriodicPackReceipt(data.periodicPack) }),
     ...(daily
-      ? { dailyTreasurePack: { sku: daily.sku as string, businessDate: daily.businessDate as string, treasureMaps: daily.treasureMaps as number, fragments, ...(daily.pillBoxes ? { pillBoxes: Number(daily.pillBoxes) } : {}) } }
+      ? {
+          dailyTreasurePack: {
+            sku: daily.sku as string,
+            businessDate: daily.businessDate as string,
+            treasureMaps: daily.treasureMaps as number,
+            fragments,
+            ...(daily.pillBoxes ? { pillBoxes: Number(daily.pillBoxes) } : {})
+          }
+        }
       : {}),
     ...(spiritVein
       ? {
@@ -315,7 +332,6 @@ export function parseBackendNormalCheckout(value: unknown): BackendSponsorChecko
     ...(promotionTexts === undefined ? {} : { promotionTexts: promotionTexts as string[] })
   };
 }
-
 
 export function parseRobotSponsorPaymentState(value: unknown) {
   const data = asRow(value, '赞助支付状态响应不完整');

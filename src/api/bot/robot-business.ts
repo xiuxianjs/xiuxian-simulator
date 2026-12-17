@@ -161,6 +161,7 @@ export type RobotBusinessOperation =
   | 'sponsor.payment-state'
   | 'sponsor.payment-timeout'
   | 'normal.payment-create'
+  | 'normal.payment-gift'
   | 'normal.payment-state'
   | 'normal.payment-timeout'
   | 'storyline.state'

@@ -88,6 +88,7 @@ export default onResponse(selects, async e => {
         createQuoteMarkdown(
           [
             `订单号：${order.orderNo}`,
+            ...(order.giftRecipient ? ['赠送给：#' + order.giftRecipient] : []),
             order.crystalFen ? '结晶支付：' + (order.crystalFen / 100).toFixed(2) : `支付：¥${(order.payAmount / 100).toFixed(2)}`,
             `状态：${orderStatusText(order)}`
           ],
@@ -98,7 +99,9 @@ export default onResponse(selects, async e => {
         )
       );
 
-      if (order.status === 'SUCCESS' && order.orderNo.startsWith('GX')) {
+      if (order.status === 'SUCCESS' && order.giftRecipient) {
+        md.addNewline().addText('赠送成功，权益已发放给对方。');
+      } else if (order.status === 'SUCCESS' && order.orderNo.startsWith('GX')) {
         md.addNewline().addText('创世结晶已到账。');
       } else if (order.status === 'SUCCESS') {
         try {
@@ -182,6 +185,7 @@ export default onResponse(selects, async e => {
         createQuoteMarkdown(
           [
             `订单号：${order.orderNo}`,
+            ...(order.giftRecipient ? ['赠送给：#' + order.giftRecipient] : []),
             order.crystalFen ? '结晶支付：' + (order.crystalFen / 100).toFixed(2) : `支付：¥${(order.payAmount / 100).toFixed(2)}`,
             `状态：${orderStatusText(order)}`
           ],
