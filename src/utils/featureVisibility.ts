@@ -1,3 +1,4 @@
+import { parseFateCommand } from './fateCommand';
 import { recordBackendStatus } from '../api/bot/backend-availability';
 import { internalCommandText } from './commandPrefix';
 import { getQQBotAppIds } from './qqBotIdentity';
@@ -115,6 +116,17 @@ function featureFor(command: string, policy: Policy): string | undefined {
   }
 
   const feature = policy.commands.find(([alias]) => text === alias || text.startsWith(alias + ' '))?.[1];
+
+  // 改命共用指令，凭据第三段才是玩法类型，与服务端的分流规则一致。
+  if (!feature && text.startsWith('改命 ')) {
+    const args = parseFateCommand('/' + text);
+
+    if (args) {
+      const root = args.category === '灵根' || args.reference?.split('_')[2] === 'fr';
+
+      return featureFor(root ? '灵根' : '天赋', policy);
+    }
+  }
 
   if (!feature && text === '回归活动') {
     return policy.commands.find(([alias]) => alias === '回归奖励')?.[1];
