@@ -1,3 +1,4 @@
+import { parseFatePanel, type FatePanel } from './fate';
 type Row = Record<string, unknown>;
 const row = (value: unknown): Row => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -29,6 +30,7 @@ const bool = (value: unknown): boolean => {
 };
 
 export type SpiritRootView = {
+  fate?: FatePanel;
   granted: boolean;
   title: string;
   quality: number;
@@ -51,6 +53,7 @@ export function parseSpiritRoot(value: unknown): SpiritRootView {
   const v = row(value);
 
   return {
+    ...(v.fate ? { fate: parseFatePanel(v.fate) } : {}),
     granted: bool(v.granted),
     title: text(v.title),
     quality: number(v.quality),

@@ -1,3 +1,4 @@
+import { parseFatePanel, type FatePanel } from './fate';
 export type PlayerTalent = {
   code: string;
   name: string;
@@ -6,7 +7,7 @@ export type PlayerTalent = {
   enabled: boolean;
   implemented: boolean;
 };
-export type PlayerTalents = { granted: boolean; rulesVersion: number; talents: PlayerTalent[] };
+export type PlayerTalents = { fate?: FatePanel; granted: boolean; rulesVersion: number; talents: PlayerTalent[] };
 
 export function parsePlayerTalents(value: unknown): PlayerTalents {
   if (
@@ -52,5 +53,5 @@ export function parsePlayerTalents(value: unknown): PlayerTalents {
     throw new Error('天赋数量不完整');
   }
 
-  return { granted: value.granted, rulesVersion: value.rulesVersion as number, talents };
+  return { ...('fate' in value ? { fate: parseFatePanel(value.fate) } : {}), granted: value.granted, rulesVersion: value.rulesVersion as number, talents };
 }

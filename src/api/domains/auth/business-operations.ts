@@ -543,6 +543,7 @@ const robotBusinessOperations = [
   'spirit-root.materials',
   'spirit-root.preview',
   'spirit-root.promote',
+  'fate.command',
   'spirit-root.query',
   'spirit-vein.calendar',
   'spirit-vein.claim',

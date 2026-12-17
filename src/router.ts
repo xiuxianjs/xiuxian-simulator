@@ -72,6 +72,7 @@ export function createGameRouter() {
     {
       events: commandEvents,
       regular: commandPattern(
+        // eslint-disable-next-line max-len -- 保留原有完整指令正则
         /^\s*\/?(?:领取回归礼包|领取测试礼包|凡人修仙礼包码|赞助|活动(?:商城|商店|购买|充值)|海外仙岛|海岛|限时活动|查看特殊活动|活动签到|活动道具|活动任务(?:领取)?|黑盒(?:拍卖会?|排期|记录|详情|出价|入场|提醒|预约|确认|取消|鉴宝|撤标)|确认黑盒出价)(?:\s|$|购买|领取)/
       )
     },
@@ -268,6 +269,7 @@ export function createGameRouter() {
       withAccessFacts(['resourceSettlement', 'homeOverview'], () => measureTransportStage('home.route.import', () => import('@src/response/message/me/res')))
     );
 
+    xiuxian.use('改命', () => import('@src/response/fate/res'));
     xiuxian.use(['我的天赋', '天赋'], () => import('@src/response/talents/res'));
     xiuxian.use(['我的灵根', '灵根', '灵根材料', '灵根培养', '灵根确认培养', '灵根晋品'], () => import('@src/response/spiritRoot/res'));
 

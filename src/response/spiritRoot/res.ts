@@ -70,6 +70,10 @@ export default onResponse(selects, async e => {
     }
     const buttons: { label: string; command: string }[] = [];
 
+    if (root.fate) {
+      lines.push(root.fate.line);
+      buttons.push(root.fate.pending ? { label: '继续选择', command: '/改命 继续 灵根' } : { label: '重塑', command: '/改命 灵根' });
+    }
     if (root.canFeed) {
       buttons.push({ label: '培养', command: '/灵根材料' });
     }

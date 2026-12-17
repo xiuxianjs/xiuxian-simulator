@@ -154,6 +154,10 @@ function equipmentType(capability: EquipmentCapability): string {
 
 function inventoryCapabilityAction(capability: InventoryCapability, item: InventoryItem, category: string, exactFormation: boolean): GuiAction {
   switch (capability.kind) {
+    case 'reshapeRoot':
+      return { label: '重塑', command: '/改命 灵根 背包' };
+    case 'changeTalent':
+      return { label: '改命', command: '/天赋' };
     case 'consume':
       if (item.effect && typeof item.effect === 'object' && 'effectType' in item.effect && item.effect.effectType === 'forge_blueprint') {
         return { label: '学习', command: `/消耗 ${item.name} 1` };

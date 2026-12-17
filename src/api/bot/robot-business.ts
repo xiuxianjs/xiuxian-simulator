@@ -105,6 +105,7 @@ export type RobotBusinessOperation =
   | 'tribulation.public'
   | 'account.register'
   | 'talents.query'
+  | 'fate.command'
   | 'spirit-root.query'
   | 'spirit-root.materials'
   | 'spirit-root.preview'
