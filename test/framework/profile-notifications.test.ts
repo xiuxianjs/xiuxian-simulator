@@ -59,6 +59,7 @@ for (const privateChat of [false, true]) {
     const profileMarkdown = result.messages[0].nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, privateChat ? 'c2c' : 'group')] : []).join('\n');
     const powerLine = profileMarkdown.split('\n').find(line => line.includes('战力：20'));
     assert.ok(powerLine);
+    assert.match(powerLine, /战力：20 <qqbot-cmd-input/);
     const powerCommands = Array.from(powerLine.matchAll(/<qqbot-cmd-input text="([^"]+)"/g), ([, command]) => decodeURIComponent(command));
     assert.deepEqual(powerCommands, ['/战力对比 1', '/天赋']);
     assert.match(view.text, /修为：119\.96万 \/ 236\.8万/);
@@ -510,7 +511,7 @@ test('资料页直接使用服务端对应血脉的立绘，图片下方显示�
   for (const privateChat of [false, true]) {
     const card = await run(privateChat);
     assert.match(card.markup, lingPortrait);
-    assert.match(card.markup, /战力：20 ✊[\s\S]*气血：[\s\S]*wandudiao-ling\.png\)[\s\S]*名称：墨羽[\s\S]*境界：筑基四层[\s\S]*血脉：灵 \+3[\s\S]*战力：12,345/);
+    assert.match(card.markup, /战力：20 (?!✊)[\s\S]*气血：[\s\S]*wandudiao-ling\.png\)[\s\S]*名称：墨羽[\s\S]*境界：筑基四层[\s\S]*血脉：灵 \+3[\s\S]*战力：12,345/);
     assert.doesNotMatch(card.markup, /出战灵宠|qqbot-media:\/\//);
     assert.ok(!card.commands.includes('/我的灵宠'));
   }
