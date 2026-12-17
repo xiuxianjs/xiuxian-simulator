@@ -39,7 +39,7 @@ test('disabled and inactive comeback overview retain original availability and s
   const nodes=await render('overview','/回归奖励',row.data),text=textOf(nodes);
   assert.ok(text.includes(row.data.enabled?'当前未触发本服回归活动。':'本服回归活动暂未开启。'));
   if(row.data.enabled){assert.ok(text.includes(`小回归：沉默${row.data.rules.smallSilentDays}天及以上`));assert.ok(text.includes(`大回归：沉默${row.data.rules.largeSilentDays}天及以上`));}
-  assert.ok(commands(nodes).includes('/我的信息'));assert.ok(!commands(nodes).includes('/回归签到'));
+  assert.ok(commands(nodes).includes('/我的信息'));assert.ok(!commands(nodes).includes('/领取回归奖励'));
  }
 });
 test('active small and large cycles preserve bonus, expiry, ordered days and claim shortcut',async()=>{
@@ -48,15 +48,16 @@ test('active small and large cycles preserve bonus, expiry, ordered days and cla
   const d=row.data,c=d.current,nodes=await render('overview','/回归奖励',d),text=textOf(nodes);
   for(const part of [`回归类型：${c.comebackTypeText}`,`触发沉默：${c.silentDays}天`,`有效剩余：${c.remainingText}`,`回归加成：修为获取 +${c.expBonusPercent}%`,`周期时长：${d.rules.expireDays}天`,`7日签到（今日第${c.signIn.currentDayIndex}天）`])assert.ok(text.includes(part));
   for(const day of c.signIn.days){assert.ok(text.includes(`第${day.dayIndex}天【${day.statusText}】`));assert.ok(text.includes(day.rewardsPreviewText));}
-  assert.equal(commands(nodes).includes('/回归签到'),c.signIn.canClaimToday);assert.ok(commands(nodes).includes('/我的信息'));
+  assert.ok(!text.includes('已错过'));
+  assert.equal(commands(nodes).includes('/领取回归奖励'),c.signIn.canClaimToday);assert.ok(commands(nodes).includes('/我的信息'));
  }
 });
 test('claim receipts preserve granted summaries, day numbers and original navigation',async()=>{
- const rows=receipts.filter(r=>r.op==='native-comeback.claim'&&r.result.success);assert.equal(rows.length,4);
+ const rows=receipts.filter(r=>r.op==='native-comeback.claim'&&r.result.success);assert.equal(rows.length,5);
  for(const {result:row} of rows){
   const nodes=await render('claim','/领取回归奖励',row.data),text=textOf(nodes);
   assert.ok(text.includes(row.data.message));for(const reward of row.data.rewardSummary)assert.ok(text.includes(reward));
-  assert.ok(commands(nodes).includes('/回归奖励'));assert.ok(commands(nodes).includes('/我的信息'));
+  assert.ok(commands(nodes).includes('/回归活动'));assert.ok(commands(nodes).includes('/我的信息'));
  }
 });
 test('refusals preserve raw server errors and the original overview or claim footer',async()=>{
@@ -64,7 +65,7 @@ test('refusals preserve raw server errors and the original overview or claim foo
  for(const {op,result:row} of rows){
   const name=op==='native-comeback.claim'?'claim':'overview',reply=row.middleware.replies.at(-1),nodes=await render(name,name==='claim'?'/领取回归奖励':'/回归奖励',reply,true);
   assert.ok(textOf(nodes).includes(reply.text));assert.ok(commands(nodes).includes('/我的信息'));
-  assert.equal(commands(nodes).includes('/回归奖励'),name==='claim');
+  assert.equal(commands(nodes).includes('/回归活动'),name==='claim');
  }
 });
 test('transport errors retain original Error messages and stop after one call',async()=>{

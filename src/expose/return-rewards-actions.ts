@@ -60,11 +60,11 @@ export const returnRewardsActions = {
     parseNativeComebackOverview
   ),
   claim_native_comeback: mutation<{ intentId?: string; taskInput?: string }>(
-    '领取本人当天回归签到奖励；资格及奖励由服务端结算，返回实际提示和奖励摘要。',
+    '领取本人当前可领取的回归签到奖励（活动期间错过的天数可补领）；资格及奖励由服务端结算，返回实际提示和奖励摘要。',
     'native-comeback.claim',
     object({ intentId: intentIdSchema, taskInput: taskInputSchema }, ['intentId', 'taskInput']),
     object({ message: text, rewardSummary: list(text) }),
-    () => '/回归签到',
+    () => '/领取回归奖励',
     parseNativeComebackClaim,
     () => ({}),
     input => validateIntentId(input.intentId),

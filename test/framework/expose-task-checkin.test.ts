@@ -200,7 +200,7 @@ test('修炼和灵田步骤只接受与所选操作一致的任务指令', async
     { action: 'claim_month_card_rewards', op: 'membership.claim-month-card', command: '一键领取月卡', args: {}, input: {} },
     { action: 'claim_combat_power_achievements', op: 'achievements.claim-combat-power', command: '成就 战力 领取', args: {}, input: {} },
     { action: 'claim_world_milestones', op: 'world-milestones.claim-all', command: '里程碑奖励 领取', args: {}, input: {} },
-    { action: 'claim_native_comeback', op: 'native-comeback.claim', command: '回归签到', args: {}, input: {} },
+    { action: 'claim_native_comeback', op: 'native-comeback.claim', command: '领取回归奖励', args: {}, input: {} },
     { action: 'claim_email', op: 'emails.claim', command: '领取邮件 1', args: { emailId: 1 }, input: { emailId: 1 } },
     { action: 'challenge_tongtian_rank', op: 'ranking.challenge', command: '挑战排名 9', args: { rankArg: '9' }, input: { targetRank: 9 } },
     { action: 'batch_challenge_tongtian', op: 'ranking.batch-challenge', command: '连续爬塔', args: {}, input: {} },

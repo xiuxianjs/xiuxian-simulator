@@ -65,7 +65,7 @@ export default onResponse(selects, async e => {
   const footer = [] as { label: string; command: string }[];
 
   if (data.current?.signIn.canClaimToday) {
-    footer.push({ label: '回归签到', command: '/回归签到' });
+    footer.push({ label: '领取回归奖励', command: '/领取回归奖励' });
   }
 
   footer.push({ label: '我的信息', command: '/我的信息' });
