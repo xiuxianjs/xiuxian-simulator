@@ -110,7 +110,7 @@ export const MORE_CATEGORIES: MoreCategory[] = [
     description: '偏好、资料与辅助工具',
     entries: [
       // { label: '我的设置', command: '/我的设置', description: '通知、组队与外观设置' }, // 主题切换下架
-      { label: '我的设置', command: '/我的设置', description: '通知与组队设置' },
+      { label: '我的设置', command: '/我的设置', description: '战斗、修炼、社交与通知设置' },
       { label: '安全中心', command: '/安全中心', description: '登录与密码管理' },
       { label: '道友小传', command: '/更多 个人资料', description: '称号、回忆与角色故事', subcategory: '个人资料' },
       { label: '藏经阁', command: '/更多 游戏资料', description: '图鉴、天书、术语', subcategory: '游戏资料' },
@@ -132,7 +132,7 @@ export const MORE_CATEGORIES: MoreCategory[] = [
     name: '游戏资料',
     displayName: '藏经阁',
     parent: '设置',
-    description: '图鉴、天书、术语与攻略',
+    description: '图鉴、天书与术语',
     entries: [
       { label: '图鉴', command: '/图鉴', description: '免登录网页查询物品、装备、功法等资料' },
       { label: '天书', command: '/天书', description: '查看境界解锁与成长说明' },
@@ -212,7 +212,7 @@ export function parseMoreNavigation(text: string) {
   const category = MORE_CATEGORIES.find(item => item.name === categoryText || item.displayName === categoryText)?.name ?? categoryText;
 
   // Old /折叠 2 links open the shared category menu instead of another catalogue.
-  return { catalog: false as const, category: category && !/^\d+$/.test(category) ? category : undefined, page: parsePage(match?.[2]) };
+  return { catalog: false as const, category: category && category !== '分类' && !/^\d+$/.test(category) ? category : undefined, page: parsePage(match?.[2]) };
 }
 
 function parsePage(text?: string) {

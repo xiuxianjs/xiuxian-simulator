@@ -47,7 +47,7 @@ const render=async(handler,text)=>{
 };
 const md=payload=>payload.find(part=>part.type==='Markdown').value;
 const buttons=nodes=>nodes.flatMap(node=>node.type==='MD.blockquote'?buttons(node.value):node.type==='MD.button'?[node]:[]);
-const defaultBar=payload=>payload.find(part=>part.type==='BT.group').value.flatMap(row=>row.value).slice(-5);
+const defaultBar=payload=>payload.find(part=>part.type==='BT.group')?.value.flatMap(row=>row.value).slice(-5)??[];
 const renderNodes=nodes=>joinMarkdownParts(nodes,nodes.map(node=>{
   if(node.type==='MD.blockquote')return renderMarkdownBlockquote(node.value,renderNodes);
   if(node.type==='MD.newline')return '\n';
@@ -56,10 +56,10 @@ const renderNodes=nodes=>joinMarkdownParts(nodes,nodes.map(node=>{
 }));
 const panelText=payload=>renderNodes(md(payload))+'\n\n'+defaultBar(payload).map(button=>`[${button.value}]`).join(' ')+'\n';
 
-function assertPanel(payload) {
-  assert.deepEqual(payload.map(part=>part.type),['Markdown','BT.group']);
-  assert.deepEqual(defaultBar(payload).map(button=>button.value),['我','战','本','动','店']);
-  assert.deepEqual(defaultBar(payload).map(button=>button.options.data),['/我','/属性面板','/查看主线','/我的活动','/商店']);
+function assertPanel(payload, bar = true) {
+  assert.deepEqual(payload.map(part=>part.type),bar?['Markdown','BT.group']:['Markdown']);
+  assert.deepEqual(defaultBar(payload).map(button=>button.value),bar?['我','战','本','动','店']:[]);
+  assert.deepEqual(defaultBar(payload).map(button=>button.options.data),bar?['/我','/属性面板','/查看主线','/我的活动','/商店']:[]);
   assert.equal(md(payload)[0].type,'MD.bold');
   for(const button of buttons(md(payload)))assert.match(button.value,/^‹.+›$/);
   for(const quote of md(payload).filter(node=>node.type==='MD.blockquote')){
@@ -67,7 +67,7 @@ function assertPanel(payload) {
     assert.ok(quote.value.some(node=>node.type==='MD.button'));
   }
   const firstQuote=md(payload).findIndex(node=>node.type==='MD.blockquote');
-  assert.ok(md(payload).slice(0,firstQuote).some(node=>node.type==='MD.button'),'compact header precedes objects');
+  if(bar) assert.ok(md(payload).slice(0,firstQuote).some(node=>node.type==='MD.button'),'compact header precedes objects');
 }
 
 test('settings preserves its native bubble and local controls after the combined API', async()=>{
@@ -86,7 +86,7 @@ test('real SDK and FormatGui preserve panel order, local quote actions, page nav
   state.access.moreVisibleCommands=allCommands;
   const samples=[];
   for(const [handler,text] of [[more,'/更多'],[more,'/更多 挑战'],[more,'/更多 挑战 2'],[more,'/更多 权益与充值'],[more,'/更多 个人资料'],[more,'/更多 游戏资料'],[settings,'/我的设置']]){
-    const payload=await render(handler,text);assertPanel(payload);samples.push({command:text,payload});
+    const payload=await render(handler,text);assertPanel(payload,text==='/更多'||handler===settings);samples.push({command:text,payload});
     const preview=panelText(payload);
     assert.doesNotMatch(preview,/>\s*>/,'preview must not invent nested quote blocks');
     assert.ok(preview.startsWith(`**${md(payload)[0].value}**`),'bold panel titles stay bold');
@@ -101,8 +101,8 @@ test('real SDK and FormatGui preserve panel order, local quote actions, page nav
   assert.equal(md(samples[6].payload)[0].value,'修行设置');
   for (const sample of samples.slice(0, 6)) {
     for (const quote of md(sample.payload).filter(node=>node.type==='MD.blockquote')) {
-      assert.equal(quote.value[0].type, 'MD.button', 'entry names are clickable on the first row');
-      assert.ok(!['[前往]', '[查看]'].includes(quote.value[0].value));
+      assert.equal(quote.value[0].type, 'MD.bold', 'entry name is the object heading');
+      assert.ok(quote.value.some(node=>node.type==='MD.button'&&['‹打开›','‹查看目录›'].includes(node.value)));
     }
   }
   for (const quote of md(samples[6].payload).filter(node=>node.type==='MD.blockquote').slice(0, 7)) {
@@ -127,13 +127,37 @@ test('native guest-only and single commercial leaf panels retain reachable ances
   }
 });
 
+test('more root pagination and category return retain the visible ancestry', async()=>{
+  state.access={registered:true,moreVisibleCommands:allCommands,foldVisibleCommands:[]};
+  const first=await render(more,'/更多');
+  const second=await render(more,'/更多 分类 2');
+  const commands=payload=>buttons(md(payload)).map(button=>button.options.data);
+  assert.equal(md(first).filter(node=>node.type==='MD.blockquote').length,5);
+  assert.equal(md(second).filter(node=>node.type==='MD.blockquote').length,4);
+  assert.ok(commands(first).includes('/更多 分类 2'));
+  assert.ok(commands(second).includes('/更多 分类 1'));
+  assert.ok(commands(second).includes('/更多 福利'));
+  assert.ok(!commands(first).includes('/更多 福利'));
+  assert.ok(commands(second).includes('/我的资料'));
+  const benefits=await render(more,'/更多 福利');
+  assert.ok(commands(benefits).includes('/更多 分类 2'));
+  assert.ok(commands(benefits).includes('/更多 权益与充值'));
+  const rewards=await render(more,'/更多 权益与充值');
+  assert.ok(commands(rewards).includes('/更多 福利'));
+  assert.ok(commands(rewards).includes('/邀请码'));
+  const hidden=await render(more,'/更多 占位输入');
+  assert.match(panelText(hidden),/该分类暂不可用/);
+  assert.doesNotMatch(panelText(hidden),/占位输入/);
+  assert.deepEqual(md(await render(more,'/折叠 2')),md(first));
+});
+
 
 test('new entrances keep their native compact rows and invitation history returns to its parent', async()=>{
   state.access={registered:true,moreVisibleCommands:allCommands,foldVisibleCommands:[]};
   const samples=[];
   for (const text of ['/更多 修行问道','/更多 道友往来','/更多 仙途机缘','/更多 仙缘与供奉','/更多 藏经阁']) {
     const payload=await render(more,text);
-    assertPanel(payload);
+    assertPanel(payload,false);
     samples.push({command:text,payload});
   }
   const commands = payload=>buttons(md(payload)).map(button=>button.options.data);
@@ -141,7 +165,7 @@ test('new entrances keep their native compact rows and invitation history return
   assert.ok(commands(samples[1].payload).includes('/飞信'));
   assert.ok(commands(samples[2].payload).includes('/礼包码'));
   assert.ok(commands(samples[3].payload).includes('/里程碑'));
-  assert.ok(buttons(md(samples[3].payload)).some(button=>button.value==='‹邀请码›'&&button.options.data==='/邀请码'));
+  assert.ok(buttons(md(samples[3].payload)).some(button=>button.value==='‹打开›'&&button.options.data==='/邀请码'));
   assert.ok(commands(samples[4].payload).includes('/天书'));
   const invitation=await render(invite,'/邀请码');
   assert.ok(commands(invitation).includes('/更多 权益与充值'));

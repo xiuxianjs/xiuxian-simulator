@@ -1,21 +1,22 @@
 import { trackFeatureWithIdentity } from '../mwFeatureTrack';
 import { randomBytes } from 'node:crypto';
 import { parseBackendNavigation } from '@src/api/bot/navigation';
-import App, { MORE_PAGE_SIZE, parseMoreNavigation } from '@src/response-apps/more/app';
+import App, { MORE_CATEGORIES, MORE_PAGE_SIZE, parseMoreNavigation } from '@src/response-apps/more/app';
 import { COMMAND_CATALOG } from '@src/response-apps/more/commandCatalog';
 import { selects } from '@src/response/config';
-import { buildBubble, type BubbleSection } from '@src/response/presentation';
+import { buildBubble, section, type BubbleSection } from '@src/response/presentation';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { getAppConfig, getOfficialGroupButton } from '@src/utils/appConfig';
-import { markdownButtonLabel } from '@src/utils/buttonLabel';
-import { commandText, displayCommandText } from '@src/utils/commandPrefix';
+import { displayCommandText } from '@src/utils/commandPrefix';
 import { FormatGui, type GuiFooter } from '@src/utils/messageHelper';
 import { useMessage } from '@src/utils/useMessage';
+import { isPrivateEvent } from '@src/utils/privateEvent';
 import { Format, getConfig, onResponse, useEvent } from 'alemonjs';
 
 const COMMAND_TABLE_ENTRY = '/指令大全';
 const SEARCH_ENTRY = '/指令搜索';
 const TABLE_PAGE_SIZE = 10;
+const ROOT_PAGE_SIZE = 5;
 const SEARCH_TTL_MS = 10 * 60 * 1000;
 const SEARCH_LIMIT = 500;
 const searchButton = { label: '指令搜索', command: SEARCH_ENTRY, autoEnter: false };
@@ -215,6 +216,7 @@ export default onResponse(selects, async e => {
   const [message] = useMessage();
   const bid = e.UserId;
   const selection = parseMoreNavigation(e.MessageText ?? '');
+  const isPrivate = isPrivateEvent(e);
 
   if ('search' in selection && selection.search) {
     await message.send(searchPage(e, selection));
@@ -231,26 +233,38 @@ export default onResponse(selects, async e => {
   }
 
   const [, parentNext] = useEvent();
+  const retryCategory = MORE_CATEGORIES.find(item => item.name === selection.category);
+  const retryCommand = retryCategory ? `/更多 ${retryCategory.name} ${selection.page}` : `/更多 分类 ${selection.page}`;
+  const backToProfile = { label: '返回资料', command: '/我的资料' };
+  const sendFailure = () => message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '仙途百事',
+        sections: [{ lines: ['状态：导航加载失败，请稍后重试。'] }],
+        footer: [
+          [
+            { label: '重试', command: retryCommand },
+            { label: '指令大全', command: COMMAND_TABLE_ENTRY }
+          ],
+          [backToProfile]
+        ],
+        bar: false
+      })
+    );
   let access;
 
   try {
-    const result = await runRobotBusiness(e, 'navigation.more', {}, parseBackendNavigation, parentNext);
+    const result = await runRobotBusiness(e, 'navigation.more', {}, parseBackendNavigation, parentNext, async () => {
+      await sendFailure();
+    });
 
     if (result.handled) {
       return;
     }
     access = result.data;
   } catch {
-    await message.send(
-      buildBubble({
-        isPrivate: e.isPrivate ?? false,
-        bid,
-        title: '仙途百事',
-        sections: [{ lines: ['导航加载失败，请稍后重试。'] }],
-        footer: [{ label: '指令大全', command: COMMAND_TABLE_ENTRY }],
-        bar: false
-      })
-    );
+    await sendFailure();
 
     return;
   }
@@ -258,34 +272,69 @@ export default onResponse(selects, async e => {
   const { categories } = App(visibleCommands).data;
   const category = categories.find(item => item.name === selection.category);
   const md = Format.createMarkdown();
+  const roots = categories.filter(item => !item.parent);
 
   const addEntry = (label: string, description: string, command: string) => {
-    const row = Format.createMarkdown()
-      .addButton(markdownButtonLabel(`${label}`), { data: commandText(command) })
-      .addText(` — ${description}`);
-
-    md.addBlockquote(row);
+    md.addBlockquote(
+      section({
+        title: label,
+        lines: [`说明：${description}`],
+        actions: [{ label: command.startsWith('/更多 ') || command === COMMAND_TABLE_ENTRY ? '查看目录' : '打开', command, autoEnter: false }]
+      })
+    ).addNewline();
   };
 
   if (!category) {
     if (selection.category) {
-      md.addText('该分类暂不可用，请从下方选择。');
+      md.addText('状态：该分类暂不可用，请从下方选择。');
       md.addNewline();
     }
-    addEntry('指令大全', '按玩法查找指令和参数', COMMAND_TABLE_ENTRY);
-    for (const item of categories.filter(item => !item.parent)) {
-      addEntry(item.displayName ?? item.name, item.description, `/更多 ${item.name}`);
+    const entries = [
+      { label: '指令大全', description: '按玩法查找指令和参数', command: COMMAND_TABLE_ENTRY },
+      ...roots.map(item => ({ label: item.displayName ?? item.name, description: item.description, command: `/更多 ${item.name}` }))
+    ];
+    const total = Math.max(1, Math.ceil(entries.length / ROOT_PAGE_SIZE));
+    const current = selection.category ? 1 : Math.min(selection.page, total);
+
+    for (const item of entries.slice((current - 1) * ROOT_PAGE_SIZE, current * ROOT_PAGE_SIZE)) {
+      addEntry(item.label, item.description, item.command);
     }
+    if (roots.length === 0) { md.addText('状态：暂无已开放的玩法分类。'); }
+    const { pinned, url } = getOfficialGroupButton();
+
+    await message.send(
+      FormatGui({
+        isPrivate,
+        bid,
+        title: '仙途百事',
+        header: [
+          { label: '安全中心', command: '/安全中心' },
+          { label: '登录', command: '/登录' }
+        ],
+        content: md,
+        nav: total > 1 ? { current, total, command: '/更多 分类 {page}', autoEnter: false } : undefined,
+        footer: [
+          [
+            { label: '我的设置', command: '/我的设置' },
+            { label: '任务设置', command: '/任务设置' }
+          ],
+          [backToProfile]
+        ],
+        keyboard: !pinned && url ? [{ label: '加入群聊', command: url, type: 'link' }] : []
+      })
+    );
   } else {
     const total = Math.max(1, Math.ceil(category.entries.length / MORE_PAGE_SIZE));
     const current = Math.min(selection.page, total);
+    const parent = categories.find(item => item.name === category.parent);
+    const rootPage = Math.floor((roots.findIndex(item => item.name === (parent?.name ?? category.name)) + 1) / ROOT_PAGE_SIZE) + 1;
 
     for (const entry of category.entries.slice((current - 1) * MORE_PAGE_SIZE, current * MORE_PAGE_SIZE)) {
       addEntry(entry.label, entry.description, entry.command);
     }
     void message.send(
       FormatGui({
-        isPrivate: e.isPrivate ?? false,
+        isPrivate,
         bid,
         title: category.displayName ?? category.name,
         content: md,
@@ -293,37 +342,16 @@ export default onResponse(selects, async e => {
           .filter(item => category.parent && item.parent === category.parent && item.name !== category.name)
           .map(item => ({ label: item.displayName ?? item.name, command: `/更多 ${item.name}` })),
         footer: [
-          category.parent
+          parent
             ? {
-                label: `返回${categories.find(item => item.name === category.parent)?.displayName ?? category.parent}`,
-                command: `/更多 ${category.parent}`
+                label: `返回${parent.displayName ?? parent.name}`,
+                command: `/更多 ${parent.name}`
               }
-            : { label: '返回更多', command: '/更多' }
+            : { label: '返回更多', command: rootPage > 1 ? `/更多 分类 ${rootPage}` : '/更多' }
         ],
         bar: false,
-        nav: total > 1 ? { current, total, command: `/更多 ${category.name} {page}` } : undefined
+        nav: total > 1 ? { current, total, command: `/更多 ${category.name} {page}`, autoEnter: false } : undefined
       })
     );
-
-    return;
   }
-  const { pinned, url } = getOfficialGroupButton();
-
-  const reply = FormatGui({
-    isPrivate: e.isPrivate ?? false,
-    bid,
-    title: '仙途百事',
-    header: [
-      { label: '安全中心', command: '/安全中心' },
-      { label: '登录', command: '/登录' }
-    ],
-    footer: [
-      { label: '我的设置', command: '/我的设置' },
-      { label: '任务设置', command: '/任务设置' }
-    ],
-    content: md,
-    keyboard: !pinned && url ? [{ label: '加入群聊', command: url, type: 'link' }] : []
-  });
-
-  void message.send(reply);
 });
