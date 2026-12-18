@@ -33,6 +33,8 @@ test('词典编辑申请发送理由给服务端但回执不复述', async t => 
   assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
   const view = inspectMessage(message.nodes);
   assert.match(view.text, /词典编辑权限申请已提交/);
+  assert.match(view.text, /权限：等待运营审核/);
+  assert.ok(!view.commands.includes('/录入词典'));
   assert.doesNotMatch(view.text, /回显占位理由/);
   assert.ok(view.commands.every(command => !command.includes('回显占位理由')));
   assert.deepEqual(requests[0].body.arguments, { reason: '回显占位理由' });
@@ -72,8 +74,34 @@ test('旧词典审核回执中的违禁词和失败按钮参数不会被发给 Q
   assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
   const view = inspectMessage(message.nodes);
   assert.match(view.text, /词条内容未通过审核，请修改后重试/);
+  assert.match(view.text, /状态：审核拒绝/);
   assert.doesNotMatch(view.text, /占位词|示例正文/);
-  assert.deepEqual(view.commands, ['/词典', '/录入词典', '/我', '/属性面板', '/查看主线', '/我的活动', '/商店']);
+  assert.deepEqual(view.commands, ['/录入词典', '/词典', '/我', '/属性面板', '/查看主线', '/我的活动', '/商店']);
+});
+
+test('词典部分写入与中断回执仅保留核对入口，不自动重复操作', async t => {
+  let partial = true;
+  const { app, requests } = await gameFixture(t, request => {
+    if (!partial) throw new Error('私有错误占位词');
+    const text = request.path.endsWith('/glossary.delete')
+      ? '词条状态已删除，日志写入结果未确认'
+      : '词典录入阶段失败：log；已完成：entry';
+    return businessEnvelope(request.bid, undefined, [{ title: '词典', heading: '', text, buttons: [{ label: '继续录入', command: '/录入词典' }], advice: [] }]);
+  });
+  for (const [handler, text] of [[createEntry, '/录入词典 示例 示例正文'], [deleteEntry, '/删除词典 示例']] as const) {
+    const result = await app.runHandler(handler, app.events.privateMessage({ text, platform: 'qq-bot' }));
+    const view = inspectMessage(result.messages[0].nodes);
+    assert.match(view.text, /结果待核对/);
+    assert.ok(view.commands.includes('/词典 '));
+    assert.ok(!view.commands.includes('/录入词典'));
+  }
+  partial = false;
+  const result = await app.runHandler(apply, app.events.privateMessage({ text: '/申请词典编辑权限 私有理由占位词', platform: 'qq-bot' }));
+  const view = inspectMessage(result.messages[0].nodes);
+  assert.match(view.text, /申请结果待核对/);
+  assert.doesNotMatch(view.text, /占位词|申请已提交/);
+  assert.ok(!view.commands.includes('/申请词典编辑权限'));
+  assert.equal(requests.length, 3);
 });
 
 test('词典模糊搜索用短引用翻页且不把原词放入消息节点', async t => {

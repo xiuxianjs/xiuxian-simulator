@@ -30,29 +30,37 @@ async function render(row){
 }
 test('glossary application keeps submitted reason, limit and original footer',async()=>{
  for(const row of receipts.filter(r=>r.op==='glossary.apply'&&r.result.success)){
-  const nodes=await render(row),text=textOf(nodes);assert.ok(text.includes('✅ 词典编辑权限申请已提交'));assert.ok(!text.includes(row.args.reason));assert.ok(text.includes('最多100字'));assert.ok(commands(nodes).includes('/词典'));assert.ok(commands(nodes).includes('/录入词典'));
+  const nodes=await render(row),text=textOf(nodes);assert.ok(text.includes('状态：词典编辑权限申请已提交'));assert.ok(!text.includes(row.args.reason));assert.ok(text.includes('最多100字'));assert.ok(text.includes('等待运营审核'));assert.ok(commands(nodes).includes('/词典'));assert.ok(!commands(nodes).includes('/录入词典'));
  }
 });
 test('glossary help and create/update keep policy, category, usage and original navigation',async()=>{
  for(const row of receipts.filter(r=>r.op==='glossary.upsert'&&r.result.success)){
   const nodes=await render(row),text=textOf(nodes),data=row.result.data;
   if(data.mode==='help'){assert.ok(text.includes('格式：/录入词典 词条名 内容'));assert.ok(text.includes(`可用分类：${data.view.policy.categories.join('、')}`));assert.ok(text.includes(`今日已录入：${data.view.quota.used}/${data.view.quota.dailyLimit}`));assert.ok(commands(nodes).includes('/词典分类'));}
-  else {assert.ok(text.includes(`✅ 词条${data.result.isNew?'创建':'更新'}成功`));assert.ok(text.includes(`分类：${data.result.category}`));assert.ok(text.includes(`今日已录入：${data.result.used}/${data.result.dailyLimit}`));assert.ok(!commands(nodes).includes(`/词典 ${row.args.keyword}`));assert.ok(commands(nodes).includes('/词典'));assert.ok(commands(nodes).includes('/录入词典'));}
+  else {assert.ok(text.includes(`状态：词条${data.result.isNew?'创建':'更新'}成功`));assert.ok(text.includes(`分类：${data.result.category}`));assert.ok(text.includes(`今日已录入：${data.result.used}/${data.result.dailyLimit}`));assert.ok(!commands(nodes).includes(`/词典 ${row.args.keyword}`));assert.ok(commands(nodes).includes('/词典'));assert.ok(commands(nodes).includes('/录入词典'));}
  }
 });
 test('glossary deletion keeps success text and original footer',async()=>{
  for(const row of receipts.filter(r=>r.op==='glossary.delete'&&r.result.success)){
-  const nodes=await render(row);assert.ok(textOf(nodes).includes('✅ 词条已删除'));assert.ok(commands(nodes).includes('/词典'));assert.ok(commands(nodes).includes('/录入词典'));
+  const nodes=await render(row);assert.ok(textOf(nodes).includes('状态：词条已删除'));assert.ok(commands(nodes).includes('/词典'));assert.ok(commands(nodes).includes('/录入词典'));
  }
 });
 test('all glossary refusals preserve lines, repeat suffix and scoped footer; partial commits explicitly stop',async()=>{
  const rows=receipts.filter(r=>!r.result.success);assert.ok(rows.some(r=>r.result.middleware.replies.at(-1).text.includes('已完成：entry')));assert.ok(rows.some(r=>r.result.middleware.replies.at(-1).text.includes('日志写入结果未确认')));assert.ok(rows.some(r=>r.result.middleware.replies.at(-1).text.includes('道友，你是来找我玩的吗')));
- for(const row of rows){const reply=row.result.middleware.replies.at(-1),nodes=await render(row),text=textOf(nodes);for(const line of reply.blocks??[{text:reply.text}])assert.ok(text.includes(line.text));for(const b of reply.buttons)assert.ok(commands(nodes).includes(b.command));}
+ for(const row of rows){
+  const reply=row.result.middleware.replies.at(-1),nodes=await render(row),text=textOf(nodes);
+  for(const line of reply.blocks??[{text:reply.text}])assert.ok(text.includes(line.text));
+  assert.ok(commands(nodes).includes('/词典'));
+  const partial=/词典录入阶段失败|日志写入结果未确认/.test(reply.text);
+  if(partial){assert.ok(text.includes('结果待核对'));assert.ok(!commands(nodes).includes('/录入词典'));}
+  else if(/待审核的词典编辑申请|没有词典编辑权限/.test(reply.text))assert.ok(!commands(nodes).includes('/录入词典'));
+  else for(const b of reply.buttons)assert.ok(commands(nodes).includes(b.command));
+ }
 });
-test('glossary transport and invalid DTO remain terminal with no additional APIs',async()=>{
+test('glossary transport and invalid DTO provide safe verification without additional APIs',async()=>{
  for(const op of ['glossary.apply','glossary.upsert','glossary.delete']){
-  const row=receipts.find(r=>r.op===op&&r.result.success);
-  for(const transport of [true,false]){state.transport=transport;await assert.rejects(()=>render({...row,result:{success:true,data:{}}}));assert.equal(state.calls,1);assert.equal(state.sent.length,0);}
+  const row=receipts.find(r=>r.op===op&&r.result.success&&(op!=='glossary.upsert'||r.args.mode==='write'));
+  for(const transport of [true,false]){state.transport=transport;const nodes=await render({...row,result:{success:true,data:{}}});assert.equal(state.calls,1);assert.ok(textOf(nodes).includes('结果待核对'));assert.ok(commands(nodes).includes('/词典'));assert.ok(!commands(nodes).includes('/录入词典'));}
  }
  state.transport=false;
 });
