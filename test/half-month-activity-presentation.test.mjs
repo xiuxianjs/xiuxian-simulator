@@ -135,3 +135,13 @@ test('makeup confirmation displays the cost and reuses the server reference', as
   assert.match(receipt.text, /第 1 天已补签/);
   assert.deepEqual(state.calls[0].args.body, { ref: reference });
 });
+
+test('全勤奖励已计入服务端灵晶总额，签到和补签只标注一次', async () => {
+  const signs = [null, null, null, null, null, null, { crystals: 3000, fullAttendanceCrystals: 1500, jade: 10 }];
+  const normal = await render('/半月活动 签到 7 2026-11', { post_players_id_half_month_activity_sign: { signs } });
+  const makeup = await render(`/半月活动 确认 ${reference}`, { [confirm]: { day: 7, sign: { signs } } });
+  for (const receipt of [normal, makeup]) {
+    assert.match(receipt.text, /灵晶 ×3000（含全勤 \+1500）/);
+    assert.doesNotMatch(receipt.text, /4500/);
+  }
+});

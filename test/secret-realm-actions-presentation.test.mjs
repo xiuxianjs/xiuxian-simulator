@@ -30,9 +30,13 @@ test('secret realm action bubbles retain win loss freeze reward and original dom
   const actual=await render(kind,text);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(actual.length,1);const legacy=await render('old'+kind,text);
   const frozen=row.result.data?.frozenUntil;
   const expectedFrozen=typeof frozen==='string'?new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date(frozen)):null;
-  assert.deepEqual(actual.map(explicitManualLinks),(expectedFrozen?JSON.parse(JSON.stringify(legacy).replaceAll(frozen,expectedFrozen)):legacy).map(explicitManualLinks));
+  const displayBaseline=JSON.stringify(legacy);
+  const expected=expectedFrozen?displayBaseline.replaceAll(frozen,expectedFrozen):displayBaseline;
+  const paid=row.result.data?.participationCrystal;
+  const expectedParticipation=paid?expected.replace('贡献 +30（已到账）',`灵晶 +${paid}、贡献 +30（已到账）`):expected;
+  assert.deepEqual(actual.map(explicitManualLinks),JSON.parse(expectedParticipation).map(explicitManualLinks));
   for(const link of flatten(actual[0]).filter(node=>node.type==='MD.button')){assert.equal(link.options.autoEnter,false);assert.equal(link.options.show,undefined);}
-  if(row.result.success){const data=row.result.data;if(kind==='challenge'){assert.ok(textOf(actual[0]).includes(data.won?'挑战胜利，已占领该位置。':'挑战失败。'));assert.equal(textOf(actual[0]).includes('冻结至：'),typeof data.frozenUntil==='string');assert.equal(textOf(actual[0]).includes('本周首次有效占领：贡献 +30（已到账）'),data.participationContribution===30);}else assert.ok(textOf(actual[0]).includes(`领取成功：灵晶${data.spiritCrystal} ｜ 贡献${data.contribution} ｜ 宗门声望${data.reputation}`));}
+  if(row.result.success){const data=row.result.data;if(kind==='challenge'){assert.ok(textOf(actual[0]).includes(data.won?'挑战胜利，已占领该位置。':'挑战失败。'));assert.equal(textOf(actual[0]).includes('冻结至：'),typeof data.frozenUntil==='string');assert.equal(textOf(actual[0]).includes(`本周首次有效占领：${paid?`灵晶 +${paid}、`:''}贡献 +30（已到账）`),data.participationContribution===30);}else assert.ok(textOf(actual[0]).includes(`领取成功：灵晶${data.spiritCrystal} ｜ 贡献${data.contribution} ｜ 宗门声望${data.reputation}`));}
  }
 });
 test('secret realm action invalid DTO and transport failures finish with one request and original titled feedback',async()=>{
