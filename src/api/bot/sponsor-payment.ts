@@ -47,7 +47,7 @@ const order = (value: unknown): BackendSponsorOrder => {
   };
 };
 
-export type BackendSponsorCheckout = { order: BackendSponsorOrder; payUrl: string; packageName: string; promotionTexts?: string[] };
+export type BackendSponsorCheckout = { couponLine?: string; order: BackendSponsorOrder; payUrl: string; packageName: string; promotionTexts?: string[] };
 
 export class CheckoutPromotionDecodeError extends Error {
   constructor(readonly orderNo: string) {
@@ -329,6 +329,7 @@ export function parseBackendNormalCheckout(value: unknown): BackendSponsorChecko
     order: paymentOrder,
     payUrl: data.payUrl,
     packageName: data.packageName,
+    ...(typeof data.couponLine === 'string' && data.couponLine ? { couponLine: data.couponLine } : {}),
     ...(promotionTexts === undefined ? {} : { promotionTexts: promotionTexts as string[] })
   };
 }

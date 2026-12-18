@@ -62,6 +62,7 @@ export async function presentPaymentCheckout(
       createQuoteMarkdown(
         [
           `商品：${packageName}`,
+          ...(checkout.couponLine ? [checkout.couponLine] : []),
           `支付：¥${yuan}`,
           `订单号：${orderNo}`,
           '说明：请使用下方支付二维码。',
@@ -82,6 +83,7 @@ export async function presentPaymentCheckout(
         isPrivate,
         bid,
         title: '订单待支付',
+        ...(checkout.couponLine ? { bar: false as const } : {}),
         content,
         footer: funding
           ? [

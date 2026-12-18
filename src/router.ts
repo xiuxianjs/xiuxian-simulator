@@ -371,7 +371,7 @@ export function createGameRouter() {
     xiuxian.use('妖塔', () => import('@src/response/demonTower/info/res'));
     xiuxian.use('凶兽', () => import('@src/response/worldBoss/info/res'));
     xiuxian.use(['我的宗门', '查看势力'], () => import('@src/response/guild/myGuild/res'));
-    xiuxian.use(['充值购买', '创世结晶', '我的钱包', '充值 创世结晶', '我的权益 创世结晶'], () => import('@src/response/recharge/pay/res'));
+    xiuxian.use(['充值购买', '我的优惠券', '创世结晶', '我的钱包', '充值 创世结晶', '我的权益 创世结晶'], () => import('@src/response/recharge/pay/res'));
     xiuxian.use(['充值', '充值说明', '充值信息'], () => import('@src/response/recharge/info/res'));
     xiuxian.use(['我的订单', '查询充值订单', '继续支付'], () => import('@src/response/recharge/orders/res'));
     xiuxian.use('礼包奖励', () => import('@src/response/recharge/firstRechargeInfo/res'));

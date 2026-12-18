@@ -111,7 +111,14 @@ export default onResponse(selects, async e => {
 
     if (!selected) {
       const categories = [
-        ...(isPrivate && result.genesis ? [[{ label: '我的钱包', command: '/我的钱包' }]] : []),
+        ...(isPrivate && result.genesis
+          ? [
+              [
+                { label: '我的钱包', command: '/我的钱包' },
+                { label: '我的优惠券', command: '/我的优惠券' }
+              ]
+            ]
+          : []),
         [{ label: '道晶套餐', command: '/充值 道晶套餐' }],
         [
           { label: '月卡', command: '/充值 月卡' },

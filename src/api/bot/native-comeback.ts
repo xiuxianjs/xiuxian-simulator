@@ -4,6 +4,7 @@ export type NativeComebackOverview = {
   enabled: boolean;
   rules: { smallSilentDays: number; largeSilentDays: number; expireDays: number };
   current: null | {
+    commercialGift?: string;
     comebackType: 'small' | 'large';
     comebackTypeText: string;
     silentDays: number;
@@ -47,6 +48,7 @@ function isOverview(value: unknown): value is NativeComebackOverview {
   const current = overview.current as Record<string, unknown>;
 
   if (
+    (current.commercialGift !== undefined && typeof current.commercialGift !== 'string') ||
     typeof current.comebackTypeText !== 'string' ||
     typeof current.remainingText !== 'string' ||
     typeof current.silentDays !== 'number' ||

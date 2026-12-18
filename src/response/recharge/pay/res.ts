@@ -22,7 +22,7 @@ export default onResponse(selects, async e => {
 
   if (!isPrivate) {
     await message.send(
-      FormatGui({ isPrivate, bid, title: '充值购买', content: Format.createMarkdown().addText('充值购买仅支持私聊，请转到私聊后购买。'), bar: false })
+      FormatGui({ isPrivate, bid, title: '充值与优惠', content: Format.createMarkdown().addText('请在机器人私聊中查看优惠券或购买套餐。'), bar: false })
     );
 
     return;
@@ -33,7 +33,7 @@ export default onResponse(selects, async e => {
     await message.send(
       FormatGui({
         header: [
-          { label: '返回权益', command: '/我的权益', autoEnter: false },
+          { label: '返回充值', command: '/充值', autoEnter: false },
           { label: '我的订单', command: '/我的订单', autoEnter: false }
         ],
         isPrivate,
@@ -92,7 +92,9 @@ export default onResponse(selects, async e => {
       return;
     }
     if (created.kind === 'genesis') {
-      await message.send(genesisBubble(bid, created));
+      const coupons = (e.MessageText ?? '').match(/^[\s/#＃!！]*我的优惠券(?:\s+(记录))?\s*$/);
+
+      await message.send(genesisBubble(bid, created, !!coupons, !!coupons?.[1]));
 
       return;
     }

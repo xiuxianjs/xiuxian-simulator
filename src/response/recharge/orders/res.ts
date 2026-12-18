@@ -130,6 +130,9 @@ export default onResponse(selects, async e => {
           .addNewline()
           .addText('说明：请使用下方支付二维码。');
 
+        if (checkout.couponLine) {
+          checkoutContent.addNewline().addText(checkout.couponLine);
+        }
         if (orderNo.startsWith('GX')) {
           checkoutContent.addNewline().addText('请在外部浏览器打开').addLink('支付链接', checkout.payUrl);
         }

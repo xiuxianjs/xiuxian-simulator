@@ -43,31 +43,38 @@ export default onResponse(selects, async e => {
   } else {
     const current = data.current;
 
-    md.addText(`回归类型：${current.comebackTypeText}`);
+    md.addText(`${current.comebackTypeText} · 离开 ${current.silentDays} 天`);
     md.addNewline();
-    md.addText(`触发沉默：${current.silentDays}天`);
-    md.addNewline();
-    md.addText(`有效剩余：${current.remainingText}`);
-    md.addNewline();
-    md.addText(`回归加成：修为获取 +${current.expBonusPercent}%`);
-    md.addNewline();
-    md.addText(`周期时长：${data.rules.expireDays}天`);
-    md.addNewline();
-    md.addNewline();
-    md.addText(`7日签到（今日第${current.signIn.currentDayIndex}天）`);
-    md.addNewline();
-    current.signIn.days.forEach(day => {
-      md.addText(`第${day.dayIndex}天【${day.statusText}】${day.rewardsPreviewText}`);
+    if (current.commercialGift) {
+      for (const line of current.commercialGift.split('\n')) {
+        md.addText(line);
+        md.addNewline();
+      }
+    }
+    md.addText(`活动剩余 ${current.remainingText} · 修为 +${current.expBonusPercent}%`);
+    if (current.signIn.days.length) {
       md.addNewline();
-    });
+      md.addNewline();
+      md.addText(`回归签到 · 今日第 ${current.signIn.currentDayIndex} 天`);
+      current.signIn.days.forEach(day => {
+        md.addNewline();
+        md.addText(`第${day.dayIndex}天【${day.statusText}】${day.rewardsPreviewText}`);
+      });
+    }
   }
 
   const footer = [] as { label: string; command: string }[];
 
   if (data.current?.signIn.canClaimToday) {
-    footer.push({ label: '领取回归奖励', command: '/领取回归奖励' });
+    footer.push({ label: '领取签到奖励', command: '/领取回归奖励' });
   }
 
+  if (isPrivate) {
+    footer.push({ label: '我的优惠券', command: '/我的优惠券' });
+  } else if (data.current?.commercialGift) {
+    md.addNewline();
+    md.addText('私聊发送 /我的优惠券 查看可用券。');
+  }
   footer.push({ label: '我的信息', command: '/我的信息' });
 
   await message.send(
@@ -75,6 +82,7 @@ export default onResponse(selects, async e => {
       isPrivate,
       bid,
       title: '回归活动',
+      bar: false,
       content: md,
       footer
     })
