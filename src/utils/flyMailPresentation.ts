@@ -88,7 +88,7 @@ export function parseFlyMailNotice(raw: unknown): FlyMailNotice | undefined {
 }
 export const flyMailPrivateReminder = '请私聊机器人发送 /飞信 查看。';
 
-export function flyMailNoticeQuote(item?: FlyMailNotice, viewerUid?: number) {
+export function flyMailNoticeQuote(item?: FlyMailNotice, viewerUid?: number, historyTime?: string) {
   const view = {
     label: item?.scope === 'friend' ? '查看会话' : '查看飞信',
     command: item ? flyMailViewCommand(item.scope, item.conversationId) : '/飞信',
@@ -96,7 +96,7 @@ export function flyMailNoticeQuote(item?: FlyMailNotice, viewerUid?: number) {
   };
 
   if (item?.contentReviewed !== true) {
-    return section({ title: '旧飞信记录', lines: ['状态：正文暂不可展示。'], actions: [view] });
+    return section({ title: '旧飞信记录', lines: [...(historyTime ? [`时间：${historyTime}`] : []), '状态：正文暂不可展示。'], actions: [view] });
   }
 
   const own = item.senderUid === viewerUid;
@@ -113,7 +113,13 @@ export function flyMailNoticeQuote(item?: FlyMailNotice, viewerUid?: number) {
 
   return section({
     title: flyMailLabels[item.scope],
-    lines: [`发件人：${own ? '我' : sender}`, `时间：${flyMailTime(item.createdAt)}`, '', item.content],
+    lines: [
+      ...(historyTime
+        ? [`时间：${historyTime}`, `发件人：${own ? '我' : sender}`]
+        : [`发件人：${own ? '我' : sender}`, `时间：${flyMailTime(item.createdAt)}`]),
+      '',
+      item.content
+    ],
     actions
   });
 }

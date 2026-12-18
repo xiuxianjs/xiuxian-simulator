@@ -46,7 +46,7 @@ test('通知历史飞信保留正文和回复，隐藏投递状态，旧通知�
   assert.equal(result.messages.length, 1);
   assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   const view = inspectMessage(result.messages[0].nodes);
-  assert.match(view.text, /发件人：清霜[\s\S]*时间：.*09:00/);
+  assert.match(view.text, /时间：2026-10-20 09:00:00[\s\S]*发件人：清霜/);
   assert.match(view.text, /秘境见/);
   assert.doesNotMatch(view.text, /已保存在此处|历史记录/);
   assert.match(view.text, /旧通知正文/);

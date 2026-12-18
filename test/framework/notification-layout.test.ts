@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, mock, test } from 'node:test';
-import { onResponse, ResultCode, shutdownLogger, useMessage } from 'alemonjs';
+import { createResult, onResponse, ResultCode, shutdownLogger, useMessage } from 'alemonjs';
 import { createTestApp, inspectMessage } from 'alemonjs/testing';
 import { createMarkdownText } from '../../node_modules/@alemonjs/qq-bot/lib/format.js';
 import { flyMailNoticeData } from '../../src/utils/flyMailPresentation';
@@ -142,7 +142,7 @@ test('原战报提供反击资格与规则说明，结束记录保留结算结�
   }
 });
 
-test('通知历史每条独立引用块，保留空行、北京时间与原文，投递状态放在末尾', async t => {
+test('通知历史每条独立引用块，保留加粗标题、北京时间与原文', async t => {
   const items = [
     { id: 'pk:71:delivery:1', time: '2026-10-21T00:00:00Z', text: '【物品交付更新】\n\n普通打劫战报#42\n物品：待交付\n\n查看战报：/争夺战报 42', delivery: '已发送至私聊' },
     { id: 'two', time: '2026-10-20T00:00:00Z', text: '旧通知第一行\n旧通知第二行', delivery: '等待发送，内容可先查阅' }
@@ -159,16 +159,55 @@ test('通知历史每条独立引用块，保留空行、北京时间与原文�
   assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
   const quotes = quoteLines(message.nodes);
   assert.equal(quotes.length, 2);
-  assert.deepEqual(quotes.map(quote => quote.filter(node => node.type === 'MD.text').map(node => node.value)), [
-    ['【1】物品交付更新', '时间：2026-10-21 08:00:00', '', '普通打劫战报#42', '物品：待交付', ''],
-    ['【2】修仙 · 通知', '时间：2026-10-20 08:00:00', '', '旧通知第一行', '旧通知第二行']
+  assert.deepEqual(quotes.map(quote => quote.filter(node => node.type === 'MD.bold').map(node => node.value)), [['物品交付更新'], ['修仙 · 通知']]);
+  assert.deepEqual(quotes.map(quote => quote.filter(node => node.type === 'MD.text' && node.value !== ' ').map(node => node.value)), [
+    ['时间：2026-10-21 08:00:00', '', '普通打劫战报#42', '物品：待交付', ''],
+    ['时间：2026-10-20 08:00:00', '', '旧通知第一行', '旧通知第二行']
   ]);
   assert.ok(message.commands.includes('/争夺战报 42'));
   assert.match(inspectMessage(message.nodes).text, /第2\/3页/);
   assert.doesNotMatch(inspectMessage(message.nodes).text, /返回主页/);
-  assert.ok(message.commands.includes('/我'));
+  assert.ok(message.commands.includes('/我的资料'));
+  assert.ok(message.commands.includes('/我的通知 2'));
+  assert.ok(message.commands.includes('/通知设置'));
+  assert.deepEqual(message.commands.slice(-5), ['/我的通知 1', '/我的通知 3', '/我的通知 2', '/通知设置', '/我的资料']);
   assert.ok(message.commands.includes('/我的通知 1'));
   assert.ok(message.commands.includes('/我的通知 3'));
+});
+
+test('通知历史空页与读取失败区分，刷新和重试保留当前页', async t => {
+  let failed = false;
+  const { app, requests } = await gameFixture(t, request => {
+    if (failed) return businessEnvelope(request.bid, undefined, [{ title: '内部标题占位词', heading: '', text: '内部异常占位词', advice: [], buttons: [] }]);
+    return businessEnvelope(request.bid, { items: [], page: 2, totalPages: 3, hasNext: true });
+  });
+  for (const state of [false, true]) {
+    failed = state;
+    const result = await app.runHandler(notificationHistory, app.events.privateMessage({ text: '/通知记录 2', platform: 'qq-bot' }));
+    assert.equal(result.messages.length, 1);
+    const view = inspectMessage(result.messages[0].nodes);
+    assert.match(view.text, state ? /状态：通知记录暂时无法加载/ : /状态：本页暂无通知/);
+    assert.doesNotMatch(view.text, /内部.*占位词/);
+    assert.match(view.text, state ? /重试/ : /刷新/);
+    assert.deepEqual(view.commands, state
+      ? ['/我的通知 2', '/通知设置', '/我的资料']
+      : ['/我的通知 1', '/我的通知 3', '/我的通知 2', '/通知设置', '/我的资料']);
+  }
+  assert.equal(requests.length, 2);
+  assert.ok(requests.every(request => request.path.endsWith('/notifications.history')));
+});
+
+test('通知历史发送失败不能确认送达，正常刷新使用服务端实际页码', async t => {
+  const items = [{ id: 'history-test', time: '2026-10-21T00:00:00Z', text: '【闭关结束】\n\n修为已结算', delivery: '等待发送' }];
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, { items, page: 2, totalPages: 2, hasNext: false }));
+  app.actions.on('message.send', () => [createResult(ResultCode.Fail, '发送失败', null)]);
+  const result = await app.runHandler(notificationHistory, app.events.groupMessage({ text: '/我的通知 99', platform: 'qq-bot' }));
+  assert.equal(requests.length, 1);
+  assert.ok(requests[0].path.endsWith('/notifications.history'));
+  assert.equal(result.messages.length, 1);
+  const view = inspectMessage(result.messages[0].nodes);
+  assert.ok(view.commands.includes('/我的通知 2'));
+  assert.ok(!view.commands.includes('/我的通知 99'));
 });
 
 test('新旧鱼讯历史保留原战报入口，正文去掉裸命令', async t => {

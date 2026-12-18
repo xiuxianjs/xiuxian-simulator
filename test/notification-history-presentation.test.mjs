@@ -34,27 +34,35 @@ async function run(kind,row,isPrivate){Object.assign(state,{kind,row,sent:[],cal
 test('notification history retains original page title, private/group bubbles and paging buttons',async()=>{
  for(const row of rows.filter(r=>r.state!=='muted'))for(const isPrivate of [false,true]){
   const actual=await run('current',row,isPrivate);
+  if(row.arguments.pageText===null){
+   assert.equal(state.calls.length,0);assert.equal(state.next,1);assert.equal(actual.length,0);
+   continue;
+  }
   assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'notifications.history',args:row.arguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
   const delivery = framework.result;
   assert.equal(delivery.actions[delivery.messages[0].actionIndex].results[0].code, ResultCode.Ok);
-  const old=await run('old',row,isPrivate);
   assert.equal(actual.length, 1);
   const view = inspectMessage(actual.flat());
-  assert.deepEqual(view.commands, inspectMessage(old.flat()).commands, row.state);
+  assert.ok(view.commands.includes('/通知设置'));
+  assert.ok(view.commands.includes('/我的资料'));
   const records = row.result.success ? row.result.data.items : [];
+  const page = row.result.success ? row.result.data.page : Math.max(1, Number(row.arguments.pageText || 1));
+  const refresh = Number.isSafeInteger(page) ? page : 1;
+  assert.ok(view.commands.includes('/我的通知 '+refresh), row.state);
+  if(row.result.success && page>1) assert.ok(view.commands.includes('/我的通知 '+(page-1)));
+  if(row.result.success && row.result.data.hasNext) assert.ok(view.commands.includes('/我的通知 '+(page+1)));
   if (!records.length) {
-   // No record layout changed: feedback and empty-page text remain identical.
-   const legacy = inspectMessage(old.flat()).text.replace('异步事件记录；查看不会领取奖励或处理申请。\n', '').trim();
-   assert.equal(view.text.trim(), legacy, row.state);
+   assert.match(view.text, row.result.success?/本页暂无通知/:/通知记录暂时无法加载|请输入 \/我的通知/,row.state);
    continue;
   }
   const quotes = actual.flat().filter(block => block.type === 'Markdown').flatMap(block => block.value.filter(node => node.type === 'MD.blockquote'));
   assert.equal(quotes.length, records.length, row.state);
   for (const [index, item] of records.entries()) {
    const match = item.text.match(/^【([^\n】]+)】\n\n/);
-   const expected = [`【${index + 1}】${match?.[1] ?? '修仙 · 通知'}`, `时间：${new Date(item.time).toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' })}`, '', ...(match ? item.text.slice(match[0].length) : item.text).split('\n'), '', `通知投递：${item.delivery}`];
+   assert.ok(quotes[index].value.some(node=>node.type==='MD.bold'&&node.value===(match?.[1]??'修仙 · 通知')));
+   const expected = [`时间：${new Date(item.time).toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' })}`, '', ...(match ? item.text.slice(match[0].length) : item.text).split('\n')];
    assert.deepEqual(quotes[index].value.filter(node => node.type === 'MD.text').map(node => node.value), expected, row.state);
-   assert.equal(quotes[index].value.filter(node => node.type === 'MD.newline').length, expected.length - 1, row.state);
+   assert.equal(quotes[index].value.filter(node => node.type === 'MD.newline').length, expected.length, row.state);
   }
  }
 });

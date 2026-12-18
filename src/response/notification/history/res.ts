@@ -11,12 +11,10 @@ import {
 import { selects } from '@src/response/config';
 import { mentionsRetiredFeature } from '@src/response/retiredFeatures';
 import { runRobotBusiness } from '@src/response/robotBusiness';
-import { markdownButtonLabel } from '@src/utils/buttonLabel';
-import { commandText } from '@src/utils/commandPrefix';
 import { flyMailNoticeQuote, flyMailPrivateReminder, parseFlyMailNotice } from '@src/utils/flyMailPresentation';
-import { section } from '@src/response/presentation/sections';
+import { section, type BubbleAction } from '@src/response/presentation/sections';
 import { formatGameTime } from '@src/utils/gameTime';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
+import { FormatGui } from '@src/utils/messageHelper';
 import { isPrivateEvent } from '@src/utils/privateEvent';
 import { useMessage } from '@src/utils/useMessage';
 import { Format, logger, onResponse, ResultCode, useEvent } from 'alemonjs';
@@ -31,6 +29,25 @@ export default onResponse(selects, async e => {
     return parentNext();
   }
   const page = Number(match[1] ?? 1);
+  const isPrivate = isPrivateEvent(e);
+  const frame = { isPrivate, bid: e.UserId, title: '我的通知', bar: false as const };
+  const footer = (current: number, failed = false) => [
+    [
+      { label: failed ? '重试' : '刷新', command: `/我的通知 ${current}`, autoEnter: false },
+      { label: '通知设置', command: '/通知设置' }
+    ],
+    [{ label: '返回资料', command: '/我的资料' }]
+  ];
+  const requestedPage = Number.isSafeInteger(page) && page > 0 ? page : 1;
+  const sendFailure = async (reason = '通知记录暂时无法加载，请稍后再试。') => {
+    await message.send(
+      FormatGui({
+        ...frame,
+        content: Format.createMarkdown().addBlockquote(section({ lines: [`状态：${reason}`] })),
+        footer: footer(requestedPage, true)
+      })
+    );
+  };
   let nav: Parameters<typeof FormatGui>[0]['nav'];
   const displayedIds: string[] = [];
 
@@ -42,8 +59,7 @@ export default onResponse(selects, async e => {
       data => parseNotificationHistory(data, page),
       parentNext,
       async reply => {
-        md.addText(reply.text);
-        await message.send(FormatGui({ isPrivate: isPrivateEvent(e), bid: e.UserId, title: reply.title, content: md }));
+        await sendFailure(reply.text === '请输入 /我的通知 或 /我的通知 页码' ? reply.text : undefined);
       }
     );
 
@@ -59,55 +75,55 @@ export default onResponse(selects, async e => {
     );
 
     if (items.length === 0) {
-      md.addText('本页暂无通知');
+      md.addBlockquote(section({ lines: ['状态：本页暂无通知。'] }));
     }
-    for (const [index, item] of items.entries()) {
+    for (const item of items) {
       if (item.id.startsWith('flymail.subscription.required:')) {
         md.addBlockquote(section({ title: '旧飞信提醒', lines: ['状态：旧飞信转发提醒已停用。'] }));
         continue;
       }
-      if (!isPrivateEvent(e) && (item.flymail || item.id.startsWith('flymail.'))) {
+      if (!isPrivate && (item.flymail || item.id.startsWith('flymail.'))) {
         md.addBlockquote(section({ title: '飞信提醒', lines: [`说明：${flyMailPrivateReminder}`] }));
         continue;
       }
       const mail = parseFlyMailNotice(item.flymail);
 
       if (item.flymail || item.id.startsWith('flymail.')) {
-        md.addBlockquote(flyMailNoticeQuote(mail, e.uid));
+        md.addBlockquote(flyMailNoticeQuote(mail, e.uid, formatGameTime(item.time))).addNewline();
         continue;
       }
       const fishingCastId = item.fishingCastId ?? /^fishing\.result:(fc_[0-9a-f]{32}):[1-9]\d*$/.exec(item.id)?.[1];
       const fishing = fishingCastId === undefined ? undefined : fishingNotificationLayout(item.text, fishingCastId);
       const { title, lines } = fishing ?? notificationTextLayout(item.text);
       const pk = pkHistoryReportLayout(item.id, lines);
-      const quote = createQuoteMarkdown([`【${index + 1}】${title}`, `时间：${formatGameTime(item.time)}`, '', ...pk.lines]);
       const reportCommand = fishing?.reportCommand ?? pk.reportCommand;
+      const actions: BubbleAction[] = [];
 
       if (reportCommand) {
-        quote.addNewline().addButton(markdownButtonLabel('查看战报'), { data: commandText(reportCommand), autoEnter: false });
+        actions.push({ label: '查看战报', command: reportCommand, autoEnter: false });
       }
       const encounterCommand = fishingBossNoticeCommand(item.fishingBossEventId);
 
       if (encounterCommand) {
-        quote.addNewline().addButton(markdownButtonLabel('查看奇遇'), { data: commandText(encounterCommand), autoEnter: false });
+        actions.push({ label: '查看奇遇', command: encounterCommand, autoEnter: false });
       }
-      md.addBlockquote(quote).addNewline();
+      md.addBlockquote(section({ title, lines: [`时间：${formatGameTime(item.time)}`, '', ...pk.lines], actions })).addNewline();
       if (item.text !== '通知内容暂不可用' && !item.text.includes('〔非文本')) {
         displayedIds.push(item.id);
       }
     }
   } catch (error) {
-    displayedIds.length = 0;
     logger.error('通知记录查询失败', error);
-    md.addText('通知记录暂时无法加载，请稍后再试。');
+    await sendFailure();
+
+    return;
   }
   const receipts = await message.send(
     FormatGui({
-      isPrivate: isPrivateEvent(e),
-      bid: e.UserId,
-      title: '我的通知',
+      ...frame,
       content: md,
-      nav
+      nav,
+      footer: footer(nav?.current ?? requestedPage)
     })
   );
 
