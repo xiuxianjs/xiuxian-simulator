@@ -100,6 +100,15 @@ export default onResponse(selects, async e => {
   const virtueLine = master
     ? `师德 ${master.virtueProgress.progressExp}${master.virtueProgress.progressRequired === null ? '' : `/${master.virtueProgress.progressRequired}`} · ${master.virtueTitle}`
     : '';
+  const addTitleBlock = (reward: NonNullable<NonNullable<typeof master>['titleReward']>, count: number) => {
+    block(
+      [
+        `师门称号 · ${reward.displayTitleName}`,
+        `累计出师 ${count}/${reward.requiredGraduatedCount} 人 · ${reward.owned ? '已获得' : reward.canClaim ? '可领取' : '未达成'}`
+      ],
+      reward.canClaim ? [{ label: '领取称号', command: '/领取师门称号' }] : []
+    );
+  };
 
   if (tab === '总览') {
     if (teacher) {
@@ -117,6 +126,9 @@ export default onResponse(selects, async e => {
         ],
         [{ label: '我的徒弟', command: '/我的师门 徒弟' }]
       );
+      if (master.titleReward) {
+        addTitleBlock(master.titleReward, master.stats.totalGraduatedCount);
+      }
     }
     if (teacher || disciples.length) {
       block(['今日培养'], [{ label: '师门日常', command: '/我的师门 日常' }]);
@@ -272,15 +284,7 @@ export default onResponse(selects, async e => {
       ]
     );
     if (master?.titleReward) {
-      const reward = master.titleReward;
-
-      block(
-        [
-          `师门称号 · ${reward.displayTitleName}`,
-          `累计出师 ${master.stats.totalGraduatedCount}/${reward.requiredGraduatedCount} 人 · ${reward.owned ? '已获得' : reward.canClaim ? '可领取' : '未达成'}`
-        ],
-        reward.canClaim ? [{ label: '领取称号', command: '/领取师门称号' }] : []
-      );
+      addTitleBlock(master.titleReward, master.stats.totalGraduatedCount);
     }
     if (teacher) {
       const support = teacher.masterSupportProgress;

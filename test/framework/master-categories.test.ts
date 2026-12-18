@@ -62,6 +62,9 @@ for (const privateChat of [false, true]) {
     assert.match(view.text, /师父 · 云师/);
     assert.deepEqual(view.text.match(/‹▸[^›]+›/g), ['‹▸总览›']);
     assert.match(view.text, /门下 6\/8/);
+    assert.match(view.text, /师门称号 · 桃李/);
+    assert.match(view.text, /累计出师 6\/5 人 · 可领取/);
+    assert.ok(view.commands.includes('/领取师门称号'));
     assert.doesNotMatch(view.text, /徒弟1|旧徒1|师父扶持：|今日赐丹|建立|消耗元力丹/);
     for (const tab of ['日常', '师父', '徒弟', '履历', '管理']) assert.ok(view.commands.includes(`/我的师门 ${tab}`));
     assert.ok(view.commands.includes('/我的师门'));
@@ -69,6 +72,18 @@ for (const privateChat of [false, true]) {
     assert.equal(requests.length, 1); assert.deepEqual(requests[0].body.arguments, {});
   });
 }
+
+test('师门总览常驻称号进度，未达标时不出现领取按钮', async t => {
+  const value = data();
+  value.masterSide!.titleReward = { titleName: '桃李满天下', displayTitleName: '桃李满天下', requiredGraduatedCount: 10, owned: false, canClaim: false };
+  const { app } = await gameFixture(t, r => businessEnvelope(r.bid, value));
+  const result = await app.runHandler(info, app.events.privateMessage({ text: '/我的师门', platform: 'qq-bot' }));
+  const view = inspect(result);
+  assert.match(view.text, /师门称号 · 桃李满天下/);
+  assert.match(view.text, /累计出师 6\/10 人 · 未达成/);
+  assert.ok(!view.commands.includes('/领取师门称号'));
+  assert.ok(view.commands.includes('/我的师门 管理'));
+});
 
 test('徒弟与日常分页各五人，动作与真实目标、丹药消耗同块，关闭收益者不显示培养动作', async t => {
   const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, data()));
