@@ -2,10 +2,22 @@ import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseGroupSubscriptionResult } from '@src/api/bot/group-subscription-business';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent, logger } from 'alemonjs';
+import { buildBubble, type BubbleStatus } from '@src/response/presentation';
+import { isPrivateEvent } from '@src/utils/privateEvent';
+import { requestRobotBusiness } from '@src/api/bot/robot-business';
+import { createBackendReadRequestContext } from '@src/api/bot/context';
+import { groupSection } from './view';
+import { onResponse, useEvent, logger } from 'alemonjs';
 
 type SubscriptionAction = 'enable' | 'disable';
+const refusalReasons = new Set([
+  '请在需要接收通知的群内使用此功能。',
+  '订阅服务未配置',
+  'platform 和 channelId 必填',
+  '订阅目标长度超限',
+  'botId 长度超限',
+  'targetScope 必须为 group 或 channel'
+]);
 
 const getAction = (messageText: string): SubscriptionAction | null => {
   const text = messageText.trim().replace(/^[!！/#＃]/, '');
@@ -24,14 +36,33 @@ export default onResponse(selects, async e => {
   const [message] = useMessage();
   const [, parentNext] = useEvent();
   const bid = e.UserId;
-  const isPrivate = e.isPrivate === true || e.name === 'private.message.create';
+  const isPrivate = isPrivateEvent(e);
   const action = getAction(e.MessageText ?? '');
 
   if (!action) {
     return parentNext();
   }
 
-  const md = Format.createMarkdown();
+  const sendReceipt = (status: BubbleStatus, lines: string[], subscription?: unknown) => message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        mention: false,
+        bar: false,
+        title: '群通知订阅',
+        status,
+        sections: [{ lines }, ...(status === 'done' ? [{ ...groupSection(e, !isPrivate && Boolean(e.ChannelId), subscription), actions: undefined }] : [])],
+        footer: [
+          [
+            { label: '查看通知设置', command: '/通知设置' },
+            { label: '我的设置', command: '/我的设置' }
+          ],
+          [{ label: '返回通知列表', command: '/我的通知' }]
+        ]
+      })
+    );
+
+  const pending = [`状态：${action === 'enable' ? '开启或切换' : '关闭'}群订阅结果待核对。`, '说明：请查看通知设置，核对当前订阅与投递状态。'];
 
   const response = await runRobotBusiness(
     e,
@@ -46,15 +77,15 @@ export default onResponse(selects, async e => {
     value => parseGroupSubscriptionResult(value, action),
     parentNext,
     async reply => {
-      const content = Format.createMarkdown().addText(reply.text);
-
-      await message.send(FormatGui({ isPrivate, bid, title: '我的设置', content }));
+      if (refusalReasons.has(reply.text)) {
+        await sendReceipt('fail', ['状态：操作未完成', reply.text]);
+      } else {
+        await sendReceipt('warn', pending);
+      }
     }
   ).catch(async error => {
     logger.error('群订阅操作失败:', error);
-    const content = Format.createMarkdown().addText(error instanceof Error ? error.message : '群订阅操作失败');
-
-    await message.send(FormatGui({ isPrivate, bid, title: '我的设置', content }));
+    await sendReceipt('warn', pending);
 
     return { handled: true as const };
   });
@@ -63,29 +94,32 @@ export default onResponse(selects, async e => {
     return;
   }
 
-  if (action === 'enable') {
-    const result = response.data;
+  const result = response.data;
+  const outcome =
+    action === 'enable'
+      ? result.switched
+        ? '已将订阅群切换至本群。'
+        : '已在本群开启通知订阅。'
+      : result.disabled
+        ? '已关闭群通知订阅。'
+        : '你当前未开启群通知订阅。';
+  let subscription: unknown;
 
-    md.addText(result.switched ? '已将订阅群切换至本群。' : '已在本群开启通知订阅。');
-    md.addNewline();
-    md.addText('通知优先发至本群，权限受限时可查看通知记录。');
-  } else if (action === 'disable') {
-    const disabled = response.data.disabled;
+  try {
+    const overview = await requestRobotBusiness(
+      e,
+      'settings.overview',
+      { includeGroup: true },
+      data => (data as { subscription?: unknown } | null)?.subscription,
+      createBackendReadRequestContext()
+    );
 
-    md.addText(disabled ? '已关闭群通知订阅。' : '你当前未开启群通知订阅。');
+    if (overview.success && overview.branch === 'business' && overview.middleware.identity.account.playerId === e.uid) {
+      subscription = overview.data;
+    }
+  } catch {
+    // A committed write stays successful even if the subsequent read fails.
   }
 
-  void message.send(
-    FormatGui({
-      isPrivate,
-      bid,
-      mention: false,
-      title: '我的设置',
-      content: md,
-      footer: [
-        { label: '通知记录', command: '/我的通知' },
-        { label: '我的设置', command: '/我的设置' }
-      ]
-    })
-  );
+  await sendReceipt('done', ['结果：' + outcome, ...(action === 'enable' ? ['说明：通知优先发至订阅群，权限受限时可查看通知记录。'] : [])], subscription);
 });
