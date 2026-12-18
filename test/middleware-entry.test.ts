@@ -120,6 +120,8 @@ import { getBackendHomeOverview } from '../src/api/bot/player-overview';
 import type { HomeOverviewData } from '../src/api/schemas/player-overview';
 import type { GameEvent } from '../src/types/event';
 import router from '../src/router';
+import { createGameRouter } from '../src/router';
+import { createTestApp, inspectMessage } from 'alemonjs/testing';
 import aggregateMiddleware from '../src/response/mwMiddleware';
 import { requestRobotBusiness, parseRobotBusinessEnvelope, parseRobotBusinessResult } from '../src/api/bot/robot-business';
 import { validateBackendAchievementOverview } from '../src/api/bot/achievement-overview-query';
@@ -2856,11 +2858,23 @@ test('glossary three writes preserve real outcomes and partial commits with one 
 });
 
 test('encyclopedia public routes send links without identity admission or backend requests',async t=>{
- const calls=transport(t,()=>{throw new Error('encyclopedia link called backend')});
+ const app=createTestApp({config:{processor:{repeated_user_time:0},'qq-bot':{app_id:'123'},'xiuxian-game':{backend:{api_url:'https://offline.invalid',robot_auth_token:'offline'}}}});
+ t.after(()=>app.dispose());
+ let backendCalls=0;
+ t.mock.method(axios,'create',()=>{backendCalls++;throw new Error('encyclopedia link called backend');});
+ const routes=app.run(createGameRouter);
+ await app.mount({responseRouter:routes.router});
  for(const text of ['/图鉴','/图鉴 装备 武器','/图鉴详情 道具 1','/图鉴 本命物 p2','/图鉴详情']){
-  calls.length=0;const e=event(text);
-  await dispatchRouterEvent(e,async()=>{throw new Error('encyclopedia escaped public route')});
-  assert.equal(e.__res,undefined);assert.equal(e.uid,undefined);assert.equal(calls.length,0);
+  const input=app.events.groupMessage({text,platform:'qq-bot'});
+  assert.equal(routes.matchesGameCommand(input),true,text);
+  const result=await app.dispatch(input);
+  assert.deepEqual(result.errors,[]);
+  assert.equal(result.messages.length,1,text);
+  assert.ok(!inspectMessage(result.messages[0].nodes).commands.includes('/踏入仙途'));
+  const link=result.messages[0].nodes.flatMap(node=>node.type==='BT.group'?node.value.flatMap(row=>row.value):[]).find(button=>button.type==='Button'&&button.options?.data?.startsWith('https://'));
+  assert.ok(link?.type==='Button'&&link.options?.data);
+  assert.equal(new URL(link.options.data).searchParams.get('nav'),'encyclopedia');
+  assert.equal(backendCalls,0);
  }
 });
 
