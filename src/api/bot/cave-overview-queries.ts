@@ -136,6 +136,7 @@ export function parseBackendCaveOverview(value: unknown): CaveOverviewQueryData 
     cultivatedCount: number(data.cultivatedCount),
     plantedCount: number(data.plantedCount),
     matureCount: number(data.matureCount),
+    petCareCapacity: typeof data.petCareCapacity === 'number' ? data.petCareCapacity : undefined,
     abnormalCount: number(data.abnormalCount),
     auraScore: number(data.auraScore),
     auraLevel: text(data.auraLevel),

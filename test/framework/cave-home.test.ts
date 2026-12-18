@@ -391,7 +391,7 @@ test('灵田翻页仍显示职业和当前灵田标签', async t => {
   }));
   const { app } = await gameFixture(t, request => businessEnvelope(request.bid, {
     access: { canUseCave: true, hasCavePlot: true, lockedMessage: '', realmName: '元婴' },
-    overview: { plots, maxPlots: 6, cultivatedCount: 6, plantedCount: 0, matureCount: 0, abnormalCount: 0, auraScore: 0, auraLevel: '平常', auraLabel: '平常', activeFormations: [] }
+    overview: { petCareCapacity: 5, plots, maxPlots: 6, cultivatedCount: 6, plantedCount: 0, matureCount: 0, abnormalCount: 0, auraScore: 0, auraLevel: '平常', auraLabel: '平常', activeFormations: [] }
   }));
   await app.mount({ responseRouter: router });
   for (const [command, page] of [['/灵田', 1], ['/我的灵田 页 2', 2]] as const) {
@@ -406,6 +406,7 @@ test('灵田翻页仍显示职业和当前灵田标签', async t => {
     assert.ok(markdown);
     assert.match(view.text, /‹职业›\s*‹▸灵田›\s*‹记录›/);
     assert.ok(view.text.includes(`第${page}/2页`));
+    assert.ok(view.text.includes('灵宠可照看 5 块 · 每半小时自动照料'));
     assert.ok(view.commands.includes('/我的洞府'));
     assert.ok(view.commands.includes('/我的阵法'));
     for (const entry of ['/灵药师', '/灵田', '/灵田记录']) {

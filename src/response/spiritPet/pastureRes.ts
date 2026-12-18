@@ -32,7 +32,9 @@ function parsePasture(input: unknown) {
 
   const availability = petAvailability('availability' in input ? input.availability : undefined);
 
-  return { level, capacity, occupied, selected, active, selectionBlockReason, nextExpansion, profession, pets, availability };
+  const petCareCapacity = 'petCareCapacity' in input && typeof input.petCareCapacity === 'number' ? input.petCareCapacity : 0;
+
+  return { petCareCapacity, level, capacity, occupied, selected, active, selectionBlockReason, nextExpansion, profession, pets, availability };
 }
 
 function parseSelection(input: unknown) {
@@ -213,7 +215,10 @@ export default onResponse(selects, async event => {
       header: [{ ...ownedPetList, label: '我的灵宠' }, spiritPetProfessionButton],
       items: [
         {
-          lines: [`饲养位：${occupied}/${capacity} · ${level} 阶`],
+          lines: [
+            `饲养位：${occupied}/${capacity} · ${level} 阶`,
+            ...(result.data.petCareCapacity ? [`未出战灵宠可照看 ${result.data.petCareCapacity} 块灵田`] : [])
+          ],
           actions: [
             ...(pets.length && (availability?.pending ?? true) ? [join] : []),
             ...(pets.length ? [{ label: '替换饲养位', command: spiritPetAdmissionCommand('替换') }] : []),
@@ -223,11 +228,7 @@ export default onResponse(selects, async event => {
         ...pets.map(pet => ({
           title: pet.name,
           id: pet.id,
-          lines: [
-            ...(pet.id === selected ? [`状态：${active ? '出战中' : '暂缓出战'}`] : []),
-            ...combatLines(pet),
-            `剩余寿命：${pet.life}`
-          ],
+          lines: [...(pet.id === selected ? [`状态：${active ? '出战中' : '暂缓出战'}`] : []), ...combatLines(pet), `剩余寿命：${pet.life}`],
           actions: [{ label: '查看灵宠', command: `/灵宠详情 ${pet.id}` }]
         })),
         ...(pets.length ? [] : [empty])

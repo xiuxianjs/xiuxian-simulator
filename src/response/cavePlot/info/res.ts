@@ -66,6 +66,7 @@ export default onResponse(selects, async e => {
         return match ? Number(match[1]) : undefined;
       })(),
       plots: presentBackendCavePlots(overview.plots),
+      petCareCapacity: overview.petCareCapacity,
       batchActions: overview.batchActions,
       cultivationCostText: overview.cultivationCostText,
       stasisFormation: overview.stasisFormation ?? undefined
