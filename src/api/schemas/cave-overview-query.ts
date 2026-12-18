@@ -36,6 +36,7 @@ export interface CaveOverviewQueryData {
   cultivatedCount: number;
   plantedCount: number;
   matureCount: number;
+  petCareCapacity?: number;
   abnormalCount: number;
   auraScore: number;
   auraLevel: string;

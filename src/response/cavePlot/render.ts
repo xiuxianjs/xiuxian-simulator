@@ -35,6 +35,7 @@ type SendSelfCavePlotPageOptions = {
     send: (...payload: any[]) => unknown;
   };
   plots?: CavePlotOverviewItem[];
+  petCareCapacity?: number;
   batchActions?: CaveOverviewQueryData['batchActions'];
   leadText?: string;
   advice?: RobotMiddlewareReply['advice'];
@@ -122,7 +123,8 @@ function buildSelfCavePlotContent(
   page?: number,
   advice: RobotMiddlewareReply['advice'] = [],
   treasureEffects?: TreasureEffectNotice[],
-  batchActions?: CaveOverviewQueryData['batchActions']
+  batchActions?: CaveOverviewQueryData['batchActions'],
+  petCareCapacity = 0
 ) {
   const md = Format.createMarkdown();
   const allPlots = plots ?? [];
@@ -169,6 +171,9 @@ function buildSelfCavePlotContent(
   }
 
   md.addText(`已开垦${allPlots.filter(plot => plot.plotState === 'cultivated').length}块 · 当前可开垦${count('开垦')}块（需备齐材料）`).addNewline();
+  if (petCareCapacity > 0) {
+    md.addText(`灵宠可照看 ${petCareCapacity} 块 · 每半小时自动照料`).addNewline();
+  }
   const constructionActions = [
     ...(batchActions?.canCultivate ? [{ label: '一键开垦', command: '/一键开垦', autoEnter: false }] : []),
     ...(batchActions?.canUpgrade ? [{ label: '一键升级', command: '/一键升级', autoEnter: false }] : [])
@@ -225,7 +230,8 @@ export function sendSelfCavePlotPage(options: SendSelfCavePlotPageOptions) {
     options.page,
     options.advice,
     options.treasureEffects,
-    options.batchActions
+    options.batchActions,
+    options.petCareCapacity
   );
   const targetBid = typeof bid === 'string' ? bid : bid === undefined ? undefined : String(bid);
 

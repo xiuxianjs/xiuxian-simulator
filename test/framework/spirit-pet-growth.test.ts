@@ -26,7 +26,7 @@ test('从 QQ 牧场详情进入返祖预览，完整凭据到达确认接口，4
     const operation = request.path.split('/').at(-1);
     switch (operation) {
       case 'spirit-pet.pasture':
-        return businessEnvelope(request.bid, { level: 1, capacity: 4, occupied: 1, pets: [pet] });
+        return businessEnvelope(request.bid, { level: 1, capacity: 4, occupied: 1, petCareCapacity: 4, pets: [pet] });
       case 'spirit-pet.detail':
         return businessEnvelope(request.bid, pet);
       case 'spirit-pet.growth-preview':
@@ -58,6 +58,7 @@ test('从 QQ 牧场详情进入返祖预览，完整凭据到达确认接口，4
 
   const pasture = await dispatch('/灵宠山');
   assert.match(pasture.text, /赤纹狐.*#15/);
+  assert.match(pasture.text, /未出战灵宠可照看 4 块灵田/);
   assert.ok(pasture.commands.includes('/我的灵宠'));
   const detailCommand = pasture.commands.find(command => command === '/灵宠详情 15');
   assert.ok(detailCommand);
