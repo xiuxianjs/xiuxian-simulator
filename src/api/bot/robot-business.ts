@@ -104,6 +104,7 @@ export type RobotBusinessOperation =
   | 'tribulation.command'
   | 'tribulation.public'
   | 'account.register'
+  | 'account.group-benefit'
   | 'talents.query'
   | 'fate.command'
   | 'spirit-root.query'
@@ -665,6 +666,10 @@ export async function requestRobotBusiness<T>(
 
   // A native group can also carry a private reply address. Keep that
   // address while using only the native group ID for candidate ordering.
+  if (operation === 'account.register' && event.Platform === 'qq-bot' && event.Target?.scope === 'group') {
+    args = { ...args, qqGroup: true };
+    input.channelId = event.Target.targetId;
+  }
   const suggestsTargets = args.suggestTargets === true;
 
   if (suggestsTargets) {

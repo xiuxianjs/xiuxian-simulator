@@ -93,6 +93,8 @@ export function createGameRouter() {
   // 群 通知管理、群欢迎、加群提醒、加群申请记录
   res({ events: commandEvents, regular: commandPattern(/^\/?(?:开启每日机缘|关闭每日机缘)$/) }, () => import('@src/response/dailyFortune/res'));
 
+  res({ events: commandEvents, regular: commandPattern(/^\/?群主福利(?:\s|$)/) }, () => import('@src/response/notification/benefit/res'));
+
   res(
     { events: commandEvents, regular: commandPattern(/^\/?(?:群通知管理|配置(?:群欢迎|加群提醒|商运公示)(?:\s|$)|加群申请记录(?:\s|$))/) },
     () => import('@src/response/notification/community/res')

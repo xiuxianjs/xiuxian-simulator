@@ -642,6 +642,7 @@ const additionalCommands: ReadonlyArray<readonly [string, readonly string[]]> = 
       '通知记录',
       '群订阅',
       '群通知管理',
+      '群主福利',
       '配置群欢迎',
       '配置加群提醒',
       '加群申请记录',
