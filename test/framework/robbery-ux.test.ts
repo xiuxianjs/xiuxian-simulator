@@ -304,3 +304,13 @@ test('反击服务异常不透出内部错误，保留原战报核对入口', as
  assert.ok(view.commands.includes('/争夺回放 3393 反击 1'));
  assert.ok(!view.commands.some(command => command.startsWith('/回击')));
 });
+
+test('夺得次数符显示剩余次数，不显示到期日期', async t => {
+  const data = { ...receipt, statusTransfer: { name: '养元符', byUse: true, remainingUses: 4 } };
+  const { app } = await gameFixture(t, r => businessEnvelope(r.bid, data));
+  const result = await app.runHandler(robbery, app.events.privateMessage({ text: '/打劫 2', platform: 'qq-bot' }));
+  assert.deepEqual(result.errors, []);
+  const view = inspectMessage(result.messages[0].nodes);
+  assert.match(view.text, /养元符效果，剩 4 次/);
+  assert.doesNotMatch(view.text, /到期|undefined/);
+});

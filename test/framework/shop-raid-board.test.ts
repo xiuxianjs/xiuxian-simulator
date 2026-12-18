@@ -19,7 +19,7 @@ test('商运显示公示货单和下一席工钱，群友可刷新同一趟车',
         departureAt: '2026-11-23T13:02:00Z',
         arrivalAt: '2026-11-23T14:02:00Z',
         guardCount: 0,
-        nextGuardWage: 15,
+        nextGuardWage: 200,
         nextGuardSeat: 1,
         nextNeedsMain: true,
         manifest: [{ category: 'item', name: '精力丹', templateId: 38, quantity: 3 }]
@@ -38,7 +38,7 @@ test('商运显示公示货单和下一席工钱，群友可刷新同一趟车',
     else assert.match(rendered.text, /今日运货时段：21:00–次日 01:00（北京时间）/);
     assert.match(rendered.text, /护卫招募中/);
     assert.match(rendered.text, /精力丹 ×3/);
-    assert.match(rendered.text, /下一席工钱 15 灵晶/);
+    assert.match(rendered.text, /下一席工钱 200 灵晶/);
     assert.ok(rendered.commands.includes('/商运 81'));
     assert.ok(rendered.commands.includes('/加入商运护卫 81 1'));
   }
@@ -56,7 +56,7 @@ test('万宝楼护卫确认先展示工钱和主守风险，再提交席位', as
         departureAt: '2026-11-23T13:02:00Z',
         arrivalAt: '2026-11-23T14:02:00Z',
         guardCount: signed ? 1 : 0,
-        nextGuardWage: signed ? 10 : 15,
+        nextGuardWage: 200,
         nextGuardSeat: signed ? 2 : 1,
         nextNeedsMain: !signed,
         myGuardSeat: signed ? 1 : undefined,
@@ -75,7 +75,7 @@ test('万宝楼护卫确认先展示工钱和主守风险，再提交席位', as
     return inspectMessage(message.nodes);
   };
   const preview = await send('/加入商运护卫 81 1');
-  assert.match(preview.text, /守成工钱 15 灵晶/);
+  assert.match(preview.text, /守成工钱 200 灵晶/);
   assert.match(preview.text, /可能损失普通财物/);
   assert.ok(preview.commands.includes('/确认商运护卫 81 1 主守'));
   assert.ok(!preview.commands.includes('/确认商运护卫 81 1 助守'));
@@ -98,8 +98,8 @@ test('商运守满时从原卡确认留用并展示结案回执', async t => {
         revision: 7,
         canClose: true,
         decisionUntil: '2026-11-24T13:46:00Z',
-        returnBounty: 60,
-        eligibleBounty: 60,
+        returnBounty: 300,
+        eligibleBounty: 300,
         holderId: 100,
         departureAt: '2026-11-23T13:02:00Z',
         arrivalAt: '2026-11-23T14:02:00Z',
@@ -123,7 +123,7 @@ test('商运守满时从原卡确认留用并展示结案回执', async t => {
   assert.match((await send('/确认商运结案 81 留用 7')).text, /整车货已留用/);
   assert.deepEqual(requests[2].body.arguments, { convoyId: 81, action: 'retain', revision: 7 });
   const bounty = await send('/商运结案 81 归还');
-  assert.match(bounty.text, /本趟报酬 60 灵晶/);
+  assert.match(bounty.text, /本趟报酬 300 灵晶/);
   assert.ok(bounty.commands.includes('/确认商运结案 81 归还 7'));
 });
 
@@ -172,7 +172,7 @@ test('建队和入队使用独立指令，招募卡不发起组队抢', async t 
       items: [{
         id: 81, phase: 'recruiting',
         departureAt: '2026-11-23T13:02:00Z', arrivalAt: '2026-11-23T14:02:00Z',
-        nextGuardSeat: 1, nextGuardWage: 15,
+        nextGuardSeat: 1, nextGuardWage: 200,
         manifest: [{ category: 'currency', currency: 'SPIRIT_STONE', quantity: 1000 }]
       }]
     });
@@ -305,24 +305,24 @@ test('持货反抢沿用原商队卡，确认对象为当前持货者', async t 
 test('商运归还分成的邀请卡按指定账号和原报价确认', async t => {
   const { app, requests } = await gameFixture(t, request => {
     assert.ok(request.path.endsWith('/shop-raid.team-share'));
-    return businessEnvelope(request.bid, { memberId: 456, amount: 20 });
+    return businessEnvelope(request.bid, { memberId: 456, amount: 200 });
   });
   await app.mount({ responseRouter: app.run(createGameRouter).router });
-  const offer = await app.dispatch(app.events.groupMessage({ text: '/商运归还分成 81 9 456 20', platform: 'qq-bot' }));
+  const offer = await app.dispatch(app.events.groupMessage({ text: '/商运归还分成 81 9 456 200', platform: 'qq-bot' }));
   assert.deepEqual(offer.errors, []);
   const card = inspectMessage(offer.messages[0].nodes);
-  assert.match(card.text, /合资格归还时分 20 灵晶/);
-  assert.ok(card.commands.includes('/确认商运分成 81 9 456 20'));
-  const accepted = await app.dispatch(app.events.groupMessage({ text: '/确认商运分成 81 9 456 20', platform: 'qq-bot' }));
+  assert.match(card.text, /合资格归还时分 200 灵晶/);
+  assert.ok(card.commands.includes('/确认商运分成 81 9 456 200'));
+  const accepted = await app.dispatch(app.events.groupMessage({ text: '/确认商运分成 81 9 456 200', platform: 'qq-bot' }));
   assert.deepEqual(accepted.errors, []);
   assert.match(inspectMessage(accepted.messages[0].nodes).text, /归还分成已确认/);
-  assert.deepEqual(requests[1].body.arguments, { convoyId: 81, teamId: 9, memberId: 456, amount: 20, accept: true });
-  const automatic = await app.dispatch(app.events.groupMessage({ text: '/商运归还分成 81 9 456 20 自动归还', platform: 'qq-bot' }));
+  assert.deepEqual(requests[1].body.arguments, { convoyId: 81, teamId: 9, memberId: 456, amount: 200, accept: true });
+  const automatic = await app.dispatch(app.events.groupMessage({ text: '/商运归还分成 81 9 456 200 自动归还', platform: 'qq-bot' }));
   assert.deepEqual(automatic.errors, []);
   const autoCard = inspectMessage(automatic.messages[0].nodes);
   assert.match(autoCard.text, /守满后自动归还并结算/);
-  assert.ok(autoCard.commands.includes('/确认商运分成 81 9 456 20 自动归还'));
-  assert.deepEqual(requests[2].body.arguments, { convoyId: 81, teamId: 9, memberId: 456, amount: 20, accept: false, autoReturn: true });
+  assert.ok(autoCard.commands.includes('/确认商运分成 81 9 456 200 自动归还'));
+  assert.deepEqual(requests[2].body.arguments, { convoyId: 81, teamId: 9, memberId: 456, amount: 200, accept: false, autoReturn: true });
 });
 
 test('队员从同一商队卡选择只打或胜后继续守', async t => {
@@ -468,18 +468,18 @@ test('持货后协守需本人确认，反抢确认携带守货阵容', async t 
   assert.deepEqual(requests[2].body.arguments, { convoyId: 81, revision: 13, mainGuardId: 301, reverseConfirmed: true, defenderStamp: stamp });
 });
 
-test('我的状态逐张展示符箓的到期和合计加成', async t => {
+test('我的状态逐张展示符箓的剩余次数和合计加成', async t => {
   const { app } = await gameFixture(t, request => {
     assert.ok(request.path.endsWith('/status-effects.list'));
     return businessEnvelope(request.bid, { items: [
-      { id: 1, code: 'yang_yuan', name: '养元符', source: 'shop_raid', rateBps: 2500, expiresAt: '2026-11-23T15:00:00Z' },
-      { id: 2, code: 'yang_yuan', name: '养元符', source: 'shop_raid', rateBps: 2500, startedAt: '2026-11-23T15:00:00Z', expiresAt: '2026-11-23T21:00:00Z', pending: true },
-      { id: 3, code: 'da_zhou_tian', name: '大周天符', source: 'shop_raid', rateBps: 5000, expiresAt: '2026-11-23T18:00:00Z' },
-      { id: 4, code: 'ju_bao', name: '聚宝符', source: 'shop_raid', rateBps: 5000, remainingUses: 2, remainingQuota: 1400, expiresAt: '2026-11-23T18:00:00Z' },
-      { id: 5, code: 'yu_feng', name: '渔丰符', source: 'shop_raid', rateBps: 5000, remainingUses: 2, remainingQuota: 100, expiresAt: '2026-11-23T18:00:00Z' },
-      { id: 6, code: 'jie_xing', name: '节行符', source: 'shop_raid', rateBps: 3000, remainingUses: 2, remainingQuota: 12, expiresAt: '2026-11-23T18:00:00Z' },
-      { id: 7, code: 'tong_xing', name: '通行符', source: 'shop_raid', rateBps: 5000, remainingUses: 8, remainingQuota: 90, expiresAt: '2026-11-23T18:00:00Z' },
-      { id: 8, code: 'lian_gong_jie_fei', name: '惜灵符', source: 'shop_raid', rateBps: 2500, remainingUses: 1, remainingQuota: 2000, expiresAt: '2026-11-24T18:00:00Z' }
+      { id: 1, code: 'yang_yuan', name: '养元符', source: 'shop_raid', rateBps: 2500, remainingUses: 6, byUse: true },
+      { id: 2, code: 'yang_yuan', name: '养元符', source: 'shop_raid', rateBps: 2500, remainingUses: 6, byUse: true, pending: true },
+      { id: 3, code: 'da_zhou_tian', name: '大周天符', source: 'shop_raid', rateBps: 5000, remainingUses: 6, byUse: true },
+      { id: 4, code: 'ju_bao', name: '聚宝符', source: 'shop_raid', rateBps: 5000, remainingUses: 2, remainingQuota: 1400, byUse: true },
+      { id: 5, code: 'yu_feng', name: '渔丰符', source: 'shop_raid', rateBps: 5000, remainingUses: 2, remainingQuota: 100, byUse: true },
+      { id: 6, code: 'jie_xing', name: '节行符', source: 'shop_raid', rateBps: 3000, remainingUses: 2, remainingQuota: 12, byUse: true },
+      { id: 7, code: 'tong_xing', name: '通行符', source: 'shop_raid', rateBps: 5000, remainingUses: 8, remainingQuota: 90, byUse: true },
+      { id: 8, code: 'lian_gong_jie_fei', name: '惜灵符', source: 'shop_raid', rateBps: 2500, remainingUses: 1, remainingQuota: 2000, byUse: true }
     ] });
   });
   await app.mount({ responseRouter: app.run(createGameRouter).router });
@@ -488,7 +488,8 @@ test('我的状态逐张展示符箓的到期和合计加成', async t => {
   assert.equal(result.messages.length, 1);
   const card = inspectMessage(result.messages[0].nodes);
   assert.match(card.text, /闭关基础修为 \+75%/);
-  assert.match(card.text, /养元符/);
+  assert.match(card.text, /剩 12 次/);
+  assert.doesNotMatch(card.text, /到期|预计接续|undefined/);
   assert.match(card.text, /大周天符/);
   assert.match(card.text, /普通秘境基础灵石 \+50% · 剩 2 次、1400 灵石/);
   assert.match(card.text, /本人钓获回收 \+50% · 剩 2 尾、100 灵鳞钱/);
@@ -503,7 +504,7 @@ test('我的状态逐张展示符箓的到期和合计加成', async t => {
   assert.ok(card.commands.includes('/我的状态 yang_yuan'));
   const detail = await app.dispatch(app.events.groupMessage({ text: '/我的状态 yang_yuan', platform: 'qq-bot' }));
   assert.deepEqual(detail.errors, []);
-  assert.match(inspectMessage(detail.messages[0].nodes).text, /预计接续/);
+  assert.match(inspectMessage(detail.messages[0].nodes).text, /剩 6 次/);
 });
 
 test('惜灵符报价显示实际用符，过期重新报价', async t => {
@@ -550,7 +551,7 @@ test('双书商队公开单件挂赏并说明整车归还', async t => {
         arrivalAt: '2026-11-23T14:02:00Z',
         guardCount: 0,
         canSoloRaid: true,
-        returnBounty: 60,
+        returnBounty: 300,
         manifest: [
           { category: 'skill_book', name: '寒冰箭', templateId: 4, quantity: 1, returnBounty: true },
           { category: 'skill_book', name: '烈焰斩', templateId: 16, quantity: 1 }
@@ -564,7 +565,7 @@ test('双书商队公开单件挂赏并说明整车归还', async t => {
   const card = inspectMessage(result.messages[0].nodes);
   assert.match(card.text, /寒冰箭 ×1、烈焰斩 ×1/);
   assert.match(card.text, /寒冰箭 ×1 附归还赏/);
-  assert.match(card.text, /整车归还奖酬 60 灵晶/);
+  assert.match(card.text, /整车归还奖酬 300 灵晶/);
   assert.ok(card.commands.includes('/立即抢商队 81'));
 });
 
@@ -589,7 +590,7 @@ test('无护送钱的实物车保留组队和启程后的抢货入口', async t 
   };
   const before = await send();
 
-  assert.match(before.text, /NPC 护送，启程后可争夺整车/);
+  assert.match(before.text, /NPC 护送，不开放护卫报名，启程后可争夺整车/);
   assert.ok(before.commands.includes('/打劫队 创建'));
   assert.ok(!before.commands.some(command => command.startsWith('/加入商运护卫')));
   assert.ok(!before.commands.includes('/立即抢商队 81'));

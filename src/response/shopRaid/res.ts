@@ -243,7 +243,7 @@ function publicRaidActions(convoyId: number) {
 
 function statusEffectLines(effect: Record<string, unknown>) {
   const rate = Number(effect.rateBps) / 100;
-  const expires = `${formatGameTime(String(effect.expiresAt))} 到期`;
+  const expires = effect.byUse === true ? '用完为止，不限时' : `${formatGameTime(String(effect.expiresAt))} 到期`;
   const source = effect.source === 'shop_raid' ? '来源：商运' : String(effect.source);
   const uses = String(effect.remainingUses);
   const quota = String(effect.remainingQuota);
@@ -257,9 +257,11 @@ function statusEffectLines(effect: Record<string, unknown>) {
     case 'ju_bao':
       return [`普通秘境基础灵石 +${rate}% · 剩 ${uses} 次、${quota} 灵石`, expires, source];
     case 'lian_gong_jie_fei':
-      return [`升级功法时可选用 · 灵石减 ${rate}% · 单张最多抵 ${quota} 灵石`, expires, source];
+      return [`升级功法时可选用 · 灵石减 ${rate}% · 单张最多抵 ${quota} 灵石 · 剩 ${uses} 次`, expires, source];
     default:
-      return [`闭关基础修为 +${rate}% · ${expires}`, source];
+      return effect.byUse === true
+        ? [`闭关基础修为 +${rate}% · 剩 ${uses} 次`, '每结算 1 小时用 1 次，闲置不消耗。', source]
+        : [`闭关基础修为 +${rate}% · ${expires}`, source];
   }
 }
 
@@ -417,7 +419,7 @@ export default onResponse(selects, async event => {
             return group.slice(offset, offset + pageSize).map((effect, index) => ({
               title: `${effect.pending === true ? '待续' : '当前'} · 第 ${offset + index + 1} 张`,
               lines:
-                effect.pending === true
+                effect.pending === true && effect.byUse !== true
                   ? [
                       `预计接续：${formatGameTime(String(effect.startedAt))}`,
                       `预计到期：${formatGameTime(String(effect.expiresAt))}`,
@@ -428,11 +430,21 @@ export default onResponse(selects, async event => {
           }
           const current = group.find(effect => effect.pending !== true);
           const pending = group.filter(effect => effect.pending === true).length;
+          const combined =
+            current && pending && group.every(effect => effect.byUse === true)
+              ? {
+                  ...current,
+                  remainingUses: group.reduce((sum, effect) => sum + Number(effect.remainingUses), 0),
+                  remainingQuota:
+                    code === 'lian_gong_jie_fei' ? current.remainingQuota : group.reduce((sum, effect) => sum + Number(effect.remainingQuota ?? 0), 0)
+                }
+              : current;
+          const continuation = current?.byUse === true ? `含 ${pending} 张待续，按顺序使用。` : `${pending} 张待续，当前一张结束后自动接上。`;
 
           return [
             {
               title: group.length > 1 ? `${name} ×${group.length}` : name,
-              lines: [...(current ? statusEffectLines(current) : []), ...(pending > 0 ? [`${pending} 张待续，当前一张结束后自动接上。`] : [])],
+              lines: [...(combined ? statusEffectLines(combined) : []), ...(pending > 0 ? [continuation] : [])],
               actions: pending > 0 && /^[a-z_]{1,32}$/.test(code) ? [{ label: `${name}详情`, command: `/我的状态 ${code}` }] : []
             }
           ];
@@ -615,7 +627,7 @@ export default onResponse(selects, async event => {
 
     const validArguments = args.length === 4 || (args.length === 5 && autoReturn);
 
-    if (!validArguments || convoyId === null || seat === null || memberId === null || amount === null || amount > 60) {
+    if (!validArguments || convoyId === null || seat === null || memberId === null || amount === null) {
       await feedback('请填写商队号、临时队号、队员 UID 和分成灵晶。');
 
       return;

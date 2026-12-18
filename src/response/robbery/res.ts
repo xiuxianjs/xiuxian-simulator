@@ -127,7 +127,9 @@ export default onResponse(selects, async e => {
     const statusTransfer = parsePKStatusTransfer(result.statusTransfer);
 
     if (statusTransfer) {
-      possessions.push(`夺得 1 张${statusTransfer.name}效果，${formatGameTime(statusTransfer.expiresAt)} 到期。`);
+      const balance = statusTransfer.expiresAt ? `${formatGameTime(statusTransfer.expiresAt)} 到期` : `剩 ${statusTransfer.remainingUses} 次`;
+
+      possessions.push(`夺得 1 张${statusTransfer.name}效果，${balance}。`);
     }
     if (pk?.counterDeadline) {
       possessions.push(`对方反击截止：${formatGameTime(pk.counterDeadline)}`);

@@ -59,7 +59,7 @@ export default onResponse(selects, async e => {
       const status = data.statusTransfer;
       const change = row.viewerRole === 'attacker' ? '夺得' : '失去';
 
-      lines.push(`${change} 1 张${status.name}效果，${formatGameTime(status.expiresAt)} 到期。`);
+      lines.push(`${change} 1 张${status.name}效果，${status.expiresAt ? `${formatGameTime(status.expiresAt)} 到期` : `剩 ${status.remainingUses} 次`}。`);
       actions.push({ label: '我的状态', command: '/我的状态' });
     }
 

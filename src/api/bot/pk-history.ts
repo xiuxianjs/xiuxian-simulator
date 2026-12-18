@@ -90,7 +90,7 @@ export function parsePKStatusTransfer(value: unknown) {
 
   return {
     name: text(status.name),
-    expiresAt: text(status.expiresAt),
+    expiresAt: status.byUse === true ? undefined : text(status.expiresAt),
     remainingUses: status.remainingUses === undefined ? undefined : integer(status.remainingUses),
     remainingQuota: status.remainingQuota === undefined ? undefined : integer(status.remainingQuota)
   };
