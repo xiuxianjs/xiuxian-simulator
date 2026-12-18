@@ -1,5 +1,6 @@
-import { Format } from 'alemonjs';
 import { FormatGui } from './messageHelper';
+import { section } from '@src/response/presentation/sections';
+import { Format } from 'alemonjs';
 
 const categories = ['道具', '材料', '装备', '天工', '功法', '本命', '秘境', '凶兽', '灵宠', '货币', '境界', '称号', '宝物', '天赋'];
 const publicSubCategories: Record<string, readonly string[]> = {
@@ -75,19 +76,17 @@ export function EncyclopediaFormatGui(params: { text: string; detail?: boolean; 
   const content = Format.createMarkdown();
   const valid = typeof target !== 'string';
 
-  content.addText(valid ? '游戏图鉴提供公开资料，无需登录。' : target);
-  if (valid && target.category) {
-    content.addNewline();
-    content.addText(`查阅：${[target.category, target.subCategory, target.entryId && `编号 ${target.entryId}`].filter(Boolean).join(' · ')}`);
-  }
-  if (valid && target.legacyPage) {
-    content.addNewline();
-    content.addText('旧页码参数不再使用，请在网页图鉴内继续浏览。');
-  }
-  if (valid && target.chooseSubCategory) {
-    content.addNewline();
-    content.addText('请在网页图鉴内选择可用子分类。');
-  }
+  const lines = valid
+    ? [
+        '状态：公开资料，无需登录。',
+        ...(target.category ? [`分类：${[target.category, target.subCategory].filter(Boolean).join(' · ')}`] : []),
+        ...(target.entryId ? [`编号：#${target.entryId}`, '说明：打开网页查看该条目的名称、属性和详情。'] : ['说明：在网页中选择分类、查阅条目及翻页。']),
+        ...(target.legacyPage ? ['说明：旧页码参数不再使用，请在网页图鉴内继续浏览。'] : []),
+        ...(target.chooseSubCategory ? ['说明：请在网页图鉴内选择可用子分类。'] : [])
+      ]
+    : ['状态：请选择有效的图鉴分类或编号。', target];
+
+  content.addBlockquote(section({ lines }));
 
   return FormatGui({
     bid: params.bid,
@@ -95,6 +94,7 @@ export function EncyclopediaFormatGui(params: { text: string; detail?: boolean; 
     title: params.detail ? '图鉴详情' : '图鉴',
     content,
     keyboard: [{ label: valid ? (params.detail ? '查看图鉴详情' : '打开图鉴') : '打开全部图鉴', command: encyclopediaUrl(valid ? target : {}), type: 'link' }],
+    footer: params.detail || (valid && target.category) ? [{ label: '返回图鉴', command: '/图鉴' }] : undefined,
     bar: false
   });
 }

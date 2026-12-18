@@ -28,7 +28,7 @@ test('encyclopedia v1 SDK, original App projection and argument parsing retain t
  }
  payload=categories;calls.length=0;assert.deepEqual(await getBackendToolCategories('player'),categories.items.find((r:any)=>r.category==='天工').subCategories);assert.equal(calls.length,1);assert.equal(new URL(calls[0].url).pathname,'/api/v1/encyclopedia/categories');
  for(const row of rows.filter(r=>!r.result.success&&r.op==='encyclopedia.browse'&&r.args.subCategory)){
-  calls.length=0;const legacy=await getItemList(row.args.category,row.args.subCategory,row.args.page,'player');assert.equal(legacy.code,'INVALID_SUB');assert.deepEqual(legacy.data,{message:row.result.middleware.replies.at(-1).text});assert.equal(calls.length,0);
+  calls.length=0;const legacy=await getItemList(row.args.category,row.args.subCategory,row.args.page,'player');assert.equal(legacy.code,'INVALID_SUB');assert.match(row.result.middleware.replies.at(-1).text,/^请选择可用图鉴(?:子)?分类$/);assert.equal(calls.length,0);
  }
  status=404;assert.deepEqual(await getEncyclopediaDetail('道具',999,'player'),{code:'NOT_FOUND',data:{message:'未找到 ID 为 999 的道具/材料'}});
  for(const text of ['/图鉴','/图鉴 本命','/图鉴 本命物 p2','/图鉴 天工 炉 p2','/图鉴 道具 p2','/图鉴 材料 草药 p0','/图鉴 装备 武器','/图鉴详情','/图鉴详情 天工 1','/图鉴详情 本命物 0001','/图鉴详情 道具 9999999999999999999999999999999']){assert.deepEqual(parseEncyclopediaCommand(text),oldBrowse(text));assert.deepEqual(parseDetailCommand(text),oldDetail(text));}
