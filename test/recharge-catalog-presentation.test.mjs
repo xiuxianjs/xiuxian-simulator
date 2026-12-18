@@ -31,6 +31,8 @@ const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`export {defa
  b.onResolve({filter:/^@src\/(utils\/useMessage|response\/(config|robotBusiness))$/},a=>({path:a.path,namespace:'seam'}));
  b.onResolve({filter:/^\.\/client$/},()=>({path:'client',namespace:'seam'}));
  b.onLoad({filter:/.*/,namespace:'seam'},()=>({contents:`
+ export class BackendAPIError extends Error {}
+
  export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];
  export { useMessage } from 'alemonjs';
  export const requestBackend=async(bid,operation,args)=>{const s=globalThis.__rechargeCatalog;s.legacy.push({operation,args});if(s.mode==='current')throw new Error('supplementary API');if(s.row.transport||s.row.status!==200)throw new Error('query failed');return operation==='get_robot_realm_access'?s.row.access:s.row.v1.data};

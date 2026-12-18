@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { soulActionAdvice } from './helpers/soul-nurture-recovery-delta.mjs';
 import { withoutExpectedAdvice, replaceExpectedText } from './helpers/recovery-delta.mjs';
@@ -35,20 +36,20 @@ async function run(kind,row,isPrivate){Object.assign(state,{kind,row,sent:[],cal
 test('soul supply preserves original success, refusal and usage bubbles',async()=>{
  for(const row of rows.filter(r=>r.state!=='muted'))for(const isPrivate of [false,true]){
   const actual=await run('current',row,isPrivate);
+  if(/^[!！/#＃]?神魂补给$/.test(row.text.trim())){
+   assert.equal(state.calls.length,0);
+   for(const option of ['自动','定魂','养魄','悟道','出窍']) assert.ok(bubbleSemantics(actual).commands.includes('/神魂补给 '+option));
+   continue;
+  }
   assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'soul-path.supply',args:row.arguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
   const data=row.result.success?row.result.data:null;
-  const text=row.result.middleware.replies.at(-1)?.text??'';
-  let comparable=withoutExpectedAdvice(actual,data?[]:soulActionAdvice(text));
-  if(data){assert.ok(data.message.trim());assert.ok(bubbleSemantics(comparable).text.includes(data.message));comparable=replaceExpectedText(comparable,data.message,'');}
-  const expected=await run('old',row,isPrivate);
-  if(data)assert.deepEqual(comparable,expected,row.state+' '+row.text);
-  else {const before=bubbleSemantics(expected);before.commands=before.commands.filter(command=>command!=='/元婴神魂');assert.deepEqual(bubbleSemantics(comparable),before,row.state+' '+row.text);}
+  if(data)assert.ok(bubbleSemantics(actual).text.includes(data.message));comparePanel('soul-supply', actual,await run('old',row,isPrivate),row.state+' '+row.text);
   assert.equal(state.legacyCalls,row.valid?1:0);
   if(row.valid)assert.equal(state.query.operation,'put_players_id_soul_path_supply_direction');
  }
 });
 test('soul supply middleware calls parent next; malformed DTO and transport error end',async()=>{
- for(const row of rows.filter(r=>r.state==='muted')){
+ for(const row of rows.filter(r=>r.state==='muted'&&!/^[!！/#＃]?神魂补给$/.test(r.text.trim()))){
   await run('current',row,false);assert.equal(state.next,1);assert.equal(state.sent.length,0);assert.equal(state.calls.length,1);
  }
  for(const transport of [false,true])for(const row of rows.filter(r=>r.state==='initial'&&r.valid)){

@@ -87,7 +87,7 @@ for (const mode of ['old-version', 'missing-version', 'old-scope', 'missing-scop
   assert.doesNotMatch(view.text, /%|完整|形态|保底|综合概率/);
   for (const command of ['/上古遗珍 概率', '/上古遗珍', '/宝物']) assert.ok(view.commands.includes(command));
   const normal = await app.runHandler(handler, app.events.privateMessage({ text: '/上古遗珍', platform: 'qq-bot' }));
-  assert.match(inspectMessage(normal.messages[0].nodes).text, /物品：灵晶/);
+  assert.match(inspectMessage(normal.messages[0].nodes).text, /灵晶 0 · 道晶 0 · 藏宝图 0张/);
   assert.equal(requests.length, 2);
 });
 

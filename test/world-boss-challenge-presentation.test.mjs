@@ -27,9 +27,9 @@ async function render(name, text, raw, failure=false) {
   state.raw = raw; state.sent = []; state.calls = 0;
   const event = { name: 'message.create', UserId: 'player', MessageText: text, isPrivate: true, uid:1 };
   await framework.run(handlers[name], event, async () => { throw new Error('unexpected next'); });
-  assert.equal(state.calls, 1); assert.equal(state.sent.length, raw.outcome === 'no_match' ? 0 : 1);
+  assert.equal(state.calls, 1); assert.equal(state.sent.length,raw.outcome==='no_match'?0:raw.data?.rounds?.length>1?2:1);
   if (!state.sent.length) return [];
-  return flatten(state.sent[0]);
+  return state.sent.flatMap(flatten);
 }
 const textOf = nodes => nodes.map(node => String(node.value ?? '')).join('');
 const commands = nodes => nodes.filter(node => ['MD.button', 'Button'].includes(node.type)).map(node => node.options.data);

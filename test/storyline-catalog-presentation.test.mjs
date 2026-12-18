@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import {readFileSync} from 'node:fs';
@@ -11,13 +12,15 @@ logger.error=()=>{};
 const state=globalThis.__storylineCatalog={sent:[],calls:[],next:0,legacyCalls:0};
 const framework = createPresentationHarness(state);
 const exports="export {default as current} from './src/response/storyline/list/res.ts';export {default as old} from 'old-storyline-catalog';";
-const bundle=await build({stdin:{contents:exports,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'storyline-catalog',setup(b){
+const bundle=await build({banner:{js:`import {createRequire as createBundleRequire} from 'node:module'; const require = createBundleRequire(${JSON.stringify(import.meta.url)});`}, stdin:{contents:exports,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'storyline-catalog',setup(b){
  b.onResolve({filter:/^old-(storyline-catalog)$/},a=>({path:a.path.slice(4),namespace:'legacy'}));
  b.onLoad({filter:/.*/,namespace:'legacy'},a=>({loader:'ts',contents:readFileSync(new URL('./fixtures/'+a.path+'-before-v2.ts.txt',import.meta.url),'utf8'),resolveDir:resolve('src/response/storyline/list')}));
  b.onResolve({filter:/^alemonjs$/},()=>({path:pathToFileURL(resolve('node_modules/alemonjs/lib/index.js')).href,external:true}));
  b.onResolve({filter:/^@src\/(utils\/(useMessage|backendRepeatDetector)|response\/(config|robotBusiness))$/},a=>({path:a.path,namespace:'seam'}));
  b.onResolve({filter:/^\.\/client$/},()=>({path:'client',namespace:'seam'}));
  b.onLoad({filter:/.*/,namespace:'seam'},()=>({contents:`
+ export class BackendAPIError extends Error {}
+
  export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];
  export const writeContext=request=>{if(!request?.idempotencyKey)throw new Error('missing identity');return request};
  export const requestBackend=async(bid,operation,args)=>{const s=globalThis.__storylineCatalog;if(!s.kind.startsWith('old'))throw new Error('supplementary API');s.legacyCalls++;s.query={operation,args};if(s.row.sdkError)throw new Error('Invalid parameter');if(s.row.status!==200)throw new Error(s.row.v1?.error?.message??'HTTP '+s.row.status);return s.row.v1.data};
@@ -33,7 +36,7 @@ test('storyline catalog preserves original overview, detail and refusal bubbles'
  for(const row of rows.filter(r=>r.state!=='muted'))for(const isPrivate of [false,true]){
   const actual=await run('current',row,isPrivate);
   assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'storyline.catalog',args:row.arguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
-  assert.deepEqual(actual,await run('old',row,isPrivate),row.state+' '+row.text);
+  comparePanel('storyline-catalog', actual,await run('old',row,isPrivate),row.state+' '+row.text);
   assert.equal(state.legacyCalls,1);
   assert.equal(state.query.operation,'get_players_id_storyline_catalog');
  }

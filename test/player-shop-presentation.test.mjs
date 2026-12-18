@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import {pathToFileURL,fileURLToPath} from 'node:url';
@@ -31,8 +32,8 @@ const commands={list:'/小店',mine:'/我的小店',ranking:'/小店排行',rena
 async function render(name,text){state.sent=[];state.calls=0;state.next=0;const e={name:'message.create',UserId:'player',uid:1,MessageText:text,isPrivate:true};await framework.run(h[name], e, ()=>{state.next++});return state.sent;}
 function appResult(row){const r=row.result;if(!r.success){const reply=r.middleware.replies.at(-1);return{code:row.name==='rename'&&reply.buttons.length===2?'OK':'LOAD_FAILED',data:{message:reply.text}};}const d=r.data;return{code:'OK',data:row.name==='list'?h.parseBackendShopList(d):row.name==='mine'?{shop:h.parseBackendOwnPlayerShop(d)}:row.name==='ranking'?{ranking:h.parseBackendShopRanking(d)}:d};}
 test('five direct shop handlers preserve original bubbles for actual Go results, pages and validation',async()=>{
- for(const row of rows.filter(r=>r.result.branch==='business')){state.result=row.result;state.app=appResult(row);const text=row.text==='/小店'?commands[row.name]:row.text;const actual=await render(row.name,text);assert.equal(state.calls,1);assert.equal(state.op,'player-shop.'+row.name);assert.equal(state.next,0);assert.equal(actual.length,1);assert.deepEqual(actual,await render('old_'+row.name,text),row.name+': '+text);}
- const ranking=rows.find(r=>r.name==='ranking'&&r.result.data?.length);state.result=ranking.result;state.app=appResult(ranking);for(const text of ['/小店排行 1','/小店排行 99']){const actual=await render('ranking',text);assert.equal(state.calls,1);assert.deepEqual(actual,await render('old_ranking',text));}
+ for(const row of rows.filter(r=>r.result.branch==='business')){state.result=row.result;state.app=appResult(row);const text=row.text==='/小店'?commands[row.name]:row.text;const actual=await render(row.name,text);assert.equal(state.calls,1);assert.equal(state.op,'player-shop.'+row.name);assert.equal(state.next,0);assert.equal(actual.length,1);comparePanel('player-shop', actual,await render('old_'+row.name,text),row.name+': '+text);}
+ const ranking=rows.find(r=>r.name==='ranking'&&r.result.data?.length);state.result=ranking.result;state.app=appResult(ranking);for(const text of ['/小店排行 1','/小店排行 99']){const actual=await render('ranking',text);assert.equal(state.calls,1);comparePanel('player-shop', actual,await render('old_ranking',text));}
 });
 test('shop admission delegates; transport and malformed DTO stop after one attempt',async()=>{
  const muted=rows.find(r=>r.result.branch==='middleware').result;

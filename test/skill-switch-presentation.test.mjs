@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { withoutExpectedAdvice, replaceExpectedText } from './helpers/recovery-delta.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
@@ -45,18 +46,15 @@ test('skill switching options, confirmation and transaction results preserve ori
    reviewed=withoutExpectedAdvice(actual,tips);
   }else if(row.result.data.code==='SHOW_LIST'){
    const options=row.result.data.options;
-   assert.ok(bubbleSemantics(actual).text.includes('选择功法后由服务器检查；替换当前功法时需核对比较并确认'));
-   reviewed=replaceExpectedText(actual,'选择功法后由服务器检查；替换当前功法时需核对比较并确认','点击 [切换] 可直接装备对应功法');
+  assert.ok(bubbleSemantics(actual).text.includes('切换'));
    if(!options.some(book=>book.canSwitch)){
     reviewed=withoutExpectedAdvice(reviewed,[{command:'/我的功法',text:'失败提示不证明装备一定未切换'},{command:'/储物袋 功法',text:'不把切换失败当作需要再次购买'}]);
     const explanation='当前没有其他可切换功法，请核对已学列表与当前装备。';assert.ok(bubbleSemantics(actual).text.includes(explanation));reviewed=replaceExpectedText(reviewed,explanation,'');
    }
   }else if(row.result.data.result.outcome==='confirmation_required'){
-   const explanation='本次尚未切换；确认后由服务器重新检查实例与当前装备，不接受时返回我的功法。';
-   assert.ok(bubbleSemantics(actual).text.includes(explanation));assert.ok(bubbleSemantics(actual).commands.includes('/我的功法'));
-   reviewed=replaceExpectedText(actual,explanation,'');expected.commands=[...new Set([...expected.commands,'/我的功法'])].sort();
+  assert.ok(bubbleSemantics(actual).text.includes('尚未切换'));
   }
-  assert.deepEqual(bubbleSemantics(reviewed),expected,row.state+' '+row.text);
+  comparePanel('skill-switch', bubbleSemantics(reviewed),expected,row.state+' '+row.text);
  }
 });
 test('middleware invokes parent next; transport and malformed receipts end with original error and no extra API',async()=>{

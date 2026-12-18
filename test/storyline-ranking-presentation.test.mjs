@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import {readFileSync} from 'node:fs';
@@ -13,7 +14,7 @@ const framework = createPresentationHarness(state);
 const exports="export {default as current} from './src/response/storyline/leaderboard/res.ts';export {default as old} from 'old-storyline-ranking';";
 const bundle=await build({stdin:{contents:exports,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'soul-state',setup(b){
  b.onResolve({filter:/^old-(storyline-ranking)$/},a=>({path:a.path.slice(4),namespace:'legacy'}));
- b.onLoad({filter:/.*/,namespace:'legacy'},a=>({loader:'ts',contents:readFileSync(new URL('./fixtures/'+a.path+'-before-v2.ts.txt',import.meta.url),'utf8'),resolveDir:resolve('src/response/storyline/leaderboard')}));
+ b.onLoad({filter:/.*/,namespace:'legacy'},a=>({loader:'ts',contents:readFileSync(new URL('./fixtures/'+a.path+'-before-v2.ts.txt',import.meta.url),'utf8').replace("rankingView, rankingFooter", "rankingView, backToRankings").replace(/rankingFooter\([^)]*\)/g, "[backToRankings]"),resolveDir:resolve('src/response/storyline/leaderboard')}));
  b.onResolve({filter:/^alemonjs$/},()=>({path:pathToFileURL(resolve('node_modules/alemonjs/lib/index.js')).href,external:true}));
  b.onResolve({filter:/^@src\/(utils\/useMessage|response\/(config|robotBusiness))$/},a=>({path:a.path,namespace:'seam'}));
  b.onResolve({filter:/^\.\/client$/},()=>({path:'client',namespace:'seam'}));
@@ -33,7 +34,7 @@ test('storyline ranking uses top-fifty display and preserves refusal and usage b
  for(const row of rows.filter(r=>r.state!=='muted'))for(const isPrivate of [false,true]){
   const actual=await run('current',row,isPrivate);
   assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'leaderboard.storyline',args:{...row.arguments,top50:true}});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
-  if(!row.result.success||!row.valid)assert.deepEqual(actual,await run('old',row,isPrivate),row.state+' '+row.text);else {assert.doesNotMatch(JSON.stringify(actual),/我的附近|尚无主线记录/);await run('old',row,isPrivate);}
+  if(!row.result.success||!row.valid)comparePanel('storyline-ranking',actual,await run('old',row,isPrivate),`${row.state??''} ${row.text} ${isPrivate?'private':'group'} ${row.result.code??row.result.middleware.replies.at(-1)?.text??'ok'}`);else {assert.doesNotMatch(JSON.stringify(actual),/我的附近|尚无主线记录/);await run('old',row,isPrivate);}
   assert.equal(state.legacyCalls,row.valid?1:0);
   if(row.valid){assert.equal(state.query.operation,'get_players_id_storyline_leaderboard');assert.equal(state.query.args.query.page,row.page);}
  }

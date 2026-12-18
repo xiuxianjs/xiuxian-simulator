@@ -48,7 +48,7 @@ test('炼丹：真实预览、原引用确认、重复确认与同消息命令�
     if (!result.value.ok) continue;
     const data = (result.value.data as any).result;
     assert.equal(data.reply.text, current.reply.text);
-    if (preview) { confirmation = data.confirmations[0].reference; assert.ok(current.reply.blocks[0].inlineButtons[0].command.endsWith(confirmation)); }
+    if (preview) { confirmation = data.confirmations[0].reference; assert.ok(confirmation && [...current.reply.buttons, ...current.reply.blocks.flatMap((block: {inlineButtons?: {command:string}[]})=>block.inlineButtons ?? [])].some(button=>button.command.endsWith(confirmation))); }
     if (reference) assert.equal(reference, confirmation);
   }
   // The final two rows retry the same reference; every earlier command differs.

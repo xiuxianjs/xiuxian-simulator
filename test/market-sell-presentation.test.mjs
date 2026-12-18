@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import {pathToFileURL,fileURLToPath} from 'node:url';
@@ -16,6 +17,9 @@ const bundle=await build({stdin:{contents:`export {default as sell} from './src/
  b.onResolve({filter:/^@src\/(utils\/(useMessage|backendRepeatDetector)|response\/(config|robotBusiness)|response-apps\/market\/sell\/app|api\/bot\/context)$/},a=>({path:a.path,namespace:'seam'}));
  b.onResolve({filter:/^\.\/client$/},()=>({path:'client',namespace:'seam'}));
  b.onLoad({filter:/.*/,namespace:'seam'},()=>({contents:`
+ export class BackendAPIError extends Error {}
+ export const createBackendReadRequestContext = (...args) => createBackendRequestContext(...args);
+
  export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];export const requestBackend=()=>{throw new Error('unexpected game API')};export const createBackendRequestContext=()=>({});export const withBackendRepeatDetection=async(b,u,c,text)=>text;
  export { useMessage } from 'alemonjs';
  export const fetchSellableList=async()=>globalThis.__marketSell.list;
@@ -33,7 +37,7 @@ function oldRange(range,submission){return {code:'OK',data:{minPrice:range.minPr
 test('sell preserves original category menu, all category lists, price hints, write and refusal bubbles',async()=>{
  for(const row of rows.filter(r=>r.result.branch==='business')){state.result=row.result;if(row.result.success){const d=row.result.data;if(d.mode==='list')state.list={code:'OK',data:h.presentMarketSellable(h.parseBackendMarketSellable(d),row.args.category)};if(d.mode==='start')state.range=oldRange(d.range,d.message===undefined?undefined:{code:'OK',data:{message:d.message,listingId:d.listingId}});}
   else {const reply=row.result.middleware.replies.at(-1);state.list={code:'LOAD_FAILED',data:{message:reply.text}};if(reply.text==='市场上架规则加载失败，请稍后再试')state.range=state.list;else if(row.args.mode==='start') {const range=rows.find(r=>r.result.data?.range&&r.args.category===row.args.category).result.data.range;state.range=oldRange(range,{code:'FAIL',data:{message:reply.text,canAdjustListings:reply.buttons.length>0}});}}
-  const actual=await render('sell',row.text);assert.equal(state.calls,1);assert.equal(state.op,'market.sell');assert.equal(state.next,0);assert.equal(actual.length,1);assert.deepEqual(actual,await render('old',row.text));if(row.result.data?.message)assert.ok(textOf(actual[0]).includes(`上架ID：${row.result.data.listingId}`));
+  const actual=await render('sell',row.text);assert.equal(state.calls,1);assert.equal(state.op,'market.sell');assert.equal(state.next,0);assert.equal(actual.length,1);comparePanel('market-sell', actual,await render('old',row.text));if(row.result.data?.message)assert.ok(textOf(actual[0]).includes(`上架ID：${row.result.data.listingId}`));
  }
 });
 test('sell admission delegates every local mode; transport and invalid DTO terminate after one attempt',async()=>{

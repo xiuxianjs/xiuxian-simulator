@@ -43,7 +43,7 @@ test('add member list retains contribution order, power and selection/panel butt
   for (const row of receipts.filter(r => r.success && r.data.outcome === 'list')) {
     const nodes = await render('add', '/添加宗门大比成员', row.data), text = textOf(nodes), buttons = commands(nodes);
     let index = -1;
-    for (const m of row.data.data.members) {const next = text.indexOf(`【${m.userId}】${m.name}`);assert.ok(next > index);index=next;assert.ok(text.includes(`战力✊${m.power}`));assert.ok(buttons.includes(`/添加宗门大比成员 ${m.userId}`));assert.ok(buttons.includes(`/查看信息 ${m.userId}`));}
+    for (const m of row.data.data.members) {const next = text.indexOf(`【${m.userId}】${m.name}`);assert.ok(next > index);index=next;assert.ok(text.includes(`战力✊${m.power}`));assert.ok(buttons.includes(`/添加宗门大比成员 ${m.userId}`));assert.equal(buttons.filter(cmd=>cmd===`/添加宗门大比成员 ${m.userId}`).length,1);}
     assert.ok(buttons.includes('/宗门大比'));
   }
 });

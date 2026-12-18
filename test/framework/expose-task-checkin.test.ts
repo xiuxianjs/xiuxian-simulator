@@ -196,7 +196,7 @@ test('修炼和灵田步骤只接受与所选操作一致的任务指令', async
     { action: 'worship_guild', op: 'guild.worship', command: '祭祀祖师 灵石', args: { offer: '灵石' }, input: { offer: '灵石' } },
     { action: 'dual_cultivate', op: 'companion.dual-cultivation', command: '双修', args: {}, input: {} },
     { action: 'challenge_guild_storyline', op: 'guild.storyline-challenge', command: '宗门主线挑战', args: {}, input: {} },
-    { action: 'claim_guild_storyline_rewards', op: 'guild.storyline-claim', command: '领取宗门主线奖励 2', args: { stageIndex: 2 }, input: { stageIndex: 2 } },
+    { action: 'claim_guild_storyline_rewards', op: 'guild.storyline-claim', command: '领取宗门主线奖励 第2关', args: { stageIndex: 2, byStage: true }, input: { stageIndex: 2 } },
     { action: 'claim_month_card_rewards', op: 'membership.claim-month-card', command: '一键领取月卡', args: {}, input: {} },
     { action: 'claim_combat_power_achievements', op: 'achievements.claim-combat-power', command: '成就 战力 领取', args: {}, input: {} },
     { action: 'claim_world_milestones', op: 'world-milestones.claim-all', command: '里程碑奖励 领取', args: {}, input: {} },

@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import assert from 'node:assert/strict';
@@ -25,6 +26,8 @@ const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`export {defa
  b.onResolve({filter:/^\.\/useMessage$/},()=>({path:'message',namespace:'seam'}));
  b.onResolve({filter:/^\.\/client$|\/src\/api\/bot\/client\.ts$/},()=>({path:'client',namespace:'seam'}));
  b.onLoad({filter:/.*/,namespace:'seam'},()=>({contents:`
+ export const fetchBackendRobotIdentity = (...args) => getBackendRobotIdentity(...args);
+
  export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];
  export const getBackendRobotIdentity=async()=>({account:{status:'registered',playerId:1}});
  export const BackendAPIError=globalThis.__navigationError;
@@ -49,7 +52,7 @@ export const commands={
 test('public more preserves full original bubbles for guests, realm thresholds, muted users and pages',async()=>{
  for(const row of rows.filter(r=>!r.fault&&r.operation==='navigation.more'))for(const command of commands[row.operation])for(const isPrivate of [false,true]){
   const actual=await run('current',row,command,isPrivate);assert.deepEqual(state.calls,[{operation:row.operation,args:{}}]);assert.equal(state.legacy.length,0);assert.equal(state.next,0);
-  assert.deepEqual(actual,await run('old',row,command,isPrivate),row.state+' '+command);assert.equal(state.legacy.length,1);
+  comparePanel('navigation', actual,await run('old',row,command,isPrivate),row.state+' '+command);assert.equal(state.legacy.length,1);
  }
 });
 test('public navigation ends on transport or malformed DTO without supplementary API',async()=>{

@@ -32,7 +32,8 @@ test('钱包展示七档，不发起支付',async t=>{
  const {app,requests}=await gameFixture(t,r=>businessEnvelope(r.bid,{kind:'genesis',quote,ref:''}));
  const result=await app.runHandler(handler,app.events.privateMessage({text:'/我的钱包',platform:'qq-bot'}));
  const view=inspectMessage(result.messages[0].nodes);
- assert.doesNotMatch(view.text,/折|原价|优惠|节省|6\.00 元/);
+ assert.ok(view.text.includes('‹我的优惠券›'));
+ assert.doesNotMatch(view.text.replace('‹我的优惠券›',''),/折|原价|优惠|节省|6\.00 元/);
  assert.equal(requests.length,1);
  assert.deepEqual(view.commands.filter(x=>x.startsWith('/充值 创世结晶 ')),tiers.map(x=>'/充值 创世结晶 '+x));
 });

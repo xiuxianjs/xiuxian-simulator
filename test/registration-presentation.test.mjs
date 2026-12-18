@@ -25,6 +25,8 @@ const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`export {defa
  b.onResolve({filter:/^\.\/useMessage$/},()=>({path:'message',namespace:'seam'}));
  b.onResolve({filter:/^@src\/api\/bot\/client$|^\.\/client$|\/src\/api\/bot\/client\.ts$/},()=>({path:'client',namespace:'seam'}));
  b.onLoad({filter:/.*/,namespace:'seam'},()=>({contents:`
+ export const fetchBackendRobotIdentity = (...args) => getBackendRobotIdentity(...args);
+
  export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];
  export const getBackendRobotIdentity=async()=>{const s=globalThis.__registration;s.legacy.push({operation:'identity'});return{account:s.row.state==='existing'?{status:'registered',playerId:1}:{status:'unregistered',playerId:null}}};
  export const invalidateEventBackendRobotIdentity=()=>{};
@@ -41,13 +43,13 @@ const handlers=await load('start');
 async function run(mode,row,isPrivate=false){
  Object.assign(state,{mode,row,sent:[],calls:[],legacy:[],next:0});
  const e={name:isPrivate?'private.message.create':'message.create',UserId:row.bid,UserName:'测试昵称',GuildId:row.region,ChannelId:'channel',MessageId:'registration',MessageText:row.command,isPrivate};
- await framework.run(handlers[mode], e, ()=>state.next++);await new Promise(resolve=>setImmediate(resolve));return structuredClone(state.sent);
+ await framework.run(handlers[mode], e, ()=>{state.next++;state.forwarded=e.MessageText;});await new Promise(resolve=>setImmediate(resolve));return structuredClone(state.sent);
 }
 test('registration retains feedback and guide actions after explicit gender selection',async()=>{
  for(const row of rows)for(const isPrivate of [false,true]){
   const actual=await run('current',row,isPrivate);
   assert.deepEqual(state.calls,[{operation:'account.register',args:row.arguments}]);
-  assert.equal(state.legacy.length,0);assert.equal(state.next,0);assert.equal(actual.length,1);
+  assert.equal(state.legacy.length,0);if(row.code==='EXISTING_USER'){assert.equal(state.next,1);assert.equal(state.forwarded,'/我');assert.equal(actual.length,0);continue;}assert.equal(state.next,0,row.code+row.command);assert.equal(actual.length,1,row.code+row.command);
   const text=JSON.stringify(actual);
   if(row.code==='OK') {
    assert.ok(text.includes(row.result.data.data.playerName));
@@ -55,8 +57,6 @@ test('registration retains feedback and guide actions after explicit gender sele
    assert.doesNotMatch(text, /序章|跳过剧情|\/继续/);
   } else if(row.code==='NEED_NAME') {
    assert.ok(text.includes('请输入你的道号'));
-  } else if(row.code==='EXISTING_USER') {
-   assert.ok(text.includes('/我'));
   } else {
    assert.ok(text.includes(JSON.stringify(row.message).slice(1,-1)),row.state+' '+row.command);
   }

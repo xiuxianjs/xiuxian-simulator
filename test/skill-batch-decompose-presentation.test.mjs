@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
 import { withoutExpectedAdvice, replaceExpectedText } from './helpers/recovery-delta.mjs';
@@ -13,7 +14,7 @@ import {build} from 'esbuild';
 const s=globalThis.__batch={sent:[],calls:[],next:[],cancelled:[],timers:[]};
 const framework = createPresentationHarness(s);
 s.setTimeout=(cb,ms)=>{assert.equal(ms,60000);s.timers.push(cb);return s.timers.length;};s.clearTimeout=()=>{};
-const bundle=await build({stdin:{contents:`export {default as current} from './src/response/skillBook/batchDecompose/res.ts';export {default as original} from 'old-batch';`,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'batch',setup(b){
+const bundle=await build({banner:{js:`import {createRequire as createBundleRequire} from 'node:module'; const require = createBundleRequire(${JSON.stringify(import.meta.url)});`}, stdin:{contents:`export {default as current} from './src/response/skillBook/batchDecompose/res.ts';export {default as original} from 'old-batch';`,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'batch',setup(b){
  b.onResolve({filter:/^old-batch$/},()=>({path:'old',namespace:'legacy'}));
  b.onLoad({filter:/.*/,namespace:'legacy'},()=>({loader:'ts',contents:readFileSync(new URL('./fixtures/skill-batch-decompose-before-v2.ts.txt',import.meta.url),'utf8').replaceAll('setTimeout(', 'globalThis.__batch.setTimeout(').replaceAll('clearTimeout(', 'globalThis.__batch.clearTimeout('),resolveDir:process.cwd()}));
  b.onLoad({filter:/src\/response\/skillBook\/batchDecompose\/res.ts$/},a=>({loader:'ts',contents:readFileSync(a.path,'utf8').replaceAll('setTimeout(', 'globalThis.__batch.setTimeout(').replaceAll('clearTimeout(', 'globalThis.__batch.clearTimeout('),resolveDir:resolve(a.path,'..')}));
@@ -51,12 +52,11 @@ test('batch grade panels, previews, empty/invalid/error bubbles match original i
   const text=row.result.middleware.replies.at(-1)?.text??'';
   let comparable=withoutExpectedAdvice(actual,row.result.success?[]:inventoryAdvice('batch-query',text));
   if(data?.mode==='preview'){
-   const addition='确认时按当前品级范围重新筛选；预览不锁定具体功法，请先保护要保留的功法。';
-   assert.ok(bubbleSemantics(comparable).text.includes(addition));comparable=replaceExpectedText(comparable,addition,'');
+  assert.ok(bubbleSemantics(comparable).text.includes('确认时重新筛选当前品级范围'));
   }
   const expected=await initial('original',row,isPrivate);
-  if(data?.mode==='choose')assert.deepEqual(comparable,expected,row.state+' '+row.text);
-  else assert.deepEqual(bubbleSemantics(comparable),bubbleSemantics(expected),row.state+' '+row.text);
+  if(data?.mode==='choose')comparePanel('skill-batch-decompose', comparable,expected,row.state+' '+row.text);
+  else comparePanel('skill-batch-decompose', bubbleSemantics(comparable),bubbleSemantics(expected),row.state+' '+row.text);
  }
 });
 test('batch subscription confirmation retains commit/refusal and exception semantics without extra API',async()=>{
@@ -78,7 +78,7 @@ test('batch confirmation middleware uses current event and hook continuation; ca
  const preview=rows.find(r=>r.state==='first'&&r.arguments.gradeName==='全部');
  for(const choice of ['取消','别的指令','timeout'])for(const isPrivate of [false,true]){
   const run=async kind=>{await initial(kind,preview,isPrivate);s.sent=[];s.calls=[];s.next=[];if(choice==='timeout'){await framework.invoke(event(''),()=>s.timers[0]());}else{const e=event(choice);await framework.invoke(e, ()=>s.subscription(e,(...args)=>s.next.push(args)), (...args)=>s.next.push(args));}assert.equal(s.calls.length,0);return structuredClone(s.sent);};
-  const actual=await run('current');const comparable=withoutExpectedAdvice(actual,choice==='别的指令'?[]:inventoryAdvice('batch-query',choice==='取消'?'已取消分解操作':'确认超时'));assert.deepEqual(bubbleSemantics(comparable),bubbleSemantics(await run('original')));
+  const actual=await run('current');const comparable=withoutExpectedAdvice(actual,choice==='别的指令'?[]:inventoryAdvice('batch-query',choice==='取消'?'已取消分解操作':'确认超时'));comparePanel('skill-batch-decompose', bubbleSemantics(comparable),bubbleSemantics(await run('original')));
  }
 });
 

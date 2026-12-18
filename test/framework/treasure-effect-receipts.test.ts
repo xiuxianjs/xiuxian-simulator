@@ -386,14 +386,24 @@ for (const scenario of scenarios) for (const isPrivate of [true, false]) {
   test(`宝物收益独立段落 ${scenario.slug} private=${isPrivate}`, async t => {
     const freeSweep = scenario.slug === 'dungeon-free-summary';
     const { app, requests } = await gameFixture(t, request =>
-      businessEnvelope(request.bid, freeSweep && request.path.endsWith('/online-encounter.check') ? freeSweepNoEncounter : scenario.data)
+      businessEnvelope(request.bid, request.path.endsWith('/online-encounter.check') ? freeSweepNoEncounter : scenario.data)
     );
     const options = { text: scenario.command, platform: 'qq-bot' };
     const result = await app.runHandler(scenario.handler, isPrivate ? app.events.privateMessage(options) : app.events.groupMessage(options));
     const { message, view } = freeSweep
       ? assertFreeSweepReceipt(result, ['掉落：万宝乾坤袋 · 赤灵果×2'])
       : assertNotices(result, scenario.expected);
-    if (freeSweep) {
+    const panels: Record<string, string> = {
+      'farm-tend-0': 'cave-tend',
+      '02-dungeon-loot': 'dungeon-sweep',
+      'storyline-defeat-waiver': 'storyline-challenge',
+      'storyline-sweep': 'storyline-sweep'
+    };
+    if (panels[scenario.slug]) {
+      assert.equal(requests.length, 2);
+      assert.equal(requests[1].path, '/api/v2/robot/business/online-encounter.check');
+      assert.deepEqual(requests[1].body.arguments, { panel: panels[scenario.slug] });
+    } else if (freeSweep) {
       assert.deepEqual(requests.map(request => request.path), ['/api/v2/robot/business/dungeon.sweep-free', '/api/v2/robot/business/online-encounter.check']);
     } else {
       assert.equal(requests.length, 1);
@@ -545,7 +555,7 @@ test('秘境继续挑战使用服务端编号，按钮再次进入真实处理�
 });
 
 test('秘境扫荡完整回执发出后，可按服务端编号继续扫荡', async t => {
-  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, {
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, request.path.endsWith('/online-encounter.check') ? freeSweepNoEncounter : {
     outcome: 'result',
     dungeonId: 41,
     data: { ...sweep, dungeonName: '桃花镇', times: 10, treasureEffects: [jade] }
@@ -561,6 +571,7 @@ test('秘境扫荡完整回执发出后，可按服务端编号继续扫荡', as
 
   assert.deepEqual(requests.map(request => request.body.arguments), [
     { mode: 'sweep', dungeonName: '桃花镇', times: 10 },
+    { panel: 'dungeon-sweep' },
     { mode: 'sweep', dungeonId: 41, times: 10 }
   ]);
 });

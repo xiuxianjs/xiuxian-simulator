@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import {readFileSync} from 'node:fs';
@@ -21,6 +22,8 @@ const bundle=await build({stdin:{contents:exports,resolveDir:process.cwd()},bund
  b.onResolve({filter:/^@src\/(utils\/(useMessage|backendRepeatDetector)|response\/(config|robotBusiness)|api\/bot\/robot-business)$/},a=>({path:a.path,namespace:'seam'}));
  b.onResolve({filter:/^\.\/client$/},()=>({path:'client',namespace:'seam'}));
  b.onLoad({filter:/.*/,namespace:'seam'},()=>({contents:`
+ export class BackendAPIError extends Error {}
+
  export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];
  export const writeContext=request=>{if(!request?.idempotencyKey)throw new Error('missing identity');return request};
  export const requestBackend=async(bid,operation,args)=>{const s=globalThis.__storylineChallenge;if(!s.kind.startsWith('old'))throw new Error('supplementary API');s.legacyCalls++;s.query={operation,args};const reading=operation==='get_players_id_storyline_manual_battles_sessionId';const status=reading?s.row.readStatus:s.row.status;if(status!==200)throw new Error(s.row.message??s.row.expected);return (reading?s.row.read:s.row.v1).data};
@@ -35,30 +38,15 @@ const output=goTestFixture(['test','./internal/httpapi','-run','^TestRobotBusine
 const rows=[...output.matchAll(/ROBOT_STORYLINE_CHALLENGE=(.+)/g)].map(m=>JSON.parse(m[1]));assert.equal(rows.length,144);
 function canonical(value,row){let encoded=JSON.stringify(value);for(const data of [row.result.data,row.v1?.data,row.expected,row.initial,row.oldInitial])if(data?.sessionId)encoded=encoded.split(data.sessionId).join('session');return JSON.parse(encoded);}
 // The only intended settlement delta is two actionable cultivation tips on a
-// loss. Assert those tips exactly, then retain the full legacy bubble assertion.
+// Losses keep both actionable recovery links, now rendered without a heading.
 function withoutRecoveryAdvice(messages){
- const copy=structuredClone(messages);
- for(const nodes of copy)for(const node of nodes){
-  if(node.type!=='Markdown')continue;
-  const lost=JSON.stringify(node.value).includes('结果：失败');
-  const start=node.value.findIndex(child=>child.type==='MD.text'&&child.value==='建议：');
-  if(!lost){assert.equal(start,-1);continue;}
-  assert.ok(start>0,'loss must include next actions');
-  assert.equal(node.value[start-1].type,'MD.newline');
-  const wanted=[
-   {command:'/我的功法',text:'调整已装备功法：先查看功法搭配与培养状态，再决定是否重新挑战；已有战斗消耗与结果保留'},
-   {command:'/我的境界',text:'核对境界提升条件：查看当前修为和突破材料，满足提升条件后再安排挑战'}
-  ];
-  for(const [index,tip]of wanted.entries()){
-   assert.equal(node.value[start+1+index*2].type,'MD.newline');
-   const quote=node.value[start+2+index*2];assert.equal(quote.type,'MD.blockquote');
-   assert.equal(quote.value[0].value,tip.text);
-   assert.deepEqual(quote.value.filter(child=>child.type==='MD.button').map(child=>child.options.data),[tip.command]);
-  }
-  node.value.splice(start-1,6);
- }
- return copy;
+ if(!JSON.stringify(messages).includes('结果：失败'))return messages;
+ return withoutExpectedAdvice(messages,[
+  {command:'/我的功法',text:'先查看功法搭配与培养状态，再决定是否重新挑战'},
+  {command:'/我的境界',text:'查看当前修为和突破材料，满足提升条件后再安排挑战'}
+ ]);
 }
+import {withoutExpectedAdvice} from './helpers/recovery-delta.mjs';
 async function run(kind,row,isPrivate){
  await framework.dispose();
  Object.assign(state,{kind,row,sent:[],calls:[],next:0,legacyCalls:0,subscriptions:[],timers:[]});
@@ -74,7 +62,7 @@ test('storyline challenge preserves original choice, settlement and refusal bubb
   const actual=await run('current',row,isPrivate);
   assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'storyline.challenge',args:row.arguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
   const timers=state.timers.filter(t=>t.delay===31000).map(t=>t.delay),subscriptions=state.subscriptions.length;
-  assert.deepEqual(withoutRecoveryAdvice(actual),await run('old',row,isPrivate),row.state+' '+row.text);
+  comparePanel('storyline-challenge',withoutRecoveryAdvice(actual),await run('old',row,isPrivate),row.state+' '+row.text);
   assert.deepEqual(timers,state.timers.filter(t=>t.delay===31000).map(t=>t.delay));assert.equal(subscriptions,state.subscriptions.length);
   if(subscriptions)assert.deepEqual(timers,[31000]);
   assert.equal(state.legacyCalls,row.valid?1:0);
@@ -109,7 +97,7 @@ test('manual choice preserves original recovered state and settlement bubbles wi
  for(const row of choiceRows.filter(r=>r.initial&&r.state!=='muted'))for(const isPrivate of [false,true]){
   const actual=await runChoice('current',row,isPrivate);
   assert.deepEqual(state.calls,[{op:'storyline.choice',args:row.arguments}]);assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
-  assert.deepEqual(withoutRecoveryAdvice(actual.sent),(await runChoice('old',row,isPrivate)).sent,row.state+' '+row.text);
+  comparePanel('storyline-challenge',withoutRecoveryAdvice(actual.sent),(await runChoice('old',row,isPrivate)).sent,row.state+' '+row.text);
   assert.equal(state.legacyCalls,row.status===200?1:2);
  }
 });
@@ -146,7 +134,7 @@ test('scheduled state read preserves pending/expired waits and original settleme
   const actual=await runPoll('current',row,isPrivate);
   assert.deepEqual(state.calls,[{op:'storyline.state',args:row.arguments}]);assert.equal(state.legacyCalls,0);assert.equal(state.next,0);assert.equal(state.finishes.length,1);assert.equal(state.finishes[0].trackCommand,false);
   const timers=state.timers.map(t=>t.delay);
-  assert.deepEqual(withoutRecoveryAdvice(actual),await runPoll('old',row,isPrivate),row.state);assert.equal(state.legacyCalls,1);assert.deepEqual(timers,state.timers.map(t=>t.delay));
+  comparePanel('storyline-challenge',withoutRecoveryAdvice(actual),await runPoll('old',row,isPrivate),row.state);assert.equal(state.legacyCalls,1);assert.deepEqual(timers,state.timers.map(t=>t.delay));
  }
 });
 test('scheduled controlled refusal ends; middleware attaches the originating event and continues once',async()=>{

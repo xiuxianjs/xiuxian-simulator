@@ -99,7 +99,7 @@ for (const text of ['/充值 日礼包', '/充值 每日礼包 6元', '/上古�
   test(`群聊${text.split(' ')[0]}不读商品或创建订单`, async t => {
     const { app, requests } = await gameFixture(t, () => { throw new Error('群聊不得访问后端'); });
     const result = view(await app.runHandler(text.startsWith('/充值购买') ? pay : text.startsWith('/充值 ') ? recharge : treasures, app.events.groupMessage({ text, platform: 'qq-bot' })));
-    assert.match(result.text, /仅支持私聊/);
+    assert.match(result.text, /仅支持私聊|请在机器人私聊中查看优惠券或购买套餐/);
     assert.doesNotMatch(result.text, /4500|超值|每日限购|order|采薇/);
     assert.equal(requests.length, 0);
   });

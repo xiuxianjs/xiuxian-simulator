@@ -38,7 +38,7 @@ async function render(name='hub',isPrivate=true,command='/我的活动'){
  } finally { await app.dispose(); }
 }
 const entryCommands=nodes=>commands(nodes.find(n=>n.type==='Markdown').value.filter(n=>n.type==='MD.blockquote'));
-const expectedCommands=['/日常活跃','/成就','/新人狂欢','/通天塔','/妖塔','/登天梯','/悬赏榜','/劫云榜','/稻草人','/邀请奖励','/珍宝楼','/杀神榜','/人气排行榜'];
+const expectedCommands=['/半月活动','/新人狂欢','/回归活动','/日常活跃','/我的奇遇','/成就','/邀请奖励','/通天塔','/妖塔','/登天梯','/稻草人','/上古遗珍','/垂钓 大赛','/锻造委托','/商运','/珍宝楼','/怡红院','/悬赏榜','/劫云榜','/杀神榜','/排行榜'];
 const guildCommands=['/宗门日常','/宗门挖矿','/祭祀祖师','/宗门主线','/宗门战备','/灵脉攻防战','/宗门商店'];
 async function present(data,isPrivate=true,command='/我的活动'){
  state.result={success:true,branch:'business',data};
@@ -47,7 +47,7 @@ async function present(data,isPrivate=true,command='/我的活动'){
  assert.equal(framework.result.messages.length,1);
  const message=framework.result.messages[0];
  assert.equal(framework.result.actions[message.actionIndex].results?.[0].code,ResultCode.Ok);
- assert.deepEqual(entryCommands(actual[0]),command.endsWith('宗门活动')?guildCommands:expectedCommands);
+ assert.deepEqual(entryCommands(actual[0]),command.endsWith('宗门活动')?guildCommands:[...(data.planeActivityVisible?['/时空活动']:[]), ...expectedCommands]);
  const header=actual[0].find(n=>n.type==='Markdown').value.filter(n=>n.type==='MD.button');
  assert.deepEqual(header.map(n=>[n.value,n.options.data]),command.endsWith('宗门活动') ? [['‹个人›','/个人活动'],['‹▸宗门›','/宗门活动']] : [['‹▸个人›','/个人活动'],['‹宗门›','/宗门活动']]);
  return actual[0];
@@ -103,7 +103,7 @@ test('activity aliases preserve quote rows and guild order for group and private
  for(const isPrivate of [true,false])for(const command of ['/个人活动','/我的活动','/活动大厅','/宗门活动','#宗门活动','！宗门活动']){
   const nodes=await present({...base,access:{hasGuild:false,canAccessOverseasIsland:false}},isPrivate,command);
   const quotes=nodes.find(n=>n.type==='Markdown').value.filter(n=>n.type==='MD.blockquote');
-  assert.equal(quotes.length,command.endsWith('宗门活动')?7:13);
+  assert.equal(quotes.length,command.endsWith('宗门活动')?7:expectedCommands.length);
   for(const quote of quotes){
    assert.equal(quote.value[0].type,'MD.button');
    assert.equal(quote.value[1].type,'MD.text');

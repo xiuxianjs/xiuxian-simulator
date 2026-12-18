@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
 import { withoutExpectedAdvice, replaceExpectedText } from './helpers/recovery-delta.mjs';
@@ -53,14 +54,14 @@ test('learned and hidden list pages retain original slot, pagination, buttons an
    comparable=replaceExpectedText(comparable,addition,'💡暂无已学习的功法');
   }
   const expected=await run('old_'+name,row,isPrivate);
-  if(data)assert.deepEqual(comparable,expected,row.state+' '+row.text);
+  if(data)comparePanel('learned-books', comparable,expected,row.state+' '+row.text);
   else {
    const before=bubbleSemantics(expected);
    if(name==='learned'){
     for(const command of ['/一键学习功法','/储物袋 功法'])assert.ok(before.commands.includes(command));
     before.commands=before.commands.filter(command=>!['/一键学习功法','/储物袋 功法'].includes(command));
    }
-   assert.deepEqual(bubbleSemantics(comparable),before,row.state+' '+row.text);
+   comparePanel('learned-books', bubbleSemantics(comparable),before,row.state+' '+row.text);
   }
  }
 });

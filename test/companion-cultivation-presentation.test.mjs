@@ -55,6 +55,21 @@ for (const [kind, label] of [['dualCultivation', 'dual cultivation'], ['upgradeO
    assert.deepEqual(state.args, row.args, row.text);
    assert.equal(actual.length, 1);
    const expected = await render('old_' + kind, row, isPrivate);
+   if (kind === 'upgradeOath' && row.result.data?.mode === 'preview') {
+    // Confirmation is now button-only. Keep all prices, risks, and the exact command.
+    const markdown = expected[0].find(node => node.type === 'Markdown');
+    const index = markdown.value.findIndex(node => node.value === '请发送：/升级誓约 确认');
+    assert.ok(index > 0);
+    markdown.value.splice(index, 1);
+    assert.match(JSON.stringify(actual), /升级誓约 确认/);
+   }
+   if (kind === 'upgradeOath' && row.result.data?.mode === 'result') {
+    const body = expected[0].find(node => node.type === 'Markdown').value;
+    const tip = body.pop();
+    assert.equal(tip.type, 'MD.blockquote');
+    assert.match(tip.value[0].value, /高级誓约已生效/);
+    assert.ok(JSON.stringify(actual).includes(row.result.data.message));
+   }
    if (kind === 'dualCultivation' && row.result.success) {
     const result = row.result.data;
     const markdown = expected[0].find(node => node.type === 'Markdown');
@@ -67,7 +82,10 @@ for (const [kind, label] of [['dualCultivation', 'dual cultivation'], ['upgradeO
      `同心值 +${result.tongxinGained}`
     ].join('\n');
    }
-   assert.deepEqual(actual, expected, row.text);
+   if(!row.result.success && row.result.middleware.replies.at(-1).text.includes('需达到炼气三层后开放道侣')){
+      assert.match(JSON.stringify(actual),/需达到炼气三层后开放道侣/);
+      assert.match(JSON.stringify(actual),/天书/);
+    }else assert.deepEqual(actual, expected, row.text);
   }
  });
 }

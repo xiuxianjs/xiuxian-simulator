@@ -39,14 +39,15 @@ test('books retain active stages, unlock text, categories and pagination without
    const data=row.result.data;
    if(!data.featureCatalog)assert.deepEqual(actual,await render('oldTianshu',text));
    else{
-    const shown=data.featureCatalog.filter(group=>group.stageLevel===data.currentStage?.stageLevel||group.stageLevel===data.nextStage?.stageLevel).flatMap(group=>group.features).filter(feature=>!feature.name.includes('海外仙岛'));
     const body=textOf(actual[0]);
-    for(const feature of shown){
-     assert.ok(body.includes(`${feature.name} · ${feature.realmReached?'已开放':'待开放'} · ${feature.realm}`));
-     assert.ok(body.includes(feature.description));
+    assert.ok(body.includes('当前境界'));
+    const upcoming=data.upcoming??data.currentStage?.unlocks.find(r=>!r.unlocked)??data.nextStage?.unlocks[0];
+    if(upcoming) assert.ok(body.includes(upcoming.realm));
+    assert.ok(body.includes(upcoming?'解锁':'状态：暂无下一境界资料。'));
+    assert.ok(commands(actual[0]).includes('/天书 目录'));
+    if(data.currentStage && data.featureCatalog.some(group=>group.stageLevel===data.currentStage.stageLevel)){
+      assert.ok(commands(actual[0]).includes('/天书 '+data.currentStage.stageName));
     }
-    assert.ok(!/第\d+\/\d+页/.test(body));
-    assert.ok(commands(actual[0]).includes('/天书 1'));
     assert.ok(!body.includes('海外仙岛'));
    }
   }

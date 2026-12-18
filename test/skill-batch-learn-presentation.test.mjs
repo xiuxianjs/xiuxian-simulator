@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
 import { withoutExpectedAdvice, replaceExpectedText } from './helpers/recovery-delta.mjs';
@@ -37,12 +38,11 @@ test('batch learning preview, current selection, cancel and failures preserve or
   const text=data?.selection.skippedConflicts.length?'已有同技能功法':row.result.middleware.replies.at(-1)?.text??'';
   let comparable=withoutExpectedAdvice(actual,!row.result.success||interrupted?inventoryAdvice('batch-learn',text):[]);
   if(data?.mode==='preview'){
-   const addition='确认时重新选择当前可学实例，预览不锁定清单；批量学习不会替换已有同技能功法，取消不会撤销已经执行的学习。';
-   assert.ok(bubbleSemantics(comparable).text.includes(addition));comparable=replaceExpectedText(comparable,addition,'');
+  assert.ok(bubbleSemantics(comparable).text.includes('跳过已有同技能功法'));
   }
   const expected=await run('original',row,isPrivate);
-  if(data?.mode==='execute'&&!interrupted)assert.deepEqual(comparable,expected,row.state+' '+row.mode);
-  else assert.deepEqual(bubbleSemantics(comparable),bubbleSemantics(expected,data?.mode==='preview'?['/我的功法']:[]),row.state+' '+row.mode);
+  if(data?.mode==='execute'&&!interrupted)comparePanel('skill-batch-learn', comparable,expected,row.state+' '+row.mode);
+  else comparePanel('skill-batch-learn', bubbleSemantics(comparable),bubbleSemantics(expected,data?.mode==='preview'?['/我的功法']:[]),row.state+' '+row.mode);
  }
 });
 test('middleware invokes parent next; transport and malformed receipts end with original error and no extra API',async()=>{

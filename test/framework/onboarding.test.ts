@@ -473,7 +473,7 @@ test('角色已建档但引导待补时发送恢复按钮', async t => {
   const nodes = JSON.stringify(sent.nodes);
   assert.match(nodes, /重试初始化/);
   assert.match(nodes, /"\/我是"/);
-  assert.match(nodes, /查看角色/);
+  assert.equal(sent.commands.filter(command => command === '/我').length, 1);
   assert.match(nodes, /"\/我"/);
   assert.equal(requests.length, 1);
 });

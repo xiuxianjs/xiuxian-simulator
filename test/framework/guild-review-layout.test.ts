@@ -28,7 +28,8 @@ test('宗门审核的同意和拒绝保持在对应申请者引用行内', async
     const nodes = message.nodes.flatMap(node => node.type === 'Markdown' ? node.value : []);
     const quotes = nodes.filter(node => node.type === 'MD.blockquote');
     assert.equal(quotes.length, 2);
-    const rendered = createMarkdownText(nodes);
+    const encoded = createMarkdownText(nodes);
+    const rendered = encoded.replace(/(text|show)="([^"]*)"/g, (_, key, value) => `${key}="${decodeURIComponent(value)}"`);
     assert.doesNotMatch(rendered, /```|^ {4}\S/m);
     for (const [index, userId] of [1001829, 1001830].entries()) {
       const quote = quotes[index];

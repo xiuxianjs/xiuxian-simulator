@@ -1,3 +1,5 @@
+import '../helpers/close-config.mjs';
+import { isWanhuafangEnabled } from '../../src/utils/appConfig';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { after, before, mock, test } from 'node:test';
@@ -105,7 +107,7 @@ test('真实 Go 天书展示新境界门槛并在实际解锁后放行指令', a
 
   for (const stageName of ['炼气', '筑基', '金丹', '元婴', '通用']) {
     const stage = content.featureCatalog!.find(group => group.stageName === stageName)!;
-    const activeFeatures = stage.features.filter(feature => !mentionsRetiredFeature(feature.name));
+    const activeFeatures = stage.features.filter(feature => !mentionsRetiredFeature(feature.name) && (feature.id !== 'wanhuafang' || isWanhuafangEnabled()));
     const total = stageName === '炼气'
       ? Math.ceil(new Set(activeFeatures.map(feature => feature.realm)).size / 2)
       : Math.ceil(activeFeatures.length / 6);

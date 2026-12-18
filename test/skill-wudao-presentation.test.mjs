@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
 import { withoutExpectedAdvice, replaceExpectedText } from './helpers/recovery-delta.mjs';
@@ -51,9 +52,9 @@ test('wudao options and settlement preserve original group/private bubbles and f
    const before=bubbleSemantics(expected),after=bubbleSemantics(comparable);
    const removed=before.commands.filter(spends);
    assert.deepEqual(removed,[...new Set(reply.buttons.filter(button=>spends(button.command)).map(button=>button.command))].sort());
-   before.commands=before.commands.filter(command=>!spends(command));assert.ok(!after.commands.some(spends));assert.deepEqual(after,before,row.state+' '+row.text);
-  }else if(!settled||stop)assert.deepEqual(bubbleSemantics(comparable),bubbleSemantics(expected),row.state+' '+row.text);
-  else assert.deepEqual(comparable,expected,row.state+' '+row.text);
+   before.commands=before.commands.filter(command=>!spends(command));assert.ok(!after.commands.some(spends));comparePanel('skill-wudao', after,before,row.state+' '+row.text);
+  }else if(!settled||stop)comparePanel('skill-wudao', bubbleSemantics(comparable),bubbleSemantics(expected),row.state+' '+row.text);
+  else comparePanel('skill-wudao', comparable,expected,row.state+' '+row.text);
  }
 });
 test('middleware invokes parent next; transport and malformed receipts end with original error and no extra API',async()=>{

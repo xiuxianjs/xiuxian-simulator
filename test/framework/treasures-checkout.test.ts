@@ -131,7 +131,8 @@ for (const mode of ['create', 'continue'] as const) {
     assert.ok(views.some(view => view.text.includes('N-ordinary')));
     assert.ok(!views.some(view => view.text.includes('返利参与说明')));
     assert.equal(render.mock.callCount(), 1);
-    assert.ok(JSON.stringify(result.messages).includes('https://payment.example.test/original'));
+    assert.ok(!JSON.stringify(result.messages).includes('https://payment.example.test/original'));
+    assert.ok(JSON.stringify(result.messages).includes('https://offline.example.test/pay.png'));
   });
 }
 
@@ -164,7 +165,8 @@ test('monthly bundle resumes the original checkout without creating another orde
   const views = delivered(result);
   assert.ok(views.some(view => view.text.includes('190.00')));
   assert.ok(views.some(view => view.text.includes(number) && view.text.includes('宝物每月全包')));
-  assert.ok(JSON.stringify(result.messages).includes(value.payUrl));
+  assert.ok(!JSON.stringify(result.messages).includes(value.payUrl));
+  assert.ok(JSON.stringify(result.messages).includes('https://offline.example.test/pay.png'));
   assert.ok(!views.some(view => view.text.includes('订单信息暂未获取')));
   assert.ok(requests.some(request => request.path.endsWith(`/${number}/checkout`)));
   assert.equal(requests.length, 3);

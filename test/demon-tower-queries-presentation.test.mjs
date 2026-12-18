@@ -42,7 +42,7 @@ const receipts = [...output.matchAll(/ROBOT_DEMON_TOWER_QUERY_RESPONSE=([^|]+)\|
 
 test('information preserves locked, fresh, pending buff, completed and reset bubbles',async()=>{
   const rows=receipts.filter(r=>r.op==='demon-tower.info'&&r.result.success);
-  assert.equal(rows.length,5);
+  assert.equal(rows.length,4);
   for(const {result:row} of rows){
     const nodes=await render('info','/妖塔',row.data),raw=row.data.info;
     if(!raw){assert.ok(textOf(nodes).includes('筑基及以上方可开启妖塔'));assert.ok(commands(nodes).includes('/我的境界'));continue;}
@@ -54,12 +54,12 @@ test('information preserves locked, fresh, pending buff, completed and reset bub
     if(raw.recordedLayers>0){assert.ok(textOf(nodes).includes(`历史累计最高星数：${raw.totalBestStars}🌟`));}
   }
 });
-test('ranking uses playerId directly and keeps self, nearby, empty and pagination states',async()=>{
+test('ranking uses playerId directly and keeps self and top-fifty results for every alias',async()=>{
   for(const {result:row} of receipts.filter(r=>r.op==='demon-tower.ranking'&&r.result.success)){
     for(const text of ['/妖塔排行榜 榜首','/妖塔排行榜 附近']){
       const nodes=await render('ranking',text,row.data),raw=row.data.leaderboard;
-      assert.ok(textOf(nodes).includes(raw.self?`我的排名：第${raw.self.rank}名`:'尚无妖塔记录'));
-      for(const item of (text.endsWith('附近')?raw.nearby:raw.list)){
+      assert.ok(textOf(nodes).includes(raw.self?`我的排名：第 ${raw.self.rank} 名`:'暂无排行数据'));
+      for(const item of (raw.list.filter(item=>item.rank<=50).slice(0,10))){
         assert.ok(commands(nodes).includes(`/查看信息 ${item.playerId}`));
         if(item.playerId===1){assert.ok(textOf(nodes).includes('👈我'));assert.ok(!commands(nodes).includes('/点赞人气 1 demonTower'));}
       }

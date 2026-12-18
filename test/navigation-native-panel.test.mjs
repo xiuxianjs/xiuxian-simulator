@@ -47,7 +47,7 @@ const render=async(handler,text)=>{
 };
 const md=payload=>payload.find(part=>part.type==='Markdown').value;
 const buttons=nodes=>nodes.flatMap(node=>node.type==='MD.blockquote'?buttons(node.value):node.type==='MD.button'?[node]:[]);
-const defaultBar=payload=>payload.find(part=>part.type==='BT.group').value.flatMap(row=>row.value).slice(-5);
+const defaultBar=payload=>payload.find(part=>part.type==='BT.group')?.value.flatMap(row=>row.value).slice(-5)??[];
 const renderNodes=nodes=>joinMarkdownParts(nodes,nodes.map(node=>{
   if(node.type==='MD.blockquote')return renderMarkdownBlockquote(node.value,renderNodes);
   if(node.type==='MD.newline')return '\n';
@@ -56,10 +56,14 @@ const renderNodes=nodes=>joinMarkdownParts(nodes,nodes.map(node=>{
 }));
 const panelText=payload=>renderNodes(md(payload))+'\n\n'+defaultBar(payload).map(button=>`[${button.value}]`).join(' ')+'\n';
 
-function assertPanel(payload) {
-  assert.deepEqual(payload.map(part=>part.type),['Markdown','BT.group']);
-  assert.deepEqual(defaultBar(payload).map(button=>button.value),['我','战','本','动','店']);
-  assert.deepEqual(defaultBar(payload).map(button=>button.options.data),['/我','/属性面板','/查看主线','/我的活动','/商店']);
+function assertPanel(payload, hasDefaultBar = false) {
+  if (hasDefaultBar) {
+    assert.deepEqual(payload.map(part=>part.type),['Markdown','BT.group']);
+    assert.deepEqual(defaultBar(payload).map(button=>button.value),['我','战','本','动','店']);
+    assert.deepEqual(defaultBar(payload).map(button=>button.options.data),['/我','/属性面板','/查看主线','/我的活动','/商店']);
+  } else {
+    assert.deepEqual(payload.map(part=>part.type),['Markdown']);
+  }
   assert.equal(md(payload)[0].type,'MD.bold');
   for(const button of buttons(md(payload)))assert.match(button.value,/^‹.+›$/);
   for(const quote of md(payload).filter(node=>node.type==='MD.blockquote')){
@@ -67,12 +71,13 @@ function assertPanel(payload) {
     assert.ok(quote.value.some(node=>node.type==='MD.button'));
   }
   const firstQuote=md(payload).findIndex(node=>node.type==='MD.blockquote');
-  assert.ok(md(payload).slice(0,firstQuote).some(node=>node.type==='MD.button'),'compact header precedes objects');
+  if(hasDefaultBar) assert.ok(md(payload).slice(0,firstQuote).some(node=>node.type==='MD.button'),'compact header precedes objects');
+  else assert.ok(buttons(md(payload)).some(b=>b.options.data.startsWith('/更多')),'subcategory returns to its parent');
 }
 
 test('settings preserves its native bubble and local controls after the combined API', async()=>{
   const payload=await render(settings,'/我的设置');
-  assertPanel(payload);
+  assertPanel(payload,true);
   const preview=panelText(payload);
   assert.ok(preview.startsWith('**修行设置**'));
   for(const label of ['秘境战法','组队精力'])assert.ok(preview.includes(label));
@@ -82,11 +87,11 @@ test('settings preserves its native bubble and local controls after the combined
   writeFileSync('/tmp/xiuxian-combined-settings-preview.md',preview);
 });
 
-test('real SDK and FormatGui preserve panel order, local quote actions, page navigation and the default five-button bar',async()=>{
+test('real SDK and FormatGui preserve panel order, local quote actions, page navigation and the five-button bar on settings and the root',async()=>{
   state.access.moreVisibleCommands=allCommands;
   const samples=[];
   for(const [handler,text] of [[more,'/更多'],[more,'/更多 挑战'],[more,'/更多 挑战 2'],[more,'/更多 权益与充值'],[more,'/更多 个人资料'],[more,'/更多 游戏资料'],[settings,'/我的设置']]){
-    const payload=await render(handler,text);assertPanel(payload);samples.push({command:text,payload});
+    const payload=await render(handler,text);assertPanel(payload,handler===settings||text==='/更多');samples.push({command:text,payload});
     const preview=panelText(payload);
     assert.doesNotMatch(preview,/>\s*>/,'preview must not invent nested quote blocks');
     assert.ok(preview.startsWith(`**${md(payload)[0].value}**`),'bold panel titles stay bold');

@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import {readFileSync} from 'node:fs';
@@ -29,11 +30,17 @@ const rows=[...output.matchAll(/ROBOT_SOUL_GRADE=(.+)/g)].map(m=>JSON.parse(m[1]
 async function run(kind,row,isPrivate){Object.assign(state,{kind,row,sent:[],calls:[],next:0,legacyCalls:0});const e={name:'message.create',UserId:'player',uid:1,MessageText:row.text,isPrivate};await framework.run(handlers[kind], e, ()=>state.next++);return structuredClone(state.sent);}
 test('soul grade upgrade preserves success and failure group/private bubbles and original ID navigation',async()=>{
  for(const row of rows.filter(r=>r.state!=='muted'))for(const isPrivate of [false,true]){
-  const actual=await run('current',row,isPrivate);assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'soul-artifacts.grade-upgrade',args:row.arguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
-  assert.deepEqual(actual,await run('original',row,isPrivate),row.state+' '+row.text);
+  const actual=await run('current',row,isPrivate);
+  if(!/^[!！/#＃]?本命物升品\s*(\d+)?$/.test(row.text.trim())){
+   assert.equal(state.calls.length,0);
+   assert.match(JSON.stringify(actual),/格式错误/);
+   continue;
+  }
+  assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'soul-artifacts.grade-upgrade',args:row.arguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
+  comparePanel('soul-grade', actual,await run('original',row,isPrivate),row.state+' '+row.text);
  }
 });
 test('middleware invokes parent next; transport and malformed receipts end with original error and no extra API',async()=>{
  for(const row of rows.filter(r=>r.state==='muted')){await run('current',row,false);assert.equal(state.calls.length,1);assert.equal(state.next,1);assert.equal(state.sent.length,0);}
- for(const transport of [false,true]){state.transport=transport;await run('current',{text:'/本命物升品',result:{success:true,branch:'business',data:{}}},false);assert.equal(state.calls.length,1);assert.equal(state.next,0);assert.equal(state.legacyCalls,0);assert.equal(state.sent.length,1);assert.ok(JSON.stringify(state.sent).includes(transport?'transport':'本命物升品接口响应不完整'));}state.transport=false;
+ for(const transport of [false,true]){state.transport=transport;await run('current',{text:'/本命物升品',result:{success:true,branch:'business',data:{}}},false);assert.equal(state.calls.length,1);assert.equal(state.next,0);assert.equal(state.legacyCalls,0);assert.equal(state.sent.length,1);assert.ok(JSON.stringify(state.sent).includes('暂未确认本次升品结果'));}state.transport=false;
 });

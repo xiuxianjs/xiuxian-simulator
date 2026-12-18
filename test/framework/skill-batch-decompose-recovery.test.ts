@@ -61,7 +61,7 @@ for (const isPrivate of [false, true]) for (const outcome of ['unknown', 'intern
  const event = isPrivate ? app.events.privateMessage({ text: '/一键分解功法 下品', platform: 'qq-bot' }) : app.events.groupMessage({ text: '/一键分解功法 下品', platform: 'qq-bot' });
  const first = await app.runHandler(batch, event);
  const firstView = inspectMessage(first.messages[0].nodes);
- assert.ok(firstView.text.includes('请在60秒内回复【/确认分解】或【/取消】'));
+ assert.ok(firstView.text.includes('请在 60 秒内发送 /确认分解 或 /取消。'));
  assert.ok(firstView.commands.includes('/取消'));
  assert.ok(firstView.text.includes('确认时重新筛选当前品级范围')); assert.ok(firstView.text.includes('预估总经验：4000')); assert.ok(firstView.commands.includes('/确认分解'));
  let result;

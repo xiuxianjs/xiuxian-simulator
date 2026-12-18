@@ -13,11 +13,12 @@ const view = object(
     message: text,
     ...fields(integer, 'myRank challengeCost'),
     ...fields(text, 'challengeTip rewardTip'),
+    targetCosts: object(fields(integer, 'topTen other')),
     top3: list(entry),
     nearby: list(entry),
     sweepTargets: list(entry)
   },
-  ['message']
+  ['message', 'targetCosts']
 );
 const unit = object({ name: text, ...fields(integer, 'hp maxHp'), isDead: boolean });
 const challenge = object(

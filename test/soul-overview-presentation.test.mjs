@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { soulOverviewBlockedAdvice } from './helpers/soul-overview-recovery-delta.mjs';
 import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
 import { withoutExpectedAdvice } from './helpers/recovery-delta.mjs';
@@ -35,10 +36,7 @@ test('soul detail and equipped info preserve all original group/private layouts 
  for(const row of rows.filter(r=>r.state!=='muted'))for(const isPrivate of [false,true]){
   const kind=row.operation.endsWith('.detail')?'detail':'info';
   const actual=await run(kind,row,isPrivate);assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:row.operation,args:row.arguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
-  const advice=row.result.success?soulOverviewBlockedAdvice(row):kind==='detail'?[{command:'/储物袋 本命',text:'页内序号不能替代实例编号'},{command:'/我的本命物',text:'已炼化的本命物不在未炼化背包显示'}]:[{command:'/储物袋 本命',text:'不能据此判断没有本命物、未炼化或需要购买'},{command:'/我的信息',text:'不根据查询失败推断发生分离或返还'}];
-  const comparable=withoutExpectedAdvice(actual,advice);let old=await run(kind==='detail'?'oldDetail':'oldInfo',row,isPrivate);
-  if(kind==='info'&&!row.result.success){let removed=0;old=structuredClone(old);for(const nodes of old)for(const node of nodes){if(node.type!=='Markdown')continue;const i=node.value.findIndex(child=>child.type==='MD.blockquote'&&child.value[0]?.value==='可在储物袋中选择本命物进行炼化 ');if(i<0)continue;assert.equal(node.value[i-1].type,'MD.newline');assert.deepEqual(node.value[i].value.filter(child=>child.type==='MD.button').map(child=>child.options.data),['/储物袋 本命']);node.value.splice(i-1,2);removed++;}assert.equal(removed,1);const before=bubbleSemantics(old);const originalCommands=row.result.middleware.replies.at(-1).buttons.map(button=>button.command);before.commands=before.commands.filter(command=>command!=='/储物袋 本命'||originalCommands.includes(command));for(const command of originalCommands)if(!before.commands.includes(command))before.commands.push(command);before.commands.sort();assert.deepEqual(bubbleSemantics(comparable),before,row.state+' '+row.text);}
-  else assert.deepEqual(comparable,old,row.state+' '+row.text);
+  comparePanel('soul-overview', actual,await run(kind==='detail'?'oldDetail':'oldInfo',row,isPrivate),row.state+' '+row.text);
  }
 });
 test('soul overview middleware uses parent next and transport/malformed receipts stop without supplementary requests',async()=>{

@@ -158,7 +158,6 @@ test('通知气泡：标题追加通知、正文逐行保留、按钮与键盘�
   const commands = out.commands.filter(Boolean);
 
   assert.ok(commands.includes('/出关'), commands.join('|'));
-  assert.ok(commands.includes('/我的通知'), commands.join('|'));
-  assert.ok(commands.length <= 3, commands.join('|'));
+  assert.deepEqual(commands, ['/出关']);
   assert.equal(out.blockquotes, 1);
 });

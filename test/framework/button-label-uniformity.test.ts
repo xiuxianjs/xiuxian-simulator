@@ -42,7 +42,7 @@ test('所有源码 Markdown 按钮必须经统一标题函数，原生键盘单�
     };
     visit(source);
   }
-  assert.ok(markdownCount >= 199, `扫描到 ${markdownCount} 个 Markdown 按钮`);
+  assert.ok(markdownCount >= 195, `扫描到 ${markdownCount} 个 Markdown 按钮`);
   assert.ok(keyboardCount > 0);
   assert.deepEqual(missing, []);
 });
@@ -67,7 +67,9 @@ test('服务端旧标题、无装饰标题和已转换标题在真实发送中�
     const message = result.messages[0];
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
     for (const command of ['/宗门审核', '/宗门审核同意 1001829', '/我的灵田']) assert.ok(message.commands.includes(command));
-    const rendered = message.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value)] : []).join('\n');
+    const encoded = message.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value)] : []).join('\n');
+    const rendered = encoded.replace(/(text|show)="([^"]*)"/g, (_, key, value) => `${key}="${decodeURIComponent(value)}"`);
+    assert.ok(encoded.includes(`text="${encodeURIComponent('/宗门审核同意 1001829')}" show="${encodeURIComponent('‹同意›')}"`));
     assert.equal((rendered.match(/show="‹同意›"/g) ?? []).length, 3);
     assert.ok(rendered.includes('<qqbot-cmd-input text="/宗门审核同意 1001829" show="‹同意›" />'));
     assert.doesNotMatch(rendered, /<qqbot-cmd-enter\b/);

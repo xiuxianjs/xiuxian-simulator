@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import {pathToFileURL,fileURLToPath} from 'node:url';
@@ -40,7 +41,7 @@ function original(row){state.error=false;state.access={ok:true,realmName:'炼气
 const names={'companion.info':'info','companion.tasks':'dailyTask','companion.gift-records':'giftRecords'};
 test('companion info/tasks/gift records preserve native private/group bubbles and original page/claim behavior',async()=>{
  for(const row of rows.filter(r=>r.result.branch==='business'))for(const isPrivate of [true,false]){
-  state.result=row.result;state.app=original(row);const name=names[row.op];const actual=await render(name,row,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.op,row.op);assert.deepEqual(state.args,row.args,row.text);assert.equal(actual.length,1);assert.deepEqual(actual,await render('old_'+name,row,isPrivate),row.text);
+  state.result=row.result;state.app=original(row);const name=names[row.op];const actual=await render(name,row,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.op,row.op);assert.deepEqual(state.args,row.args,row.text);assert.equal(actual.length,1);comparePanel('companion-queries', actual,await render('old_'+name,row,isPrivate),row.text);
  }
 });
 test('companion queries delegate middleware to parent without business bubble or extra game HTTP',async()=>{

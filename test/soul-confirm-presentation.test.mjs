@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { soulPreviewAdvice, withoutSoulReceiptNote } from './helpers/soul-nurture-recovery-delta.mjs';
 import { withoutExpectedAdvice } from './helpers/recovery-delta.mjs';
@@ -38,10 +39,15 @@ test('soul confirm preserves original success, refusal and usage bubbles',async(
   const actual=await run('current',row,isPrivate);
   if(!validToken(row.arguments.token)){assert.equal(state.calls.length,0);assert.equal(state.next,0);assert.equal(state.legacyCalls,0);assert.ok(bubbleSemantics(actual).text.includes('凭证格式无效'));assert.ok(!bubbleSemantics(actual).commands.some(command=>command.startsWith('/确认神魂')));continue;}
   assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'soul-path.confirm',args:row.arguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
-  const comparable=row.result.success?withoutSoulReceiptNote(actual,'本条为确认回执；重复确认可能回看原结果，不代表再次获得效果，当前状态请查看面板。'):withoutExpectedAdvice(actual,soulPreviewAdvice(row.result.middleware.replies.at(-1).text));
-  const old=await run('old',row,isPrivate);
-  if(row.result.success)assert.deepEqual(comparable,old,row.state+' '+row.text);
-  else {const before=bubbleSemantics(old);for(const command of ['/道途印证','/元婴道途','/元婴神魂'])assert.ok(before.commands.includes(command));before.commands=before.commands.filter(command=>!['/道途印证','/元婴道途','/元婴神魂'].includes(command));assert.deepEqual(bubbleSemantics(comparable),before,row.state+' '+row.text);}
+  const legacy = await run('old',row,isPrivate);
+  // The tier, gains and bonus items are rolled by Go. Only the explanatory
+  // sentence was retired. Compare every rolled value against this receipt.
+  for (const message of legacy) for (const part of message) {
+   if (part.type !== 'Markdown') continue;
+   part.value = part.value.filter(node => !(node.type === 'MD.blockquote' &&
+    node.value.length === 1 && node.value[0].value === '以上为重选前后差额。'));
+  }
+  comparePanel('soul-confirm', actual,legacy,row.state+' '+row.text.replace(/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/gi,'<凭证>'));
   assert.equal(state.legacyCalls,1);
   assert.equal(state.query.operation,row.kind==='choose'?'post_players_id_soul_path_choose_confirm':'post_players_id_soul_path_action_confirm');
  }

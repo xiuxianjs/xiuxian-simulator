@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { unsafeCaveFixture, assertCaveInputRefusal } from './helpers/cave-input-recovery-delta.mjs';
 import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
 import { withoutExpectedAdvice } from './helpers/recovery-delta.mjs';
@@ -42,7 +43,7 @@ test('cave plant preserve original private/group pagination and access/guide bub
   if(old[n].status!==200)continue;
   const row=rows[n];state.result=row.result;state.originalData=old[n].body.data;
   const actual=await render('logs',row,isPrivate);if(unsafeCaveFixture(row)){assertCaveInputRefusal(state,actual);continue;}assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.legacyCalls,0);assert.deepEqual(state.args,row.args);assert.equal(actual.length,1);
-  const comparable=withoutExpectedAdvice(actual,hasCaveSnapshotFailure(row.result.data?.result)?caveSnapshotAdvice():[]);const legacy=await render('old_logs',row,isPrivate);if(row.result.data?.mode==='select')assert.deepEqual(comparable.map(compactSelection),legacy.map(compactSelection),old[n].state+row.text);else assert.deepEqual(comparable,legacy,old[n].state+row.text);assert.equal(state.legacyCalls,1);
+  const comparable=withoutExpectedAdvice(actual,hasCaveSnapshotFailure(row.result.data?.result)?caveSnapshotAdvice():[]);const legacy=await render('old_logs',row,isPrivate);if(row.result.data?.mode==='select')comparePanel('cave-plant', comparable.map(compactSelection),legacy.map(compactSelection),old[n].state+row.text);else comparePanel('cave-plant', comparable,legacy,old[n].state+row.text);assert.equal(state.legacyCalls,1);
  }
 });
 test('cave plant service failures give feedback and end without any supplementary API',async()=>{

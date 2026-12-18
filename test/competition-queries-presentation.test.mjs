@@ -63,10 +63,10 @@ test('competition home preserves schedule, no-guild state and phase-driven origi
 test('candidate list retains fixed display slots, empty state and challenge buttons in each quote', async () => {
   for (const data of rows('candidates')) {
     const nodes = await render('candidates', '/可挑战宗门列表', data), text = textOf(nodes), buttons = commands(nodes);
-    assert.ok(text.includes(`当前积分：${data.score}，剩余挑战次数：${data.remaining}`));
+    assert.ok(text.includes(`积分：${data.score} · 挑战次数：${data.remaining}`));
     if (!data.candidates.length) assert.ok(text.includes('暂无可挑战宗门'));
     for (const c of data.candidates) {
-      assert.ok(text.includes(`【${c.guildName}】`)); assert.ok(buttons.includes(`/挑战宗门 ${c.guildId}`));
+      assert.ok(text.includes(`${c.guildName}`)); assert.ok(buttons.includes(`/挑战宗门 ${c.guildId}`));
       for (const slot of c.slots.filter(Boolean)) assert.ok(text.includes(`${slot.position}.${slot.name}`));
     }
   }
@@ -93,7 +93,7 @@ test('battle records preserve membership, participation, empty/overflow states a
     if (!data.hasGuild) {assert.ok(text.includes('你还未加入宗门'));continue;}
     if (!data.hasTeams) {assert.ok(text.includes('暂无宗门大比参赛记录'));continue;}
     if (!data.records.length) {assert.ok(text.includes('暂无战斗记录'));continue;}
-    for (const r of data.records) {assert.ok(text.includes(`${r.isWin ? '✅' : '❌'} VS ${r.opponentName ?? `队伍${r.opponentTeamId}`}`));assert.ok(text.includes(r.stage === 1 ? '淘汰赛' : r.stage === 2 ? '晋级赛' : `未知(${r.stage})`));assert.ok(buttons.includes(`/宗门大比战斗详情 ${r.id}`));}
+    for (const r of data.records) {assert.ok(text.includes(`VS ${r.opponentName ?? `队伍${r.opponentTeamId}`} ${r.isWin ? '✅' : '❌'}`));assert.ok(text.includes(r.stage === 1 ? '淘汰赛' : r.stage === 2 ? '晋级赛' : `未知(${r.stage})`));assert.ok(buttons.includes(`/宗门大比战斗详情 ${r.id}`));}
   }
 });
 test('battle details retain names, result, original list navigation and no invented memory link', async () => {

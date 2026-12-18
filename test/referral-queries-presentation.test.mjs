@@ -65,7 +65,7 @@ test('all rule pages retain ordered thresholds, eligibility tags and original sn
 test('invitee pages retain names, eligibility, next goals, empty states and per-player buttons',async()=>{
   for(const {args,result:row} of receipts.filter(r=>r.op==='referral.invitees'&&r.result.success)){
     const d=row.data,nodes=await render('invitees',`/我的邀请 ${args.page}`,d),text=textOf(nodes);
-    assert.ok(text.includes(`我邀请的道友：${d.total} 人`));
+    assert.ok(text.includes(`邀请：${d.total}人`));
     for(const item of d.items){
       assert.ok(text.includes(`${item.name} · UID ${item.userId}`));assert.ok(text.includes(item.realmName));
       assert.ok(text.includes(`待领取 ${item.pendingRewards} 条 · 已领取 ${item.claimedRewards} 条`));

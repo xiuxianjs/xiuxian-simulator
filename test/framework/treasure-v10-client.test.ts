@@ -17,7 +17,7 @@ const output = process.env.TREASURE_V10_CLIENT_FIXTURE_FILE
     }).toString();
 const fixtures = Object.fromEntries([...output.matchAll(/TREASURE_ACTUAL_PITY_CLIENT=([^|]+)\|(.+)/g)].map(row => [row[1], JSON.parse(row[2])]));
 const confirmationRef = 'r1_1_b_mh9of000_0123456789abcdef01234567';
-const version = 'treasure-v10-exploration-pity-20261029';
+const version = 'treasure-v11-mythic-dispersion-20261108';
 const formatProbability = (value: number) => `${Number((value * 100).toFixed(3))}%`;
 
 for (const [key, viewKey, counters] of [

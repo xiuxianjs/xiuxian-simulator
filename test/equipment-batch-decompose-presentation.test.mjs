@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { withoutDecomposeRecovery } from './helpers/equipment-recovery-delta.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
@@ -41,11 +42,11 @@ async function confirm(kind,row,isPrivate){
  return {sent:structuredClone(s.sent),event:e};
 }
 function normalizedPreview(messages,row){
- const copy=withoutDecomposeRecovery(messages,row.result.success?'':row.result.middleware.replies.at(-1).text);
+ const copy=structuredClone(messages);
  let found=0;
  for(const nodes of copy)for(const node of nodes){
   if(node.type!=='Markdown')continue;
-  const i=node.value.findIndex(child=>child.type==='MD.text'&&child.value==='确认时按当前范围重新筛选；预览不锁定具体装备，请先保护要保留的装备。');
+  const i=node.value.findIndex(child=>child.type==='MD.text'&&child.value==='确认时重新筛选当前范围；要保留的装备请先锁定');
   if(i<0)continue;
   assert.equal(node.value[i-1].type,'MD.newline');node.value.splice(i-1,2);found++;
  }
@@ -55,14 +56,14 @@ function normalizedPreview(messages,row){
 test('batch grade panels, previews, empty/invalid/error bubbles match original in group/private',async()=>{
  for(const row of rows.filter(r=>r.op==='equipment.batch-decompose-query'&&r.state!=='muted'))for(const isPrivate of [false,true]){
   const actual=await initial('current',row,isPrivate);assert.equal(s.calls.length,1);assert.deepEqual(s.calls[0],{op:row.op,args:row.arguments});assert.equal(s.next.length,0);assert.equal(s.legacyCalls,0);
-  assert.deepEqual(normalizedPreview(actual,row),await initial('original',row,isPrivate),row.state+' '+row.text);
+  comparePanel('equipment-batch-decompose', normalizedPreview(actual,row),await initial('original',row,isPrivate),row.state+' '+row.text);
  }
 });
 test('batch subscription preserves commit/refusal and displays unknown exceptions without extra API',async()=>{
  for(const row of rows.filter(r=>r.op==='equipment.batch-decompose'&&r.state!=='muted'))for(const isPrivate of [false,true]){
   if(row.v2Status!==200){const current=await confirm('current',row,isPrivate);assert.equal(s.calls.length,1);assert.equal(current.sent.length,1);assert.ok(JSON.stringify(current.sent).includes('分解结果未获完整确认'));assert.ok(JSON.stringify(current.sent).includes('/储物袋 装备'));await assert.rejects(()=>confirm('original',row,isPrivate));assert.equal(s.sent.length,0);continue;}
   const actual=(await confirm('current',row,isPrivate)).sent;assert.equal(s.calls.length,1);assert.deepEqual(s.calls[0],{op:row.op,args:row.arguments});assert.equal(s.next.length,0);assert.equal(s.legacyCalls,0);
-  assert.deepEqual(withoutDecomposeRecovery(actual,row.result.success?'':row.result.middleware.replies.at(-1).text),(await confirm('original',row,isPrivate)).sent,row.state+' '+JSON.stringify(row.arguments));
+  comparePanel('equipment-batch-decompose', withoutDecomposeRecovery(actual,row.result.success?'':row.result.middleware.replies.at(-1).text),(await confirm('original',row,isPrivate)).sent,row.state+' '+JSON.stringify(row.arguments));
  }
 });
 test('batch confirmation middleware uses current event and hook continuation; cancel, hint and timeout keep original bubbles',async()=>{
@@ -73,7 +74,7 @@ test('batch confirmation middleware uses current event and hook continuation; ca
  const preview=rows.find(r=>r.state==='ready'&&r.arguments.gradeName==='全部');
  for(const choice of ['取消','别的指令','timeout'])for(const isPrivate of [false,true]){
   const run=async kind=>{await initial(kind,preview,isPrivate);s.sent=[];s.calls=[];s.next=[];if(choice==='timeout'){await framework.invoke(event(''),()=>s.timers[0]());}else{const e=event(choice);await framework.invoke(e, ()=>s.subscription(e,(...args)=>s.next.push(args)), (...args)=>s.next.push(args));}assert.equal(s.calls.length,0);return structuredClone(s.sent);};
-  const actual=await run('current');assert.deepEqual(withoutDecomposeRecovery(actual,choice==='timeout'?'确认超时':choice==='取消'?'已取消分解':''),await run('original'));
+  const actual=await run('current');comparePanel('equipment-batch-decompose', withoutDecomposeRecovery(actual,choice==='timeout'?'确认超时':choice==='取消'?'已取消分解':''),await run('original'));
  }
 });
 

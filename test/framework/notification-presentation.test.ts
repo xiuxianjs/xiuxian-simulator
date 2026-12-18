@@ -1,3 +1,4 @@
+import '../helpers/close-config.mjs';
 import assert from 'node:assert/strict';
 import { after, before, mock, test } from 'node:test';
 import axios from 'axios';
@@ -155,6 +156,14 @@ test('真实中继任务为玩家与旧消息池发送按钮，归档仍保存�
   const previousLogin = process.env.login;
   process.env.login = 'qq-bot';
   t.after(() => { if (previousLogin === undefined) delete process.env.login; else process.env.login = previousLogin; });
+  // Local delivery receipts survive process restarts. Never share them with the bot or a prior test.
+  const cwd = process.cwd();
+  const scratch = mkdtempSync(join(tmpdir(), 'notification-receipts-'));
+  process.chdir(scratch);
+  t.after(() => {
+    process.chdir(cwd);
+    rmSync(scratch, { recursive: true, force: true });
+  });
   const original = [{ type: 'Text', value: '旧消息池内容' }];
   const rareCast = 'fc_' + '1'.repeat(32);
   const kingCast = 'fc_' + '2'.repeat(32);
@@ -219,7 +228,7 @@ test('真实中继任务为玩家与旧消息池发送按钮，归档仍保存�
     notice: inspectMessage(message.nodes),
     markdown: message.nodes.flatMap(node => node.type === 'Markdown' ? node.value : [])
   }));
-  assert.ok(messages.some(({ notice }) => notice.text.includes('旧消息池内容') && notice.commands.includes('/通知设置')));
+  assert.ok(messages.some(({ notice }) => notice.text.includes('旧消息池内容') && notice.commands.includes('/通知设置 other 关闭')));
   assert.ok(messages.some(({ notice }) => notice.commands.includes('/争夺战报 42')));
   function findFishingNotice(command: string, heading: string, fact: string) {
     for (const entry of messages) {
@@ -229,6 +238,7 @@ test('真实中继任务为玩家与旧消息池发送按钮，归档仍保存�
       if (quote?.type !== 'MD.blockquote' || !Array.isArray(quote.value)) { continue; }
       assert.deepEqual(quote.value[0], { type: 'MD.bold', value: heading });
       assert.equal(entry.markdown.find(node => node.type === 'MD.bold')?.value, '修仙 · 通知');
+      assert.ok(entry.notice.commands.includes('/通知设置 other 关闭'));
       assert.ok(entry.notice.commands.includes('/通知设置') && entry.notice.commands.includes('/我的通知'));
       const link = quote.value.find(line => line.type === 'MD.button');
       assert.equal(link?.options?.autoEnter, false);

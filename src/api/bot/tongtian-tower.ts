@@ -33,6 +33,7 @@ export type BackendTongtianView = {
   top3: BackendTongtianEntry[];
   nearby: BackendTongtianEntry[];
   challengeCost: number;
+  targetCosts?: { topTen: number; other: number };
   challengeTip: string;
   rewardTip: string;
   sweepTargets: BackendTongtianEntry[];
@@ -191,6 +192,12 @@ export function parseTongtianTower(value: unknown): BackendTongtianView {
     rewardTip: string(data.rewardTip, 'rewardTip'),
     sweepTargets: array(data.sweepTargets, 'sweepTargets').map(entry)
   };
+
+  if (data.targetCosts !== undefined) {
+    const costs = row(data.targetCosts, '通天塔挑战消耗不完整');
+
+    output.targetCosts = { topTen: integer(costs.topTen, 'topTen', 0), other: integer(costs.other, 'other', 0) };
+  }
 
   if (typeof data.message === 'string') {
     output.message = data.message;

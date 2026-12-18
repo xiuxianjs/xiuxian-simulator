@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import {readFileSync} from 'node:fs';
@@ -34,7 +35,7 @@ test('battle templates retain original list, save, apply, delete and locked-page
  for(const row of rows.filter(r=>r.state!=='muted'))for(const isPrivate of [false,true]){
   const actual=await run('current',row,isPrivate);
   assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:row.op,args:row.arguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
-  assert.deepEqual(actual,await run('old',row,isPrivate),row.state+' '+row.text);
+  comparePanel('battle-templates', actual,await run('old',row,isPrivate),row.state+' '+row.text);
   const validSlot=row.op.endsWith('.list')||Number(row.arguments.slotText)>=1&&Number(row.arguments.slotText)<=5;
   assert.equal(state.legacyCalls,row.access.canUseFifthLayerFeature&&validSlot?2:1);
  }

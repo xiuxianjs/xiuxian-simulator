@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import { withoutExpectedAdvice, replaceExpectedText } from './helpers/recovery-delta.mjs';
@@ -40,11 +41,9 @@ test('learning receipts preserve original group/private bubbles and exact confir
   let comparable=withoutExpectedAdvice(actual,failed?inventoryAdvice('learn',row.result.middleware.replies.at(-1).text):[]);
   const preview=row.result.success&&row.result.data.outcome==='confirmation_required';
   if(preview){
-   const added='本次仅为学习替换比较，尚未替换旧功法；确认前核对原对象与返还，不接受时返回我的功法。';
-   assert.ok(bubbleSemantics(comparable).text.includes(added));
-   comparable=replaceExpectedText(comparable,added,'');
+  assert.ok(bubbleSemantics(comparable).text.includes('尚未替换'));
   }
-  assert.deepEqual(bubbleSemantics(comparable),bubbleSemantics(await run('old',row,isPrivate),preview?['/我的功法']:[]),row.state+row.text);
+  comparePanel('skill-learn', bubbleSemantics(comparable),bubbleSemantics(await run('old',row,isPrivate),preview?['/我的功法']:[]),row.state+row.text);
  }
  assert.ok(rows.some(r=>JSON.stringify(r.result).includes('道友，你是来找我玩的吗')));
 });

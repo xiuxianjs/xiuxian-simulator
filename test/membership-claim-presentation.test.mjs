@@ -33,14 +33,14 @@ const output=goTestFixture(['test','./internal/httpapi','-run','^TestRobotBusine
 const rows=[...output.matchAll(/ROBOT_MEMBERSHIP_RESPONSE=membership.claim-month-card\|player\|(.+)/g)].map(m=>JSON.parse(m[1]).data);
 const refusals=rows.filter(r=>!r.success).map(r=>r.middleware.replies.at(-1));
 test('month card successful claims preserve granted amounts, progress and original return button',async()=>{
- const receipts=rows.filter(r=>r.success);assert.equal(receipts.length,2);
+ const receipts=rows.filter(r=>r.success);assert.equal(receipts.length,3);
  for(const row of receipts){const nodes=await render(row.data),text=textOf(nodes),{claim,status}=row.data;
-  for(const part of [`已领取 ${claim.days} 天奖励`,`灵晶 ×${claim.rewards.spiritCrystal}`,`精力丹 ×${claim.rewards.mentalPill}`,`元力丹 ×${claim.rewards.qiPill}`,`累计已领 ${status.claimedCount} 天`,`后续 ${status.upcomingCount} 天`])assert.ok(text.includes(part));
+  for(const part of [`已领取 ${claim.days} 天奖励`,`灵晶 ×${claim.rewards.spiritCrystal}`,`精力丹 ×${claim.rewards.mentalPill}`,`元力丹 ×${claim.rewards.qiPill}`,`累计已发 ${status.claimedCount} 天`,`后续待发 ${status.upcomingCount} 天`])assert.ok(text.includes(part));
   assert.ok(commands(nodes).includes('/我的权益'));
  }
 });
 test('inactive month card states the reason without repeat-command banter',async()=>{
- const replies=refusals.filter(r=>r.text.includes('尚未开通月卡'));assert.equal(replies.length,6);assert.ok(replies.some(r=>r.text.includes('道友，你是来找我玩的吗')));
+ const replies=refusals.filter(r=>r.text.includes('尚未开通月卡'));assert.equal(replies.length,3);assert.ok(replies.some(r=>r.text.includes('道友，你是来找我玩的吗')));
  for(const reply of replies){const nodes=await render(reply,true);assert.ok(textOf(nodes).includes('月卡未生效。'));assert.ok(!textOf(nodes).includes('找我玩'));assert.ok(commands(nodes).includes('/我的权益'));assert.ok(commands(nodes).includes('/我的权益 月卡'));}
 });
 test('no rewards gives a concise reason and keeps the view action for every refusal',async()=>{

@@ -9,7 +9,10 @@ import { parseBackendPublicPlayerProfile } from '../api/bot/public-player-profil
 import { normalizeRobotBid } from '../api/bot/robot-bid';
 import { ExposeError } from 'alemonjs';
 import { mutation, observation } from './mutation';
-import { boolean, fields, integer, object, text } from './schema';
+import { spiritRoot } from './common-queries';
+import { talents } from './registration-actions';
+import { battlePanelKeys } from '../api/bot/battle-panel-numbers';
+import { boolean, fields, integer, number, object, text } from './schema';
 import { confirmationReferenceSchema } from './confirmation';
 
 const publicProfile = object(
@@ -26,10 +29,19 @@ const publicProfile = object(
       },
       ['auraLevel', 'auraScore', 'activeFormationName']
     ),
-    detail: object({
-      ...fields(integer, 'strength intelligence constitution agility luck'),
-      battle: object(fields(integer, 'physicalAttack physicalDefense magicAttack magicDefense hp speed critRate critDamage'))
-    })
+    detail: object(
+      {
+        talents,
+        spiritRoot,
+        combatPanel: object({ ...fields(integer, battlePanelKeys.join(' ')), mpRecoveryEfficiency: number, mentalRecoveryEfficiency: number }, [
+          'mpRecoveryEfficiency',
+          'mentalRecoveryEfficiency'
+        ]),
+        ...fields(integer, 'strength intelligence constitution agility luck'),
+        battle: object(fields(integer, 'physicalAttack physicalDefense magicAttack magicDefense hp speed critRate critDamage'))
+      },
+      ['combatPanel', 'talents', 'spiritRoot']
+    )
   },
   ['profile', 'cave', 'detail']
 );

@@ -13,7 +13,7 @@ const output = goTestFixture(['test', './internal/httpapi', '-run', '^TestRobotB
 }).toString();
 const previews = [...output.matchAll(/EXPOSE_CAVE_ACCEL_PREVIEW=([^|]+)\|([^|]+)\|(.+)/g)].map(match => ({ accelerator: match[1], reference: match[2], envelope: JSON.parse(match[3]) }));
 const confirmations = [...output.matchAll(/EXPOSE_CAVE_ACCEL_CONFIRM=([^|]+)\|([^|]+)\|(.+)/g)].map(match => ({ accelerator: match[1], reference: match[2], envelope: JSON.parse(match[3]) }));
-assert.equal(confirmations.length, 4);
+assert.equal(confirmations.length, 5);
 for (const confirmed of confirmations) test(`灵田${confirmed.accelerator}：原报价及实际结算`, async t => {
   const preview = previews.find(row => row.reference === confirmed.reference);
   assert.ok(preview);

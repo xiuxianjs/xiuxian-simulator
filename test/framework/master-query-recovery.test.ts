@@ -105,7 +105,7 @@ for (const entry of [
   { ...entries[0], command: '/我的师门 履历', data: { ...emptyInfo, discipleHistory: [{ displayTargetName: '旧师', displayTargetRealm: '金丹', statusText: '已叛离', startedAt: '2026-01-01', displayFinishedAt: '2026-02-01' }] }, text: '旧师', absent: '还未建立师承关系' },
   { ...entries[0], command: '/我的师门 履历', data: masterHistoryInfo, text: '旧徒', absent: '还未建立师承关系' },
   { ...entries[1], data: { root: { ...node, disciples: [{ ...node, userId: 2, name: null, realmName: null, relationStatus: 2 }] } }, text: '修士2', absent: '师谱当前仅展示本人' },
-  { ...entries[2], data: { top, nearby: [], self: { ...stats, rank: 8 } }, text: '我的排名：第8名', absent: '本次未返回本人排名' }
+  { ...entries[2], data: { top, nearby: [], self: { ...stats, rank: 8 } }, text: '我的排名：第 8 名', absent: '本次未返回本人排名' }
 ]) for (const isPrivate of [false, true]) {
   test(`${entry.command} nonempty facts retained private=${isPrivate}`, async t => {
     const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, entry.data));

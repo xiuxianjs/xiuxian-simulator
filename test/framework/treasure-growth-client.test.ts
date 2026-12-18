@@ -47,7 +47,7 @@ test('QQ真实Go新成长50级详情只显示当前属性', async t => {
   assert.equal(item.nextLevelCost, 598);
   const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, data));
   const view = delivered(await app.runHandler(handler, app.events.privateMessage({ text: '/宝物 详情 504', platform: 'qq-bot' })));
-  assert.match(view.text, /等级 50\/110/);
+  assert.match(view.text, /等级：星尘1 · 50\/110/);
   assert.match(view.text, /生命 \+4,308/);
   assert.doesNotMatch(view.text, /→|升级至|需要经验/);
   assert.doesNotMatch(view.text, /生命 \+1,188|生命 \+1,200/);
@@ -62,7 +62,7 @@ test('QQ真实Go110级详情按新成长显示246228生命，满级不提供升�
   assert.equal(item.attributes.hp, 246228);
   const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, data));
   const view = delivered(await app.runHandler(handler, app.events.privateMessage({ text: '/宝物 详情 504', platform: 'qq-bot' })));
-  assert.match(view.text, /等级 110\/110/);
+  assert.match(view.text, /等级：星尘1 · 110\/110/);
   assert.match(view.text, /生命 \+246,228/);
   assert.match(view.text, /等级已达当前境界上限/);
   assert.ok(!view.commands.includes('/宝物 升级 504'));
@@ -77,7 +77,7 @@ test('QQ真实Go51级详情不混入下一等级的报价', async t => {
   assert.equal(item.nextLevelCost, 640);
   const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, data));
   const view = delivered(await app.runHandler(handler, app.events.privateMessage({ text: '/宝物 详情 504', platform: 'qq-bot' })));
-  assert.match(view.text, /等级 51\/110/);
+  assert.match(view.text, /等级：星尘1 · 51\/110/);
   assert.doesNotMatch(view.text, /升级至|需要经验/);
   assert.doesNotMatch(view.text, /需要经验 (?:120|121)(?:\s|$)/);
   assert.equal(requests.length, 1);
@@ -93,7 +93,7 @@ for (const [key, command, kind] of [
   for (const line of preview.summary) assert.ok(view.text.includes(line), line);
   if (kind === 'upgrade') assert.match(view.text, /生命 \+4,308 → 生命 \+4,692/);
   assert.ok(view.commands.includes(`/确认宝物 ${preview.confirmationRef}`));
-  assert.deepEqual(requests[0].body.arguments, kind === 'upgrade' ? { kind, treasureId: 504 } : { kind });
+  assert.deepEqual(requests[0].body.arguments, kind === 'upgrade' ? { kind, treasureId: 504, includeUpgradeBlock: true } : { kind });
   assert.equal(requests.length, 1);
 });
 

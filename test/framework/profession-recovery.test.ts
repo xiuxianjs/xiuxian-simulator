@@ -203,8 +203,8 @@ for (const reason of ['职业经验不足', '阶段作品考核尚未完成']) {
     assert.equal(guide.messages.length, 1);
     const guideMessage = guide.messages[0];
     const guideView = inspectMessage(guideMessage.nodes);
-    assert.ok(guideView.text.includes(reason.includes('考核') ? '同一图纸重复制作不能替代' : '能获得经验的本阶练习图纸'));
-    assert.ok(guideView.commands.includes(reason.includes('考核') ? '/锻造图纸 考核' : '/锻造图纸 练习'));
+    assert.ok(guideView.text.includes('能获得经验的本阶练习图纸'));
+    assert.ok(guideView.commands.includes('/锻造图纸 练习'));
     assert.equal(guide.actions[guideMessage.actionIndex].results?.[0].code, ResultCode.Ok);
   });
 }
@@ -311,7 +311,7 @@ test('炼器师职业页显示天工，图谱、记录和指引保留各自入�
     assert.equal(tab.options?.autoEnter, false);
     assert.ok(!Object.hasOwn(tab.options ?? {}, 'show'));
   };
-  assert.match(view.text, /^我的洞府 · 锻造坊\s+‹▸职业› ?‹图谱› ?‹记录› ?‹指引›\s+我的职业\s+> 测试学徒\n> 等级：0 ‹进阶›\n> 经验：20 \/ 20\n> 考核：1\/1 ‹待考核 1›/);
+  assert.match(view.text, /^我的洞府 · 锻造坊\s+‹▸职业› ?‹图谱› ?‹记录›\s+我的职业\s+> 测试学徒\n> 等级：0 ‹进阶›\n> 经验：20 \/ 20\n> 考核：1\/1 ‹待考核 1›/);
   assertActiveTab(message.nodes, '职业', '/我的锻造');
   assert.match(view.text, /\n当前等级效果\s+> 已解锁匠铁套装\n> 已解锁追风套装\s+我的天工/);
   assert.match(view.text, /\n我的天工 ‹获取天工›\s+> 炼器台：测试炼器台 ‹切换›/);
@@ -327,7 +327,7 @@ test('炼器师职业页显示天工，图谱、记录和指引保留各自入�
     '/储物袋 装备',
     '/锻造图纸',
     '/锻造委托',
-    '/锻造指引'
+    '/锻造记录'
   ];
   for (const command of baseCommands) {
     assert.equal(view.commands.filter(value => value === command).length, 1, command);
@@ -344,7 +344,7 @@ test('炼器师职业页显示天工，图谱、记录和指引保留各自入�
   assert.deepEqual(profession.value[0], { type: 'MD.bold', value: '测试学徒' });
   const buttons = bodyNodes.flatMap(node => node.type === 'MD.blockquote' && Array.isArray(node.value) ? node.value : [node])
     .filter(node => node.type === 'MD.button');
-  assert.equal(buttons.length, baseCommands.length + 2);
+  assert.equal(buttons.length, baseCommands.length + 1);
   assert.ok(buttons.every(button => button.options?.autoEnter === false && !Object.hasOwn(button.options ?? {}, 'show')));
 
   const shop = await open(view.commands.find(command => command === '/商店 万宝楼 筛选 天工')!);
@@ -353,23 +353,18 @@ test('炼器师职业页显示天工，图谱、记录和指引保留各自入�
   assert.equal(shop.actions[shop.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   assert.match(inspectMessage(shop.messages[0].nodes).text, /万宝楼/);
 
-  const guide = await open(view.commands.find(command => command === '/锻造指引')!);
+  const guide = await open('/锻造指引');
   assert.deepEqual(guide.errors, []);
   assert.equal(guide.messages.length, 1);
   const guideMessage = guide.messages[0];
   assert.equal(guide.actions[guideMessage.actionIndex].results?.[0].code, ResultCode.Ok);
   const guideView = inspectMessage(guideMessage.nodes);
-  assert.match(guideView.text, /‹职业› ?‹图谱› ?‹记录› ?‹▸指引›/);
-  assertActiveTab(guideMessage.nodes, '指引', '/锻造指引');
-  assert.match(guideView.text, /入门与图谱[\s\S]*免费教学[\s\S]*达到对应锻造等级后自动解锁图纸/);
-  assert.match(guideView.text, /当前阶段、经验和考核进度[\s\S]*装备归委托者 · 工费与成长归匠师/);
-  assert.ok(guideView.commands.includes('/储物袋 天工'));
-  assert.ok(guideView.commands.includes('/我的境界'));
+  assert.match(guideView.text, /锻造入门[\s\S]*免费教学[\s\S]*能获得经验的本阶练习图纸/);
+  assert.match(guideView.text, /入门流程：选择图纸 → 核对材料与工具 → 预览后确认打造[\s\S]*接单前可取消退款/);
+  for (const command of ['/储物袋 天工','/我的编号','/替换','/锻造图纸 可制作','/锻造图纸 练习','/我的锻造']) {
+    assert.ok(guideView.commands.includes(command),command);
+  }
   assert.ok(!guideView.commands.includes('/我的锻造 详情'));
-  const guideButtons = guideMessage.nodes.flatMap(node => node.type === 'Markdown' ? node.value : [])
-    .flatMap(node => node.type === 'MD.blockquote' && Array.isArray(node.value) ? node.value : [node])
-    .filter(node => node.type === 'MD.button');
-  assert.ok(guideButtons.every(button => button.options?.autoEnter === false && !Object.hasOwn(button.options ?? {}, 'show')));
 
   const detail = await open('/我的锻造 详情');
   assert.deepEqual(detail.errors, []);
@@ -386,9 +381,9 @@ test('炼器师职业页显示天工，图谱、记录和指引保留各自入�
     const catalogueMessage = catalogue.messages[0];
     assert.equal(catalogue.actions[catalogueMessage.actionIndex].results?.[0].code, ResultCode.Ok);
     const catalogueView = inspectMessage(catalogueMessage.nodes);
-    assert.match(catalogueView.text, /‹职业› ?‹▸图谱› ?‹记录› ?‹指引›\s+‹(?:▸)?全部› ?‹(?:▸)?待考核› ?‹(?:▸)?可制作›/);
+    assert.match(catalogueView.text, /‹职业› ?‹▸图谱› ?‹记录›\s+‹(?:▸)?全部› ?‹(?:▸)?待考核› ?‹(?:▸)?可制作›/);
     assertActiveTab(catalogueMessage.nodes, '图谱', '/锻造图纸');
-    assert.ok(catalogueView.commands.includes('/锻造指引'));
+    assert.ok(!catalogueView.commands.includes('/锻造指引'));
     assert.ok(catalogueView.commands.includes('/锻造记录'));
     assert.doesNotMatch(catalogueView.text, /‹图纸›|‹锻造›/);
     assert.ok(catalogueView.commands.includes('/我的锻造'));
@@ -401,7 +396,7 @@ test('炼器师职业页显示天工，图谱、记录和指引保留各自入�
   const historyMessage = history.messages[0];
   assert.equal(history.actions[historyMessage.actionIndex].results?.[0].code, ResultCode.Ok);
   const historyView = inspectMessage(historyMessage.nodes);
-  assert.match(historyView.text, /^锻造记录\s+‹职业› ?‹图谱› ?‹▸记录› ?‹指引›/);
+  assert.match(historyView.text, /^锻造记录\s+‹职业› ?‹图谱› ?‹▸记录›/);
   assertActiveTab(historyMessage.nodes, '记录', '/锻造记录');
   assert.ok(historyView.commands.includes('/锻造记录详情 2 1'));
   const record = await open('/锻造记录详情 2 1');

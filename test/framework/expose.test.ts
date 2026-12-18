@@ -14,8 +14,8 @@ const fields = 'maxAttributeBonus strength maxStrength intelligence maxIntellige
 const panel = { ...Object.fromEntries(fields.map(key => [key, 12])), uid: 7, daoName: '道友', realmName: '炼气', theme: null, access: { canUseMeridian: false, canUseSoulArtifact: false, canUseSoulPath: false } };
 
 for (const scenario of ['success', 'default config', 'default enabled', 'extra uid', 'unregistered', 'wrong player', 'server failure', 'cancelled'] as const) {
-  test(`Expose 查询真实身份和属性链路: ${scenario}`, async t => {
-    const app = createTestApp({ config: { 'qq-bot': { app_id: '123' }, 'xiuxian-game': { backend, expose: scenario === 'default config' ? undefined : scenario === 'default enabled' ? { allowed_callers: ['ai-plugin'] } : access } } });
+  test(`Expose 查询真实身份和属性链路: ${scenario}`, { timeout: 20000 }, async t => {
+    const app = createTestApp({ timeoutMs: 18000, config: { 'qq-bot': { app_id: '123' }, 'xiuxian-game': { backend, expose: scenario === 'default config' ? undefined : scenario === 'default enabled' ? { allowed_callers: ['ai-plugin'] } : access } } });
     t.after(() => app.dispose());
     await app.mount({ expose: gameExpose }, undefined, 'xiuxian-game');
     const requests: any[] = [];
@@ -52,7 +52,13 @@ for (const scenario of ['success', 'default config', 'default enabled', 'extra u
       assert.equal(result.value.ok, false);
       if (result.value.ok) return;
       assert.equal(result.value.error.code, scenario === 'extra uid' ? 'INVALID_INPUT' : scenario === 'cancelled' ? 'ABORTED' : scenario === 'unregistered' ? 'FORBIDDEN' : 'HANDLER_FAILED');
-      assert.equal(requests.length, ['extra uid', 'cancelled'].includes(scenario) ? 0 : scenario === 'wrong player' ? 2 : 1);
+      if (scenario === 'server failure') {
+        // A 503 permits a single retry of the identity GET, never a panel read.
+        const identity = backend.api_url + '/api/v1/robot/identity';
+        assert.deepEqual(requests.map(request => request.url), [identity, identity]);
+      } else {
+        assert.equal(requests.length, ['extra uid', 'cancelled'].includes(scenario) ? 0 : scenario === 'wrong player' ? 2 : 1);
+      }
     }
   });
 }

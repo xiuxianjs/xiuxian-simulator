@@ -94,7 +94,7 @@ test('洞府阵法按层展示，替换和我的阵法同去可用阵法', async
   const first = await send(bag);
   assert.match(first.text, /储物袋 · 可用阵法/);
   assert.match(first.text, /隐息阵盘/);
-  assert.match(first.text, /数量：×1 · 品级：未知 · 境界：未知/);
+  assert.match(first.text, /数量：×1 · 上架中：×2 · 品级：未知 · 境界：未知/);
   assert.match(first.text, /‹返回阵法›\s*‹灵田›/);
   assert.ok(first.commands.includes('/激活阵盘 8001'));
   assert.ok(first.commands.includes(`${bag} 2`));

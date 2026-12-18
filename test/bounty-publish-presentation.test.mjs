@@ -42,7 +42,7 @@ test('publish preserves original policy, success, failures and group-only broadc
   assert.ok(!text.includes('示例：'));assert.ok(!text.includes('123 1000 2'));
  }else if(row.result.data?.outcome==='published'){
   const data=h.parseBackendPublishedBounty(row.result.data.data);
-  for(const value of [`支付灵晶：${data.totalCost}`,`手续费：${data.fee}`,`每人赏金：${data.rewardPerPerson}`,`赏金池：${data.rewardPool}`])assert.ok(text.includes(value),value);
+  for(const value of [`支付：${data.totalCost}灵晶`,`手续费：${data.fee}`,`每人：${data.rewardPerPerson}灵晶`,`赏金池：${data.rewardPool}`])assert.ok(text.includes(value),value);
   if(!isPrivate&&data.targetName)assert.deepEqual(actual[1],(await render('old',row.text,isPrivate))[1]);
  }else{assert.ok(text.includes(row.result.middleware.replies.at(-1).text));}}}
 });

@@ -5,7 +5,7 @@ import { spiritRoot } from './common-queries';
 import { intentIdSchema, mutation, validateIntentId } from './mutation';
 import { boolean, integer, list, object, text } from './schema';
 
-const talents = object({
+export const talents = object({
   granted: boolean,
   rulesVersion: integer,
   talents: list(

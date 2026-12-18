@@ -382,11 +382,17 @@ const realmOverview = object({
   )
 });
 
-export const spiritRoot = object({
-  ...fields(boolean, 'granted canFeed canPromote meditationActive'),
-  ...fields(text, 'title qualityName nextQualityName requiredRealmName message'),
-  ...fields(integer, 'quality cultivation stagePoints stageTarget overflow bonusPercent nextBonusPercent activeMeditationBonusPercent')
-});
+export const spiritRoot = object(
+  {
+    elements: list(text),
+    rootCount: integer,
+    rulesVersion: integer,
+    ...fields(boolean, 'granted canFeed canPromote meditationActive'),
+    ...fields(text, 'title qualityName nextQualityName requiredRealmName message'),
+    ...fields(integer, 'quality cultivation stagePoints stageTarget overflow bonusPercent nextBonusPercent activeMeditationBonusPercent')
+  },
+  ['elements', 'rootCount', 'rulesVersion']
+);
 const materialSource = object({ dungeonId: integer, name: text, realmLimit: text });
 const spiritRootMaterials = list(
   object(

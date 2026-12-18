@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 
 const state = globalThis.__dungeonQueriesPresentation = { raw: null, sent: [], calls: 0 };
 const framework = createPresentationHarness(state);
-const bundle = await build({
+const bundle = await build({banner:{js:`import {createRequire as createBundleRequire} from 'node:module'; const require = createBundleRequire(${JSON.stringify(import.meta.url)});`},
   stdin: { contents: `export {default as catalog} from './src/response/dungeon/list/res.ts';export {default as detail} from './src/response/dungeon/detail/res.ts';`, resolveDir: process.cwd() },
   bundle: true, write: false, platform: 'node', format: 'esm',
   plugins: [{ name: 'ranking-query-seam', setup(builder) {
@@ -67,12 +67,17 @@ test('detail keeps original drops, first clear, quotas, guild output and team ac
     if(row.data.outcome==='usage'){assert.ok(textOf(nodes).includes('请指定秘境名称'));continue;}
     const d=row.data.data;
     assert.ok(textOf(nodes).includes(`修为+${d.expReward}`));
-    assert.ok(textOf(nodes).includes('灵石+11'));
+    if(d.currencyDrops.length){assert.ok(textOf(nodes).includes('灵石+11'));
     assert.ok(textOf(nodes).includes('御剑诀（1.0%）'));
     assert.ok(textOf(nodes).includes('灵草 ×2（80.0%）'));
     assert.ok(commands(nodes).includes('/物品详情 功法 13'));
     assert.ok(commands(nodes).includes('/物品详情 物品 11'));
     assert.ok(commands(nodes).includes('/物品详情 装备 12'));
+    }else{
+      assert.ok(!textOf(nodes).includes('灵石+'));
+      assert.ok(!commands(nodes).some(c=>c.startsWith('/物品详情')));
+      assert.equal(d.outputMultiplier,1.1);
+    }
     assert.equal(textOf(nodes).includes('🎉 首通奖励：'),d.firstClearReward!==null);
     assert.equal(commands(nodes).includes('/扫荡秘境 桃花镇'),d.hasCleared&&!d.inTeam);
     assert.equal(commands(nodes).includes('/秘境挑战 桃花镇'),!d.hasCleared||d.inTeam);
@@ -89,6 +94,6 @@ test('detail failures preserve same-request repeat text and do not call another 
 });
 test('detail network failure ends after its single attempt',async()=>{
   state.transportError=true;
-  try{assert.ok(textOf(await render('detail','/秘境详情 桃花镇',{})).includes('网络超时'));}
+  try{assert.ok(textOf(await render('detail','/秘境详情 桃花镇',{})).includes('秘境详情暂不可用'));}
   finally{state.transportError=false;}
 });

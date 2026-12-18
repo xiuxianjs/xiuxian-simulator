@@ -31,13 +31,13 @@ async function render(row){
 test('glossary exact entries preserve content, author, edit count and navigation',async()=>{
  for(const row of receipts.filter(r=>r.result.data.exact)){
   const nodes=await render(row),entry=row.result.data.exact,text=textOf(nodes);
-  assert.ok(text.includes(`【${entry.keyword}】【${entry.category}】`));assert.ok(text.includes(entry.content));assert.ok(text.includes(`作者：${entry.authorName}`));assert.ok(text.includes(`编辑${entry.editCount}次`));assert.ok(text.includes(`最后编辑：${entry.lastEditorName}`));assert.ok(commands(nodes).includes(`/词典分类 ${entry.category}`));
+  assert.ok(text.includes(`词典 · ${entry.keyword}`));assert.ok(text.includes(`分类：${entry.category}`));assert.ok(text.includes(entry.content));assert.ok(text.includes(`作者：${entry.authorName}`));assert.ok(text.includes(`编辑：${entry.editCount}次`));assert.ok(text.includes(`最后编辑：${entry.lastEditorName}`));assert.ok(commands(nodes).includes(`/词典分类 ${entry.category}`));
  }
 });
 test('glossary browse and fuzzy pages retain 30-character summaries and same-quote view buttons',async()=>{
  for(const row of receipts.filter(r=>r.result.data.page)){
   const nodes=await render(row),data=row.result.data.page;
-  for(const item of data.items){const quote=nodes.find(n=>Array.isArray(n.value)&&textOf(n.value).includes(`【${item.keyword}】`));assert.ok(quote);assert.ok(textOf(quote.value).includes(item.content.slice(0,30)+'...'));assert.ok(commands(quote.value).includes(`/词典 ${item.keyword}`));}
+  for(const item of data.items){const quote=nodes.find(n=>Array.isArray(n.value)&&commands(n.value).includes(`/词典 ${item.keyword}`));assert.ok(quote);assert.ok(textOf(quote.value).includes(item.keyword));assert.ok(textOf(quote.value).includes(item.content.slice(0,30)+'...'));assert.ok(commands(quote.value).includes(`/词典 ${item.keyword}`));}
   if(!data.items.length){const text=textOf(nodes);assert.ok(text.includes('未找到')||text.includes('词典暂无内容'));}
  }
 });

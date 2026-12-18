@@ -46,7 +46,7 @@ test('email list preserves empty and page-specific action buttons within each qu
     const nodes=await render('list','/我的邮件',row.data),d=row.data.data;
     if(!d.list.length){assert.ok(textOf(nodes).includes('暂无邮件'));continue;}
     for(const item of d.list){
-      assert.ok(textOf(nodes).includes(`【${item.id}】${item.name}`));
+      assert.ok(textOf(nodes).includes(`${item.name} #${item.id}`));
       assert.ok(commands(nodes).includes(`/查看邮件 ${item.id}`));
       assert.equal(commands(nodes).includes(`/领取邮件 ${item.id}`),item.canClaim);
       assert.equal(commands(nodes).includes(`/删除邮件 ${item.id}`),item.canDelete);

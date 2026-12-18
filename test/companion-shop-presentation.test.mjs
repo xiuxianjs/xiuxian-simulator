@@ -41,7 +41,12 @@ function original(row){
 }
 test('companion shop keeps original private/group usage, preview, result and error bubbles',async()=>{
  for(const row of rows.filter(r=>r.result.branch==='business'&&!r.text.includes('null')))for(const isPrivate of [true,false]){
-  const name=names[row.op];state.result=row.result;state.app=original(row);const actual=await render(name,row,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.op,row.op);assert.deepEqual(state.args,row.args,row.text);assert.equal(actual.length,1);assert.deepEqual(bubbleSemantics(actual),bubbleSemantics(await render('old_'+name,row,isPrivate)),row.text);
+  const name=names[row.op];state.result=row.result;state.app=original(row);const actual=await render(name,row,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.op,row.op);assert.deepEqual(state.args,row.args,row.text);assert.equal(actual.length,1);const expected=bubbleSemantics(await render('old_'+name,row,isPrivate));
+  const shown=bubbleSemantics(actual);
+  if(!row.result.success && row.result.middleware.replies.at(-1).text.includes('需达到炼气三层后开放道侣')){
+    assert.equal(shown.text,'玩法尚未开放 需达到炼气三层后开放道侣');
+    assert.ok(shown.commands.includes('/我'));
+  }else assert.deepEqual(shown,expected,row.text);
  }
 });
 test('companion relationship commands delegate only middleware to parent and never supplement requests',async()=>{

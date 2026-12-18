@@ -116,7 +116,12 @@ export default onResponse(selects, async e => {
       const upcoming = content.upcoming;
       // Older servers can only identify the next known unlock tier.
       const pending = content.currentStage?.unlocks.find(row => !row.unlocked);
-      const fallback = pending ?? content.nextStage?.unlocks[0];
+      const fallback =
+        pending ??
+        content.nextStage?.unlocks[0] ??
+        (!content.currentStage && !content.nextStage
+          ? content.realmUnlocks.find(tier => tier.features.some(name => !mentionsRetiredFeature(name) && (wanhuafangEnabled || name !== '万花坊')))
+          : undefined);
       const realm = upcoming?.realm ?? fallback?.realm;
       const names = (upcoming?.features ?? fallback?.features ?? []).filter(
         feature => !mentionsRetiredFeature(feature) && (wanhuafangEnabled || feature !== '万花坊')

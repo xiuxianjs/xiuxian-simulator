@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
@@ -10,7 +11,9 @@ import {build} from 'esbuild';
 
 const state=globalThis.__companionCommands={sent:[],calls:0};
 const framework = createPresentationHarness(state);
-const bundle=await build({stdin:{contents:['propose','gift'].map(n=>`export {default as ${n}} from './src/response/companion/${n}/res.ts';export {default as old_${n}} from 'old-${n}';`).join('\n')+`export * from './src/api/bot/companion-propose-robot.ts';export {parseCompanionGiftCommand} from './src/api/bot/companion-gift-command.ts';`,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'companionCommands',setup(b){
+const bundle=await build({banner:{js:`import {createRequire as createBundleRequire} from 'node:module'; const require = createBundleRequire(${JSON.stringify(import.meta.url)});`}, stdin:{contents:['propose','gift'].map(n=>`export {default as ${n}} from './src/response/companion/${n}/res.ts';export {default as old_${n}} from 'old-${n}';`).join('\n')+`export * from './src/api/bot/companion-propose-robot.ts';export {parseCompanionGiftCommand} from './src/api/bot/companion-gift-command.ts';`,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'companionCommands',setup(b){
+ b.onResolve({filter:/^\.\/checkoutFlow$/},()=>({path:'checkout',namespace:'checkout'}));
+ b.onLoad({filter:/.*/,namespace:'checkout'},()=>({contents:"export function presentPaymentCheckout(){ throw new Error('unexpected payment checkout'); }"}));
  b.onResolve({filter:/^old-/},a=>({path:a.path.slice(4),namespace:'legacy'}));
  b.onLoad({filter:/.*/,namespace:'legacy'},a=>({loader:'ts',contents:readFileSync(new URL(`./fixtures/companion-${a.path}-before-v2.ts.txt`,import.meta.url),'utf8'),resolveDir:process.cwd()}));
  b.onResolve({filter:/^alemonjs$/},()=>({path:pathToFileURL(resolve('node_modules/alemonjs/lib/index.js')).href,external:true}));
@@ -23,6 +26,8 @@ const bundle=await build({stdin:{contents:['propose','gift'].map(n=>`export {def
  b.onLoad({filter:/.*/,namespace:'gift'},()=>({contents:`export {parseCompanionGiftCommand} from './src/api/bot/companion-gift-command.ts';export const commandBackendCompanionGift=async()=>globalThis.__companionCommands.command;`,resolveDir:process.cwd()}));
  b.onResolve({filter:/^\.\/client$/},()=>({path:'client',namespace:'seam'}));
  b.onLoad({filter:/.*/,namespace:'seam'},()=>({contents:`
+ export class BackendAPIError extends Error {}
+ export const finishRobotBusiness = () => { throw new Error('unexpected checkout'); };
  export const withBackendRepeatDetection=async(bid,uid,command,text)=>text;export const createBackendRequestContext=()=>({});
  export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];export const writeContext=()=>{throw new Error('unexpected write API')};export const requestBackend=()=>{throw new Error('unexpected supplementary API')};
  export { useMessage } from 'alemonjs';
@@ -48,13 +53,13 @@ function original(row){state.access={ok:true,realmName:'炼气'};
  }else{
   if(reply.text.startsWith('格式错误'))state.command={mode:'INVALID',targetId:0,giftName:'花'};
   else if(reply.text==='未找到该用户')state.command={mode:'OPTIONS',targetId:Number(row.args.firstParam),options:{targetFound:false}};
-  else if(reply.text.startsWith('未找到礼物'))state.command={mode:'TARGETS',targetId:0,targets:{giftExists:false,friends:[]}};
+  else if(/^未找到(匹配)?礼物/.test(reply.text))state.command={mode:'TARGETS',targetId:0,targets:{giftExists:false,friends:[]}};
   else state.command={mode:'GIFT',targetId:2,giftName:'花',mutationError:reply.text};
  }
 }
 test('proposal/gift keep original private/group lists, choice buttons, successful mutations and refused bubbles',async()=>{
  for(const row of rows.filter(r=>r.result.branch==='business'))for(const isPrivate of [true,false]){
-  const name=row.op.split('.').at(-1);state.result=row.result;original(row);const actual=await render(name,row,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.op,row.op);assert.deepEqual(JSON.parse(JSON.stringify(state.args)),row.args,row.text);assert.equal(actual.length,1);assert.deepEqual(bubbleSemantics(actual),bubbleSemantics(await render('old_'+name,row,isPrivate)),row.text);
+  const name=row.op.split('.').at(-1);state.result=row.result;original(row);const actual=await render(name,row,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.op,row.op);assert.deepEqual(JSON.parse(JSON.stringify(state.args)),row.args.mode==='command'?{...row.args,suggestTargets:true}:name==='gift' && !row.args.firstParam?{...row.args,view:'types'}:row.args,row.text);assert.equal(actual.length,1);if(name==='gift'&&!row.args.firstParam){const view=bubbleSemantics(actual);assert.ok(view.commands.includes('/赠送 2'));assert.ok(view.text.includes('选择好友'));continue;}comparePanel('companion-commands', bubbleSemantics(actual),bubbleSemantics(await render('old_'+name,row,isPrivate)),row.text);
  }
 });
 test('only backend middleware branches delegate to parent without supplementing game HTTP',async()=>{
