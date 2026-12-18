@@ -1,151 +1,168 @@
-import { commandText } from '@src/utils/commandPrefix';
-import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { useMessage } from '@src/utils/useMessage';
 import { parseCommand, parseRobotFeedbackCompose } from '@src/api/bot/feedback-robot';
 import { runRobotBusiness } from '@src/response/robotBusiness';
-
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, logger, onResponse, useEvent } from 'alemonjs';
+import { buildBubble, type BubbleAction, type BubbleStatus } from '@src/response/presentation';
+import { isPrivateEvent } from '@src/utils/privateEvent';
+import { getCommandBusinessErrorMessage } from '@src/utils/commandError';
+import { SDKError } from '@src/api/core/error';
+import { onResponse, useEvent } from 'alemonjs';
+import { backToFeedback, backToMore } from '../view';
 
-/**
- * 提交反馈功能
- * 支持分类编号参数的反馈系统
- * 指令格式：/提交反馈 [分类编号] [反馈内容]
- */
+const requirements = ['要求：10–200 个字符，至少包含 5 个汉字或英文字母。', '审核：内容须通过审核。', '限制：当天提交且未回复的反馈最多 3 条。'];
+const chooseCategory = { label: '选择分类', command: '/提交反馈' };
+const backToCategory = { ...chooseCategory, label: '返回选分类' };
+const viewFeedback = { label: '查看我的反馈', command: '/我的反馈' };
+const editableReasons = new Set([
+  '内容不能为空',
+  '内容长度不能少于10个字符',
+  '内容长度不能超过200个字符',
+  '请输入有意义的内容，不能全是数字或特殊字符',
+  '内容包含违规词汇，请修改后重试',
+  '反馈内容未通过审核，请修改后重试'
+]);
+const inputFeedback = (id: number, label = '输入反馈'): BubbleAction => ({
+  label,
+  command: `/提交反馈 ${id} `,
+  autoEnter: false
+});
+
 export default onResponse(selects, async e => {
   const [message] = useMessage();
-  const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
-
   const [, next] = useEvent();
-  const renderFailure = async (reply: { text: string; buttons: { label: string; command: string }[] }) => {
-    const content = Format.createMarkdown().addText(reply.text);
+  const { categoryId, content } = parseCommand(e.MessageText ?? '');
+  const mode = !categoryId ? (content ? 'choose' : 'menu') : content ? 'submit' : 'selected';
+  const frame = { isPrivate: isPrivateEvent(e), bid: e.UserId, title: '提交反馈', bar: false as const };
+  const receipt = (status: BubbleStatus, lines: string[], actions: BubbleAction[] = [], back = backToFeedback) => message.send(
+      buildBubble({
+        ...frame,
+        status,
+        sections: [{ lines, actions }],
+        footer: [[back]]
+      })
+    );
+  const unavailable = () => mode === 'submit'
+      ? receipt('warn', ['状态：反馈提交结果待核对。', '说明：请查看我的反馈，确认记录后再决定是否重新提交。'], [viewFeedback], backToMore)
+      : receipt('fail', ['状态：反馈分类加载失败，请稍后再试。'], [{ label: '重新加载', command: '/提交反馈' }]);
+  const renderFailure = async (reason: string) => {
+    if (reason === '分类编号不存在，请重新选择：') {
+      await receipt('fail', ['状态：反馈提交未完成。', reason], [chooseCategory]);
+    } else if (editableReasons.has(reason)) {
+      const edit = categoryId !== null && Number.isSafeInteger(categoryId) && categoryId > 0 ? inputFeedback(categoryId, '重新输入反馈') : chooseCategory;
 
-    for (const button of reply.buttons) {
-      content.addText(' ');
-      content.addButton(markdownButtonLabel(button.label), { data: commandText(button.command) });
+      await receipt('fail', ['状态：反馈校验失败。', `原因：${reason}`, requirements[0]], [edit]);
+    } else if (/^您今日已有\d+条未回复的反馈，每日最多提交3条未回复的反馈，请等待管理员回复后再提交新的反馈。$/.test(reason)) {
+      await receipt('warn', ['状态：今日未回复反馈已达上限。', reason], [viewFeedback], backToMore);
+    } else if (reason === '反馈内容审核暂不可用，请稍后再试') {
+      await receipt('fail', ['状态：反馈提交未完成。', `原因：${reason}。`], [chooseCategory]);
+    } else {
+      await unavailable();
     }
-    if (reply.buttons.length) {
-      content.addNewline();
-    }
-    await message.send(FormatGui({ isPrivate: e.isPrivate ?? false, bid, title: '提交反馈', content }));
   };
 
-  try {
-    // 解析命令参数
-    const messageText = e.MessageText;
-    const commandArgs = parseCommand(messageText);
+  let loaded;
 
-    const mode = !commandArgs.categoryId ? (commandArgs.content ? 'choose' : 'menu') : commandArgs.content ? 'submit' : 'selected';
-    const loaded = await runRobotBusiness(
+  try {
+    loaded = await runRobotBusiness(
       e,
       'feedback.compose',
-      { mode, categoryId: commandArgs.categoryId, content: commandArgs.content ?? '' },
-      parseRobotFeedbackCompose,
-      next,
-      renderFailure
-    );
+      { mode, categoryId, content: content ?? '' },
+      value => {
+        const data = parseRobotFeedbackCompose(value);
 
-    if (loaded.handled) {
-      return;
-    }
-    // 3. 根据参数情况处理不同逻辑
-    if (!commandArgs.categoryId && !commandArgs.content) {
-      // 情况3：只有命令，显示分类列表（按钮化交互）
-      const categories = loaded.data.categories;
-      const md = Format.createMarkdown();
-
-      if (categories.length === 0) {
-        md.addText('暂无可用的反馈分类，请联系运营。');
-
-        void message.send(FormatGui({ isPrivate, bid, title: '提交反馈', content: md }));
-
-        return;
-      }
-
-      md.addText('请选择反馈分类，点击后输入具体内容发送：');
-      md.addNewline();
-
-      {
-        for (const cat of categories) {
-          md.addButton(markdownButtonLabel(`${cat.id}、${cat.name}`), { data: commandText(`提交反馈 ${cat.id} `) });
-          md.addNewline();
+        if (mode === 'submit' ? !data.result : data.result !== null) {
+          throw new Error('反馈操作响应不匹配');
         }
 
-        md.addNewline();
-        void message.send(
-          FormatGui({
-            isPrivate,
-            bid,
-            title: '提交反馈',
-            content: md,
-            footer: [{ label: '我的反馈', command: '/我的反馈' }]
-          })
-        );
+        return data;
+      },
+      next,
+      async reply => {
+        await renderFailure(reply.text);
+      },
+      undefined,
+      async error => {
+        const reason = getCommandBusinessErrorMessage(error);
+
+        // The explicit review-unavailable response is a pre-write rejection.
+        if (error instanceof SDKError && error.status === 503 && error.message === '反馈内容审核暂不可用，请稍后再试') {
+          await renderFailure(error.message);
+        } else {
+          await renderFailure(reason ?? '');
+        }
+
+        return true;
       }
+    );
+  } catch {
+    await unavailable();
 
-      return;
-    }
-
-    if (commandArgs.categoryId && !commandArgs.content) {
-      // 情况2：有分类编号但缺失反馈内容，提供预填按钮
-      const category = loaded.data.categories.find(category => category.id === commandArgs.categoryId);
-      const categoryName = category ? category.name : `分类${commandArgs.categoryId}`;
-      const md = Format.createMarkdown();
-
-      md.addText(`【${categoryName}】请输入反馈内容（10-200字）：`);
-      md.addText(' ');
-      md.addButton(markdownButtonLabel('输入反馈'), { data: commandText(`提交反馈 ${commandArgs.categoryId} `) });
-      md.addText(' ');
-      md.addButton(markdownButtonLabel('返回选分类'), { data: commandText('提交反馈') });
-      md.addNewline();
-
-      void message.send(FormatGui({ isPrivate, bid, title: '提交反馈', content: md }));
-
-      return;
-    }
-
-    if (commandArgs.categoryId && commandArgs.content) {
-      // 情况1：完整的反馈提交
-      const result = loaded.data.result;
-
-      if (!result) {
-        throw new Error('反馈提交响应不完整');
-      }
-
-      const feedbackId = result.feedbackId;
-      const md = Format.createMarkdown();
-
-      md.addText(`成功反馈，编号为:${feedbackId}`);
-      md.addText(' ');
-      md.addButton(markdownButtonLabel('查看反馈'), { data: commandText(`查看反馈 ${feedbackId}`) });
-      md.addText(' ');
-      md.addButton(markdownButtonLabel('我的反馈'), { data: commandText('我的反馈') });
-      md.addNewline();
-
-      void message.send(FormatGui({ isPrivate, bid, title: '提交反馈', content: md }));
-
-      return;
-    }
-
-    // 其他情况，引导回分类选择
-    const md = Format.createMarkdown();
-
-    md.addText('请先选择反馈分类：');
-    md.addText(' ');
-    md.addButton(markdownButtonLabel('选择分类'), { data: commandText('提交反馈') });
-    md.addText(' ');
-    md.addButton(markdownButtonLabel('我的反馈'), { data: commandText('我的反馈') });
-    md.addNewline();
-
-    void message.send(FormatGui({ isPrivate, bid, title: '提交反馈', content: md }));
-  } catch (error) {
-    logger.error('提交反馈处理失败:', error);
-    const md = Format.createMarkdown();
-
-    md.addText('反馈提交失败，请稍后再试或联系运营。');
-
-    void message.send(FormatGui({ isPrivate, bid, title: '提交反馈', content: md }));
+    return;
   }
+  if (loaded.handled) { return; }
+
+  const { categories, result } = loaded.data;
+
+  if (result) {
+    await message.send(
+      buildBubble({
+        ...frame,
+        status: 'done',
+        sections: [
+          {
+            title: '反馈',
+            id: result.feedbackId ?? undefined,
+            lines: ['状态：反馈提交成功，等待管理员回复。'],
+            actions: [{ label: '查看反馈', command: `/查看反馈 ${result.feedbackId}` }]
+          }
+        ],
+        footer: [[backToFeedback]]
+      })
+    );
+
+    return;
+  }
+  if (mode === 'selected') {
+    const category = categories.find(item => item.id === categoryId);
+
+    if (category) {
+      await message.send(
+        buildBubble({
+          ...frame,
+          sections: [
+            {
+              title: category.name,
+              id: category.id,
+              lines: ['状态：等待输入反馈内容。', ...requirements, '操作：点击输入反馈，填写内容后发送。'],
+              actions: [inputFeedback(category.id)]
+            }
+          ],
+          footer: [[backToCategory], [backToFeedback]]
+        })
+      );
+
+      return;
+    }
+  }
+  const status =
+    mode === 'selected' ? '状态：暂时无法选择该分类，请重新选择。' : mode === 'choose' ? '状态：请先选择反馈分类，再输入内容。' : '状态：请选择反馈分类。';
+
+  await message.send(
+    buildBubble({
+      ...frame,
+      sections: [
+        {
+          lines: categories.length ? [status, ...requirements, '操作：选择分类后填写内容并发送。'] : ['状态：暂时没有可选分类，请稍后重新加载。'],
+          actions: categories.length ? undefined : [{ label: '重新加载', command: '/提交反馈' }]
+        },
+        ...categories.map(category => ({
+          title: category.name,
+          id: category.id,
+          lines: [],
+          actions: [inputFeedback(category.id, '填写反馈')]
+        }))
+      ],
+      footer: [[backToFeedback], [backToMore]]
+    })
+  );
 });

@@ -2,7 +2,7 @@ import { parseBackendFeedbackSubmit } from './feedback-submit';
 
 /** 解析命令参数 */
 export function parseCommand(messageText: string): { categoryId: number | null; content: string | null } {
-  const argsText = messageText.replace(/^(!|！|\/|#|＃)?(提交反馈|反馈)\s*/, '').trim();
+  const argsText = messageText.replace(/^(!|！|\/|#|＃)?(提交反馈游戏|反馈游戏|提交反馈|反馈)\s*/, '').trim();
 
   if (!argsText) {
     return { categoryId: null, content: null };

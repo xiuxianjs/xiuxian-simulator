@@ -29,14 +29,14 @@ async function render(name,text,result){
 test('feedback menus and selected input preserve original category buttons',async()=>{
  const row=receipts.find(r=>r.op==='feedback.compose'&&r.result.data?.categories?.length);
  let nodes=await render('compose','/提交反馈',row.result);assert.ok(textOf(nodes).includes('请选择反馈分类'));assert.ok(commands(nodes).includes('/提交反馈 1 '));assert.deepEqual(state.args,{mode:'menu',categoryId:null,content:''});
- nodes=await render('compose','/提交反馈 1',row.result);assert.ok(textOf(nodes).includes('【建议】请输入反馈内容（10-200字）：'));assert.ok(commands(nodes).includes('/提交反馈 1 '));
- nodes=await render('compose','/反馈 内容',row.result);assert.ok(textOf(nodes).includes('请先选择反馈分类：'));
+ nodes=await render('compose','/提交反馈 1',row.result);assert.ok(textOf(nodes).includes('等待输入反馈内容'));assert.ok(textOf(nodes).includes('建议'));assert.ok(commands(nodes).includes('/提交反馈 1 '));
+ nodes=await render('compose','/反馈 内容',row.result);assert.ok(textOf(nodes).includes('请先选择反馈分类'));assert.ok(commands(nodes).includes('/提交反馈 1 '));
 });
 test('feedback submission success and every refusal preserve text and buttons with one operation',async()=>{
  for(const row of receipts.filter(r=>r.op==='feedback.compose'&&!r.result.data?.categories)){
   const nodes=await render('compose','/提交反馈 1 这是超过十个字符的有效反馈内容',row.result);
   assert.equal(state.args.mode,'submit');
-  if(row.result.success){assert.ok(textOf(nodes).includes(`成功反馈，编号为:${row.result.data.feedbackId}`));assert.ok(commands(nodes).includes(`/查看反馈 ${row.result.data.feedbackId}`));}
+  if(row.result.success){assert.ok(textOf(nodes).includes('反馈提交成功'));assert.ok(textOf(nodes).includes(`#${row.result.data.feedbackId}`));assert.ok(commands(nodes).includes(`/查看反馈 ${row.result.data.feedbackId}`));}
   else {const reply=row.result.middleware.replies.at(-1);assert.ok(textOf(nodes).includes(reply.text));for(const b of reply.buttons)assert.ok(commands(nodes).includes(b.command));}
  }
 });
@@ -55,7 +55,7 @@ test('feedback mine keeps summary and view button in same quote, and detail disp
  }
 });
 test('feedback transport and bad DTO end with original errors',async()=>{
- for(const [name,text,error] of [['compose','/提交反馈','反馈提交失败'],['detail','/查看反馈 1','反馈详情加载失败'],['mine','/我的反馈','查询反馈记录失败']]){
+ for(const [name,text,error] of [['compose','/提交反馈','反馈分类加载失败'],['compose','/提交反馈 1 有效反馈内容示例','反馈提交结果待核对'],['detail','/查看反馈 1','反馈详情加载失败'],['mine','/我的反馈','查询反馈记录失败']]){
   for(const transport of [true,false]){state.transport=transport;const nodes=await render(name,text,{success:true,data:{}});assert.ok(textOf(nodes).includes(error));}
  }
  state.transport=false;
