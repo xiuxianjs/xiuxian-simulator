@@ -1,35 +1,34 @@
 import { parseBackendPasswordResult } from '@src/api/bot/account';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { useMessage } from '@src/utils/useMessage';
-/**
- * 设置密码指令
- * 支持设置和修改官网登录密码
- * 指令格式：/设置密码 [密码]
- * 密码要求：至少6位
- */
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { resultBubble, type BubbleAction, type BubbleStatus } from '@src/response/presentation';
+import { isPrivateEvent } from '@src/utils/privateEvent';
+import { onResponse, useEvent } from 'alemonjs';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
-  const bid = e.UserId;
-  const isPrivate = e.isPrivate ?? false;
   const [, parentNext] = useEvent();
-  const sendFeedback = async (text: string) => {
-    await message.send(
-      FormatGui({
+  const bid = e.UserId;
+  const isPrivate = isPrivateEvent(e);
+  const sendReceipt = (status: BubbleStatus, lines: string[], actions?: BubbleAction[]) => message.send(
+      resultBubble({
         isPrivate,
         bid,
         title: isPrivate ? '设置密码' : '账号安全',
-        content: Format.createMarkdown().addText(text),
-        ...(isPrivate ? {} : { bar: false })
+        bar: false,
+        status,
+        lines,
+        actions: isPrivate ? actions : undefined,
+        footer: isPrivate ? [{ label: '返回安全中心', command: '/安全中心' }] : undefined
       })
     );
-  };
+  const privateOnly = () => sendReceipt('none', ['状态：安全中心及账号安全操作仅限私聊，请私聊机器人发送指令。']);
+  const pending = () => sendReceipt('warn', ['状态：密码设置结果待核对。', '说明：请返回安全中心查看密码状态，确认后再决定是否修改。']);
+  let response;
 
   try {
-    const response = await runRobotBusiness(
+    response = await runRobotBusiness(
       e,
       'account.set-password',
       { input: e.MessageText, private: isPrivate },
@@ -43,33 +42,37 @@ export default onResponse(selects, async e => {
         return { bid: data.bid, uid: data.playerId };
       },
       parentNext,
-      reply => sendFeedback(reply.text)
-    );
+      async reply => {
+        if (!isPrivate) {
+          await privateOnly();
 
-    if (response.handled) {
-      return;
-    }
-    const result = response.data;
-    const md = Format.createMarkdown();
-
-    md.addText('✅ 密码设置成功！');
-    md.addNewline();
-    md.addText(`平台ID：${result.bid}`);
-    md.addNewline();
-    md.addText(`游戏ID：${result.uid}`);
-    md.addNewline();
-    md.addText('⚠️ 请妥善保管密码，不要泄露给他人');
-
-    void message.send(
-      FormatGui({
-        isPrivate,
-        bid,
-        title: '设置密码',
-        content: md,
-        footer: [{ label: '安全中心', command: '/安全中心' }]
-      })
+          return;
+        }
+        if (/^请输入密码，格式：\/设置密码 \[密码\]\n密码至少\d+位$/.test(reply.text) || /^密码至少\d+位，请重新输入$/.test(reply.text)) {
+          await sendReceipt(
+            'fail',
+            ['状态：密码设置未完成。', ...reply.text.split('\n')],
+            [{ label: '重新输入密码', command: '/设置密码 ', autoEnter: false }]
+          );
+        } else {
+          await pending();
+        }
+      }
     );
   } catch {
-    await sendFeedback(isPrivate ? '用户信息未找到，请先注册账号' : '安全中心及账号安全操作仅限私聊，请私聊机器人发送指令。');
+    if (isPrivate) { await pending(); } else { await privateOnly(); }
+
+    return;
   }
+  if (response.handled) { return; }
+  if (!isPrivate) {
+    await privateOnly();
+
+    return;
+  }
+  await sendReceipt(
+    'done',
+    ['状态：密码设置成功！', `游戏ID：${response.data.uid}`, '固定密码：已设置', '说明：可使用 UID 和固定密码登录网页，请妥善保管密码。'],
+    [{ label: '网页登录', command: '/登录', autoEnter: false }]
+  );
 });

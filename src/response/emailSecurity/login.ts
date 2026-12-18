@@ -3,18 +3,25 @@ import { parseBackendLoginWindow, type BackendLoginWindow } from '@src/api/bot/a
 import { createOnlineUrl } from '@src/utils/onlineUrl';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { buildBubble } from '@src/response/presentation';
-import { getCommandErrorMessage } from '@src/utils/commandError';
+import { isPrivateEvent } from '@src/utils/privateEvent';
 import { Format, onResponse, useEvent } from 'alemonjs';
 import { selects } from '@src/response/config';
 import { useMessage } from '@src/utils/useMessage';
-import { FormatGui, createQuoteMarkdown } from '@src/utils/messageHelper';
 type LoginWindowResult = { code: 'OK'; data: BackendLoginWindow } | { code: 'ERROR' | 'PASSWORD_NOT_SET'; message: string };
 
 export function createLoginReply(result: LoginWindowResult, isPrivate: boolean, bid: string) {
+  if (!isPrivate) {
+    return buildBubble({
+      isPrivate,
+      bid,
+      title: '账号安全',
+      bar: false,
+      sections: [{ lines: ['状态：安全中心及账号安全操作仅限私聊，请私聊机器人发送指令。'] }]
+    });
+  }
+  const back = { label: '返回安全中心', command: '/安全中心' };
+
   if (result.code === 'OK') {
-    if (!isPrivate) {
-      return createLoginReply({ code: 'ERROR', message: '请私聊机器人发送 /登录。' }, isPrivate, bid);
-    }
     const url = createOnlineUrl('/login');
 
     url.searchParams.set('server', url.searchParams.get('server') ?? 'official');
@@ -28,14 +35,21 @@ export function createLoginReply(result: LoginWindowResult, isPrivate: boolean, 
         {
           title: '角色',
           id: result.data.playerId,
-          lines: ['状态：打开网页后自动填入 UID 和临时密码', `有效期：${result.data.expiresIn / 60} 分钟`]
+          lines: ['状态：临时登录链接已生成。', `有效期：${result.data.expiresIn / 60} 分钟`, '说明：打开网页后自动填入 UID 和临时密码。请勿转发链接。']
         }
       ],
-      keyboard: [{ label: '打开登录页', command: url.toString(), type: 'link' }]
+      keyboard: [{ label: '打开登录页', command: url.toString(), type: 'link' }],
+      footer: [back]
     });
   }
-  const md = Format.createMarkdown().addBlockquote(createQuoteMarkdown(result.message.split('\n')));
-  const reply = FormatGui({ isPrivate, bid, title: '网页登录', content: md });
+  const reply = buildBubble({
+    isPrivate,
+    bid,
+    title: '网页登录',
+    status: 'fail',
+    sections: [{ lines: ['状态：登录链接暂未生成。', ...result.message.split('\n')] }],
+    footer: [back]
+  });
 
   if (result.code === 'PASSWORD_NOT_SET') {
     const buttons = Format.createButtonGroup();
@@ -49,7 +63,7 @@ export function createLoginReply(result: LoginWindowResult, isPrivate: boolean, 
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
-  const isPrivate = e.isPrivate ?? false;
+  const isPrivate = isPrivateEvent(e);
   const [, parentNext] = useEvent();
 
   try {
@@ -61,13 +75,14 @@ export default onResponse(selects, async e => {
       parentNext,
       async reply => {
         if (!isPrivate) {
-          await message.send(FormatGui({ isPrivate, bid: e.UserId, title: '账号安全', content: Format.createMarkdown().addText(reply.text), bar: false }));
+          await message.send(createLoginReply({ code: 'ERROR', message: '' }, false, e.UserId));
 
           return;
         }
-        const code = reply.buttons.some(button => button.command === '/设置密码 ') ? 'PASSWORD_NOT_SET' : 'ERROR';
+        const code = reply.text === '请先设置固定密码。' ? 'PASSWORD_NOT_SET' : 'ERROR';
+        const text = code === 'PASSWORD_NOT_SET' || reply.text === '请稍后再试，签发间隔为 60 秒。' ? reply.text : '服务暂时不可用，请稍后再试。';
 
-        await message.send(createLoginReply({ code, message: reply.text }, isPrivate, e.UserId));
+        await message.send(createLoginReply({ code, message: text }, isPrivate, e.UserId));
       }
     );
 
@@ -75,19 +90,7 @@ export default onResponse(selects, async e => {
       return;
     }
     await message.send(createLoginReply({ code: 'OK', data: response.data }, isPrivate, e.UserId));
-  } catch (error) {
-    if (!isPrivate) {
-      await message.send(
-        FormatGui({
-          isPrivate,
-          bid: e.UserId,
-          title: '账号安全',
-          content: Format.createMarkdown().addText('安全中心及账号安全操作仅限私聊，请私聊机器人发送指令。'),
-          bar: false
-        })
-      );
-    } else {
-      await message.send(createLoginReply({ code: 'ERROR', message: getCommandErrorMessage(error) }, isPrivate, e.UserId));
-    }
+  } catch {
+    await message.send(createLoginReply({ code: 'ERROR', message: '登录入口暂时无法读取，请稍后返回安全中心查看。' }, isPrivate, e.UserId));
   }
 });

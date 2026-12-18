@@ -17,6 +17,7 @@ const standaloneRows = [...output.matchAll(/ROBOT_STANDALONE_LOGIN_WINDOW=(.+)/g
 assert.equal(standaloneRows.length, 2);
 const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`export {default as current} from './src/response/emailSecurity/login.ts';export {default as old} from 'old-catalog';`},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'catalog',setup(b){
  b.onResolve({filter:/^alemonjs$/},()=>({path:pathToFileURL(resolve('node_modules/alemonjs/lib/index.js')).href,external:true}));
+ b.onResolve({filter:/^[^./]/},a=>{if(a.path.startsWith('@src/')||a.path==='old-catalog')return;const resolved=import.meta.resolve(a.path);if(resolved.startsWith('file:'))return{path:resolved,external:true}});
  b.onResolve({filter:/^old-catalog$/},()=>({path:'old',namespace:'legacy'}));
  b.onLoad({filter:/.*/,namespace:'legacy'},()=>({loader:'ts',contents:readFileSync(new URL('./fixtures/login-window-before-v2.ts.txt',import.meta.url),'utf8'),resolveDir:resolve('src/response/emailSecurity')}));
  b.onResolve({filter:/^@src\/(utils\/useMessage|response\/(config|robotBusiness))$/},a=>({path:a.path,namespace:'seam'}));
@@ -68,6 +69,7 @@ test('private login delivers a single native link with fragment credentials and 
   assert.deepEqual(Object.fromEntries(new URLSearchParams(url.hash.slice(1))), {UID: String(playerId), temporaryPassword});
   assert.doesNotMatch(message.text, new RegExp(temporaryPassword));
   assert.match(JSON.stringify(actual), /30 分钟/);
+  assert.ok(message.commands.includes('/安全中心'));
   assert.ok(buttons.some(button => button.options?.data === '/我'));
  }
 });
@@ -78,6 +80,9 @@ test('login errors retain original replies without supplemental requests; only m
  for(const transport of [false,true]){
   const row={...ready,transport,v1:{data:{}},result:{...ready.result,data:{}}};
   await run('current',row);assert.equal(state.calls.length,1);assert.equal(state.legacy.length,0);assert.equal(state.next,0);assert.equal(state.sent.length,1);
-  assert.deepEqual(state.sent,await run('old',row));
+  const message=framework.result.messages[0];
+  assert.match(message.text,/登录入口暂时无法读取/);
+  assert.ok(message.commands.includes('/安全中心'));
+  assert.ok(!message.nodes.flatMap(node=>node.type==='BT.group'?node.value.flatMap(group=>group.value):[]).some(button=>button.options?.type==='link'));
  }
 });
