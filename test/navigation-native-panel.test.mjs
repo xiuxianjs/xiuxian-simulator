@@ -75,9 +75,10 @@ test('settings preserves its native bubble and local controls after the combined
   assertPanel(payload);
   const preview=panelText(payload);
   assert.ok(preview.startsWith('**修行设置**'));
-  for(const label of ['秘境战法','组队精力','好友自动入队','接受组队邀请','自动赴约'])assert.ok(preview.includes(label));
+  for(const label of ['秘境战法','组队精力'])assert.ok(preview.includes(label));
+  assert.ok(!preview.includes('好友自动入队'));
   const actions=buttons(md(payload)).map(button=>button.options.data);
-  for(const command of ['/配置秘境模式 手动','/配置组队精力 不消耗','/配置接受队伍邀请 关闭'])assert.ok(actions.includes(command));
+  for(const command of ['/配置秘境模式 手动','/配置组队精力 不消耗','/我的设置 社交','/我的设置 2','/我的资料'])assert.ok(actions.includes(command));
   writeFileSync('/tmp/xiuxian-combined-settings-preview.md',preview);
 });
 
@@ -105,8 +106,8 @@ test('real SDK and FormatGui preserve panel order, local quote actions, page nav
     }
   }
   for (const quote of md(samples[6].payload).filter(node=>node.type==='MD.blockquote').slice(0, 7)) {
-    assert.equal(quote.value[0].type, 'MD.text');
-    assert.ok(quote.value.findIndex(node=>node.type==='MD.button') < quote.value.findIndex(node=>node.type==='MD.newline'), 'setting action accompanies its current state');
+    assert.equal(quote.value[0].type, 'MD.bold');
+    assert.ok(quote.value.findIndex(node=>node.type==='MD.button') > quote.value.findIndex(node=>node.type==='MD.text'&&node.value.startsWith('状态：')));
   }
   writeFileSync('/tmp/xiuxian-navigation-native-payload.json',JSON.stringify(samples,null,2)+'\n');
   writeFileSync('/tmp/xiuxian-navigation-native-panels.md',samples.map(sample=>`## ${sample.command}\n\n${panelText(sample.payload)}`).join('\n'));

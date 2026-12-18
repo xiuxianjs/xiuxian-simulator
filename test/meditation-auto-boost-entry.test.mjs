@@ -18,6 +18,7 @@ const bundle = await build({
       export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];
       export const describeNotificationGroup=async()=>[];
       export const FormatGui=p=>({...p,content:p.content.value});
+      export const addOptions=(md,actions)=>{for(const action of actions)md.addButton(action.label,{data:action.command,autoEnter:action.autoEnter});return md.addNewline()};
       export { useMessage } from 'alemonjs';
       export const validateRobotSettingsOverview=x=>x;
       export const validateRobotPreference=(data,field,expected,action)=>{if(data[field]!==expected)throw Error('invalid receipt');return action};
@@ -45,6 +46,10 @@ for (const enabled of [false,true]) {
     const page=await render('settings','/我的设置',enabled);
     assert.deepEqual(state.calls,[{op:'settings.overview',args:{includeGroup:false}}]);
     assert.ok(!JSON.stringify(page.content).includes('闭关自动加速'));
+    const cultivation=await render('settings','/我的设置 修炼',enabled);
+    assert.ok(JSON.stringify(cultivation.content).includes(`自动加速已${enabled?'开启':'关闭'}`));
+    assert.ok(buttons(cultivation.content).some(button=>button.options.data==='/我的洞府'));
+    assert.ok(!buttons(cultivation.content).some(button=>button.options.data.startsWith('/配置闭关自动加速')));
   });
   test(`toggle ${enabled} saves one player preference and explains next session`,async()=>{
     const page=await render('toggle',`/配置闭关自动加速 ${enabled?'开启':'关闭'}`,!enabled);
