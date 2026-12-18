@@ -125,12 +125,13 @@ export function parseDisruptionResult(data: unknown, eventId: number): Tribulati
 }
 
 export type TribulationParticipationReward = {
+  creditedProficiencyPoints: number;
   baseExperience: number;
   creditedExperience: number;
   dailyRewarded: number;
   dailyLimit: number;
   rewardDate: string;
-  reason: 'granted' | 'daily_limit' | 'experience_cap' | 'no_eligible_dungeon';
+  reason: 'proficiency' | 'granted' | 'daily_limit' | 'experience_cap' | 'no_eligible_dungeon';
   repeated: boolean;
 };
 export type TribulationParticipationResult = { eventId: number; participated: true; reward: TribulationParticipationReward };
@@ -140,7 +141,7 @@ export function parseParticipationReward(data: unknown): TribulationParticipatio
   }
   const v = data as Record<string, unknown>;
 
-  // The server includes VIP, fishing and treasure bonuses in the credited amount.
+  // Legacy XP receipts may include bonuses above the base amount.
   if (
     !['baseExperience', 'creditedExperience', 'dailyRewarded', 'dailyLimit'].every(k => Number.isSafeInteger(v[k]) && Number(v[k]) >= 0) ||
     v.dailyLimit !== 3 ||
@@ -148,13 +149,17 @@ export function parseParticipationReward(data: unknown): TribulationParticipatio
     typeof v.rewardDate !== 'string' ||
     !/^\d{4}-\d{2}-\d{2}$/.test(v.rewardDate) ||
     typeof v.repeated !== 'boolean' ||
-    !['granted', 'daily_limit', 'experience_cap', 'no_eligible_dungeon'].includes(String(v.reason)) ||
+    (v.reason === 'proficiency'
+      ? (v.creditedProficiencyPoints !== 2 && v.creditedProficiencyPoints !== 3) || v.baseExperience !== 0 || v.dailyRewarded === 0
+      : v.creditedProficiencyPoints !== undefined && v.creditedProficiencyPoints !== 0) ||
+    !['proficiency', 'granted', 'daily_limit', 'experience_cap', 'no_eligible_dungeon'].includes(String(v.reason)) ||
     (v.reason === 'granted' ? Number(v.baseExperience) <= 0 || Number(v.creditedExperience) <= 0 : v.creditedExperience !== 0)
   ) {
     throw new Error('渡劫感悟回执不完整');
   }
 
   return {
+    creditedProficiencyPoints: Number(v.creditedProficiencyPoints ?? 0),
     baseExperience: Number(v.baseExperience),
     creditedExperience: Number(v.creditedExperience),
     dailyRewarded: Number(v.dailyRewarded),
@@ -177,16 +182,23 @@ export function parseParticipationResult(data: unknown, eventId: number): Tribul
   return { eventId, participated: true, reward: parseParticipationReward(v.reward) };
 }
 export function participationRewardLines(r: TribulationParticipationReward): string[] {
+  const progress = `${r.repeated ? '当时' : '今日'}感悟 ${r.dailyRewarded}/${r.dailyLimit}场 · ${formatGameDate(r.rewardDate)}`;
+
+  if (r.reason === 'proficiency') {
+    const points = `功法熟练度点 +${r.creditedProficiencyPoints}`;
+
+    return [r.repeated ? `本场已获得${points}，本次未重复发放。` : points, progress];
+  }
   const line =
     r.reason === 'granted'
       ? r.repeated
         ? `本场已获得修为 +${r.creditedExperience}，本次未重复发放。`
         : `参与感悟：修为 +${r.creditedExperience}，已即时到账。`
       : r.reason === 'daily_limit'
-        ? '本次未获修为：当日3场奖励已领满，仍可参与。'
+        ? '当日3场奖励已领满，仍可参与。'
         : r.reason === 'experience_cap'
           ? '本次未获修为：已达当前境界修为存储上限。'
           : '本次未获修为：本场暂无可获得的感悟修为。';
 
-  return [line, `今日感悟 ${r.dailyRewarded}/${r.dailyLimit}场 · ${formatGameDate(r.rewardDate)}`];
+  return [line, progress];
 }

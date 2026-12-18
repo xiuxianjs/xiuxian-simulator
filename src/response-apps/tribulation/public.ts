@@ -101,7 +101,7 @@ function eventSection(event: PublicTribulationEvent, detail = false, viewerId?: 
         ? [
             `晋级需${event.requiredAttempts}次渡劫成功`,
             ...(event.disruption ? [`捣乱${event.disruption.count}人 · 捣乱来源增幅 +${event.disruption.attackBonusPercent}%（来源上限10%）`] : []),
-            ...(participationOpen ? ['参与感悟可获修为，每日最多3场；实际到账受资格与存储上限限制，同场观望与捣乱共享奖励。'] : []),
+            ...(participationOpen ? ['观望或捣乱可得 2 点功法熟练度，每日最多3场，同场共享一次奖励。'] : []),
             ...(interactionOpen
               ? ['捣乱：每人限一次，无物品或货币成本；每人贡献1%双攻击来源增幅，累计来源上限10%，品质奖励不变。最终攻击以落雷条件为准。']
               : []),
@@ -109,7 +109,7 @@ function eventSection(event: PublicTribulationEvent, detail = false, viewerId?: 
             ...(own ? ['这是你的劫云，请前往我的劫云查看准备或结算。'] : [])
           ]
         : [
-            ...(participationOpen ? ['观望或捣乱可获修为，每日最多3场，同场共享一次奖励；实际到账以参与回执为准。'] : []),
+            ...(participationOpen ? ['观望或捣乱可得 2 点功法熟练度，每日最多3场，同场共享一次奖励。'] : []),
             ...(interactionOpen ? ['捣乱会增强对方雷劫，并可能计入自身渡劫因果。'] : [])
           ])
     ],

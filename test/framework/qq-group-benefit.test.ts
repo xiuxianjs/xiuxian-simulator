@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import type { GameEvent } from '../../src/types/event';
+import { register } from '../../node_modules/@alemonjs/qq-bot/lib/register.js';
 import { after, test } from 'node:test';
 import { ResultCode, shutdownLogger } from 'alemonjs';
 import { matchesGameCommand } from '../../src/router';
@@ -7,7 +10,7 @@ import { businessEnvelope, gameFixture } from './fixture';
 
 after(() => shutdownLogger());
 
-test('群主福利只允许群主操作，群内不展示明细，私聊逐次复核群主', async t => {
+test('群主福利只允许群主操作，群内不展示明细，群内身份变化后撤销登记', async t => {
   const reference = 'r1_1_qb_abcd_0123456789abcdef01234567';
   const { app, requests } = await gameFixture(t, req => {
     const args = req.body.arguments as { action: string };
@@ -16,6 +19,7 @@ test('群主福利只允许群主操作，群内不展示明细，私聊逐次�
       limit:1,used:0,remaining:1,nextLimit:3,nextActive:30,nextMembers:300,missingMembers:200,missingActive:20,page:1,pages:3,
       players:[{id:42,name:'青云',active:[true,false,false,false,false,false,true]}],
       ...(args.action==='preview'?{reference,recipient:42,name:'青云',days:30}:{}),
+      ...(args.action==='confirm'?{granted:true,recipient:42,days:30,remaining:0}:{}),
       ...(args.action==='confirm'?{granted:true,recipient:42,days:30,remaining:0}:{}),
     });
   });
@@ -57,6 +61,81 @@ test('群主福利只允许群主操作，群内不展示明细，私聊逐次�
     assert.equal((req.body.arguments as {groupId:string}).groupId,'group');
   }
   const before=requests.length;
-  assert.match((await run('/群主福利 玩家 1')).text,/仅当前群主/);
+  assert.match((await run('/群主福利',true)).text,/仅当前群主/);
+  assert.match((await run('/群主福利 玩家 1')).text,/请先在要管理/);
   assert.equal(requests.length,before);
+});
+
+test('群内登记15分钟内私聊直接确认，不调用受限的 QQ 成员接口或续期', async t => {
+  const reference = 'r1_1_qb_abcd_0123456789abcdef01234567';
+  const { app, requests } = await gameFixture(t, req => {
+    const args = req.body.arguments as { action: string; reference?: string };
+    if (args.action === 'confirm') {
+      assert.equal(args.reference, reference);
+      assert.equal(req.body.channelId, undefined);
+      assert.equal((req.body.privateTarget as {scope:string}).scope,'c2c');
+      assert.equal((args as {groupId?:string}).groupId, 'source');
+    }
+    return businessEnvelope(req.bid, {
+      members:508,registered:48,active:[9,12,11,9,9,10,10],dates:['12-12','12-13','12-14','12-15','12-16','12-17','12-18'],
+      limit:1,used:0,remaining:1,nextLimit:3,nextActive:30,nextMembers:300,missingMembers:0,missingActive:20,page:1,pages:1,
+      players:[{id:42,name:'青云',active:[true,false,false,false,false,false,true]}],
+      ...(args.action==='preview'?{reference,recipient:42,name:'青云',days:30}:{}),
+      ...(args.action==='confirm'?{granted:true,recipient:42,days:30,remaining:0}:{})
+    });
+  });
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  let queries = 0;
+  app.actions.on('member.info',()=>{
+    queries++;
+    return [{code:ResultCode.Fail,message:'member.info',data:'应用无接口访问权限'}];
+  });
+  app.actions.on('guild.info',()=>[{code:ResultCode.Ok,message:'ok',data:{GuildId:'source',MemberCount:508}}]);
+  const client = new EventEmitter();
+  const events: GameEvent[] = [];
+  app.run(() => register(client as unknown as Parameters<typeof register>[0], {
+    botId: 'denied', bindActions: false,
+    cbp: { send: (event: GameEvent) => events.push(event) } as unknown as NonNullable<Parameters<typeof register>[1]>['cbp']
+  }));
+  let seq = 0;
+  async function run(text:string,role?:'owner'|'admin',userId='sender') {
+    app.run(() => client.emit(role ? 'GROUP_AT_MESSAGE_CREATE' : 'C2C_MESSAGE_CREATE', {
+      id: 'benefit-' + ++seq, content: text, ...(role ? {group_openid:'source'} : {}),
+      author: {id:userId, user_openid:userId, ...(role ? {member_openid:userId,member_role:role} : {})}
+    }));
+    const event = events.shift();
+    assert.ok(event);
+    const r=await app.runHandler(benefit,event);
+    assert.deepEqual(r.errors,[]);
+    assert.equal(r.messages.length,1);
+    const m=r.messages[0];
+    assert.equal(r.actions[m.actionIndex].results?.[0].code,ResultCode.Ok);
+    return m;
+  }
+  assert.match((await run('/群主福利')).text,/请先在要管理/);
+  assert.match((await run('/群主福利','owner')).text,/508人/);
+  const home=await run('/群主福利');
+  assert.ok(home.commands.includes('/群主福利 玩家 1'));
+  const roster=await run('/群主福利 玩家 1');
+  assert.ok(roster.commands.includes('/群主福利 指定 42'));
+  const preview=await run('/群主福利 指定 42');
+  const command=preview.commands.find(c=>c.startsWith('/群主福利 确认 '));
+  assert.ok(command && command.length<=80);
+  assert.equal(command,'/群主福利 确认 '+reference);
+  const before=requests.length;
+  assert.match((await run(command,undefined,'other')).text,/请先在要管理/);
+  assert.equal(requests.length,before);
+  now += 899999;
+  assert.match((await run(command)).text,/已到账/);
+  assert.match((await run(command)).text,/已到账/);
+  const after=requests.length;
+  now += 1;
+  assert.match((await run(command)).text,/请先在要管理/);
+  assert.equal(requests.length,after);
+  await run('/群主福利','owner');
+  await run('/群主福利','owner','newOwner');
+  assert.match((await run(command)).text,/请先在要管理/);
+  assert.match((await run(command,'owner','newOwner')).text,/请私聊/);
+  assert.equal(queries,0);
 });

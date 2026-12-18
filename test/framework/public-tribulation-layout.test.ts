@@ -151,16 +151,20 @@ test('共享分页保留万宝楼已有的总页数和上下页样式',async t=>
 
 for (const kind of ['participate', 'disrupt']) {
   for (const [state, creditedExperience, repeated, expected] of [
+    ['points', 0, false, /功法熟练度点 \+2/],
+    ['bonus', 0, false, /功法熟练度点 \+3/],
+    ['points_repeat', 0, true, /本场已获得功法熟练度点 \+2，本次未重复发放/],
     ['granted', 10, false, /修为 \+10，已即时到账/],
     ['boosted', 12, false, /修为 \+12，已即时到账/],
     ['repeated', 10, true, /本场已获得修为 \+10，本次未重复发放/],
     ['boosted_repeated', 12, true, /本场已获得修为 \+12，本次未重复发放/],
     ['daily_limit', 0, false, /当日3场奖励已领满/]
   ] as const) {
-    test(`榜单按钮直接参与并展示服务端修为回执：${kind}/${state}`, async t => {
-      const reward = { baseExperience: 10, creditedExperience,
+    test(`榜单按钮直接参与并展示服务端感悟回执：${kind}/${state}`, async t => {
+      const points = state === 'bonus' ? 3 : state.startsWith('points') ? 2 : 0;
+      const reward = { baseExperience: points ? 0 : 10, creditedExperience, creditedProficiencyPoints: points,
         dailyRewarded: state === 'daily_limit' ? 3 : 1, dailyLimit: 3, rewardDate: '2026-10-21',
-        reason: state === 'daily_limit' ? 'daily_limit' : 'granted', repeated };
+        reason: points ? 'proficiency' : state === 'daily_limit' ? 'daily_limit' : 'granted', repeated };
       const { app, requests } = await gameFixture(t, request => {
         const args = request.body.arguments as { kind: string; eventId?: number };
         if (args.kind === 'list') return businessEnvelope(request.bid, [event]);
@@ -182,7 +186,7 @@ for (const kind of ['participate', 'disrupt']) {
       assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
       const view = inspectMessage(message.nodes);
       assert.match(view.text, expected);
-      assert.deepEqual(cards(message.nodes)[0].commands, ['/劫云榜']);
+      assert.deepEqual(cards(message.nodes)[0].commands, points ? ['/劫云榜', '/我的功法'] : ['/劫云榜']);
       assert.ok(!view.commands.includes('/观望渡劫 7'));
       assert.deepEqual(requests.map(request => (request.body.arguments as { kind: string }).kind), ['list', kind]);
     });
