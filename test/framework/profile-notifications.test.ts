@@ -79,7 +79,11 @@ for (const privateChat of [false, true]) {
     const receipt = await app.runHandler(readAllHandler, privateChat ? app.events.privateMessage(input) : app.events.groupMessage(input));
     assert.deepEqual(receipt.errors, []);
     assert.equal(receipt.actions[receipt.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
-    assert.match(inspectMessage(receipt.messages[0].nodes).text, /已将 6 条通知标记为已读/);
+    const readView = inspectMessage(receipt.messages[0].nodes);
+    assert.match(readView.text, /状态：已读成功[\s\S]*本次已读：6 条[\s\S]*历史记录仍保留/);
+    assert.ok(readView.commands.includes('/通知设置'));
+    assert.ok(readView.commands.includes('/我的通知'));
+    assert.ok(readView.commands.includes('/我的资料'));
     assert.equal(requests.at(-1)?.path, '/api/v2/robot/business/notifications.mark-all-read');
     const cleared = await app.runHandler(handler, event());
     assert.equal(cleared.actions[cleared.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
@@ -87,6 +91,44 @@ for (const privateChat of [false, true]) {
     assert.doesNotMatch(empty.text, /未读飞信|未送达通知/);
     assert.ok(!empty.commands.includes('/我的通知'));
     assert.ok(!empty.commands.includes('/一键通知已读'));
+  });
+}
+
+for (const privateChat of [false, true]) {
+  test(`一键已读区分空名单、成功及待核对 private=${privateChat}`, async t => {
+    let raw: unknown = { count: 0 };
+    let interrupted = false;
+    const { app, requests } = await gameFixture(t, request => {
+      assert.ok(request.path.endsWith('/notifications.mark-all-read'));
+      assert.deepEqual(request.body.arguments, {});
+      if (interrupted) throw new Error('内部异常占位词');
+      return businessEnvelope(request.bid, raw);
+    });
+    const input = { text: '/一键通知已读', platform: 'qq-bot' };
+    const event = () => privateChat ? app.events.privateMessage(input) : app.events.groupMessage(input);
+    for (const [data, expected] of [
+      [{ count: 0 }, /暂无未读通知[\s\S]*本次已读：0 条/],
+      [{ count: 111 }, /已读成功[\s\S]*本次已读：111 条/],
+      [{ count: -1 }, /已读结果待核对[\s\S]*数量待确认/],
+      [{ count: '7' }, /已读结果待核对[\s\S]*数量待确认/],
+      [{ count: 1.5 }, /已读结果待核对[\s\S]*数量待确认/],
+      [null, /已读结果待核对[\s\S]*数量待确认/]
+    ] as const) {
+      raw = data;
+      const result = await app.runHandler(readAllHandler, event());
+      assert.equal(result.messages.length, 1);
+      const view = inspectMessage(result.messages[0].nodes);
+      assert.match(view.text, expected);
+      assert.match(view.text, /历史记录仍保留/);
+      assert.deepEqual(view.commands, ['/通知设置', '/我的通知', '/我的资料']);
+      assert.doesNotMatch(view.text, /内部异常占位词/);
+    }
+    interrupted = true;
+    const failed = await app.runHandler(readAllHandler, event());
+    const view = inspectMessage(failed.messages[0].nodes);
+    assert.match(view.text, /已读结果待核对[\s\S]*数量待确认/);
+    assert.deepEqual(view.commands, ['/通知设置', '/我的通知', '/我的资料']);
+    assert.equal(requests.length, 7);
   });
 }
 
