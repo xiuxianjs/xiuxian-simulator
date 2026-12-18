@@ -115,13 +115,10 @@ test('挂载真实处理器后，路由分发执行签到；同一消息去重�
   assert.ok(duplicate.reasons.includes('filtered'));
 });
 
-test('签到和已签到都可展示一只灵宠，立绘失败仍发送原回执与灵宠状态', async t => {
+test('群聊首次签到与重复签到均忽略服务端随附的灵宠', async t => {
   const pet = { name: '冥羽鸦', species: 'mingyuya', bloodline: 3, realm: '洞虚初期', status: '已设为出战', remainingSeconds: 88 * 86400 };
   let repeated = false;
-  let portraitAvailable = true;
-  const { app, requests } = await gameFixture(t, request => request.path.endsWith('/spirit-pet-portraits')
-    ? (portraitAvailable ? [{ species: 'mingyuya', bloodline: 3, imageUrl: 'https://images.example.test/checkin-pet.png' }] : [])
-    : businessEnvelope(request.bid,
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid,
       request.path.endsWith('/online-encounter.check')
         ? { triggered: false, pending: null, nextCheckAt: '2099-01-01T00:00:00Z', nextGameDayAt: '2099-01-01T16:00:00Z', quotaExhausted: false }
         : { results: [repeated ? { name: '日常签到', status: 'skip', message: '今日已签到' } : partial.results[0]], pet }
@@ -133,13 +130,15 @@ test('签到和已签到都可展示一只灵宠，立绘失败仍发送原回�
     return result.messages[0];
   };
   const signed = await run();
-  const markup = signed.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []).join('\n');
-  assert.match(markup, /签到成功[\s\S]+https:\/\/images\.example\.test\/checkin-pet\.png[\s\S]+冥羽鸦[\s\S]+已设为出战 · 余寿 88 天/);
-  assert.ok(signed.commands.includes('/灵宠面板'));
+  assert.match(signed.text, /签到成功/);
   repeated = true;
-  portraitAvailable = false;
   const already = await run();
-  assert.match(already.text, /今日已签到[\s\S]+冥羽鸦[\s\S]+已设为出战/);
-  assert.doesNotMatch(already.text, /checkin-pet/);
+  assert.match(already.text, /今日已签到/);
+  for (const message of [signed, already]) {
+    const markup = message.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []).join('\n');
+    assert.doesNotMatch(markup, /冥羽鸦|已设为出战|余寿|#192px/);
+    assert.ok(!message.commands.includes('/灵宠面板'));
+  }
+  assert.ok(!requests.some(request => request.path.endsWith('/spirit-pet-portraits')));
   assert.equal(requests.filter(request => request.path.endsWith('/checkin.hub')).length, 2);
 });

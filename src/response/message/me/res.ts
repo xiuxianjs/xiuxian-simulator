@@ -239,7 +239,7 @@ export const showPlayerHome = (e: GameEvent) => measureTransportStage(
             }
 
             if (petImageUrl) {
-              contentMd.addImage(petImageUrl, { width: 192, height: 192 }).addNewline();
+              contentMd.addImage(petImageUrl, { width: 128, height: 128 }).addNewline();
             }
             if (portrait?.details) {
               const { name, realm, power, enhancement } = portrait.details;
