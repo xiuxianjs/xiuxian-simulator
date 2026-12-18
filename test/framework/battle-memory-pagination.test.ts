@@ -18,7 +18,7 @@ for (const count of [0, 1, 2, 12, 13, 15, 16, 24, 25, 37]) {
       const [message] = useMessage();
       await sendBattleResult(message, { bid: event.UserId, content: Format.createMarkdown().addText('战斗结算'),
         footer: [{ label: '继续挑战', command: '/连续爬塔' }] },
-        Array.from({ length: count }, (_, index) => ({ id: `record-${index + 1}`, label: `回忆${index + 1}` })));
+        Array.from({ length: count }, (_, index) => ({ id: `record-${index + 1}` })));
     }, event);
     assert.deepEqual(result.errors, []);
     assert.equal(result.messages.length, count > 1 ? 2 : 1);
@@ -41,6 +41,7 @@ for (const count of [0, 1, 2, 12, 13, 15, 16, 24, 25, 37]) {
       const memories = buttons.filter(button => button.options?.type === 'link');
       assert.equal(memories.length, count > 15 ? Math.min(12, count - (page - 1) * 12) : count);
       for (const row of rows.filter(row => row.some(button => button.options?.type === 'link'))) assert.ok(row.length <= 3);
+      assert.deepEqual(memories.map(button => button.value), memories.map((_, index) => `战斗${seen.length + index + 1}`));
       seen.push(...memories.map(button => String(button.options?.data)));
       const previous = buttons.find(button => button.value === '上一页');
       const next = buttons.find(button => button.value === '下一页');

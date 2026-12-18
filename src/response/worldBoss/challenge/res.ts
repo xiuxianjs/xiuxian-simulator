@@ -125,6 +125,6 @@ export default onResponse(selects, async e => {
       content: md,
       footer
     },
-    data.batchMode && data.rounds ? data.rounds.map((round, index) => ({ id: round.logId, label: `查看战斗回忆${index + 1}` })) : [{ id: data.logId }]
+    data.batchMode && data.rounds ? data.rounds.map((round, index) => ({ id: round.logId, label: `战斗${index + 1}` })) : [{ id: data.logId }]
   );
 });

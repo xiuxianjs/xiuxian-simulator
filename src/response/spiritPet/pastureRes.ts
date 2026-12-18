@@ -5,6 +5,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { errorBubble, listBubble, resultBubble } from '@src/response/presentation';
 import { useMessage } from '@src/utils/useMessage';
 import { firstPetGuidance, ownedPetList, petAvailability, petOwnerRealm } from './guidance';
+import { spiritPetBloodlineName } from './statPresentation';
 import { parsePet } from './detailRes';
 import { showPendingSpiritPets, spiritPetAdmissionCommand } from './admission';
 import { parseSpiritPetProfession, spiritPetExpansionButton, spiritPetProfessionButton } from './professionRes';
@@ -153,6 +154,10 @@ export default onResponse(selects, async event => {
   }
 
   const { level, occupied, capacity, selected, active, selectionBlockReason, nextExpansion, profession, pets, availability } = result.data;
+  const combatLines = (pet: ReturnType<typeof parsePet>) => [
+    `${pet.realmName ? `境界：${pet.realmName} · ` : '血脉：'}${spiritPetBloodlineName(pet.bloodline)}`,
+    ...(pet.power === undefined ? [] : [`${pet.id === selected && active ? '战力' : '预计战力'}：${pet.power.toLocaleString('zh-CN')}`])
+  ];
   const join = { label: '加入灵宠', command: spiritPetAdmissionCommand('新增') };
   const empty =
     availability && !availability.pending
@@ -179,7 +184,7 @@ export default onResponse(selects, async event => {
             title: pet.name,
             id: pet.id,
             lines: [
-              ...(pet.realmName ? [`境界：${pet.realmName}`] : []),
+              ...combatLines(pet),
               `状态：${pet.id === selected ? (active ? '出战中' : '暂缓出战') : pet.canSelect ? '可出战' : '暂不可出战'}`,
               ...(pet.battleBlockReason ? [`原因：${pet.battleBlockReason}`] : [])
             ],
@@ -220,7 +225,7 @@ export default onResponse(selects, async event => {
           id: pet.id,
           lines: [
             ...(pet.id === selected ? [`状态：${active ? '出战中' : '暂缓出战'}`] : []),
-            ...(pet.realmName ? [`境界：${pet.realmName}`] : []),
+            ...combatLines(pet),
             `剩余寿命：${pet.life}`
           ],
           actions: [{ label: '查看灵宠', command: `/灵宠详情 ${pet.id}` }]

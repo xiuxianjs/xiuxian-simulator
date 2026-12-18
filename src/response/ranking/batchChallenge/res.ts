@@ -92,6 +92,6 @@ export default onResponse(selects, async e => {
         { label: '首通奖', command: '/首通排名奖励' }
       ]
     },
-    data.events.filter(event => event.logId).map(event => ({ id: event.logId, label: `查看战斗回忆${event.index}` }))
+    data.events.filter(event => event.logId).map(event => ({ id: event.logId, label: `战斗${event.index}` }))
   );
 });

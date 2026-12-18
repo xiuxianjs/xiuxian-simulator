@@ -70,6 +70,7 @@ export function parsePet(input: unknown) {
     life: petLifeText(number(pet.remainingSeconds)),
     endedAt: Number.isFinite(endedAt.getTime()) ? ownerDateTime.format(endedAt) : '',
     bloodline: number(pet.bloodline),
+    power: typeof pet.power === 'number' && Number.isSafeInteger(pet.power) && pet.power >= 0 ? pet.power : undefined,
     rank: number(pet.rank),
     cultivationGainPercent: typeof pet.cultivationGainPercent === 'number' ? pet.cultivationGainPercent : undefined,
     bloodlineRefinement: typeof pet.bloodlineRefinement === 'number' ? pet.bloodlineRefinement : 0,

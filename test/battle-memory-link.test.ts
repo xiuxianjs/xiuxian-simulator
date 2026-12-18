@@ -17,7 +17,7 @@ test('native memory button is added while old battle commands retain their seman
     { label: '查看过程', command: '/查看战斗过程 record' }, { label: '继续挑战', command: '/挑战' }
   ] }, [{ id: recordId }]);
   const buttons = reply.format.value.flatMap(item => item.type === 'BT.group' ? item.value.flatMap(row => row.value) : []);
-  const memory = buttons.find(button => button.value === '查看战斗回忆');
+  const memory = buttons.find(button => button.value === '战斗回忆');
   assert.equal(memory?.options?.type, 'link');
   assert.equal(memory?.options?.data, battleMemoryUrl(recordId));
   const url = new URL(battleMemoryUrl(recordId));
@@ -39,12 +39,12 @@ test('missing record IDs still send the result and legacy controls', async () =>
 });
 
 test('memory link occupies a row above the five navigation buttons', async () => {
-  const reply = await BattleFormatGui({ content: Format.createMarkdown().addText('战报正文') }, [{ id: recordId }]);
+  const reply = await BattleFormatGui({ content: Format.createMarkdown().addText('战报正文') }, [{ id: null }, { id: recordId, label: '战斗2' }]);
   const groups = reply.format.value.filter(item => item.type === 'BT.group');
   assert.equal(groups.length, 1);
   const rows = reply.format.value.flatMap(item => item.type === 'BT.group' ? item.value.filter(row => row.value.length) : []);
   assert.deepEqual(rows.map(row => row.value.map(button => button.value)), [
-    ['查看战斗回忆'], ['我', '战', '本', '动', '店']
+    ['战斗回忆'], ['我', '战', '本', '动', '店']
   ]);
   assert.equal(rows[0].value[0].options?.type, 'link');
   assert.equal(rows[0].value[0].options?.data, battleMemoryUrl(recordId));

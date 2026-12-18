@@ -92,7 +92,7 @@ for (const isPrivate of [false, true]) {
    assert.ok(view.commands.includes('/争夺回放 71 反击 1'));
    assert.ok(view.commands.includes('/争夺战报 71'));
    const buttons = message.nodes.flatMap(node => node.type === 'BT.group' ? node.value.flatMap(row => row.value) : []);
-   const memory = buttons.filter(button => button.value === '查看战斗回忆');
+   const memory = buttons.filter(button => button.value === '战斗回忆');
    assert.equal(memory.length, 1);
    assert.equal(memory[0].options?.type, 'link');
    assert.equal(memory[0].options?.data, app.run(() => battleMemoryUrl('counter-71')));

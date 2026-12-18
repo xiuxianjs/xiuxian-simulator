@@ -21,8 +21,8 @@ function memoryPage(entries: MemoryEntry[], token?: string, page = 1): GuiButton
 
   for (let index = 0; index < visible.length; index += 3) {
     rows.push(
-      visible.slice(index, index + 3).map(battle => ({
-        label: battle.label ?? '查看战斗回忆',
+      visible.slice(index, index + 3).map((battle, column) => ({
+        label: entries.length === 1 ? '战斗回忆' : battle.label ?? `战斗${(page - 1) * size + index + column + 1}`,
         command: battleMemoryUrl(battle.id),
         type: 'link'
       }))

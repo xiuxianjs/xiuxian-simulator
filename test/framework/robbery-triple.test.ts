@@ -48,6 +48,7 @@ for (const privateChat of [true, false]) {
     }
     assert.equal(result.messages.length, 2);
     const memory = result.messages[1].nodes.flatMap(node => node.type === 'BT.group' ? node.value.flatMap(row => row.value) : []);
+    assert.deepEqual(memory.map(button => button.value), ['战斗1', '战斗2', '战斗3']);
     assert.deepEqual(memory.map(button => button.options?.data), [1, 2, 3].map(index => `https://tatian-online.alemonjs.com/components/battle-memory/battle-${index}`));
     const view = assertSent(result);
     assert.match(view.text, /已确认完成 3\/3 次/);

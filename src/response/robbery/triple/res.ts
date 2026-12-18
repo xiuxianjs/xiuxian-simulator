@@ -142,6 +142,6 @@ export default onResponse(selects, async e => {
       content: md,
       footer: [...stopButtons, { label: '打劫记录', command: '/打劫记录' }, { label: '可打劫道友', command: '/可打劫道友' }]
     },
-    receipts.map((result, index) => ({ id: result.battleLogId, label: `第${index + 1}次` }))
+    receipts.map((result, index) => ({ id: result.battleLogId, label: `战斗${index + 1}` }))
   );
 });

@@ -30,7 +30,7 @@ test('QQ 灵宠配装只佩戴空闲装备，保留功法移装预览和按槽�
         return businessEnvelope(request.bid, {
           level: 1, capacity: 4, occupied: hasPets ? 2 : 0,
           ...(selected ? { selectedPetId: 15, selectedActive: !selectionBlockReason, selectionBlockReason } : {}),
-          pets: hasPets ? [{ ...pet, canSelect: !selected }, unqualified] : []
+          pets: hasPets ? [{ ...pet, power: 12650, canSelect: !selected }, { ...unqualified, power: 23500 }] : []
         });
       case 'spirit-pet.detail':
         return businessEnvelope(request.bid, record(request.body.arguments).petId === unqualified.id ? unqualified : { ...pet, canSelect: !selected, selectedForBattle: selected });
@@ -100,6 +100,11 @@ test('QQ 灵宠配装只佩戴空闲装备，保留功法移装预览和按槽�
   }
   assert.ok(pasture.commands.includes('/灵宠面板'));
   const choice = await dispatch('/选择战宠');
+  for (const reply of [pasture, choice]) {
+    assert.doesNotMatch(reply.text, /先天血脉/);
+    assert.match(reply.text, /境界：筑基初期 · 凡[\s\S]*预计战力：12,650/);
+    assert.match(reply.text, /金甲鹿 #16[\s\S]*预计战力：23,500/);
+  }
   assert.match(choice.text, /金甲鹿 #16[\s\S]*暂不可出战[\s\S]*灵宠境界高于主角/);
   assert.ok(choice.commands.includes('/灵宠出战 15'));
   assert.ok(!choice.commands.includes('/灵宠出战 16'));
@@ -109,6 +114,12 @@ test('QQ 灵宠配装只佩戴空闲装备，保留功法移装预览和按槽�
   assert.ok(!wrongRealm.commands.includes('/灵宠出战 16'));
 
   selected = true;
+  for (const command of ['/灵宠山', '/选择战宠']) {
+    const active = await dispatch(command);
+    assert.match(active.text, /战力：12,650/);
+    assert.doesNotMatch(active.text, /预计战力：12,650/);
+    assert.match(active.text, /预计战力：23,500/);
+  }
   const battlePanel = await dispatch('/灵宠面板');
   assert.match(battlePanel.text, /灵宠面板[\s\S]*出战中/);
   assert.equal((await dispatch('/战宠')).text, battlePanel.text);
