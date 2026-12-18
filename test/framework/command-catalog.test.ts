@@ -27,10 +27,20 @@ test('更多和指令大全沿用统一入口和常用指令，兼容旧入口�
     const markdown = message.nodes.flatMap(node => (node.type === 'Markdown' ? node.value : []));
     const nodes = markdown.flatMap(node => (node.type === 'MD.blockquote' && Array.isArray(node.value) ? node.value : [node]));
     const textNodes = nodes.flatMap(node => (node.type === 'MD.text' ? [node.value] : []));
-    const tableIndex = markdown.findIndex(node => node.type === 'MD.text' && node.value.startsWith('| 功能类型 | 指令 | 参数 | 作用 |'));
-    if (tableIndex >= 0) {
+    const quotes = markdown.filter(node => node.type === 'MD.blockquote' && Array.isArray(node.value));
+    const catalogRows = quotes.flatMap(quote => {
+      if (quote.type !== 'MD.blockquote' || !Array.isArray(quote.value)) return [];
+      const heading = quote.value.find(node => node.type === 'MD.bold');
+      const lines = quote.value.flatMap(node => node.type === 'MD.text' ? [node.value] : []);
+      const category = lines.find(line => line.startsWith('分类：'));
+      const purpose = lines.find(line => line.startsWith('用途：'));
+      const parameters = lines.find(line => line.startsWith('参数：'));
+      if (!category || !purpose || !parameters || !heading || !('value' in heading)) return [];
+      return [`| ${category.slice(3)} | ${String(heading.value).split('、').map(command => '\`' + command + '\`').join('、')} | ${parameters.slice(3)==='无需参数'?'—':'\`'+parameters.slice(3)+'\`'} | ${purpose.slice(3)} |`];
+    });
+    if (catalogRows.length) {
       const searchIndex = markdown.findIndex(node => node.type === 'MD.button' && node.options?.data === '/指令搜索');
-      assert.ok(searchIndex > tableIndex);
+      assert.ok(searchIndex > markdown.findLastIndex(node => node.type === 'MD.blockquote'));
       const searchButton = markdown[searchIndex];
       assert.ok(searchButton.type === 'MD.button');
       assert.equal(searchButton.options?.autoEnter, false);
@@ -39,7 +49,7 @@ test('更多和指令大全沿用统一入口和常用指令，兼容旧入口�
     return {
       buttons: nodes.flatMap(node => (node.type === 'MD.button' ? [node.options?.data] : [])),
       selected: nodes.flatMap(node => (node.type === 'MD.button' && node.value.startsWith('‹▸') ? [node.options?.data] : [])),
-      rows: textNodes.find(value => value.startsWith('| 功能类型 | 指令 | 参数 | 作用 |'))?.split('\n').slice(2),
+      rows: catalogRows.length ? catalogRows : undefined,
       text: textNodes.join('\n')
     };
   };
@@ -63,13 +73,13 @@ test('更多和指令大全沿用统一入口和常用指令，兼容旧入口�
   assert.deepEqual(await send('/指令大全 1'), table);
   assert.equal(table.rows?.length, 10);
   assert.ok(!table.text.includes('`/指令大全`'));
-  assert.equal(table.rows?.[0], '| 入门与资料 | `/更多` | `分类（可选）` | 浏览游戏功能目录。 |');
+  assert.equal(table.rows?.[0], '| 入门与资料 | `/更多` | `分类（可选）、页码（可选）` | 浏览游戏功能目录。 |');
   assert.deepEqual(table.buttons, [
-    '/指令大全 2',
     '/指令大全 1',
     '/指令大全 入门与资料 1',
     '/指令大全 角色与设置 1',
     '/指令大全 任务链与面板 1',
+    '/指令大全 2',
     '/指令大全 分类',
     '/指令搜索',
     '/更多'
@@ -128,6 +138,7 @@ test('更多和指令大全沿用统一入口和常用指令，兼容旧入口�
   assert.ok(help.text.includes('/指令搜索 关键词'));
 
   const byDescription = await send('/指令搜索 首充档位');
+  assert.match(byDescription.text, /状态：找到 1 项匹配指令/);
   assert.deepEqual(byDescription.rows, ['| 充值与权益 | `/充值 首充礼包` | `页码（可选）` | 查看首充档位礼包。 |']);
   const combined = await send('/指令搜索 交易 信誉');
   assert.ok(combined.rows?.some(row => row.includes('`/信誉分`')));
@@ -149,6 +160,16 @@ test('更多和指令大全沿用统一入口和常用指令，兼容旧入口�
   const foreign = await send(nextSearchPage, 'another-player');
   assert.equal(foreign.rows, undefined);
   assert.ok(foreign.text.includes('搜索结果已失效'));
+  assert.deepEqual(foreign.buttons, ['/指令搜索', '/指令大全', '/更多']);
+  const group = await app.dispatch(app.events.groupMessage({ text: nextSearchPage, platform: 'qq-bot' }));
+  assert.equal(group.messages.length, 1);
+  assert.match(group.messages[0].text, /搜索结果已失效/);
+  const expired = await send('/指令搜索翻页 ' + '0'.repeat(24) + ' 2');
+  assert.match(expired.text, /搜索结果已失效/);
+  assert.deepEqual(expired.buttons, ['/指令搜索', '/指令大全', '/更多']);
+  const long = await send('/指令搜索 ' + '占'.repeat(81));
+  assert.match(long.text, /关键词最多 80 个字符/);
+  assert.doesNotMatch(long.text, /占{2}/);
 
   for (const keyword of ['占位输入', '/珍宝楼', '排序（可选）']) {
     const noMatch = await send(`/指令搜索 ${keyword}`);
