@@ -74,9 +74,8 @@ function decode(raw: unknown): View {
   return v;
 }
 
-// Only remember where to query. Permission, population and quota are rechecked
-// for every private request, including each button click.
-const groups = new Map<string, { id: string; member: string; expires: number }>();
+// Private actions share the original QQ owner verification, without extending it.
+const groups = new Map<string, { botId: string; id: string; role: 'owner'; expires: number }>();
 const home = { label: '返回福利', command: '/群主福利' };
 const players = { label: '注册玩家', command: '/群主福利 玩家 1' };
 const history = { label: '发放记录', command: '/群主福利 记录 1' };
@@ -170,7 +169,7 @@ function render(v: View, action: string, privateChat: boolean): BubbleInput {
     '统计：本群注册玩家每日成功使用游戏指令，每人计一次。每月1日重置名额。'
   );
   if (!privateChat) {
-    lines.push('请在15分钟内私聊本机器人发送 /群主福利，查看注册玩家并指定月卡。');
+    lines.push('请在15分钟内私聊本机器人发送 /群主福利，选择玩家并确认赠送月卡。');
   }
 
   return { ...common, title: '群主福利', sections: [{ lines }], footer: privateChat ? [players, history] : undefined };
@@ -178,32 +177,30 @@ function render(v: View, action: string, privateChat: boolean): BubbleInput {
 
 async function currentGroup(e: GameEvent, botId: string, privateChat: boolean) {
   const cacheKey = JSON.stringify([botId, privateChat ? e.UserId : (e.DirectUserId ?? e.UserId)]);
-  const route = privateChat
-    ? groups.get(cacheKey)
-    : e.Target?.scope === 'group'
-      ? { id: e.Target.targetId, member: e.UserId, expires: Date.now() + 900000 }
-      : undefined;
+  const session = groups.get(cacheKey);
+  const groupId = privateChat ? session?.id : e.Target?.scope === 'group' ? e.Target.targetId : undefined;
 
-  if (!route || route.expires <= Date.now()) {
+  if (!groupId || (privateChat && (!session || session.expires <= Date.now()))) {
     groups.delete(cacheKey);
 
     return undefined;
   }
-  const context = { Platform: e.Platform, BotId: botId, Target: { platform: e.Platform, BotId: botId, scope: 'group' as const, targetId: route.id } };
-  const [member] = useMember(context);
-  const role =
-    privateChat || !e.Role
-      ? await withNotificationTimeout(() => member.info({ userId: route.member }), 10000).then(result => {
-          if (result.code !== Ok || !result.data?.Role || result.data.UserId !== route.member) {
-            throw new Error('群身份查询失败');
-          }
+  const context = { Platform: e.Platform, BotId: botId, Target: { platform: e.Platform, BotId: botId, scope: 'group' as const, targetId: groupId } };
+  let role = privateChat ? session?.role : e.Role;
 
-          return result.data.Role;
-        })
-      : e.Role;
+  if (!privateChat && !role) {
+    const [member] = useMember(context);
+    const info = await withNotificationTimeout(() => member.info({ userId: e.UserId }), 10000);
 
+    if (info.code !== Ok || !info.data?.Role || info.data.UserId !== e.UserId) {
+      throw new Error('群身份查询失败');
+    }
+    role = info.data.Role;
+  }
   if (role !== 'owner') {
-    groups.delete(cacheKey);
+    if (session?.id === groupId) {
+      groups.delete(cacheKey);
+    }
 
     return false;
   }
@@ -211,19 +208,24 @@ async function currentGroup(e: GameEvent, botId: string, privateChat: boolean) {
   const result = await withNotificationTimeout(() => guild.info(), 10000);
   const members = result.data?.MemberCount;
 
-  if (result.code !== Ok || result.data?.GuildId !== route.id || !members || !Number.isSafeInteger(members) || members < 1) {
+  if (result.code !== Ok || result.data?.GuildId !== groupId || !members || !Number.isSafeInteger(members) || members < 1) {
     throw new Error('群人数查询失败');
   }
-  if (!privateChat) {
+  if (privateChat) {
+    // The owner or active group may have changed while QQ returned the population.
+    if (!session || groups.get(cacheKey) !== session || session.expires <= Date.now()) {
+      return undefined;
+    }
+  } else {
     for (const [k, r] of groups) {
-      if (r.expires <= Date.now()) {
+      if (r.expires <= Date.now() || (r.botId === botId && r.id === groupId)) {
         groups.delete(k);
       }
     }
-    groups.set(cacheKey, route);
+    groups.set(cacheKey, { botId, id: groupId, role, expires: Date.now() + 15 * 60_000 });
   }
 
-  return { groupId: route.id, role, members };
+  return { groupId, role, members };
 }
 
 export default onResponse(selects, async e => {
