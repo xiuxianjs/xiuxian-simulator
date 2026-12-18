@@ -1,82 +1,70 @@
-import { commandText } from '@src/utils/commandPrefix';
-import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { useMessage } from '@src/utils/useMessage';
-import { formatFeedbackInfo, parseFeedbackId } from '@src/api/bot/feedback-robot';
+import { parseFeedbackId } from '@src/api/bot/feedback-robot';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseBackendFeedbackDetail } from '@src/api/bot/queries';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, logger, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation';
+import { isPrivateEvent } from '@src/utils/privateEvent';
+import { logger, onResponse, useEvent } from 'alemonjs';
+import { backToFeedback, feedbackEntry, submitFeedback } from '../view';
 
-/**
- * 查看反馈功能
- * 根据反馈ID查询反馈详细信息
- * 指令格式：/查看反馈 [反馈信息id]
- */
 export default onResponse(selects, async e => {
   const [message] = useMessage();
-  const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
-
   const [, next] = useEvent();
-  const renderFailure = async (reply: { text: string; buttons: { label: string; command: string }[] }) => {
-    const content = Format.createMarkdown().addText(reply.text);
-
-    for (const button of reply.buttons) {
-      content.addText(' ');
-      content.addButton(markdownButtonLabel(button.label), { data: commandText(button.command) });
-    }
-    if (reply.buttons.length) {
-      content.addNewline();
-    }
-    await message.send(FormatGui({ isPrivate: e.isPrivate ?? false, bid, title: '查看反馈', content }));
-  };
+  const feedbackId = parseFeedbackId(e.MessageText ?? '');
+  const frame = { isPrivate: isPrivateEvent(e), bid: e.UserId, title: '反馈详情', bar: false as const };
+  const validId = feedbackId !== null && Number.isSafeInteger(feedbackId) && feedbackId > 0;
+  const failure = (reason?: string) => message.send(
+      buildBubble({
+        ...frame,
+        sections: [
+          {
+            lines: [
+              !validId
+                ? '状态：请输入有效的反馈编号，格式：/查看反馈 [反馈ID]'
+                : reason === '反馈信息\\反馈id 不存在'
+                  ? '状态：暂时无法查看该反馈，请返回列表核对。'
+                  : '状态：反馈详情加载失败，请稍后重试。'
+            ]
+          }
+        ],
+        footer: [[...(validId ? [{ label: '重试', command: `/查看反馈 ${feedbackId}` }] : []), submitFeedback], [backToFeedback]]
+      })
+    );
+  let loaded;
 
   try {
-    // 解析命令参数
-    const messageText = e.MessageText;
-    const feedbackId = parseFeedbackId(messageText);
-
-    const loaded = await runRobotBusiness(
+    loaded = await runRobotBusiness(
       e,
       'feedback.detail',
       { feedbackId },
       value => parseBackendFeedbackDetail(value, feedbackId ?? 0),
       next,
-      renderFailure
-    );
-
-    if (loaded.handled) {
-      return;
-    }
-    const feedback = loaded.data;
-
-    // 格式化并发送反馈详情
-    const formattedMessage = formatFeedbackInfo(feedback);
-    const md = Format.createMarkdown();
-
-    md.addText(formattedMessage);
-
-    md.addNewline();
-
-    void message.send(
-      FormatGui({
-        isPrivate,
-        bid,
-        title: '查看反馈',
-        content: md,
-        footer: [
-          { label: '我的反馈', command: '/我的反馈' },
-          { label: '提交反馈', command: '/提交反馈' }
-        ]
-      })
+      async reply => {
+        await failure(reply.text);
+      }
     );
   } catch (error) {
     logger.error('查看反馈失败:', error);
-    const md = Format.createMarkdown();
+    await failure();
 
-    md.addText('反馈信息\\反馈id 不存在');
-
-    void message.send(FormatGui({ isPrivate, bid, title: '查看反馈', content: md }));
+    return;
   }
+  if (loaded.handled) { return; }
+  const feedback = loaded.data;
+  const entry = feedbackEntry(feedback, true);
+
+  await message.send(
+    buildBubble({
+      ...frame,
+      sections: [
+        { ...entry, lines: [...entry.lines, `分类：${feedback['category.name'] ?? '未分类'}`] },
+        {
+          title: '回复说明',
+          lines: [feedback.isReplied ? (feedback.reply?.trim() ? `内容：${feedback.reply}` : '状态：已回复，暂无可显示的回复内容。') : '状态：等待管理员回复。']
+        }
+      ],
+      footer: [[submitFeedback], [backToFeedback]]
+    })
+  );
 });

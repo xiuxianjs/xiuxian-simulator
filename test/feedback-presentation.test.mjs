@@ -40,16 +40,22 @@ test('feedback submission success and every refusal preserve text and buttons wi
   else {const reply=row.result.middleware.replies.at(-1);assert.ok(textOf(nodes).includes(reply.text));for(const b of reply.buttons)assert.ok(commands(nodes).includes(b.command));}
  }
 });
-test('feedback mine keeps summary and view button in same quote, and detail is unchanged',async()=>{
+test('feedback mine keeps summary and view button in same quote, and detail displays original facts',async()=>{
  for(const row of receipts.filter(r=>['feedback.mine','feedback.detail'].includes(r.op))){
-  const name=row.op.split('.')[1],data=row.result.data,id=data?.id??99,nodes=await render(name,name==='mine'?'/我的反馈':`/查看反馈 ${id}`,row.result);
-  if(!row.result.success){assert.ok(textOf(nodes).includes(row.result.middleware.replies.at(-1).text));continue;}
-  if(name==='detail')assert.ok(textOf(nodes).includes(`反馈信息id:${id}未收到回复`));
-  else for(const item of data.items){const quote=nodes.find(n=>Array.isArray(n.value)&&textOf(n.value).includes(`【${item.id}】`));assert.ok(quote);assert.ok(commands(quote.value).includes(`/查看反馈 ${item.id}`));}
+  const name=row.op.split('.')[1],data=row.result.data,id=data?.id??99,invalid=row.result.middleware.replies.at(-1)?.text.startsWith('请输入反馈信息ID'),nodes=await render(name,name==='mine'?'/我的反馈':invalid?'/查看反馈':`/查看反馈 ${id}`,row.result);
+  if(!row.result.success){assert.ok(textOf(nodes).includes(name==='detail'?'暂时无法查看该反馈':'查询反馈记录失败')||textOf(nodes).includes('请输入有效的反馈编号'));assert.ok(commands(nodes).includes(name==='detail'?'/我的反馈':'/更多'));continue;}
+  if(name==='detail'){
+   const text=textOf(nodes);
+   assert.ok(text.includes(`#${id}`));
+   assert.ok(text.includes(data.content));
+   assert.ok(text.includes(data.isReplied?'已回复':'等待管理员回复'));
+   if(data.isReplied&&data.reply)assert.ok(text.includes(data.reply));
+   assert.ok(commands(nodes).includes('/我的反馈'));
+  }else for(const item of data.items){const quote=nodes.flatMap(n=>Array.isArray(n.value)?n.value:[]).find(n=>n.type==='MD.blockquote'&&textOf(n.value).includes(`#${item.id}`));assert.ok(quote);assert.ok(commands(quote.value).includes(`/查看反馈 ${item.id}`));assert.ok(textOf(quote.value).includes('时间：'));}
  }
 });
 test('feedback transport and bad DTO end with original errors',async()=>{
- for(const [name,text,error] of [['compose','/提交反馈','反馈提交失败'],['detail','/查看反馈 1','反馈信息\\反馈id 不存在'],['mine','/我的反馈','查询反馈记录失败']]){
+ for(const [name,text,error] of [['compose','/提交反馈','反馈提交失败'],['detail','/查看反馈 1','反馈详情加载失败'],['mine','/我的反馈','查询反馈记录失败']]){
   for(const transport of [true,false]){state.transport=transport;const nodes=await render(name,text,{success:true,data:{}});assert.ok(textOf(nodes).includes(error));}
  }
  state.transport=false;
