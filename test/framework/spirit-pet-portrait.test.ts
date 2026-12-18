@@ -68,13 +68,11 @@ test('战宠面板按服务端品种和血脉配置显示立绘，仅发送一�
   assert.ok(fallback.commands.includes('/灵宠出战 取消'));
 });
 
-test('普通签到与一键签到都展示同行灵宠的静态立绘', async t => {
-  const { app } = await gameFixture(t, request => request.path.endsWith('/spirit-pet-portraits')
-    ? [{ species: 'jinjialu', bloodline: 2, imageUrl: 'https://images.example.test/checkin-pet.png' }]
-    : businessEnvelope(request.bid, {
-      results: [{ name: '日常签到', status: 'done', message: '签到成功' }],
-      pet: { name: '金甲鹿', species: 'jinjialu', bloodline: 2, realm: '筑基初期', status: '已设为出战' }
-    }));
+test('普通签到与一键签到保留签到回执，不展示同行灵宠或请求立绘', async t => {
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, {
+    results: [{ name: '日常签到', status: 'done', message: '签到成功' }],
+    pet: { name: '金甲鹿', species: 'jinjialu', bloodline: 2, realm: '筑基初期', status: '已设为出战' }
+  }));
   await app.mount({ responseRouter: router });
 
   for (const text of ['/签到', '/一键签到']) {
@@ -84,7 +82,10 @@ test('普通签到与一键签到都展示同行灵宠的静态立绘', async t 
     const message = result.messages[0];
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
     const markup = message.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'c2c')] : []).join('\n');
-    assert.match(markup, /#192px #192px.*https:\/\/images\.example\.test\/checkin-pet\.png[\s\S]*金甲鹿/);
-    assert.ok(message.commands.includes('/灵宠面板'));
+    assert.match(markup, /签到成功/);
+    assert.doesNotMatch(markup, /金甲鹿|已设为出战|#192px/);
+    assert.ok(message.commands.includes('/签到概览'));
+    assert.ok(!message.commands.includes('/灵宠面板') && !message.commands.includes('/我的灵宠'));
   }
+  assert.ok(!requests.some(request => request.path.endsWith('/spirit-pet-portraits')));
 });

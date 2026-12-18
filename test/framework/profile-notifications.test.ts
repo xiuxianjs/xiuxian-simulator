@@ -507,7 +507,7 @@ test('资料页直接使用服务端对应血脉的立绘，图片下方显示�
     };
   };
 
-  const lingPortrait = /!\[text #192px #192px\]\(https:\/\/images\.example\.test\/wandudiao-ling\.png\)/;
+  const lingPortrait = /!\[text #128px #128px\]\(https:\/\/images\.example\.test\/wandudiao-ling\.png\)/;
   for (const privateChat of [false, true]) {
     const card = await run(privateChat);
     assert.match(card.markup, lingPortrait);
