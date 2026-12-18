@@ -31,25 +31,25 @@ async function render(row){
 test('glossary exact entries preserve content, author, edit count and navigation',async()=>{
  for(const row of receipts.filter(r=>r.result.data.exact)){
   const nodes=await render(row),entry=row.result.data.exact,text=textOf(nodes);
-  assert.ok(text.includes(`【${entry.keyword}】【${entry.category}】`));assert.ok(text.includes(entry.content));assert.ok(text.includes(`作者：${entry.authorName}`));assert.ok(text.includes(`编辑${entry.editCount}次`));assert.ok(text.includes(`最后编辑：${entry.lastEditorName}`));assert.ok(commands(nodes).includes(`/词典分类 ${entry.category}`));
+  assert.ok(text.includes(entry.keyword));assert.ok(text.includes(`分类：${entry.category}`));assert.ok(text.includes(entry.content));assert.ok(text.includes(`作者：${entry.authorName}`));if(entry.editCount>0){assert.ok(text.includes(`编辑：${entry.editCount}次`));if(entry.lastEditorName)assert.ok(text.includes(`最后编辑：${entry.lastEditorName}`));}assert.ok(commands(nodes).includes(`/词典分类 ${entry.category}`));
  }
 });
 test('glossary browse and fuzzy pages retain 30-character summaries and same-quote view buttons',async()=>{
  for(const row of receipts.filter(r=>r.result.data.page)){
   const nodes=await render(row),data=row.result.data.page;
-  for(const item of data.items){const quote=nodes.find(n=>Array.isArray(n.value)&&textOf(n.value).includes(`【${item.keyword}】`));assert.ok(quote);assert.ok(textOf(quote.value).includes(item.content.slice(0,30)+'...'));assert.ok(commands(quote.value).includes(`/词典 ${item.keyword}`));}
-  if(!data.items.length){const text=textOf(nodes);assert.ok(text.includes('未找到')||text.includes('词典暂无内容'));}
+  for(const item of data.items){const quote=nodes.flatMap(n=>Array.isArray(n.value)?n.value:[]).find(n=>n.type==='MD.blockquote'&&textOf(n.value).includes(item.keyword)&&commands(n.value).includes(`/词典 ${item.keyword}`));assert.ok(quote);assert.ok(textOf(quote.value).includes(item.content.slice(0,30)+(item.content.length>30?'...':'')));}
+  if(!data.items.length){const text=textOf(nodes);assert.ok(text.includes('未找到')||text.includes('词典暂无内容')||text.includes('分类下暂无词条')||text.includes('本页暂无词条'));}
  }
 });
 test('glossary category menu and invalid category retain original fixed choices and guidance',async()=>{
  for(const row of receipts.filter(r=>r.op==='glossary.category'&&!r.result.data.page)){
   const nodes=await render(row),policy=row.result.data.policy;
-  if(row.args.category){assert.ok(textOf(nodes).includes("请选择下方可用分类"));assert.ok(!textOf(nodes).includes(row.args.category));}else assert.ok(textOf(nodes).includes('📂 选择要浏览的词典分类：'));
+  if(row.args.category){assert.ok(textOf(nodes).includes("请选择下方可用分类"));assert.ok(!textOf(nodes).includes(row.args.category));}else assert.ok(textOf(nodes).includes('词典分类'));
   for(const category of policy.categories)assert.ok(commands(nodes).includes(`/词典分类 ${category}`));
  }
 });
-test('glossary transport and bad DTO still throw without extra APIs or sending fabricated bubbles',async()=>{
+test('glossary transport and bad DTO give safe failure navigation without extra APIs',async()=>{
  const row=receipts[0];
- for(const transport of [true,false]){state.transport=transport;await assert.rejects(()=>render({...row,result:{success:true,data:{}}}));assert.equal(state.calls,1);assert.equal(state.sent.length,0);}
+ for(const transport of [true,false]){state.transport=transport;const nodes=await render({...row,result:{success:true,data:{}}});assert.equal(state.calls,1);assert.ok(textOf(nodes).includes('暂时无法加载'));assert.ok(commands(nodes).includes('/词典 '));}
  state.transport=false;
 });

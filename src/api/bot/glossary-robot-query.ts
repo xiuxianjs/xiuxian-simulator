@@ -19,6 +19,11 @@ export function parseQueryParams(messageText: string): { keyword: string | null;
 /** 解析词典分类参数 */
 export function parseCategoryParams(messageText: string) {
   const raw = (messageText ?? '').trim();
+  const directoryPage = raw.match(/^(!|！|\/|#|＃)?词典分类\s+p(\d+)$/);
+
+  if (directoryPage) {
+    return { category: null, page: Number(directoryPage[2]) };
+  }
   const m = raw.match(/^(!|！|\/|#|＃)?词典分类(?:\s+(\S+))?(?:\s*p(\d+))?$/);
   const category = m?.[2]?.trim() ?? null;
   const page = m?.[3] ? Number(m[3]) : 1;

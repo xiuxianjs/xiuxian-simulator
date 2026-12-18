@@ -1,131 +1,73 @@
-import { commandText } from '@src/utils/commandPrefix';
-import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { runRobotBusiness } from '@src/response/robotBusiness';
-import { parseRobotGlossaryView } from '@src/api/bot/glossary-robot-query';
+import { parseQueryParams, parseRobotGlossaryView } from '@src/api/bot/glossary-robot-query';
 import { useMessage } from '@src/utils/useMessage';
-/**
- * 词典查询
- *
- * 指令格式：
- *   /词典            → 词典主页（最近词条列表）
- *   /词典 XXX        → 查询词条（精确+模糊）
- *   /词典 XXX p2     → 模糊搜索结果翻页
- */
-import { parseQueryParams } from '@src/api/bot/glossary-robot-query';
 import { selects } from '@src/response/config';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
-import { section } from '@src/response/presentation/sections';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { buildBubble, type BubbleSection } from '@src/response/presentation';
+import { isPrivateEvent } from '@src/utils/privateEvent';
+import { onResponse, useEvent } from 'alemonjs';
+import { glossaryBack, glossaryCategory, glossaryEdit, glossaryEntry, glossarySearch } from '../view';
+
 export default onResponse(selects, async e => {
   const [message] = useMessage();
-  const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
   const [, next] = useEvent();
-
   const { keyword, page, searchReference } = parseQueryParams(e.MessageText ?? '');
   const searching = Boolean(keyword ?? searchReference);
-
-  const loaded = await runRobotBusiness(
-    e,
-    'glossary.query',
-    { keyword: keyword ?? '', category: '', page, ...(searchReference ? { searchReference } : {}) },
-    value => parseRobotGlossaryView(value, searching ? 'search' : 'browse'),
-    next
-  );
-
-  if (loaded.handled) {
-    return;
-  }
-  const view = loaded.data;
-
-  // ── 情况1: /词典 → 主页（最近词条列表） ──
-  if (!searching) {
-    const result = view.page!;
-    const policy = view.policy!;
-    const md = Format.createMarkdown();
-
-    if (result.entries.length === 0) {
-      md.addText('词典暂无内容，等待有缘人来编撰~');
-      md.addNewline();
-    } else {
-      for (const entry of result.entries) {
-        const e = entry as any;
-
-        md.addBlockquote(
-          createQuoteMarkdown(
-            [`【${e.keyword}】【${e.category}】`, `${(e.content as string).slice(0, 30)}${e.content.length > 30 ? '...' : ''}`],
-            [{ label: '查看', command: `/词典 ${e.keyword}` }]
-          )
-        );
-      }
-    }
-
-    // 分类快捷按钮
-    md.addText('📂 按分类浏览：');
-    md.addNewline();
-
-    for (const cat of policy.categories) {
-      md.addButton(markdownButtonLabel(`${cat}`), { data: commandText(`词典分类 ${cat}`) });
-      md.addText(' ');
-    }
-
-    md.addNewline();
-
-    void message.send(
-      FormatGui({
-        isPrivate,
-        bid,
-        title: '词典',
-        header: [{ label: '返回', command: '/更多' }],
-        content: md,
-        footer: [
-          { label: '申请编辑', command: '/申请词典编辑权限' },
-          { label: '录入词典', command: '/录入词典' },
-          { label: '更多', command: '/更多' }
+  const frame = { isPrivate: isPrivateEvent(e), bid: e.UserId, title: searching ? '词典 · 搜索' : '词典', bar: false as const };
+  const back = searching ? glossaryBack : { label: '返回更多', command: '/更多' };
+  const footer = [
+    [glossarySearch, glossaryCategory],
+    [...glossaryEdit, back]
+  ];
+  const failure = (expired = false) => message.send(
+      buildBubble({
+        ...frame,
+        sections: [
+          {
+            lines: [expired ? '状态：搜索已失效，请重新输入关键词。' : '状态：词典暂时无法加载，请稍后再试。'],
+            actions: !searching ? [{ label: '重试', command: `/词典 p${Number.isSafeInteger(page) && page > 0 ? page : 1}` }] : undefined
+          }
         ],
-        nav: {
-          current: result.currentPage,
-          total: result.totalPages,
-          count: result.total,
-          command: '/词典 p{page}'
-        }
+        footer: [[glossarySearch, glossaryCategory], [back]]
       })
     );
+  let loaded;
+
+  try {
+    loaded = await runRobotBusiness(
+      e,
+      'glossary.query',
+      { keyword: keyword ?? '', category: '', page, ...(searchReference ? { searchReference } : {}) },
+      value => parseRobotGlossaryView(value, searching ? 'search' : 'browse'),
+      next,
+      async reply => {
+        await failure(reply.text === '搜索已失效，请重新输入关键词');
+      }
+    );
+  } catch {
+    await failure();
 
     return;
   }
+  if (loaded.handled) { return; }
 
-  // ── 情况2: /词典 XXX → 先精确匹配 ──
-  const exact = view.exact;
+  const view = loaded.data;
 
-  if (exact) {
-    const entry = exact as any;
-    const md = Format.createMarkdown();
-
-    const lines = [`分类：${entry.category}`, entry.content, `作者：${entry.authorName}`];
+  if (view.exact) {
+    const entry = view.exact;
+    const lines = [`分类：${entry.category}`, `释义：${entry.content}`, `作者：${entry.authorName}`];
 
     if (entry.editCount > 0) {
       lines.push(`编辑：${entry.editCount}次`);
-
-      if (entry.lastEditorName) {
-        lines.push(`最后编辑：${entry.lastEditorName}`);
-      }
+      if (entry.lastEditorName) { lines.push(`最后编辑：${entry.lastEditorName}`); }
     }
-    md.addBlockquote(section({ title: entry.keyword, lines }));
-    md.addNewline();
-
-    void message.send(
-      FormatGui({
-        isPrivate,
-        bid,
-        title: `词典 · ${entry.keyword}`,
-        header: [{ label: '返回词典', command: '/词典' }],
-        content: md,
+    await message.send(
+      buildBubble({
+        ...frame,
+        title: '词条详情',
+        sections: [{ title: entry.keyword, lines }],
         footer: [
-          { label: '返回词典', command: '/词典' },
-          { label: `${entry.category}分类`, command: `/词典分类 ${entry.category}` },
-          { label: '申请编辑', command: '/申请词典编辑权限' },
-          { label: '录入词典', command: '/录入词典' }
+          [glossarySearch, { label: '查看所属分类', command: `/词典分类 ${entry.category}` }],
+          [...glossaryEdit, glossaryBack]
         ]
       })
     );
@@ -133,74 +75,36 @@ export default onResponse(selects, async e => {
     return;
   }
 
-  // ── 情况3: 精确未匹配 → 模糊搜索 ──
   const result = view.page!;
+  const sections: BubbleSection[] = [];
 
-  if (result.entries.length === 0) {
-    const md = Format.createMarkdown();
-
-    md.addText('未找到匹配结果');
-    md.addNewline();
-    md.addNewline();
-    md.addText('💡 你可以录入该词条，贡献你的修仙知识~');
-
-    void message.send(
-      FormatGui({
-        isPrivate,
-        bid,
-        title: '词典',
-        content: md,
-        footer: [
-          { label: '返回词典', command: '/词典' },
-          { label: '申请编辑', command: '/申请词典编辑权限' },
-          { label: '录入词典', command: '/录入词典' }
-        ]
-      })
-    );
-
-    return;
+  if (!searching) {
+    sections.push({ plain: true, lines: ['最近词条'] });
+  } else {
+    sections.push({ plain: true, lines: [result.total > 0 ? `状态：找到 ${result.total} 条匹配词条。` : '状态：未找到匹配结果。'] });
   }
-
-  const md = Format.createMarkdown();
-
-  md.addText('词典搜索');
-  if (!view.searchReference && result.totalPages > 1) {
-    md.addNewline().addText('搜索翻页暂不可用，请重新输入关键词。');
+  if (result.entries.length === 0 && (!searching || result.total > 0)) {
+    sections.push({ lines: [result.total > 0 ? '状态：本页暂无词条。' : '状态：词典暂无内容。'] });
   }
-  md.addNewline();
-  md.addNewline();
-
-  for (const entry of result.entries) {
-    const e = entry as any;
-
-    md.addBlockquote(
-      createQuoteMarkdown(
-        [`【${e.keyword}】【${e.category}】`, `${(e.content as string).slice(0, 30)}${e.content.length > 30 ? '...' : ''}`],
-        [{ label: '查看', command: `/词典 ${e.keyword}` }]
-      )
-    );
+  if (searching && !view.searchReference && result.totalPages > 1) {
+    sections.push({ lines: ['状态：搜索翻页暂不可用，请重新输入关键词。'] });
   }
-
-  void message.send(
-    FormatGui({
-      isPrivate,
-      bid,
-      title: '词典',
-      header: [{ label: '返回词典', command: '/词典' }],
-      content: md,
-      footer: [
-        { label: '返回词典', command: '/词典' },
-        { label: '申请编辑', command: '/申请词典编辑权限' },
-        { label: '录入词典', command: '/录入词典' }
-      ],
-      nav: view.searchReference
-        ? {
-            current: result.currentPage,
-            total: result.totalPages,
-            count: result.total,
-            command: `/词典 续查 ${view.searchReference} p{page}`
-          }
-        : undefined
+  sections.push(...result.entries.map(glossaryEntry));
+  await message.send(
+    buildBubble({
+      ...frame,
+      sections,
+      nav:
+        result.totalPages > 1 && (!searching || view.searchReference)
+          ? {
+              current: result.currentPage,
+              total: result.totalPages,
+              count: result.total,
+              command: searching ? `/词典 续查 ${view.searchReference} p{page}` : '/词典 p{page}',
+              autoEnter: false
+            }
+          : undefined,
+      footer
     })
   );
 });

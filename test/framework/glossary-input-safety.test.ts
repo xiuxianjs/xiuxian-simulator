@@ -104,6 +104,54 @@ test('词典模糊搜索用短引用翻页且不把原词放入消息节点', as
   ]);
 });
 
+test('词典查询区分无匹配、加载失败和续查失效，保留安全搜索入口', async t => {
+  let mode = 'empty';
+  const { app, requests } = await gameFixture(t, r => {
+    if (mode === 'empty') return businessEnvelope(r.bid, { exact: null, page: { total: 0, pageSize: 5, page: 1, items: [] } });
+    if (mode === 'expired') return businessEnvelope(r.bid, undefined, [{ title: '词典', heading: '', text: '搜索已失效，请重新输入关键词', buttons: [], advice: [] }]);
+    throw new Error('内部错误占位词');
+  });
+  for (const [state, text, expected] of [
+    ['empty', '/词典 原始输入占位词', /未找到匹配结果/],
+    ['failed', '/词典 原始输入占位词', /词典暂时无法加载/],
+    ['expired', '/词典 续查 0123456789abcdef01234567 p2', /搜索已失效/]
+  ] as const) {
+    mode = state;
+    const result = await app.runHandler(query, app.events.privateMessage({ text, platform: 'qq-bot' }));
+    assert.equal(result.messages.length, 1);
+    const view = inspectMessage(result.messages[0].nodes);
+    assert.match(view.text, expected);
+    assert.doesNotMatch(view.text, /占位词/);
+    assert.ok(view.commands.includes('/词典 '));
+    assert.ok(view.commands.includes('/词典'));
+    assert.ok(view.commands.every(command => !command.includes('占位词')));
+  }
+  assert.equal(requests.length, 3);
+});
+
+test('词典分类目录超过六项时独立翻页，合法分类列表保留服务端词条', async t => {
+  const categories = ['通用', '道具', '功法', '装备', '秘境', '其它', '新分类'];
+  const { app, requests } = await gameFixture(t, r => {
+    const args = r.body.arguments as { category: string; page: number };
+    return businessEnvelope(r.bid, { exact: null,
+      policy: { categories, defaultCategory: '通用', keywordMaxLength: 30, contentMaxLength: 500, categoryValid: categories.includes(args.category) },
+      ...(args.category ? { page: { page: 1, pageSize: 5, total: 1, items: [{ id: 1, keyword: '灵石', content: '修炼资源', category: args.category, authorName: '作者', editCount: 0, lastEditorName: '' }] } } : {})
+    });
+  });
+  const open = async (text: string) => inspectMessage((await app.runHandler(category, app.events.privateMessage({ text, platform: 'qq-bot' }))).messages[0].nodes);
+  const first = await open('/词典分类');
+  assert.ok(first.commands.includes('/词典分类 p2'));
+  assert.ok(!first.commands.includes('/词典分类 新分类'));
+  const second = await open('/词典分类 p2');
+  assert.ok(second.commands.includes('/词典分类 新分类'));
+  assert.ok(second.commands.includes('/词典分类 p1'));
+  const entries = await open('/词典分类 新分类');
+  assert.match(entries.text, /灵石[\s\S]*分类：新分类[\s\S]*释义：修炼资源/);
+  assert.ok(entries.commands.includes('/词典 灵石'));
+  assert.ok(entries.commands.includes('/词典分类'));
+  assert.deepEqual(requests[1].body.arguments, { keyword: '', category: '', page: 2 });
+});
+
 for (const outcome of ['created', 'updated', 'deleted'] as const) {
   test(`词典写入成功回执不回显词条名（${outcome}）`, async t => {
     const deleted = outcome === 'deleted';
