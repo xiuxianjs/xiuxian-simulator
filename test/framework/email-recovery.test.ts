@@ -17,8 +17,8 @@ const entries = [
   { handler: detail, command: '/查看邮件 101', operation: 'emails.detail', args: { idText: '101', idValue: '101' }, expected: '/我的邮件', fallback: '邮件详情查询失败' },
   { handler: claim, command: '/领取邮件 101', operation: 'emails.claim', args: { emailId: 101 }, expected: '/我的邮件', fallback: '领取结果未获完整确认' },
   { handler: claimAll, command: '/一键领取邮件', operation: 'emails.claim-all', args: {}, expected: '/我的邮件', fallback: '领取结果未获完整确认' },
-  { handler: remove, command: '/删除邮件 101', operation: 'emails.delete', args: { emailId: 101 }, expected: '/我的邮件', fallback: '删除结果未获完整确认' },
-  { handler: removeAll, command: '/一键删除邮件', operation: 'emails.delete-all', args: {}, expected: '/我的邮件', fallback: '删除结果未获完整确认' }
+  { handler: remove, command: '/删除邮件 101', operation: 'emails.delete', args: { emailId: 101, preview: true }, expected: '/我的邮件', fallback: '删除结果未获完整确认' },
+  { handler: removeAll, command: '/一键删除邮件', operation: 'emails.delete-all', args: { preview: true }, expected: '/我的邮件', fallback: '删除结果未获完整确认' }
 ];
 const cases = [
   { ...entries[0], reason: '暂无邮件', text: '列表空白或查询失败不证明奖励未发放' },
@@ -132,13 +132,16 @@ for (const isPrivate of [false, true]) {
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   });
   test(`delete confirmation preserves original ID and server window private=${isPrivate}`, async t => {
-    const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, { emailId: 101, deleted: false, confirmationRequired: true, confirmationExpiresInSeconds: 60 }));
+    const ref = 'r1_1_ed_abc_0123456789abcdef01234567';
+    const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, { emailId: 101, reference: ref, count: 1, hasUnclaimedAttachments: true, confirmationExpiresInSeconds: 60 }));
     const event = isPrivate ? app.events.privateMessage({ text: '/删除邮件 101', platform: 'qq-bot' }) : app.events.groupMessage({ text: '/删除邮件 101', platform: 'qq-bot' });
     const result = await app.runHandler(remove, event);
     const view = inspectMessage(result.messages[0].nodes);
     assert.equal(requests.length, 1);
     assert.ok(view.text.includes('60秒内有效'));
-    assert.ok(view.commands.includes('/删除邮件 101'));
+    assert.ok(view.commands.includes(`/删除邮件 确认 ${ref}`));
+    assert.ok(view.text.includes('删除后将无法领取'));
+    assert.ok(view.commands.includes('/我的邮件'));
     assert.ok(!view.text.includes('删除完成'));
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   });

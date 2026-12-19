@@ -10,7 +10,8 @@ import { gameExpose, GAME_EXPOSE_PROTOCOL } from '../../src/expose';
 after(() => shutdownLogger());
 const output = goTestFixture(['test', './internal/httpapi', '-run', '^(TestRobotBusinessEmailQueriesV1ParityReadLifecycleAndReplay|TestRobotBusinessEmailActionsSettlementConfirmationPartialAndReplay)$', '-v', '-count=1'], { cwd: fileURLToPath(new URL('../../../xiuxian-game-server/', import.meta.url)), encoding: 'utf8' }).toString();
 const detail = [...output.matchAll(/ROBOT_EMAIL_QUERY_RESPONSE=emails\.detail\|player\|(.+)/g)].map(row => JSON.parse(row[1]));
-const deletes = [...output.matchAll(/ROBOT_EMAIL_ACTION_RESPONSE=emails\.delete-all\|player\|(.+)/g)].map(row => JSON.parse(row[1]));
+const deletes = [...output.matchAll(/ROBOT_EMAIL_ACTION_RESPONSE=emails\.delete-all\|player\|(.+)/g)].map(row => JSON.parse(row[1]))
+  .filter(row => !row.data.success || (row.data.data.count === undefined && row.data.data.reference === undefined));
 assert.ok(detail.some(row => row.data.success) && detail.some(row => !row.data.success));
 assert.ok(deletes.some(row => row.data.success) && deletes.some(row => !row.data.success));
 test('邮件详情和批量删除保留真实回执及重试', async t => {

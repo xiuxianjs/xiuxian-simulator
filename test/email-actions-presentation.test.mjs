@@ -41,13 +41,12 @@ const receipts = [...output.matchAll(/ROBOT_EMAIL_ACTION_RESPONSE=([^|]+)\|playe
 
 
 
-test('delete confirmation retains the original raw command and 60-second window',async()=>{
-  for(const {result:row} of receipts.filter(r=>r.op==='emails.delete'&&r.result.success)){
+test('delete confirmation binds the target reference and 60-second window',async()=>{
+  for(const {result:row} of receipts.filter(r=>r.op==='emails.delete'&&r.result.success&&r.result.data.reference)){
     const d=row.data,nodes=await render('remove',`/删除邮件 ${d.emailId}`,d);
-    if(d.confirmationRequired){
-      assert.ok(textOf(nodes).includes(`删除邮件 ${d.emailId} · 60秒内有效`));
-      assert.ok(commands(nodes).includes(`/删除邮件 ${d.emailId}`));
-    }else assert.ok(textOf(nodes).includes('删除完成'));
+    assert.ok(textOf(nodes).includes('60秒内有效'));
+    assert.ok(commands(nodes).includes(`/删除邮件 确认 ${d.reference}`));
+    assert.ok(commands(nodes).includes('/我的邮件'));
   }
 });
 test('single claims keep the backpack and return buttons after authoritative settlement',async()=>{
@@ -70,8 +69,9 @@ test('batch claims show actual success and per-mail failures',async()=>{
   }
 });
 test('batch deletion renders actual count without claiming attachments',async()=>{
-  for(const {result:row} of receipts.filter(r=>r.op==='emails.delete-all'&&r.result.success)){
-    const nodes=await render('removeAll','/一键删除邮件',row.data);
+  for(const {result:row} of receipts.filter(r=>r.op==='emails.delete-all'&&r.result.success&&r.result.data.count!==undefined&&!r.result.data.reference)){
+    const ref=receipts.find(r=>r.op==='emails.delete-all'&&r.result.success&&r.result.data.reference).result.data.reference;
+    const nodes=await render('removeAll',`/一键删除邮件 确认 ${ref}`,row.data);
     assert.ok(textOf(nodes).includes(`成功删除 ${row.data.deleted} 封邮件！`));
     assert.ok(commands(nodes).includes('/我的邮件'));
   }
