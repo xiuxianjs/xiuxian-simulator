@@ -54,6 +54,6 @@
     "test:framework:audit": "node tools/audit-framework-tests.mjs"
   },
   "type": "module",
-  "version": "0.0.871",
-  "gitHead": "8be0e4b93c6a7c0af8cd38411e4c1b974246e99c"
+  "version": "0.0.872",
+  "gitHead": "098b0926a07ec9f9256929c877ea94409afb38f5"
 }
