@@ -120,6 +120,7 @@ type Attributes = {
   realmName: string;
   maxAttributeBonus: number;
   access: { canUseMeridian: boolean; canUseSoulArtifact: boolean; canUseSoulPath: boolean };
+  critDamageImmunity?: number;
   mpRecoveryEfficiency?: number;
   mentalRecoveryEfficiency?: number;
 } & Record<(typeof numericFields)[number], number>;
@@ -265,6 +266,7 @@ export const gameExpose = Expose.create()
               required: ['canUseMeridian', 'canUseSoulArtifact', 'canUseSoulPath'],
               additionalProperties: false
             },
+            critDamageImmunity: { type: 'number' },
             mpRecoveryEfficiency: { type: 'number' },
             mentalRecoveryEfficiency: { type: 'number' },
             ...Object.fromEntries(numericFields.map(key => [key, { type: 'integer' as const }]))
@@ -284,6 +286,7 @@ export const gameExpose = Expose.create()
             maxAttributeBonus: panel.maxAttributeBonus,
             access: panel.access,
             ...(panel.mpRecoveryEfficiency === undefined ? {} : { mpRecoveryEfficiency: panel.mpRecoveryEfficiency }),
+            ...(panel.critDamageImmunity === undefined ? {} : { critDamageImmunity: panel.critDamageImmunity }),
             ...(panel.mentalRecoveryEfficiency === undefined ? {} : { mentalRecoveryEfficiency: panel.mentalRecoveryEfficiency }),
             ...Object.fromEntries(numericFields.map(key => [key, panel[key]]))
           } as Attributes;

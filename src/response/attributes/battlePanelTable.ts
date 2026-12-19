@@ -19,7 +19,7 @@ export function battlePanelTable(d: BattlePanelNumbers, formatPercent = formatPa
     `| 暴击率 | ${formatPercent(d.critRate)}% | 暴击伤害 | ${formatPercent(d.critDamage)}% |`,
     `| 抗暴率 | ${formatPercent(d.antiCritRate)}% | 命中率 | ${formatPercent(d.hitRate)}% |`,
     recoveryEfficiencyRow(d.mpRecoveryEfficiency, d.mentalRecoveryEfficiency, formatPercent),
-    `| 闪避率 | ${formatPercent(d.dodgeRate)}% | | |`
+    `| 闪避率 | ${formatPercent(d.dodgeRate)}% |${d.critDamageImmunity == null ? ' | |' : ` 暴伤减免 | ${formatPercent(d.critDamageImmunity)}% |`}`
   ].join('\n');
 }
 

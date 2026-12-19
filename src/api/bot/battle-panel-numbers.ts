@@ -16,6 +16,7 @@ export const battlePanelKeys = [
 ] as const;
 
 export type BattlePanelNumbers = Record<(typeof battlePanelKeys)[number], number> & {
+  critDamageImmunity?: number;
   mpRecoveryEfficiency?: number;
   mentalRecoveryEfficiency?: number;
 };
@@ -26,11 +27,11 @@ export function parseBattlePanelNumbers(data: Record<string, unknown>): BattlePa
       throw new Error('查看信息战斗数值不完整');
     }
   }
-  for (const key of ['mpRecoveryEfficiency', 'mentalRecoveryEfficiency'] as const) {
+  for (const key of ['mpRecoveryEfficiency', 'mentalRecoveryEfficiency', 'critDamageImmunity'] as const) {
     const number = data[key];
 
     if (number !== undefined && (typeof number !== 'number' || !Number.isFinite(number))) {
-      throw new Error('查看信息回复效率无效');
+      throw new Error(key === 'critDamageImmunity' ? '查看信息暴伤减免无效' : '查看信息回复效率无效');
     }
   }
 

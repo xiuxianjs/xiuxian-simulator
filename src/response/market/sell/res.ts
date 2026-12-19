@@ -423,6 +423,12 @@ export default onResponse(selects, async e => {
       if (Number(item.critDamage) > 0) {
         attrs.push(`暴击伤害:${+Number(item.critDamage).toFixed(2)}%`);
       }
+      if (Number(item.antiCritRate) > 0) {
+        attrs.push(`抗暴率:${+Number(item.antiCritRate).toFixed(2)}%`);
+      }
+      if (Number(item.critDamageImmunity) > 0) {
+        attrs.push(`暴伤减免:${+Number(item.critDamageImmunity).toFixed(2)}%`);
+      }
 
       md.addText(`   类型: ${item.skillType} | 品级: ${item.grade} | 境界: ${item.realm}`);
       if (attrs.length > 0) {

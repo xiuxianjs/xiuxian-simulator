@@ -36,6 +36,7 @@ export interface AttributePanelAppData {
   critRate: number;
   critDamage: number;
   antiCritRate: number;
+  critDamageImmunity?: number;
   hitRate: number;
   dodgeRate: number;
   theme: Record<string, unknown> | null;

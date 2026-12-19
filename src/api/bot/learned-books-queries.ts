@@ -68,6 +68,8 @@ export function mapLearnedBookFacts(value: unknown): LearnedSkillBookProjected[]
       speed: integer(row.speed),
       critRate: number(row.critRate),
       critDamage: number(row.critDamage),
+      antiCritRate: row.antiCritRate === undefined ? 0 : number(row.antiCritRate),
+      critDamageImmunity: row.critDamageImmunity === undefined ? 0 : number(row.critDamageImmunity),
       maxPhysicalAttack: integer(row.maxPhysicalAttack),
       maxMagicAttack: integer(row.maxMagicAttack),
       maxPhysicalDefense: integer(row.maxPhysicalDefense),
@@ -80,7 +82,9 @@ export function mapLearnedBookFacts(value: unknown): LearnedSkillBookProjected[]
       maxHpPercent: number(row.maxHpPercent),
       maxSpeed: integer(row.maxSpeed),
       maxCritRate: number(row.maxCritRate),
-      maxCritDamage: number(row.maxCritDamage)
+      maxCritDamage: number(row.maxCritDamage),
+      maxAntiCritRate: row.maxAntiCritRate === undefined ? 0 : number(row.maxAntiCritRate),
+      maxCritDamageImmunity: row.maxCritDamageImmunity === undefined ? 0 : number(row.maxCritDamageImmunity)
     };
   });
 }

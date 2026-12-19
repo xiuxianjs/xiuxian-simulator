@@ -13,6 +13,8 @@ export type SkillBookMaximum = {
   speedPercent?: number;
   critRate: number;
   critDamage: number;
+  antiCritRate?: number;
+  critDamageImmunity?: number;
 };
 
 export type SkillBookSwitchSummary = {

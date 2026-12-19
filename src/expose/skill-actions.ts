@@ -64,8 +64,9 @@ const refund = object({
 const maximum = object(
   fields(
     number,
-    'physicalAttack magicAttack physicalDefense magicDefense hp physicalAttackPercent magicAttackPercent physicalDefensePercent magicDefensePercent hpPercent speed critRate critDamage'
-  )
+    'physicalAttack magicAttack physicalDefense magicDefense hp physicalAttackPercent magicAttackPercent physicalDefensePercent magicDefensePercent hpPercent speed critRate critDamage antiCritRate critDamageImmunity'
+  ),
+  ['antiCritRate', 'critDamageImmunity']
 );
 const options = list(
   object({ id: integer, name: text, skillType, status: { type: 'integer', minimum: 2, maximum: 3 }, ...fields(boolean, 'isInUse canSwitch') })

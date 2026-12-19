@@ -407,6 +407,8 @@ export interface SkillBookBagItemData {
   speed: number;
   critRate: number;
   critDamage: number;
+  antiCritRate?: number;
+  critDamageImmunity?: number;
   maxPhysicalAttack: number;
   maxMagicAttack: number;
   maxPhysicalDefense: number;
@@ -420,6 +422,8 @@ export interface SkillBookBagItemData {
   maxSpeed: number;
   maxCritRate: number;
   maxCritDamage: number;
+  maxAntiCritRate?: number;
+  maxCritDamageImmunity?: number;
   name: string | null;
   gradeId: number | null;
   grade: string | null;

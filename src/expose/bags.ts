@@ -50,9 +50,10 @@ export const books = object({
         attributeParts: list(text),
         ...attributes,
         ...maxAttributes,
+        ...fields(number, 'antiCritRate maxAntiCritRate critDamageImmunity maxCritDamageImmunity'),
         capabilities: list(kind)
       },
-      ['gradeId', 'realm']
+      ['gradeId', 'realm', 'antiCritRate', 'maxAntiCritRate', 'critDamageImmunity', 'maxCritDamageImmunity']
     )
   )
 });

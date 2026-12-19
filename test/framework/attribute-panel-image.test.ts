@@ -44,7 +44,7 @@ for (const mode of ['group', 'private', 'render-failed', 'send-failed', 'text', 
       ...panel, mpRecoveryEfficiency: undefined, mentalRecoveryEfficiency: undefined, resourceRecovery: undefined,
       access: { ...panel.access, canUseSpiritPet: false }
     } : mode === 'precise-text' ? {
-      ...panel, critRate: 0, hitRate: 4, mpRecoveryEfficiency: 5.1, mentalRecoveryEfficiency: 12.34567, spiritPetLifeBonusBps: 125,
+      ...panel, critRate: 0, hitRate: 4, critDamageImmunity: 11.905, mpRecoveryEfficiency: 5.1, mentalRecoveryEfficiency: 12.34567, spiritPetLifeBonusBps: 125,
       criticalRates: { critRate: 0.29, critDamage: 164.5, antiCritRate: 0.006 }
     } : panel;
     const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, data), 200, {}, 30000);
@@ -84,7 +84,7 @@ for (const mode of ['group', 'private', 'render-failed', 'send-failed', 'text', 
     if (mode === 'precise-text') {
       assert.ok(controls.text.includes('| 暴击率 | 0.29% | 暴击伤害 | 164.5% |'));
       assert.ok(controls.text.includes('| 抗暴率 | 0.01% | 命中率 | 4% |'));
-      assert.ok(controls.text.includes('| 闪避率 | 0% | | |'));
+      assert.ok(controls.text.includes('| 闪避率 | 0% | 暴伤减免 | 11.91% |'));
     }
     if (mode !== 'group' && mode !== 'private') {
       for (const text of [

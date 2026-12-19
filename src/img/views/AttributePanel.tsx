@@ -37,6 +37,7 @@ export interface AttributePanelData {
   critRate: number;
   critDamage: number;
   antiCritRate: number;
+  critDamageImmunity?: number;
   hitRate: number;
   dodgeRate: number;
   theme?: ThemeConfig | null;
@@ -216,7 +217,7 @@ export default function AttributePanel({ data }: Props) {
             c2={T.green}
             themeTokens={themeTokens}
           />
-          <CombatRow l1='闪避率' v1={d.dodgeRate} suffix='%' c1={T.janglan} themeTokens={themeTokens} />
+          <CombatRow l1='闪避率' v1={d.dodgeRate} l2='暴伤减免' v2={d.critDamageImmunity == null ? undefined : +d.critDamageImmunity.toFixed(2)} c2={T.janglan} suffix='%' c1={T.janglan} themeTokens={themeTokens} />
         </div>
       </PanelCard>
 

@@ -2,6 +2,7 @@ import { parseRecoverySummary, type ResourceRecoverySummary } from '../schemas/r
 import { requestBackend } from './client';
 
 export type BackendAttributePanel = {
+  critDamageImmunity?: number;
   mpRecoveryEfficiency?: number;
   mentalRecoveryEfficiency?: number;
   resourceRecovery?: ResourceRecoverySummary;
@@ -142,7 +143,7 @@ export function parseAttributePanel(value: unknown, uid: number): BackendAttribu
     };
   }
   output.resourceRecovery = parseRecoverySummary(data.resourceRecovery);
-  for (const key of ['mpRecoveryEfficiency', 'mentalRecoveryEfficiency'] as const) {
+  for (const key of ['mpRecoveryEfficiency', 'mentalRecoveryEfficiency', 'critDamageImmunity'] as const) {
     if (data[key] !== undefined) {
       output[key] = numberField(data, key);
     }

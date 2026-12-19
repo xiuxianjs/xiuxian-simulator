@@ -15,7 +15,9 @@ const comparisonFields: Array<[keyof SkillBookMaximum, string, boolean]> = [
   ['speed', '速度', false],
   ['speedPercent', '速度加成', true],
   ['critRate', '暴击率', true],
-  ['critDamage', '暴击伤害', true]
+  ['critDamage', '暴击伤害', true],
+  ['antiCritRate', '抗暴率', true],
+  ['critDamageImmunity', '暴伤减免', true]
 ];
 
 function comparison(oldMaximum: SkillBookMaximum, targetMaximum: SkillBookMaximum): string[] {

@@ -13,7 +13,9 @@ export const LEARNED_BOOK_ATTRIBUTES = [
   { label: '气血%', key: 'hpPercent' },
   { label: '速度', key: 'speed' },
   { label: '暴击率', key: 'critRate' },
-  { label: '暴击伤害', key: 'critDamage' }
+  { label: '暴击伤害', key: 'critDamage' },
+  { label: '抗暴率', key: 'antiCritRate' },
+  { label: '暴伤减免', key: 'critDamageImmunity' }
 ] as const;
 
 export type LearnedBookSort = { attribute: string; direction: string; basis: string };

@@ -264,11 +264,11 @@ const learnedBook = object(
     ...fields(integer, 'id status isHidden upgradeCount proficiency physicalAttack magicAttack physicalDefense magicDefense hp'),
     ...fields(number, 'speed critRate critDamage physicalAttackPercent magicAttackPercent physicalDefensePercent magicDefensePercent hpPercent'),
     ...fields(integer, 'maxPhysicalAttack maxMagicAttack maxPhysicalDefense maxMagicDefense maxHp maxSpeed'),
-    ...fields(number, 'maxPhysicalAttackPercent maxMagicAttackPercent maxPhysicalDefensePercent maxMagicDefensePercent maxHpPercent maxCritRate maxCritDamage'),
+    ...fields(number, 'maxPhysicalAttackPercent maxMagicAttackPercent maxPhysicalDefensePercent maxMagicDefensePercent maxHpPercent maxCritRate maxCritDamage antiCritRate maxAntiCritRate critDamageImmunity maxCritDamageImmunity'),
     ...fields(boolean, 'canHide canReset'),
     ...fields(text, 'name skillType statusText damageType')
   },
-  ['damageType']
+  ['antiCritRate', 'maxAntiCritRate', 'critDamageImmunity', 'maxCritDamageImmunity', 'damageType']
 );
 const learned = object({
   items: list(learnedBook),
