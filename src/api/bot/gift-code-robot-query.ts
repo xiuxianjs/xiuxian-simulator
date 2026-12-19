@@ -17,8 +17,20 @@ export function parseRobotGiftCode(value: unknown) {
     throw new Error('礼包码响应不完整');
   }
   const data = parseGiftCodeRedeemResult(row.data, '礼包码兑换');
+  const receipt = row.data as Record<string, unknown>;
+  const emailId = receipt.emailId;
 
-  return { code: 'CUSTOM_SUCCESS' as const, displayMsg: data.message, rewardSummary: data.rewardSummary };
+  if (receipt.status !== undefined && receipt.status !== 'SUCCEEDED') {
+    throw new Error('礼包码兑换结果未确认');
+  }
+  if (emailId !== undefined && (typeof emailId !== 'number' || !Number.isSafeInteger(emailId) || emailId <= 0)) {
+    throw new Error('礼包码邮件编号无效');
+  }
+  if (data.message !== '兑换成功，奖励已发送至邮件') {
+    throw new Error('礼包码兑换结果未确认');
+  }
+
+  return { code: 'CUSTOM_SUCCESS' as const, displayMsg: data.message, rewardSummary: data.rewardSummary, emailId: emailId };
 }
 export function parseRobotGiftHub(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value) || (value as Record<string, unknown>).outcome !== 'menu') {

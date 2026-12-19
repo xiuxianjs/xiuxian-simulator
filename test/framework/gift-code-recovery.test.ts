@@ -10,7 +10,7 @@ before(() => mock.timers.enable({ apis: ['setTimeout'] }));
 after(async () => { mock.timers.reset(); await shutdownLogger(); });
 const entries = [
   { handler: hub, command: '/兑换码', operation: 'gift-codes.hub', args: {}, expected: '/我的信息', fallback: '兑换码入口加载失败' },
-  { handler: redeem, command: '/礼包码 ab cd', operation: 'gift-codes.redeem', args: { code: 'ABCD' }, expected: '/我的邮件', fallback: '礼包码兑换失败' },
+  { handler: redeem, command: '/礼包码 ab cd', operation: 'gift-codes.redeem', args: { code: 'ABCD' }, expected: '/我的邮件', fallback: '兑换结果待核对' },
 ];
 const cases = [
   { ...entries[0], reason: '入口暂不可用', detail: '不据此判断已有兑换或邮件失效' },
@@ -110,7 +110,7 @@ for (const kind of ['comeback', 'test']) test(`retired ${kind} response cannot r
   assert.equal(result.messages.length, 1);
   const message = result.messages[0];
   const view = inspectMessage(message.nodes);
-  assert.match(view.text, /礼包码兑换失败/);
+  assert.match(view.text, /兑换结果待核对/);
   assert.doesNotMatch(view.text, /旧礼包发放成功|礼盒 ×1/);
   assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
 });

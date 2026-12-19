@@ -2,82 +2,101 @@ import { isPrivateEvent } from '@src/utils/privateEvent';
 import { appendMiddlewareAdvice, sendMiddlewareReply } from '@src/response/middlewareReply';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
 import { giftCodeRecoveryTips } from '@src/response/giftCodeRecovery';
+import { withBusinessRecovery } from '@src/response/businessRecovery';
+import { getCommandBusinessErrorMessage } from '@src/utils/commandError';
 import { useMessage } from '@src/utils/useMessage';
-/**
- * 统一礼包码兑换
- * 指令：/礼包码 CODE
- */
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { giftCodeArguments, parseRobotGiftCode } from '@src/api/bot/gift-code-robot-query';
-import { BackendAPIError } from '@src/api/bot/client';
 import { selects } from '@src/response/config';
+import { buildBubble } from '@src/response/presentation';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
+import type { RobotMiddlewareReply } from '@src/api/bot/middleware-entry';
+import { giftEntry, giftInput, giftMail, giftRequirements, giftRefusal } from '../view';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
-  const bid = e?.UserId;
-  const isPrivate = isPrivateEvent(e);
-  const successFooter = [{ label: '我的邮件', command: '/我的邮件' }];
-
-  const md = Format.createMarkdown();
-
-  md.addNewline();
   const [, next] = useEvent();
-  const feedback = adviceRenderer(async reply => {
-    await sendMiddlewareReply(e, { ...reply, title: '礼包码' });
-  });
-  const loaded = await runRobotBusiness(e, 'gift-codes.redeem', giftCodeArguments(e.MessageText || ''), parseRobotGiftCode, next, feedback).catch(
-    async error => {
-      const text = error instanceof BackendAPIError ? error.message : '礼包码兑换失败，请稍后再试';
-
-      await sendMiddlewareReply(e, { title: '礼包码', heading: '', text, buttons: [], advice: giftCodeRecoveryTips('gift-codes.redeem', text) });
-
-      return { handled: true as const };
-    }
-  );
-
-  if (loaded.handled) {
-    return;
-  }
-  const result = loaded.data;
-
-  switch (result.code) {
-    case 'NO_CODE':
-      {
-        md.addText('使用 /礼包码 <真实兑换码> 兑换奖励');
-        appendMiddlewareAdvice(md, giftCodeRecoveryTips('gift-codes.redeem', '未输入礼包码'));
-        md.addNewline();
-      }
-
-      {
-        void message.send(
-          FormatGui({
-            isPrivate,
-            bid,
-            title: '礼包码',
-            content: md,
-            footer: [{ label: '我的邮件', command: '/我的邮件' }]
-          })
-        );
-      }
+  const frame = { isPrivate: isPrivateEvent(e), bid: e.UserId, title: '礼包码' };
+  const renderFailure = async (reply: RobotMiddlewareReply) => {
+    if (reply.quote || reply.blocks?.length || reply.rawLines || reply.nav || reply.treasureEffects || reply.shortages?.length) {
+      await sendMiddlewareReply(
+        e,
+        { ...reply, title: frame.title, buttons: [...reply.buttons.filter(button => button.command !== giftEntry.command), giftEntry] },
+        'footer',
+        true
+      );
 
       return;
+    }
+    const { text, status } = giftRefusal(reply.text);
+    const content = Format.createMarkdown().addText(`状态：${status}。`).addNewline().addText(text);
 
-    case 'CUSTOM_SUCCESS':
-      md.addText(result.displayMsg);
-      if (result.rewardSummary.length > 0) {
-        md.addNewline();
-        md.addNewline();
+    for (const advice of giftCodeRecoveryTips('gift-codes.redeem', text)) {
+      content.addNewline().addBlockquote(Format.createMarkdown().addText(advice.description));
+    }
+    // Keep original structured advice that offers a different safe destination.
+    appendMiddlewareAdvice(
+      content,
+      reply.advice.filter(tip => tip.command !== giftEntry.command && tip.command !== giftMail.command)
+    );
+    await message.send(FormatGui({ ...frame, content, footer: [[giftMail], [giftEntry]] }));
+  };
+  let loaded;
 
-        for (const reward of result.rewardSummary) {
-          md.addText(reward);
-          md.addNewline();
-        }
+  try {
+    loaded = await runRobotBusiness(
+      e,
+      'gift-codes.redeem',
+      giftCodeArguments(e.MessageText ?? ''),
+      parseRobotGiftCode,
+      next,
+      adviceRenderer(renderFailure),
+      undefined,
+      async error => {
+        const reason = getCommandBusinessErrorMessage(error);
+
+        if (reason === undefined) { return false; }
+        await renderFailure(withBusinessRecovery('gift-codes.redeem', { title: frame.title, heading: '', text: reason, buttons: [], advice: [] }));
+
+        return true;
       }
+    );
+  } catch {
+    await renderFailure({ title: frame.title, heading: '', text: '礼包码兑换结果待核对，请查看邮件。', buttons: [], advice: [] });
 
-      {
-        void message.send(FormatGui({ isPrivate, bid, title: '礼包码', content: md, footer: successFooter }));
-      }
+    return;
   }
+  if (loaded.handled) { return; }
+  const result = loaded.data;
+
+  if (result.code === 'NO_CODE') {
+    await message.send(
+      buildBubble({
+        ...frame,
+        sections: [
+          {
+            lines: ['状态：请输入礼包码。', '使用 /礼包码 <真实兑换码> 兑换奖励', ...giftRequirements, '说明：示例文本不是可领取的礼包。'],
+            actions: [giftInput]
+          }
+        ],
+        footer: [[giftMail], [giftEntry]]
+      })
+    );
+
+    return;
+  }
+  const mail = result.emailId ? { label: '查看礼包邮件', command: `/查看邮件 ${result.emailId}` } : giftMail;
+
+  await message.send(
+    buildBubble({
+      ...frame,
+      status: 'done',
+      sections: [
+        { lines: ['状态：兑换成功。', result.displayMsg, '领取方式：打开邮件领取附件。'], actions: [mail] },
+        ...(result.rewardSummary.length ? [{ title: '邮件奖励', lines: result.rewardSummary.map(reward => `奖励：${reward}`) }] : [])
+      ],
+      footer: [...(result.emailId ? [[giftMail]] : []), [giftEntry]]
+    })
+  );
 });

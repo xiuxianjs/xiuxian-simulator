@@ -1,56 +1,64 @@
-import { commandText } from '@src/utils/commandPrefix';
-import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { isPrivateEvent } from '@src/utils/privateEvent';
 import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
+import { adviceRenderer } from '@src/response/feedbackRenderer';
 import { giftCodeRecoveryTips } from '@src/response/giftCodeRecovery';
 import { useMessage } from '@src/utils/useMessage';
-/**
- * 兑换码入口页面
- * 指令：/兑换码
- * 展示所有兑换码相关指令的快捷入口
- */
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotGiftHub } from '@src/api/bot/gift-code-robot-query';
 import { selects } from '@src/response/config';
+import { buildBubble } from '@src/response/presentation';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
+import { getCommandBusinessErrorMessage } from '@src/utils/commandError';
+import { giftBack, giftInput, giftMail, giftRequirements } from './view';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
-  const bid = e?.UserId;
-
   const [, next] = useEvent();
+  const frame = { isPrivate: isPrivateEvent(e), bid: e.UserId, title: '兑换码' };
+  const failure = async (reason = '兑换码入口加载失败，请稍后再试') => {
+    const content = Format.createMarkdown().addText(`状态：${reason}`);
+
+    appendMiddlewareAdvice(content, giftCodeRecoveryTips('gift-codes.hub', reason));
+    await message.send(FormatGui({ ...frame, content, footer: [[{ label: '重试', command: '/兑换码' }], [giftBack]] }));
+  };
 
   try {
-    const loaded = await runRobotBusiness(e, 'gift-codes.hub', {}, parseRobotGiftHub, next);
+    const loaded = await runRobotBusiness(
+      e,
+      'gift-codes.hub',
+      {},
+      parseRobotGiftHub,
+      next,
+      adviceRenderer(async reply => {
+        await failure(reply.text === '入口暂不可用' ? reply.text : undefined);
+      }),
+      undefined,
+      async error => {
+        const reason = getCommandBusinessErrorMessage(error);
 
-    if (loaded.handled) {
-      return;
-    }
+        if (reason === undefined) { return false; }
+        await failure(reason === '入口暂不可用' ? reason : undefined);
+
+        return true;
+      }
+    );
+
+    if (loaded.handled) { return; }
   } catch {
-    const md = Format.createMarkdown().addText('兑换码入口加载失败，请稍后再试');
-
-    appendMiddlewareAdvice(md, giftCodeRecoveryTips('gift-codes.hub', '入口加载失败'));
-    await message.send(FormatGui({ isPrivate: isPrivateEvent(e), bid, title: '兑换码', content: md }));
+    await failure();
 
     return;
   }
-
-  const md = Format.createMarkdown();
-
-  md.addButton(markdownButtonLabel('领取邀请奖励'), { data: commandText('领取邀请奖励') });
-  md.addText(' ——— 领取邀请好友累积奖励');
-  md.addNewline();
-  md.addText('公测预约');
-  md.addText(' ——— 公测预约登记与查看');
-
-  void message.send(
-    FormatGui({
-      isPrivate: isPrivateEvent(e),
-      bid,
-      title: '兑换码',
-      header: [{ label: '返回', command: '/我' }],
-      content: md
+  await message.send(
+    buildBubble({
+      ...frame,
+      sections: [
+        { lines: ['状态：请选择兑换方式。', ...giftRequirements], actions: [giftInput] },
+        { title: '邀请奖励', lines: ['说明：领取邀请好友累积奖励。'], actions: [{ label: '领取邀请奖励', command: '/领取邀请奖励' }] },
+        { title: '公测预约', lines: ['说明：公测预约登记与查看。'] }
+      ],
+      footer: [[giftMail], [giftBack]]
     })
   );
 });

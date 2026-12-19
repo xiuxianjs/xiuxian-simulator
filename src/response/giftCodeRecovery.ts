@@ -37,7 +37,7 @@ export function giftCodeRecoveryTips(operation: string, text: string): RecoveryT
       }
     ];
   }
-  if (/不在有效期|不存在或已失效|已领完|无效|已过期/.test(text)) {
+  if (/不在有效期|不存在或已失效|已领完|无效|已过期|尚未开始兑换/.test(text)) {
     return [
       {
         label: '查看兑换入口',
