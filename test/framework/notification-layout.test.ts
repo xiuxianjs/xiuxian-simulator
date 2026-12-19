@@ -9,7 +9,7 @@ import { notificationNoticeData } from '../../src/notification/presentation';
 import robberyRecords from '../../src/response/robberyRecord/res';
 import pkReport from '../../src/response/pkReport/res';
 import notificationHistory from '../../src/response/notification/history/res';
-import { businessEnvelope, gameFixture } from './fixture';
+import { businessEnvelope, gameFixture, globalNavigationCommands } from './fixture';
 
 before(() => mock.timers.enable({ apis: ['setTimeout'] }));
 after(() => { mock.timers.reset(); shutdownLogger(); });
@@ -170,7 +170,7 @@ test('通知历史每条独立引用块，保留加粗标题、北京时间与�
   assert.ok(message.commands.includes('/我的资料'));
   assert.ok(message.commands.includes('/我的通知 2'));
   assert.ok(message.commands.includes('/通知设置'));
-  assert.deepEqual(message.commands.slice(-5), ['/我的通知 1', '/我的通知 3', '/我的通知 2', '/通知设置', '/我的资料']);
+  assert.deepEqual(message.commands.slice(-10), ['/我的通知 1', '/我的通知 3', '/我的通知 2', '/通知设置', '/我的资料', ...globalNavigationCommands]);
   assert.ok(message.commands.includes('/我的通知 1'));
   assert.ok(message.commands.includes('/我的通知 3'));
 });
@@ -189,9 +189,9 @@ test('通知历史空页与读取失败区分，刷新和重试保留当前页',
     assert.match(view.text, state ? /状态：通知记录暂时无法加载/ : /状态：本页暂无通知/);
     assert.doesNotMatch(view.text, /内部.*占位词/);
     assert.match(view.text, state ? /重试/ : /刷新/);
-    assert.deepEqual(view.commands, state
+    assert.deepEqual(view.commands, [...(state
       ? ['/我的通知 2', '/通知设置', '/我的资料']
-      : ['/我的通知 1', '/我的通知 3', '/我的通知 2', '/通知设置', '/我的资料']);
+      : ['/我的通知 1', '/我的通知 3', '/我的通知 2', '/通知设置', '/我的资料']), ...globalNavigationCommands]);
   }
   assert.equal(requests.length, 2);
   assert.ok(requests.every(request => request.path.endsWith('/notifications.history')));

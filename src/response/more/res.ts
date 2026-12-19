@@ -59,8 +59,7 @@ function catalogPage(isPrivate: boolean, bid: string, scope: string | undefined,
       title: '指令大全 · 分类',
       sections,
       nav: { current, total, count, command: `${COMMAND_TABLE_ENTRY} 分类 {page}`, autoEnter: false },
-      footer: [[searchButton], [backToTable, backToMore]],
-      bar: false
+      footer: [[searchButton], [backToTable, backToMore]]
     });
   }
 
@@ -145,8 +144,7 @@ function commandTable({
     title,
     content: md,
     nav: total > 1 ? { current, total, count, command, autoEnter: false } : undefined,
-    footer,
-    bar: false
+    footer
   });
 }
 
@@ -167,7 +165,7 @@ function searchPage(event: SearchEvent, selection: SearchSelection) {
 
   const title = '指令搜索';
   const footer = [[searchButton], [backToTable, { label: '返回更多', command: '/更多' }]];
-  const notice = (text: string) => buildBubble({ isPrivate, bid, title, sections: [{ lines: [text] }], footer, bar: false });
+  const notice = (text: string) => buildBubble({ isPrivate, bid, title, sections: [{ lines: [text] }], footer });
   const now = Date.now();
   let entries: typeof COMMAND_CATALOG;
   let reference: string | undefined;
@@ -268,8 +266,7 @@ export default onResponse(selects, async e => {
             { label: '指令大全', command: COMMAND_TABLE_ENTRY }
           ],
           [backToProfile]
-        ],
-        bar: false
+        ]
       })
     );
   let access;
@@ -371,7 +368,6 @@ export default onResponse(selects, async e => {
               }
             : { label: '返回更多', command: rootPage > 1 ? `/更多 分类 ${rootPage}` : '/更多' }
         ],
-        bar: false,
         nav: total > 1 ? { current, total, command: `/更多 ${category.name} {page}`, autoEnter: false } : undefined
       })
     );

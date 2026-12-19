@@ -32,7 +32,7 @@ export default onResponse(selects, async e => {
   const [, next] = useEvent();
   const { categoryId, content } = parseCommand(e.MessageText ?? '');
   const mode = !categoryId ? (content ? 'choose' : 'menu') : content ? 'submit' : 'selected';
-  const frame = { isPrivate: isPrivateEvent(e), bid: e.UserId, title: '提交反馈', bar: false as const };
+  const frame = { isPrivate: isPrivateEvent(e), bid: e.UserId, title: '提交反馈' };
   const receipt = (status: BubbleStatus, lines: string[], actions: BubbleAction[] = [], back = backToFeedback) => message.send(
       buildBubble({
         ...frame,
@@ -99,7 +99,9 @@ export default onResponse(selects, async e => {
 
     return;
   }
-  if (loaded.handled) { return; }
+  if (loaded.handled) {
+    return;
+  }
 
   const { categories, result } = loaded.data;
 

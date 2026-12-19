@@ -9,13 +9,13 @@ import invitees from '../../src/response/referral/invitees/res';
 import count from '../../src/response/referral/rewardRules/count/res';
 import realm from '../../src/response/referral/rewardRules/realm/res';
 import vip from '../../src/response/referral/rewardRules/vip/res';
-import { businessEnvelope, gameFixture } from './fixture';
+import { businessEnvelope, gameFixture, globalNavigationCommands } from './fixture';
 
 before(() => mock.timers.enable({ apis: ['setTimeout'] }));
 after(async () => { mock.timers.reset(); await shutdownLogger(); });
 const entries = [
-  { handler: bind, command: '/绑定邀请码 tt-2', operation: 'referral.bind', args: { code: 'tt-2' }, expected: '/我的信息', fallback: '绑定失败' },
-  { handler: claim, command: '/领取邀请奖励', operation: 'referral.claim', args: {}, expected: '/我的邀请', fallback: '领取失败' },
+  { handler: bind, command: '/绑定邀请码 tt-2', operation: 'referral.bind', args: { code: 'tt-2' }, expected: '/我的信息', fallback: '绑定结果待核对' },
+  { handler: claim, command: '/领取邀请奖励', operation: 'referral.claim', args: {}, expected: '/我的邀请', fallback: '领取结果待核对' },
   { handler: code, command: '/邀请码', operation: 'referral.code', args: {}, expected: '/我的邀请', fallback: '查询邀请码信息失败' },
   { handler: invitees, command: '/我的邀请', operation: 'referral.invitees', args: { page: 1 }, expected: '/我的邀请 1', fallback: '服务暂时不可用' },
   { handler: count, command: '/邀请人数奖励', operation: 'referral.rules-count', args: {}, expected: '/我的邀请', fallback: '查询失败' },
@@ -49,6 +49,10 @@ for (const entry of cases) for (const isPrivate of [false, true]) for (const mod
     assert.ok(view.text.includes(entry.reason));
     assert.ok(view.text.includes(entry.text), view.text);
     assert.ok(view.commands.includes(entry.expected));
+    if (entry.handler === bind || entry.handler === claim || entries.slice(4).some(rule => rule.handler === entry.handler)) {
+      assert.ok(view.commands.includes('/邀请码'));
+      assert.deepEqual(view.commands.slice(-5), globalNavigationCommands);
+    }
     assert.ok(!view.commands.includes('/领取邀请奖励'));
     assert.ok(!view.commands.some(command => /^\/绑定邀请码\s/.test(command)));
     if (entry.reason.includes('重复提醒')) assert.equal(view.text.split('重复提醒').length - 1, 1);
@@ -63,6 +67,7 @@ for (const entry of entries) for (const isPrivate of [false, true]) {
     const view = inspectMessage(result.messages[0].nodes);
     assert.equal(requests.length, 1);
     assert.ok(view.text.includes(entry.fallback), view.text);
+    assert.deepEqual(view.commands.slice(-5), globalNavigationCommands);
     assert.ok(view.commands.includes(entry.expected));
     assert.ok(!view.commands.includes('/领取邀请奖励'));
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
@@ -109,12 +114,12 @@ test('邀请码与邀请列表将领奖、分页和返回按顺序展示', async
   const home = await app.runHandler(code, app.events.privateMessage({ text: '/邀请码', platform: 'qq-bot' }));
   const homeView = inspectMessage(home.messages[0].nodes);
   assert.match(homeView.text, /有邀请奖励待领取/);
-  assert.deepEqual(homeView.commands, ['/领取邀请奖励', '/我的邀请', '/邀请人数奖励', '/邀请VIP奖励', '/邀请境界奖励', '/更多 权益与充值']);
+  assert.deepEqual(homeView.commands, ['/领取邀请奖励', '/我的邀请', '/邀请人数奖励', '/邀请VIP奖励', '/邀请境界奖励', '/更多 权益与充值', ...globalNavigationCommands]);
   const list = await app.runHandler(invitees, app.events.privateMessage({ text: '/我的邀请', platform: 'qq-bot' }));
   const listView = inspectMessage(list.messages[0].nodes);
   assert.match(listView.text, /#12 · MID M123/);
   assert.match(listView.text, /待领取 1 条 · 已领取 2 条/);
-  assert.deepEqual(listView.commands, ['/查看信息 12', '/邀请入队 12', '/我的邀请 2', '/领取邀请奖励', '/邀请码']);
+  assert.deepEqual(listView.commands, ['/查看信息 12', '/邀请入队 12', '/我的邀请 2', '/领取邀请奖励', '/邀请码', ...globalNavigationCommands]);
   assert.equal(requests.length, 2);
 });
 for (const entry of entries) for (const isPrivate of [false, true]) {

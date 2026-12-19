@@ -4,7 +4,7 @@ import { shutdownLogger } from 'alemonjs';
 import { inspectMessage } from 'alemonjs/testing';
 import { createGameRouter } from '../../src/router';
 import compose from '../../src/response/feedbacks/feedbackGame/res';
-import { businessEnvelope, gameFixture } from './fixture';
+import { businessEnvelope, gameFixture, globalNavigationCommands } from './fixture';
 
 after(() => shutdownLogger());
 
@@ -36,7 +36,7 @@ test('反馈分类、内容输入及旧指令经真实路由展示，直接提�
     assert.equal(result.messages.length, 1);
     const view = inspectMessage(result.messages[0].nodes);
     assert.match(view.text, pattern);
-    assert.deepEqual(view.commands, commands);
+    assert.deepEqual(view.commands, [...commands, ...globalNavigationCommands]);
     assert.doesNotMatch(JSON.stringify(result.messages[0].nodes), new RegExp(content));
     if (mode !== 'submit') {
       assert.match(view.text, /10–200 个字符/);
@@ -54,7 +54,7 @@ test('反馈分类、内容输入及旧指令经真实路由展示，直接提�
   const result = await app.runHandler(compose, app.events.privateMessage({ text: '/提交反馈', platform: 'qq-bot' }));
   const view = inspectMessage(result.messages[0].nodes);
   assert.match(view.text, /暂时没有可选分类/);
-  assert.deepEqual(view.commands, ['/提交反馈', '/我的反馈', '/更多']);
+  assert.deepEqual(view.commands, ['/提交反馈', '/我的反馈', '/更多', ...globalNavigationCommands]);
   assert.equal(requests.length, 7);
 });
 
@@ -89,7 +89,7 @@ test('反馈提交校验、审核、每日上限和未知结果均提供安全�
     assert.equal(result.messages.length, 1);
     const view = inspectMessage(result.messages[0].nodes);
     assert.match(view.text, pattern);
-    assert.deepEqual(view.commands, commands);
+    assert.deepEqual(view.commands, [...commands, ...globalNavigationCommands]);
     assert.doesNotMatch(JSON.stringify(result.messages[0].nodes), new RegExp(content));
     assert.deepEqual(requests.at(-1)?.body.arguments, { mode: 'submit', categoryId: 1, content });
   }

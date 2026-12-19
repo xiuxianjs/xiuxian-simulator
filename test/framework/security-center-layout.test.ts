@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { shutdownLogger } from 'alemonjs';
 import { inspectMessage } from 'alemonjs/testing';
-import { businessEnvelope, gameFixture } from './fixture';
+import { businessEnvelope, gameFixture, globalNavigationCommands } from './fixture';
 import { createGameRouter } from '../../src/router';
 
 after(() => shutdownLogger());
@@ -29,7 +29,7 @@ test('安全中心真实路由展示本人状态及操作，拒绝群聊异常�
     const view = await open(text, true);
     assert.match(view.text, /测试角色 #1[\s\S]*账号已识别[\s\S]*固定密码：未设置/);
     assert.match(view.text, /临时登录[\s\S]*设置密码/);
-    assert.deepEqual(view.commands, ['/登录', '/设置密码 ', '/更多']);
+    assert.deepEqual(view.commands, ['/登录', '/设置密码 ', '/更多', ...globalNavigationCommands]);
     assert.deepEqual(requests.at(-1)?.body.arguments, { private: true, profileVersion: 2 });
   }
   hasPassword = true;
@@ -44,7 +44,7 @@ test('安全中心真实路由展示本人状态及操作，拒绝群聊异常�
   unavailable = true;
   const failed = await open('/安全中心', true);
   assert.match(failed.text, /账号资料暂时无法读取/);
-  assert.deepEqual(failed.commands, ['/安全中心', '/更多']);
+  assert.deepEqual(failed.commands, ['/安全中心', '/更多', ...globalNavigationCommands]);
   assert.doesNotMatch(failed.text, /请先注册|占位标题/);
   assert.equal(requests.length, 6);
 });

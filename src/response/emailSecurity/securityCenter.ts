@@ -10,12 +10,13 @@ export default onResponse(selects, async e => {
   const [message] = useMessage();
   const [, parentNext] = useEvent();
   const isPrivate = isPrivateEvent(e);
-  const frame = { isPrivate, bid: e.UserId, title: '安全中心', bar: false as const };
+  const frame = { isPrivate, bid: e.UserId, title: '安全中心' };
   const back = { label: '返回更多', command: '/更多' };
 
   const privateOnly = () => message.send(
       buildBubble({
         ...frame,
+        bar: false,
         sections: [{ lines: ['状态：安全中心及账号安全操作仅限私聊。', '说明：请私聊机器人发送 /安全中心。'] }]
       })
     );
@@ -43,16 +44,26 @@ export default onResponse(selects, async e => {
       parseRobotSecurityCenter,
       parentNext,
       async () => {
-        if (isPrivate) { await unavailable(); } else { await privateOnly(); }
+        if (isPrivate) {
+          await unavailable();
+        } else {
+          await privateOnly();
+        }
       }
     );
   } catch (error) {
     logger.error('[安全中心] 查询失败', error);
-    if (isPrivate) { await unavailable(); } else { await privateOnly(); }
+    if (isPrivate) {
+      await unavailable();
+    } else {
+      await privateOnly();
+    }
 
     return;
   }
-  if (response.handled) { return; }
+  if (response.handled) {
+    return;
+  }
   if (!isPrivate) {
     // Never render account facts in a group, including an unexpected success receipt.
     await privateOnly();

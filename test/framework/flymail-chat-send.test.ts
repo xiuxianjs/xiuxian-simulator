@@ -3,7 +3,7 @@ import { after, before, mock, test } from 'node:test';
 import { ResultCode, shutdownLogger } from 'alemonjs';
 import { inspectMessage } from 'alemonjs/testing';
 import handler from '../../src/response/flyMail/send/res';
-import { businessEnvelope, gameFixture } from './fixture';
+import { businessEnvelope, gameFixture, globalNavigationCommands } from './fixture';
 
 before(() => mock.timers.enable({ apis: ['setTimeout'] }));
 after(async () => { mock.timers.reset(); await shutdownLogger(); });
@@ -31,7 +31,7 @@ for (const privateChat of [true]) {
     const view = inspectMessage(message.nodes);
     assert.match(view.text, /柳如烟（MID QX000888）/);
     assert.match(view.text, /状态：飞信已发送/);
-    assert.deepEqual(view.commands, ['/发飞信 1000005 [会话:41] ', '/飞信 会话 41', '/发飞信 1000005 [会话:41] ', '/飞信']);
+    assert.deepEqual(view.commands, ['/发飞信 1000005 [会话:41] ', '/飞信 会话 41', '/发飞信 1000005 [会话:41] ', '/飞信', ...globalNavigationCommands]);
     const quotes = message.nodes.flatMap(node => node.type === 'Markdown' ? node.value.filter(child => child.type === 'MD.blockquote') : []);
     assert.equal(quotes.length, 3);
     for (const [index, [name, content]] of [['我', '你好哟'], ['柳如烟', '你好'], ['我', '在吗在吗']].entries()) {
@@ -107,7 +107,7 @@ test('发送接口中断只引导查看，不暴露异常也不提供重复发�
   const view = inspectMessage(result.messages[0].nodes);
   assert.match(view.text, /结果待确认/);
   assert.doesNotMatch(view.text, /socket|重新发送/);
-  assert.deepEqual(view.commands, ['/飞信']);
+  assert.deepEqual(view.commands, ['/飞信', ...globalNavigationCommands]);
 });
 
 test('回复结果待确认时可直接核对原会话，无正文回显或重发按钮', async t => {
@@ -120,7 +120,7 @@ test('回复结果待确认时可直接核对原会话，无正文回显或重�
   const view = inspectMessage(result.messages[0].nodes);
   assert.match(view.text, /发送结果待确认/);
   assert.doesNotMatch(view.text, /测试正文|socket|重发/);
-  assert.deepEqual(view.commands, ['/飞信 会话 41']);
+  assert.deepEqual(view.commands, ['/飞信 会话 41', ...globalNavigationCommands]);
 });
 
 test('明确拒绝只保留原收件人，收信人屏蔽时不提供解除操作', async t => {
@@ -133,7 +133,7 @@ test('明确拒绝只保留原收件人，收信人屏蔽时不提供解除操�
   assert.equal(result.messages.length, 1);
   assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   const rejected = inspectMessage(result.messages[0].nodes);
-  assert.deepEqual(rejected.commands, ['/发飞信 5 ', '/飞信']);
+  assert.deepEqual(rejected.commands, ['/发飞信 5 ', '/飞信', ...globalNavigationCommands]);
   assert.doesNotMatch(rejected.text, /原正文/);
   blocked = true;
   const refused = await app.runHandler(handler, app.events.privateMessage({ text: '/发飞信 5 原正文', platform: 'qq-bot' }));
@@ -141,7 +141,7 @@ test('明确拒绝只保留原收件人，收信人屏蔽时不提供解除操�
   assert.equal(refused.actions[refused.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   const view = inspectMessage(refused.messages[0].nodes);
   assert.match(view.text, /对方已屏蔽你的飞信/);
-  assert.deepEqual(view.commands, ['/飞信']);
+  assert.deepEqual(view.commands, ['/飞信', ...globalNavigationCommands]);
 });
 
 test('被拒绝的会话回复保留会话编号并移除旧服务端附带的正文', async t => {
@@ -152,7 +152,7 @@ test('被拒绝的会话回复保留会话编号并移除旧服务端附带的�
   const result = await app.runHandler(handler, app.events.privateMessage({ text: '/发队伍飞信 [会话:41] 原正文', platform: 'qq-bot' }));
   assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   const view = inspectMessage(result.messages[0].nodes);
-  assert.deepEqual(view.commands, ['/发队伍飞信 [会话:41] ', '/飞信 队伍']);
+  assert.deepEqual(view.commands, ['/发队伍飞信 [会话:41] ', '/飞信 队伍', ...globalNavigationCommands]);
   assert.doesNotMatch(view.text, /原正文/);
 });
 
@@ -201,6 +201,6 @@ for (const [reason, editable] of [
     const view = inspectMessage(message.nodes);
     assert.match(view.text, editable ? /飞信内容未通过审核，请修改后重试/ : /飞信操作未完成/);
     assert.doesNotMatch(view.text, /旧正文占位词/);
-    assert.deepEqual(view.commands, editable ? ['/发飞信 5 ', '/飞信'] : ['/飞信']);
+    assert.deepEqual(view.commands, [...(editable ? ['/发飞信 5 ', '/飞信'] : ['/飞信']), ...globalNavigationCommands]);
   });
 }

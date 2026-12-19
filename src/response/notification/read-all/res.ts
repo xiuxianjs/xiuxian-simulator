@@ -27,7 +27,6 @@ export default onResponse(selects, async e => {
     isPrivate: isPrivateEvent(e),
     bid: e.UserId,
     title: '一键通知已读',
-    bar: false as const,
     footer: [
       [{ label: '通知设置', command: '/通知设置' }],
       [

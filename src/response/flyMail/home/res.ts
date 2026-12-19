@@ -43,7 +43,7 @@ export default onResponse(selects, async e => {
   if (muteList) {
     const requestedPage = Math.max(1, Number(muteList[1] ?? 1));
     const pageSize = 5;
-    const frame = { isPrivate, bid, title: '飞信 · 屏蔽名单', bar: false as const };
+    const frame = { isPrivate, bid, title: '飞信 · 屏蔽名单' };
     const back = { label: '返回飞信', command: '/飞信' };
     const sendFailure = async (reason?: string) => {
       const locked = reason && /^(?:需达到.+后开放|炼气.+及以上方可开启该功能)/.test(reason);

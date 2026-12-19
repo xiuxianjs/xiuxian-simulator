@@ -61,7 +61,6 @@ export default onResponse(selects, async e => {
         isPrivate: e.isPrivate,
         bid: e.UserId,
         title: flyMailLabels[parsed.scope],
-        bar: false,
         content: Format.createMarkdown().addText(text),
         footer: back ? [actions, [back]] : actions
       })
@@ -157,7 +156,6 @@ export default onResponse(selects, async e => {
       FormatGui({
         isPrivate: e.isPrivate,
         bid: e.UserId,
-        bar: false,
         title: flyMailLabels[parsed.scope],
         content: md,
         footer: back ? [actions, [back]] : actions

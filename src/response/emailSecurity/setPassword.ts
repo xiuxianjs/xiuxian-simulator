@@ -16,7 +16,7 @@ export default onResponse(selects, async e => {
         isPrivate,
         bid,
         title: isPrivate ? '设置密码' : '账号安全',
-        bar: false,
+        bar: isPrivate ? undefined : false,
         status,
         lines,
         actions: isPrivate ? actions : undefined,
@@ -60,11 +60,17 @@ export default onResponse(selects, async e => {
       }
     );
   } catch {
-    if (isPrivate) { await pending(); } else { await privateOnly(); }
+    if (isPrivate) {
+      await pending();
+    } else {
+      await privateOnly();
+    }
 
     return;
   }
-  if (response.handled) { return; }
+  if (response.handled) {
+    return;
+  }
   if (!isPrivate) {
     await privateOnly();
 

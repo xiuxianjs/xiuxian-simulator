@@ -12,7 +12,7 @@ export default onResponse(selects, async e => {
   const [, next] = useEvent();
   const { keyword, page, searchReference } = parseQueryParams(e.MessageText ?? '');
   const searching = Boolean(keyword ?? searchReference);
-  const frame = { isPrivate: isPrivateEvent(e), bid: e.UserId, title: searching ? '词典 · 搜索' : '词典', bar: false as const };
+  const frame = { isPrivate: isPrivateEvent(e), bid: e.UserId, title: searching ? '词典 · 搜索' : '词典' };
   const back = searching ? glossaryBack : { label: '返回更多', command: '/更多' };
   const footer = [
     [glossarySearch, glossaryCategory],
@@ -48,7 +48,9 @@ export default onResponse(selects, async e => {
 
     return;
   }
-  if (loaded.handled) { return; }
+  if (loaded.handled) {
+    return;
+  }
 
   const view = loaded.data;
 
@@ -58,7 +60,9 @@ export default onResponse(selects, async e => {
 
     if (entry.editCount > 0) {
       lines.push(`编辑：${entry.editCount}次`);
-      if (entry.lastEditorName) { lines.push(`最后编辑：${entry.lastEditorName}`); }
+      if (entry.lastEditorName) {
+        lines.push(`最后编辑：${entry.lastEditorName}`);
+      }
     }
     await message.send(
       buildBubble({

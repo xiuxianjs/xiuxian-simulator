@@ -4,7 +4,7 @@ import { shutdownLogger } from 'alemonjs';
 import { inspectMessage } from 'alemonjs/testing';
 import mine from '../../src/response/feedbacks/feedbacksMe/res';
 import detail from '../../src/response/feedbacks/feedbackInfo/res';
-import { businessEnvelope, gameFixture } from './fixture';
+import { businessEnvelope, gameFixture, globalNavigationCommands } from './fixture';
 
 after(() => shutdownLogger());
 
@@ -38,7 +38,7 @@ test('我的反馈按对象展示，分页与提交及返回依次排列，空�
     assert.equal(result.messages.length, 1);
     const view = inspectMessage(result.messages[0].nodes);
     assert.match(view.text, pattern);
-    assert.deepEqual(view.commands, commands);
+    assert.deepEqual(view.commands, [...commands, ...globalNavigationCommands]);
     if (state === 'list') {
       assert.match(view.text, /未回复/);
       assert.match(view.text, /已回复/);
@@ -73,9 +73,9 @@ test('反馈详情保留完整原文和真实回复状态，无法查看时可�
     assert.equal(result.messages.length, 1);
     const view = inspectMessage(result.messages[0].nodes);
     assert.match(view.text, pattern);
-    assert.deepEqual(view.commands, ['refused', 'mismatch'].includes(state)
+    assert.deepEqual(view.commands, [...(['refused', 'mismatch'].includes(state)
       ? ['/查看反馈 12', '/提交反馈', '/我的反馈']
-      : ['/提交反馈', '/我的反馈']);
+      : ['/提交反馈', '/我的反馈']), ...globalNavigationCommands]);
     if (['waiting', 'replied', 'missing'].includes(state)) {
       assert.ok(view.text.includes(feedback.content));
       assert.match(view.text, /提交时间：2026-12-18 16:30:00/);

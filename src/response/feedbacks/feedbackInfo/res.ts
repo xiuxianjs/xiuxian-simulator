@@ -12,7 +12,7 @@ export default onResponse(selects, async e => {
   const [message] = useMessage();
   const [, next] = useEvent();
   const feedbackId = parseFeedbackId(e.MessageText ?? '');
-  const frame = { isPrivate: isPrivateEvent(e), bid: e.UserId, title: '反馈详情', bar: false as const };
+  const frame = { isPrivate: isPrivateEvent(e), bid: e.UserId, title: '反馈详情' };
   const validId = feedbackId !== null && Number.isSafeInteger(feedbackId) && feedbackId > 0;
   const failure = (reason?: string) => message.send(
       buildBubble({
@@ -50,7 +50,9 @@ export default onResponse(selects, async e => {
 
     return;
   }
-  if (loaded.handled) { return; }
+  if (loaded.handled) {
+    return;
+  }
   const feedback = loaded.data;
   const entry = feedbackEntry(feedback, true);
 

@@ -9,7 +9,7 @@ import router from '../../src/router';
 import handler from '../../src/response/message/me/res';
 import readAllHandler from '../../src/response/notification/read-all/res';
 import { validateHomeNotifications } from '../../src/api/bot/home-notification-queries';
-import { businessEnvelope, gameFixture } from './fixture';
+import { businessEnvelope, gameFixture, globalNavigationCommands } from './fixture';
 
 // createTestApp owns the framework clock; freeze native delayed platform hooks separately.
 before(() => mock.timers.enable({ apis: ['setTimeout'] }));
@@ -120,14 +120,14 @@ for (const privateChat of [false, true]) {
       const view = inspectMessage(result.messages[0].nodes);
       assert.match(view.text, expected);
       assert.match(view.text, /历史记录仍保留/);
-      assert.deepEqual(view.commands, ['/通知设置', '/我的通知', '/我的资料']);
+      assert.deepEqual(view.commands, ['/通知设置', '/我的通知', '/我的资料', ...globalNavigationCommands]);
       assert.doesNotMatch(view.text, /内部异常占位词/);
     }
     interrupted = true;
     const failed = await app.runHandler(readAllHandler, event());
     const view = inspectMessage(failed.messages[0].nodes);
     assert.match(view.text, /已读结果待核对[\s\S]*数量待确认/);
-    assert.deepEqual(view.commands, ['/通知设置', '/我的通知', '/我的资料']);
+    assert.deepEqual(view.commands, ['/通知设置', '/我的通知', '/我的资料', ...globalNavigationCommands]);
     assert.equal(requests.length, 7);
   });
 }

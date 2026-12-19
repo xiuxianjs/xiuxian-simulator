@@ -30,7 +30,7 @@ export default onResponse(selects, async e => {
   }
   const page = Number(match[1] ?? 1);
   const isPrivate = isPrivateEvent(e);
-  const frame = { isPrivate, bid: e.UserId, title: '我的通知', bar: false as const };
+  const frame = { isPrivate, bid: e.UserId, title: '我的通知' };
   const footer = (current: number, failed = false) => [
     [
       { label: failed ? '重试' : '刷新', command: `/我的通知 ${current}`, autoEnter: false },

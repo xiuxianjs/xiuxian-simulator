@@ -1,68 +1,45 @@
-import { appendMiddlewareAdvice, sendMiddlewareReply } from '@src/response/middlewareReply';
-import { adviceRenderer } from '@src/response/feedbackRenderer';
-import { referralRecoveryTips } from '@src/response/referralRecovery';
 import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotReferralClaim } from '@src/api/bot/referral-actions-robot-query';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation';
+import { isPrivateEvent } from '@src/utils/privateEvent';
+import { onResponse, useEvent } from 'alemonjs';
+import { backToReferral, referralRefusal, viewInvitees } from '../receipt';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
-  const bid = e.UserId;
-  const isPrivate = e.isPrivate ?? false;
-
   const [, next] = useEvent();
-  const renderFailure = async (text: string) => {
-    const content = Format.createMarkdown();
+  const frame = { isPrivate: isPrivateEvent(e), bid: e.UserId, title: '领取邀请奖励' };
+  const refusal = referralRefusal(e, 'referral.claim', frame.title, reason => {
+    const first = reason.split('\n')[0];
 
-    content.addText(text);
-    appendMiddlewareAdvice(content, referralRecoveryTips('referral.claim', text));
-    await message.send(FormatGui({ isPrivate, bid, title: '领取邀请奖励', content, footer: [{ label: '邀请码', command: '/邀请码' }] }));
-  };
-  let result: ReturnType<typeof parseRobotReferralClaim>;
+    if (first === '暂无可领取的奖励' || first === '暂无可领取的邀请码奖励') { return '暂无可领取奖励。'; }
+    if (/^(旧奖励缺少可恢复快照|已达成奖励快照异常|奖励配置已失效)/.test(first)) { return '领取未完成。'; }
+
+    return '领取结果待核对。';
+  });
+  let loaded;
 
   try {
-    const loaded = await runRobotBusiness(
-      e,
-      'referral.claim',
-      {},
-      parseRobotReferralClaim,
-      next,
-      adviceRenderer(reply => sendMiddlewareReply(e, { ...reply, title: '领取邀请奖励', buttons: [...reply.buttons, { label: '邀请码', command: '/邀请码' }] }))
-    );
-
-    if (loaded.handled) {
-      return;
-    }
-    result = loaded.data;
+    loaded = await runRobotBusiness(e, 'referral.claim', {}, parseRobotReferralClaim, next, refusal.render, undefined, refusal.handleError);
   } catch {
-    await renderFailure('领取失败，请稍后再试');
+    await refusal.fallback('本次领取未获完整确认。');
 
     return;
   }
-  const md = Format.createMarkdown();
+  if (loaded.handled) { return; }
+  const result = loaded.data;
 
-  md.addText(result.displayMsg);
-
-  if (result.rewards.length > 0) {
-    md.addNewline();
-    md.addNewline();
-
-    for (const reward of result.rewards) {
-      md.addText(reward);
-      md.addNewline();
-    }
-  }
-
-  void message.send(
-    FormatGui({
-      isPrivate,
-      bid,
-      title: '领取邀请奖励',
-      content: md,
-      footer: [{ label: '邀请码', command: '/邀请码' }]
+  await message.send(
+    buildBubble({
+      ...frame,
+      status: 'done',
+      sections: [
+        { lines: ['状态：领取成功。', result.displayMsg] },
+        ...(result.rewards.length ? [{ title: '本次获得', lines: result.rewards.map(reward => `奖励：${reward}`) }] : [])
+      ],
+      footer: [[viewInvitees], [backToReferral]]
     })
   );
 });

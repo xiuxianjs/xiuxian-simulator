@@ -6,7 +6,7 @@ import { inspectMessage } from 'alemonjs/testing';
 import handler from '../../src/response/flyMail/home/res';
 import { parseFlyMailHomeCommand } from '../../src/utils/flyMailCommand';
 import { parseRobotFriendInbox } from '../../src/api/bot/fly-mail-queries';
-import { businessEnvelope, gameFixture } from './fixture';
+import { businessEnvelope, gameFixture, globalNavigationCommands } from './fixture';
 
 before(() => mock.timers.enable({ apis: ['setTimeout'] }));
 after(async () => { mock.timers.reset(); await shutdownLogger(); });
@@ -245,7 +245,7 @@ test('屏蔽和解除的写入结果待核对时可查看名单或返回飞信',
     assert.ok(view.text.includes('状态：' + state));
     assert.match(view.text, /对象：道友 #141/);
     assert.doesNotMatch(view.text, /已屏蔽|已解除|私有异常占位词/);
-    assert.deepEqual(view.commands, ['/飞信 屏蔽名单', '/飞信']);
+    assert.deepEqual(view.commands, ['/飞信 屏蔽名单', '/飞信', ...globalNavigationCommands]);
     assert.ok(requests.at(-1)?.path.endsWith('/' + operation));
     assert.deepEqual(requests.at(-1)?.body.arguments, { targetUid: '141', targetBid: null });
   }
@@ -276,7 +276,7 @@ test('从飞信主页打开屏蔽名单，分页并用原指令逐条解除', as
   assert.doesNotMatch(first.text, /旧名字占位词|会话41记录1/);
   assert.deepEqual(first.commands.slice(0, 5), [141, 142, 143, 144, 145].map(id => '/飞信解除 ' + id));
   const second = await open('/飞信 屏蔽名单 2');
-  assert.deepEqual(second.commands, ['/飞信解除 146', '/飞信 屏蔽名单 1', '/飞信']);
+  assert.deepEqual(second.commands, ['/飞信解除 146', '/飞信 屏蔽名单 1', '/飞信', ...globalNavigationCommands]);
   const receipt = await open(second.commands[0], muteHandler);
   assert.ok(receipt.commands.includes('/飞信 屏蔽名单'));
   assert.deepEqual(requests.at(-1)?.body.arguments, { targetUid: '146', targetBid: null });
@@ -300,7 +300,7 @@ test('屏蔽名单加载失败保留重试与返回，避免显示成空名单',
   const view = inspectMessage(result.messages[0].nodes);
   assert.match(view.text, /屏蔽名单暂时无法读取/);
   assert.doesNotMatch(view.text, /当前没有屏蔽|占位词/);
-  assert.deepEqual(view.commands, ['/飞信 屏蔽名单 2', '/飞信']);
+  assert.deepEqual(view.commands, ['/飞信 屏蔽名单 2', '/飞信', ...globalNavigationCommands]);
 });
 
 test('飞信查看拒绝使用固定提示和当前会话刷新按钮', async t => {

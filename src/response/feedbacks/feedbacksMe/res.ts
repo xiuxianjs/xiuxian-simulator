@@ -12,7 +12,7 @@ export default onResponse(selects, async e => {
   const [message] = useMessage();
   const [, next] = useEvent();
   const page = parsePageNumber(e.MessageText ?? '');
-  const frame = { isPrivate: isPrivateEvent(e), bid: e.UserId, title: '我的反馈', bar: false as const };
+  const frame = { isPrivate: isPrivateEvent(e), bid: e.UserId, title: '我的反馈' };
   const retryPage = Number.isSafeInteger(page) && page > 0 ? page : 1;
   const failure = () => message.send(
       buildBubble({
@@ -33,7 +33,9 @@ export default onResponse(selects, async e => {
 
     return;
   }
-  if (loaded.handled) { return; }
+  if (loaded.handled) {
+    return;
+  }
   const result = loaded.data;
   const items = result.feedbacks.map(item => feedbackEntry(item));
   const outOfRange = result.currentPage > Math.max(1, result.totalPages);

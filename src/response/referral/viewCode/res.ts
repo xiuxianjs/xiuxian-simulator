@@ -18,7 +18,7 @@ const back = { label: '返回仙缘与供奉', command: '/更多 权益与充值
 export default onResponse(selects, async e => {
   const [message] = useMessage();
   const [, next] = useEvent();
-  const frame = { isPrivate: isPrivateEvent(e), bid: e.UserId, title: '邀请码', bar: false as const };
+  const frame = { isPrivate: isPrivateEvent(e), bid: e.UserId, title: '邀请码' };
   const renderRefusal = (reply: RobotMiddlewareReply) => sendMiddlewareReply(
       e,
       {
@@ -26,7 +26,7 @@ export default onResponse(selects, async e => {
         title: frame.title,
         buttons: [...reply.buttons, ...(!reply.buttons.some(button => button.command === back.command) ? [back] : [])]
       },
-      'footer-only',
+      'footer',
       true
     );
   const renderFailure = async () => {
@@ -41,7 +41,9 @@ export default onResponse(selects, async e => {
     loaded = await runRobotBusiness(e, 'referral.code', {}, parseRobotReferralCode, next, adviceRenderer(renderRefusal), undefined, async error => {
       const reason = getCommandBusinessErrorMessage(error);
 
-      if (reason === undefined) { return false; }
+      if (reason === undefined) {
+        return false;
+      }
       await renderRefusal(withBusinessRecovery('referral.code', { title: frame.title, heading: '', text: reason, advice: [], buttons: [] }));
 
       return true;
@@ -51,7 +53,9 @@ export default onResponse(selects, async e => {
 
     return;
   }
-  if (loaded.handled) { return; }
+  if (loaded.handled) {
+    return;
+  }
   const result = loaded.data;
 
   await message.send(

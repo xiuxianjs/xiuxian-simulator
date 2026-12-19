@@ -68,3 +68,5 @@ export function businessEnvelope(bid: string, data: unknown, replies: Array<Reco
     ...(data === undefined ? {} : { data })
   };
 }
+
+export const globalNavigationCommands = ['/我', '/属性面板', '/查看主线', '/我的活动', '/商店'];

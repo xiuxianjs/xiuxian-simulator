@@ -48,7 +48,6 @@ export default onResponse(selects, async e => {
         isPrivate,
         bid,
         mention: false,
-        bar: false,
         title: '群通知订阅',
         status,
         sections: [{ lines }, ...(status === 'done' ? [{ ...groupSection(e, !isPrivate && Boolean(e.ChannelId), subscription), actions: undefined }] : [])],

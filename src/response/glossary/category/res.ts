@@ -13,7 +13,7 @@ export default onResponse(selects, async e => {
   const [message] = useMessage();
   const [, next] = useEvent();
   const { category, page } = parseCategoryParams(e.MessageText ?? '');
-  const frame = { isPrivate: isPrivateEvent(e), bid: e.UserId, title: '词典分类', bar: false as const };
+  const frame = { isPrivate: isPrivateEvent(e), bid: e.UserId, title: '词典分类' };
   const footer = [
     [glossarySearch, glossaryCategory],
     [...glossaryEdit, glossaryBack]
@@ -43,7 +43,9 @@ export default onResponse(selects, async e => {
 
     return;
   }
-  if (loaded.handled) { return; }
+  if (loaded.handled) {
+    return;
+  }
   const view = loaded.data;
   const policy = view.policy!;
   const selected = policy.categories.find(item => item === category);

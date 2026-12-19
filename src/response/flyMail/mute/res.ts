@@ -51,7 +51,6 @@ export default onResponse(selects, async e => {
         isPrivate,
         bid,
         title: '飞信 · 屏蔽设置',
-        bar: false,
         status,
         lines,
         actions,

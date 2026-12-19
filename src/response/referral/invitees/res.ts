@@ -20,7 +20,7 @@ export default onResponse(selects, async e => {
   const [message] = useMessage();
   const args = referralInviteesArguments(e.MessageText ?? '');
   const [, next] = useEvent();
-  const frame = { isPrivate: isPrivateEvent(e), bid: e.UserId, title: '我的邀请', bar: false as const };
+  const frame = { isPrivate: isPrivateEvent(e), bid: e.UserId, title: '我的邀请' };
   const renderFailure = (reply: RobotMiddlewareReply) => sendMiddlewareReply(
       e,
       {
@@ -28,7 +28,7 @@ export default onResponse(selects, async e => {
         title: frame.title,
         buttons: [...reply.buttons, ...(!reply.buttons.some(button => button.command === back.command) ? [back] : [])]
       },
-      'footer-only',
+      'footer',
       true
     );
   let loaded;
@@ -45,7 +45,9 @@ export default onResponse(selects, async e => {
       async error => {
         const reason = getCommandBusinessErrorMessage(error);
 
-        if (reason === undefined) { return false; }
+        if (reason === undefined) {
+          return false;
+        }
         await renderFailure(withBusinessRecovery('referral.invitees', { title: frame.title, heading: '', text: reason, advice: [], buttons: [] }));
 
         return true;
@@ -59,7 +61,9 @@ export default onResponse(selects, async e => {
 
     return;
   }
-  if (loaded.handled) { return; }
+  if (loaded.handled) {
+    return;
+  }
   const data = loaded.data;
   const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
   const outOfRange = data.page > pages;

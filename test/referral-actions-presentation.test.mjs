@@ -38,12 +38,14 @@ test('missing binding code keeps original input guide after one admission reques
  const nodes=await render('bind','/绑定邀请码',row.result.data);
  assert.ok(textOf(nodes).includes('请输入邀请码'));assert.ok(textOf(nodes).includes('格式：/绑定邀请码 tt-用户ID'));
  assert.ok(commands(nodes).includes('/邀请码'));
+ assert.ok(commands(nodes).includes('/绑定邀请码 '));
 });
 test('binding success keeps original currency/item summary and empty-gift success navigation',async()=>{
  const rows=receipts.filter(r=>r.op==='referral.bind'&&r.result.success&&r.result.data.outcome==='result');assert.equal(rows.length,2);
  for(const {result:row} of rows){
   const nodes=await render('bind','/绑定邀请码 tt-2',row.data);
   assert.ok(textOf(nodes).includes(row.data.message));assert.ok(commands(nodes).includes('/邀请码'));
+  assert.ok(textOf(nodes).includes('状态：绑定成功'));
   assert.equal(textOf(nodes).includes('获得奖励：'),row.data.data.issued.length>0);
  }
 });
@@ -52,6 +54,7 @@ test('binding refusals retain mapped messages and repeated prompts with cause-sp
  for(const {result:row} of rows){
   const reply=row.middleware.replies.at(-1),nodes=await render('bind','/绑定邀请码 tt-2',reply,true);
   assert.ok(textOf(nodes).includes(reply.text));assert.ok(commands(nodes).includes('/邀请码')||commands(nodes).includes('/我的信息'));
+  assert.ok(/状态：绑定(?:未完成|结果待核对)/.test(textOf(nodes)));
   assert.ok(!commands(nodes).some(command=>/^\/绑定邀请码\s/.test(command)));
  }
 });
@@ -59,6 +62,7 @@ test('claim success renders only original authoritative issued rewards and keeps
  const row=receipts.find(r=>r.op==='referral.claim'&&r.result.success);assert.ok(row);
  const nodes=await render('claim','/领取邀请奖励',row.result.data),text=textOf(nodes);
  assert.ok(text.includes('成功领取 2 条邀请奖励'));assert.ok(text.includes('灵石 ×11'));assert.ok(text.includes('药草 ×2'));
+ assert.ok(text.includes('状态：领取成功'));
  assert.ok(!text.includes('×99'));assert.ok(commands(nodes).includes('/邀请码'));
 });
 test('claim refusals preserve no-reward, transaction and snapshot errors with repeated prompt and footer',async()=>{
@@ -66,12 +70,13 @@ test('claim refusals preserve no-reward, transaction and snapshot errors with re
  for(const {result:row} of rows){
   const reply=row.middleware.replies.at(-1),nodes=await render('claim','/领取邀请奖励',reply,true);
   assert.ok(textOf(nodes).includes(reply.text));assert.ok(commands(nodes).includes('/邀请码'));
+  assert.ok(textOf(nodes).includes(reply.text.includes('暂无可领取')?'状态：暂无可领取奖励':reply.text.includes('快照')||reply.text.includes('配置已失效')?'状态：领取未完成':'状态：领取结果待核对'));
  }
 });
 test('both writes end on transport failure with original generic errors and no repeat API',async()=>{
  state.transportError=true;
  try{
-  for(const [name,text,error] of [['bind','/绑定邀请码 tt-2','绑定失败，请稍后再试'],['claim','/领取邀请奖励','领取失败，请稍后再试']]){
+  for(const [name,text,error] of [['bind','/绑定邀请码 tt-2','绑定结果待核对'],['claim','/领取邀请奖励','领取结果待核对']]){
    assert.ok(textOf(await render(name,text,{})).includes(error));
   }
  }finally{state.transportError=false}
@@ -79,6 +84,6 @@ test('both writes end on transport failure with original generic errors and no r
 test('invalid grant receipts stop without claiming success or querying another API',async()=>{
  for(const [name,text] of [['bind','/绑定邀请码 tt-2'],['claim','/领取邀请奖励']]){
   const nodes=await render(name,text,{outcome:'result',message:'invalid success',data:{claimed:1,issued:[{type:'currency',name:'灵石',amount:0}]}});
-  assert.ok(textOf(nodes).includes(name==='bind'?'绑定失败':'领取失败'));assert.ok(!textOf(nodes).includes('invalid success'));
+  assert.ok(textOf(nodes).includes(name==='bind'?'绑定结果待核对':'领取结果待核对'));assert.ok(!textOf(nodes).includes('invalid success'));
  }
 });
