@@ -300,8 +300,11 @@ export interface LootboxListData {
   pageSize: number;
 }
 
+export type AssetGiftState = 'purchased' | 'bound';
+
 export interface SoulArtifactBagData {
   items: {
+    giftState?: AssetGiftState;
     id: number;
     artifactId: number;
     gradeId: number;
@@ -390,6 +393,7 @@ export interface ProfessionToolBagData {
 }
 
 export interface SkillBookBagItemData {
+  giftState?: AssetGiftState;
   id: number;
   skillBookId: number;
   status: number;
@@ -469,6 +473,7 @@ export interface EquipmentBagCapability {
 }
 
 export interface EquipmentBagItemData {
+  giftState?: AssetGiftState;
   id: number;
   equipmentId: number;
   isEquipped: number;

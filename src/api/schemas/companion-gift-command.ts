@@ -8,9 +8,12 @@ export interface CompanionGiftCommandInput {
   category?: string;
   view?: 'types';
   quantity?: number;
+  page?: number;
+  reference?: string;
 }
 export interface CompanionGiftCommandData {
-  mode: 'TYPES' | 'INVALID' | 'OPTIONS' | 'TARGETS' | 'GIFT';
+  mode: 'TYPES' | 'INVALID' | 'OPTIONS' | 'TARGETS' | 'GIFT' | 'ASSET';
+  asset?: AssetGiftView;
   targetId: number;
   giftName: string;
   options: CompanionGiftOptionsQueryData | null;
@@ -18,4 +21,15 @@ export interface CompanionGiftCommandData {
   mutation: CompanionGiftSettlement | null;
   queryError?: string;
   mutationError?: string;
+}
+
+export interface AssetGiftView {
+  category: '装备' | '功法' | '本命物';
+  targetId: number;
+  targetName: string;
+  items: { id: number; name: string; detail: string; blocked?: boolean }[];
+  page?: number;
+  pages?: number;
+  reference?: string;
+  done?: boolean;
 }

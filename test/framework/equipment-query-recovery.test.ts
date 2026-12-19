@@ -56,13 +56,14 @@ for (const capabilities of [[], [{ kind: 'viewDetail' }]]) for (const isPrivate 
   test(`bag never fabricates item capabilities count=${capabilities.length} private=${isPrivate}`, async t => {
     const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, { requestedType: '武器', bag: { ...emptyBag, total: 1, items: [{
       ...stats, id: 101, equipmentId: 5, name: '原剑', equipmentType: '武器', grade: '一品', isEquipped: 0, isLocked: 1, canEquip: false, canLock: false, canDecompose: false,
-      displayName: '原剑', displayEquipmentType: '武器', displayGrade: '一品', attributeParts: ['物攻:12'], capabilities
+      giftState: isPrivate ? 'purchased' : 'bound', displayName: '原剑', displayEquipmentType: '武器', displayGrade: '一品', attributeParts: ['物攻:12'], capabilities
     }] } }));
     const event = isPrivate ? app.events.privateMessage({ text: '/储物袋 装备 武器', platform: 'qq-bot' }) : app.events.groupMessage({ text: '/储物袋 装备 武器', platform: 'qq-bot' });
     const result = await app.runHandler(bag, event);
     const view = inspectMessage(result.messages[0].nodes);
     assert.equal(requests.length, 1);
     for (const text of ['原剑 #101', '品级：一品', '类型：武器', '物攻:12']) assert.ok(view.text.includes(text), view.text);
+    assert.ok(view.text.includes(isPrivate ? '道晶购入 · 赠送后绑定' : '受赠绑定 · 不可转赠或上架'));
     assert.equal(view.text.includes('当前没有可用操作'), capabilities.length === 0);
     assert.equal(view.commands.includes('/物品详情 装备 5'), capabilities.length > 0);
     for (const command of ['/装备 101', '/解锁 装备 101', '/分解装备 101']) assert.ok(!view.commands.includes(command));

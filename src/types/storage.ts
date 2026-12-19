@@ -1,3 +1,5 @@
+import type { AssetGiftState } from '@src/api/schemas/queries';
+
 /**
  * 储物袋系统类型定义
  */
@@ -126,6 +128,7 @@ export interface SkillBookItemDetail {
 
 // 本命物详细信息
 export interface SoulArtifactDetail {
+  giftState?: AssetGiftState;
   id: number;
   userSoulArtifactId: number;
   artifactId: number;

@@ -66,7 +66,7 @@ for (const entry of bags) for (const isPrivate of [false, true]) for (const stat
         : entry.handler === books
           ? { ...stats, ...maxStats, id: 101, skillBookId: 9, status: 1, isLocked: allowed ? 0 : 1, quantity: 1, identifiableCount: 0, displayName: '原功法', displayGrade: '一品', displaySkillType: '战技', unidentified: false, attributeParts: ['物攻:12 / 20'], name: '原功法', gradeId: 1, grade: '一品', realm: '炼气', skillType: '战技', capabilities: allowed ? [{ kind: 'learn' }, { kind: 'viewDetail' }] : [{ kind: 'unlock' }, { kind: 'viewDetail' }] }
           : { id: 101, artifactId: 9, gradeId: 1, name: '原本命物', gradeName: '一品', level: 1, washCount: 2, hasUpgraded: 0, isEquipped: 0, isLocked: allowed ? 0 : 1, canRefine: allowed, canToggleLock: true, lockAction: allowed ? 'lock' : 'unlock' };
-      bag.items = [item, { ...item, id: 102 }];
+      bag.items = entry.handler === tools ? [item, { ...item, id: 102 }] : [{ ...item, giftState: 'bound' }, { ...item, id: 102, giftState: 'purchased' }];
     }
     const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, data));
     const command = entry.command + (state === 'page' ? ' 9' : '');
@@ -83,6 +83,10 @@ for (const entry of bags) for (const isPrivate of [false, true]) for (const stat
       assert.ok(view.text.includes('本页为空不等于全部用完'));
       assert.ok(view.commands.includes(entry.handler === tools ? '/储物袋 天工' : entry.handler === books ? '/储物袋 功法' : '/储物袋 本命'));
       assert.ok(!view.text.includes(entry.handler === soul ? '背包只展示未炼化且未上架' : entry.empty));
+    }
+    if (entry.handler !== tools && (state === 'blocked' || state === 'allowed')) {
+      assert.match(view.text, /受赠绑定 · 不可转赠或上架/);
+      assert.match(view.text, /道晶购入 · 赠送后绑定/);
     }
     if (state === 'blocked') {
       assert.equal(view.text.split(entry.missing).length - 1, 2);

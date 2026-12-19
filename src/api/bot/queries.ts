@@ -568,6 +568,14 @@ export function parseMasterRanking(value: unknown) {
   };
 }
 
+function assetGiftFields(value: unknown) {
+  if (value === 'purchased' || value === 'bound') {
+    return { giftState: value } as const;
+  }
+
+  return {};
+}
+
 export async function getBackendLootboxes(bid: string | undefined, uid: number, page: number) {
   return parseBackendLootboxes(await requestBackend(identity(bid), 'get_players_id_lootboxes', { path: { id: uid }, query: { page } }));
 }
@@ -633,6 +641,7 @@ export function parseSoulArtifactBag(value: unknown) {
     pageSize: integer(data.pageSize),
     items: rows(data.items).map(item => ({
       id: integer(item.id),
+      ...assetGiftFields(item.giftState),
       userSoulArtifactId: integer(item.id),
       artifactId: integer(item.artifactId),
       gradeId: integer(item.gradeId),
@@ -875,6 +884,7 @@ export function parseSkillBookBag(value: unknown) {
         isLocked: integer(item.isLocked),
         quantity: integer(item.quantity),
         identifiableCount: integer(item.identifiableCount),
+        ...assetGiftFields(item.giftState),
         displayName: item.displayName,
         displayGrade: item.displayGrade,
         displaySkillType: item.displaySkillType,
@@ -1007,6 +1017,7 @@ export function parseEquipmentBag(value: unknown) {
         canLock: boolean(item.canLock, '装备接口缺少锁定资格字段'),
         canDecompose: boolean(item.canDecompose, '装备接口缺少分解资格字段'),
         capabilities: capabilities(item.capabilities),
+        ...assetGiftFields(item.giftState),
         displayName: item.displayName,
         displayEquipmentType: item.displayEquipmentType,
         displayGrade: item.displayGrade,

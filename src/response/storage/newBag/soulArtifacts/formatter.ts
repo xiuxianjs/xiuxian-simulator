@@ -1,3 +1,4 @@
+import { giftStateLines } from '../giftState';
 import type { SoulArtifactDetail } from '@src/types/storage';
 import { section } from '@src/response/presentation/sections';
 import type { FormatMarkDown } from 'alemonjs';
@@ -19,5 +20,7 @@ export function formatSoulArtifactItem(item: SoulArtifactDetail, md: FormatMarkD
   }
 
   actions.push({ label: '详情', command: `/本命物详情 ${item.userSoulArtifactId}` });
-  md.addBlockquote(section({ title: item.name, id: item.userSoulArtifactId, suffix: lockMark.trim(), lines: [baseInfo], actions }));
+  const lines = [baseInfo, ...giftStateLines(item.giftState)];
+
+  md.addBlockquote(section({ title: item.name, id: item.userSoulArtifactId, suffix: lockMark.trim(), lines, actions }));
 }

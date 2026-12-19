@@ -1,7 +1,7 @@
 import { repeatPresentationHeaders } from './repeat-presentation';
 import { requestBackend } from './client';
 import type { BackendRequestContext } from './context';
-import type { CompanionGiftCommandData, CompanionGiftCommandInput } from '../schemas/companion-gift-command';
+import type { AssetGiftView, CompanionGiftCommandData, CompanionGiftCommandInput } from '../schemas/companion-gift-command';
 import { parseCompanionGiftOptions, parseCompanionGiftTargets } from './companion-gift-preparation-queries';
 import { parseCompanionGiftSettlement } from './companion-gift';
 
@@ -34,7 +34,7 @@ export function parseCompanionGiftCommand(data: unknown): CompanionGiftCommandDa
 
   if (
     typeof row.mode !== 'string' ||
-    !['TYPES', 'INVALID', 'OPTIONS', 'TARGETS', 'GIFT'].includes(row.mode) ||
+    !['TYPES', 'INVALID', 'OPTIONS', 'TARGETS', 'GIFT', 'ASSET'].includes(row.mode) ||
     !Number.isSafeInteger(row.targetId) ||
     Number(row.targetId) < 0 ||
     typeof row.giftName !== 'string' ||
@@ -56,6 +56,7 @@ export function parseCompanionGiftCommand(data: unknown): CompanionGiftCommandDa
 
   return {
     mode: row.mode as CompanionGiftCommandData['mode'],
+    ...(row.mode === 'ASSET' && !row.mutationError ? { asset: parseAssetGift(row.asset) } : {}),
     targetId: Number(row.targetId),
     giftName: row.giftName,
     options,
@@ -64,4 +65,33 @@ export function parseCompanionGiftCommand(data: unknown): CompanionGiftCommandDa
     queryError: row.queryError as string | undefined,
     mutationError: row.mutationError as string | undefined
   };
+}
+
+export const assetGiftReference = /^r1_[a-z0-9]{1,13}_ag_[a-z0-9]{1,13}_[a-f0-9]{24}$/;
+
+function parseAssetGift(raw: unknown): AssetGiftView {
+  const a = raw as AssetGiftView;
+  const positive = (n: unknown) => Number.isSafeInteger(n) && Number(n) > 0;
+
+  if (
+    !a ||
+    !['装备', '功法', '本命物'].includes(a.category) ||
+    !positive(a.targetId) ||
+    typeof a.targetName !== 'string' ||
+    !Array.isArray(a.items) ||
+    !a.items.length ||
+    a.items.length > 5 ||
+    a.items.some(
+      i => !i || !positive(i.id) || typeof i.name !== 'string' || typeof i.detail !== 'string' || (i.blocked !== undefined && typeof i.blocked !== 'boolean')
+    ) ||
+    (a.done !== undefined && a.done !== true) ||
+    (a.reference !== undefined && (typeof a.reference !== 'string' || !assetGiftReference.test(a.reference))) ||
+    (a.done || a.reference
+      ? a.items.length !== 1 || Boolean(a.done && a.reference)
+      : !positive(a.page) || !positive(a.pages) || Number(a.page) > Number(a.pages))
+  ) {
+    throw new Error('原件赠送响应不完整');
+  }
+
+  return a;
 }

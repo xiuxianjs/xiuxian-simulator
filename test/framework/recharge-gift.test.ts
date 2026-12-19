@@ -109,6 +109,10 @@ test('普通礼物可翻页，空背包仍能选择特权，群聊不出现特�
   assert.ok(empty.commands.includes('/赠送 1000005 灵脉'));
   const group = await run('/赠送 1000005', true);
   assert.ok(group.commands.includes('/赠送 礼物 甲 1000005'));
+  for(const label of ['装备','功法','本命物']) {
+    assert.ok(group.commands.includes('/赠送 '+label+' 1000005'));
+    assert.ok(empty.commands.includes('/赠送 '+label+' 1000005'));
+  }
   assert.doesNotMatch(group.text, /月卡|闭关卡|灵脉/);
   assert.ok(requests.every(r => r.path.endsWith('/companion.gift')));
 });
@@ -144,4 +148,33 @@ test('从私聊首屏直接送普通礼物，不经过充值接口', async t => 
   assert.equal(requests.length, 2);
   assert.ok(requests.every(r => r.path.endsWith('/companion.gift')));
   assert.deepEqual(requests[1].body.arguments, { firstParam: '1000005', secondParam: '同心花', category: '礼物', quantity: 1 });
+});
+
+test('道晶原件按编号预览，确认只提交原引用，截断不能送出', async t => {
+  const reference = 'r1_2gosa7pa2gv_ag_mzabcdef_0123456789abcdef01234567';
+  const asset = { category: '本命物', targetId: 1000005, targetName: '青竹', items: [{ id: 9007199254740991, name: '紫霄琴', detail: '法器 · 12级 · 洗涤3次' }] };
+  const replies = [{ ...asset, page: 1, pages: 1 }, { ...asset, reference }, { ...asset, done: true }];
+  const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, {
+    mode: 'ASSET', targetId: asset.targetId, giftName: '', options: null, targets: null, mutation: null, asset: replies.shift()
+  }));
+  app.actions.on('mention.get', () => [createResult(ResultCode.Ok, 'No mentions', [])]);
+  const run = async (text: string) => {
+    const result = await app.runHandler(handler, app.events.privateMessage({ text, platform: 'qq-bot' }));
+    return inspectMessage(result.messages[0].nodes);
+  };
+  const menu = await run('/赠送 本命物 1000005');
+  const select = '/赠送 本命物 #9007199254740991 1000005';
+  assert.ok(menu.commands.includes(select),menu.text);
+  const preview = await run(select);
+  assert.deepEqual(requests[1].body.arguments,{category:'本命物',firstParam:'1000005',secondParam:'#9007199254740991'});
+  assert.match(preview.text,/青竹 #1000005/);
+  assert.match(preview.text,/不可撤销.*绑定/);
+  assert.ok(preview.commands.includes('/赠送'));
+  const command = preview.commands.find(c => c.startsWith('/赠送 确认转赠 '))!;
+  assert.equal(command,'/赠送 确认转赠 '+reference);
+  assert.ok([...command].length <= 80 && Buffer.byteLength(command)>[...command].length);
+  assert.match((await run(command.slice(0,-1))).text,/确认编号无效/);
+  assert.equal(requests.length,2);
+  assert.match((await run(command)).text,/赠送成功/);
+  assert.deepEqual(requests[2].body.arguments,{reference});
 });

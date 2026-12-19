@@ -1,3 +1,4 @@
+import { giftStateLines } from '../giftState';
 import { appendMiddlewareAdvice, appendMiddlewareBlocks } from '@src/response/middlewareReply';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
 import { equipmentRecoveryTips } from '@src/response/equipmentRecovery';
@@ -128,6 +129,7 @@ const response = onResponse(selects, async e => {
     items.forEach(item => {
       const lines = [`品级：${item.displayGrade} · 类型：${item.displayEquipmentType}`];
 
+      lines.push(...giftStateLines(item.giftState));
       for (let i = 0; i < item.attributeParts.length; i += 2) {
         lines.push(item.attributeParts.slice(i, i + 2).join(' · '));
       }
