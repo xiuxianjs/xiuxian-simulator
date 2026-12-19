@@ -9,7 +9,7 @@ after(() => shutdownLogger());
 
 test('战宠面板按服务端品种和血脉配置显示立绘，仅发送一条气泡', async t => {
   const active = {
-    petId: 8, petName: '返祖冥羽鸦', petSpecies: 'mingyuya', petBloodline: 5,
+    petId: 8, coTalent: '九幽 · 主人法术攻击 +3%、生命值 +3%', petName: '返祖冥羽鸦', petSpecies: 'mingyuya', petBloodline: 5,
     petRealm: '合体初期', life: 500, physicalAttack: 10, magicAttack: 12,
     physicalDefense: 10, magicDefense: 10, speed: 5
   };
@@ -21,6 +21,7 @@ test('战宠面板按服务端品种和血脉配置显示立绘，仅发送一�
   const { app, requests } = await gameFixture(t, request => isCatalog(request.path)
     ? [
       { species: 'mingyuya', bloodline: 5, imageUrl: divineImage },
+      { species: 'jiuweixihu', bloodline: 4, imageUrl: 'https://images.example.test/jiuweixihu-qi.png' },
       { species: 'mingyuya', bloodline: 4, imageUrl: 'https://images.example.test/mingyuya-exotic.png' }
     ]
     : businessEnvelope(request.bid, panel),
@@ -50,6 +51,12 @@ test('战宠面板按服务端品种和血脉配置显示立绘，仅发送一�
   const privateBubble = await show('/灵宠面板', true);
   assert.match(privateBubble.markdown, /https:\/\/images\.example\.test\/mingyuya-exotic\.png/);
   assert.equal(requests.filter(request => isCatalog(request.path)).length, 2);
+
+  panel = { ...active, petName: '九尾汐狐', petSpecies: 'jiuweixihu', petBloodline: 4, coTalent: '九霄 · 主人物理攻击 +6%' };
+  const fox = await show('/战宠', false);
+  assert.match(fox.markdown, /jiuweixihu-qi\.png/);
+  assert.match(fox.markdown, /九尾汐狐/);
+  assert.ok(fox.markdown.includes('九霄'));
 
   panel = active;
   divineImage = 'https://images.example.test/edited(old).png';
