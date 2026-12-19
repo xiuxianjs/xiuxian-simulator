@@ -65,9 +65,10 @@ test('all rule pages retain ordered thresholds, eligibility tags and original sn
 test('invitee pages retain names, eligibility, next goals, empty states and per-player buttons',async()=>{
   for(const {args,result:row} of receipts.filter(r=>r.op==='referral.invitees'&&r.result.success)){
     const d=row.data,nodes=await render('invitees',`/我的邀请 ${args.page}`,d),text=textOf(nodes);
-    assert.ok(text.includes(`我邀请的道友：${d.total} 人`));
+    assert.ok(text.includes(`邀请：${d.total}人`));
     for(const item of d.items){
-      assert.ok(text.includes(`${item.name} · UID ${item.userId}`));assert.ok(text.includes(item.realmName));
+      assert.ok(text.includes(`${item.name} #${item.userId}`));assert.ok(text.includes(item.realmName));
+      if(item.mid)assert.ok(text.includes(`MID ${item.mid}`));
       assert.ok(text.includes(`待领取 ${item.pendingRewards} 条 · 已领取 ${item.claimedRewards} 条`));
       for(const reward of [item.nextRealmReward,item.nextVipReward].filter(Boolean)){
         assert.ok(text.includes(reward.goal));for(const line of reward.rewards)assert.ok(text.includes(line));
@@ -75,7 +76,10 @@ test('invitee pages retain names, eligibility, next goals, empty states and per-
       assert.ok(commands(nodes).includes(`/查看信息 ${item.userId}`));assert.ok(commands(nodes).includes(`/邀请入队 ${item.userId}`));
     }
     if(!d.items.length)assert.ok(text.includes(d.total===0?'还没有道友绑定你的邀请码':'这一页没有道友'));
-    assert.equal(commands(nodes).includes(`/我的邀请 ${args.page-1}`),args.page>1);
+    const pages=Math.max(1,Math.ceil(d.total/d.pageSize));
+    if(args.page>1&&args.page<=pages&&d.total>0)assert.ok(commands(nodes).includes(`/我的邀请 ${args.page-1}`));
+    if(!d.items.length)assert.ok(commands(nodes).includes('/我的邀请 1'));
+    if(args.page>pages)assert.ok(!text.includes(`第${args.page}/${pages}页`));
     assert.equal(commands(nodes).includes('/领取邀请奖励'),d.items.some(item=>item.pendingRewards>0));
   }
 });

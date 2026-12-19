@@ -94,10 +94,29 @@ for (const total of [0, 7]) for (const isPrivate of [false, true]) {
     assert.equal(requests.length, 1);
     assert.ok(view.text.includes(`邀请：${total}人`));
     assert.ok(view.commands.some(command => command.startsWith('/我的邀请 ')));
+    assert.ok(view.commands.includes('/我的邀请 1'));
+    assert.ok(view.commands.includes('/邀请码'));
+    assert.doesNotMatch(view.text, /第3\/[12]页/);
     assert.ok(!view.commands.includes('/领取邀请奖励'));
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   });
 }
+test('邀请码与邀请列表将领奖、分页和返回按顺序展示', async t => {
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, request.path.endsWith('/referral.code')
+    ? overview(2)
+    : { items: [{ userId: 12, mid: 'M123', name: '青禾', realmName: '筑基', pendingRewards: 1, claimedRewards: 2,
+      nextRealmReward: { goal: '金丹', rewards: ['灵石 ×300'] }, nextVipReward: null }], total: 6, page: 1, pageSize: 5 }));
+  const home = await app.runHandler(code, app.events.privateMessage({ text: '/邀请码', platform: 'qq-bot' }));
+  const homeView = inspectMessage(home.messages[0].nodes);
+  assert.match(homeView.text, /有邀请奖励待领取/);
+  assert.deepEqual(homeView.commands, ['/领取邀请奖励', '/我的邀请', '/邀请人数奖励', '/邀请VIP奖励', '/邀请境界奖励', '/更多 权益与充值']);
+  const list = await app.runHandler(invitees, app.events.privateMessage({ text: '/我的邀请', platform: 'qq-bot' }));
+  const listView = inspectMessage(list.messages[0].nodes);
+  assert.match(listView.text, /#12 · MID M123/);
+  assert.match(listView.text, /待领取 1 条 · 已领取 2 条/);
+  assert.deepEqual(listView.commands, ['/查看信息 12', '/邀请入队 12', '/我的邀请 2', '/领取邀请奖励', '/邀请码']);
+  assert.equal(requests.length, 2);
+});
 for (const entry of entries) for (const isPrivate of [false, true]) {
   test(`${entry.command} original structured advice retained private=${isPrivate}`, async t => {
     const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, undefined, [{
