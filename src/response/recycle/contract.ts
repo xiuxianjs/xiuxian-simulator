@@ -1,7 +1,7 @@
 const reference = /^r1_[0-9a-z]{1,13}_rc_[0-9a-z]{1,13}_[a-f0-9]{24}$/;
 const validId = (s: string) => /^[1-9]\d*$/.test(s) && Number.isSafeInteger(Number(s));
 
-export function recycleCommand(text: string): { action: string; id?: number; page?: number; reference?: string } | undefined {
+export function recycleCommand(text: string): { action: string; category?: 'skill_book'; id?: number; page?: number; reference?: string } | undefined {
   const raw = text.trim().replace(/^[!！/#＃]/, '');
   const [verb, kind, arg, ref, ...extra] = raw.split(/\s+/);
 
@@ -25,24 +25,27 @@ export function recycleCommand(text: string): { action: string; id?: number; pag
   if (verb === '回收明细' && reference.test(kind) && !ref && (!arg || /^p[1-9]\d{0,3}$/.test(arg))) {
     return { action: 'detail', reference: kind, page: arg ? Number(arg.slice(1)) : 1 };
   }
-  if (kind !== '本命物') {
+  if (kind !== '本命物' && kind !== '功法') {
     return usage;
   }
+  const category = kind === '功法' ? { category: 'skill_book' as const } : {};
+
   if (verb === '回收明细' && validId(arg) && !ref) {
-    return { action: 'detail', id: Number(arg) };
+    return { ...category, action: 'detail', id: Number(arg) };
   }
   if (verb !== '回收' || ref) {
     return usage;
   }
   if (!arg || /^p[1-9]\d{0,6}$/.test(arg)) {
-    return { action: 'list', page: arg ? Number(arg.slice(1)) : 1 };
+    return { ...category, action: 'list', page: arg ? Number(arg.slice(1)) : 1 };
   }
 
-  return validId(arg) ? { action: 'quote', id: Number(arg) } : usage;
+  return validId(arg) ? { ...category, action: 'quote', id: Number(arg) } : usage;
 }
 
 type Line = { crystal?: boolean; body: boolean; date: string; days: number; rate: number; unit: number; count: number; amount: number };
 export type RecycleItem = {
+  book?: boolean;
   id: number;
   name: string;
   grade: string;
@@ -56,6 +59,7 @@ export type RecycleItem = {
   lines: Line[];
 };
 export type Result = {
+  book?: boolean;
   mode: string;
   item: RecycleItem;
   items: RecycleItem[];
@@ -76,6 +80,7 @@ const invalid = (): never => {
 function checkItem(i: RecycleItem, full: boolean) {
   if (
     !i ||
+    (i.book !== undefined && typeof i.book !== 'boolean') ||
     !positive(i.id) ||
     typeof i.name !== 'string' ||
     !i.name ||
@@ -116,7 +121,7 @@ function checkItem(i: RecycleItem, full: boolean) {
   }
 }
 
-export function parseRecycle(data: unknown, action: string, id?: number) {
+export function parseRecycle(data: unknown, action: string, id?: number, book?: boolean) {
   const v = data as Result;
 
   if (!v || typeof v.mode !== 'string') {
@@ -140,7 +145,12 @@ export function parseRecycle(data: unknown, action: string, id?: number) {
       if (!Array.isArray(v.items) || v.items.length > 3 || !!v.items.length !== !!v.total) {
         invalid();
       }
-      v.items.forEach(i => checkItem(i, false));
+      v.items.forEach(i => {
+        checkItem(i, false);
+        if (book !== undefined && !!i.book !== book) {
+          invalid();
+        }
+      });
       break;
     case 'quote':
     case 'detail':
@@ -148,7 +158,11 @@ export function parseRecycle(data: unknown, action: string, id?: number) {
         invalid();
       }
       checkItem(v.item, true);
-      if ((id !== undefined && v.item.id !== id) || [...('/回收明细 ' + v.reference + ' p9999')].length > 80) {
+      if (
+        (book !== undefined && !!v.item.book !== book) ||
+        (id !== undefined && v.item.id !== id) ||
+        [...('/回收明细 ' + v.reference + ' p9999')].length > 80
+      ) {
         invalid();
       }
       break;
