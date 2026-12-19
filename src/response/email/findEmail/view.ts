@@ -9,6 +9,7 @@ type FindEmailResult =
       name: string | null;
       subtitle: string;
       data: string;
+      time: string;
       state: number;
       goodsList: EmailDisplayGood[];
       hasGoods: boolean;
@@ -35,6 +36,7 @@ export function emailDetailView(result: EmailDetailData): Extract<FindEmailResul
     name: result.name,
     subtitle: result.subtitle ?? '',
     data: result.data ?? '',
+    time: result.time,
     state: result.state,
     goodsList,
     hasGoods,

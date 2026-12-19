@@ -207,9 +207,10 @@ export function parseBackendEmails(value: unknown) {
 function emailData(row: Record<string, unknown>) {
   return {
     'email.id': integer(row.id),
-    'email.name': text(row.name),
-    'email.subtitle': text(row.subtitle),
-    'email.data': text(row.data),
+    'email.name': row.name === null ? '' : text(row.name),
+    'email.subtitle': row.subtitle === null ? '' : text(row.subtitle),
+    'email.data': row.data === null ? '' : text(row.data),
+    'email.time': typeof row.time === 'string' ? row.time : undefined,
     'email.goods': rows(row.goods).map(good => ({
       itemId: good.itemId === null || good.itemId === undefined ? 0 : number(good.itemId),
       name: good.name === null || good.name === undefined ? '' : text(good.name),
@@ -566,13 +567,6 @@ export function parseMasterRanking(value: unknown) {
     self: self === undefined ? undefined : { ...stats(self), rank: integer(self.rank) }
   };
 }
-
-
-
-
-
-
-
 
 export async function getBackendLootboxes(bid: string | undefined, uid: number, page: number) {
   return parseBackendLootboxes(await requestBackend(identity(bid), 'get_players_id_lootboxes', { path: { id: uid }, query: { page } }));
@@ -1107,11 +1101,16 @@ export function parseBackendDungeonDetail(value: unknown) {
     currencyDrops: rows(data.currencyDrops).map(x => ({ code: text(x.code), name: text(x.name), amount: integer(x.amount) })),
     skillDrops: parseDrop(data.skillDrops),
     materialDrops: parseDrop(data.materialDrops),
-    spiritPetDrops: data.spiritPetDrops === undefined ? [] : rows(data.spiritPetDrops).map(drop => ({
-      name: text(drop.name), realmName: text(drop.realmName), dropRateBps: integer(drop.dropRateBps),
-      ...(drop.naturalTalent ? { naturalTalent: record(drop.naturalTalent) } : {}),
-      ...(Array.isArray(drop.bloodlineWeights) ? { bloodlineWeights: drop.bloodlineWeights.map(value => integer(value)) } : {})
-    })),
+    spiritPetDrops:
+      data.spiritPetDrops === undefined
+        ? []
+        : rows(data.spiritPetDrops).map(drop => ({
+            name: text(drop.name),
+            realmName: text(drop.realmName),
+            dropRateBps: integer(drop.dropRateBps),
+            ...(drop.naturalTalent ? { naturalTalent: record(drop.naturalTalent) } : {}),
+            ...(Array.isArray(drop.bloodlineWeights) ? { bloodlineWeights: drop.bloodlineWeights.map(value => integer(value)) } : {})
+          })),
     hasCleared: boolean(data.hasCleared, '秘境接口缺少通关状态'),
     firstClearReward: reward,
     outputMultiplier: data.outputMultiplier === null ? null : number(data.outputMultiplier),

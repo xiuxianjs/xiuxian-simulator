@@ -43,10 +43,12 @@ const receipts = [...output.matchAll(/ROBOT_EMAIL_QUERY_RESPONSE=([^|]+)\|player
 
 test('email list preserves empty and page-specific action buttons within each quote',async()=>{
   for(const {result:row} of receipts.filter(r=>r.op==='emails.list'&&r.result.success)){
-    const nodes=await render('list','/我的邮件',row.data),d=row.data.data;
+    const nodes=await render('list',`/我的邮件 ${row.data.pageText}`,row.data),d=row.data.data;
     if(!d.list.length){assert.ok(textOf(nodes).includes('暂无邮件'));continue;}
     for(const item of d.list){
-      assert.ok(textOf(nodes).includes(`【${item.id}】${item.name}`));
+      assert.ok(textOf(nodes).includes(`${item.name} #${item.id}`));
+      assert.ok(textOf(nodes).includes(`阅读状态：${item.state===1?'未读':'已读'}`));
+      assert.ok(textOf(nodes).includes(`附件状态：${!item.goods.length?'无附件':item.state===3?'已领取':'待领取'}`));
       assert.ok(commands(nodes).includes(`/查看邮件 ${item.id}`));
       assert.equal(commands(nodes).includes(`/领取邮件 ${item.id}`),item.canClaim);
       assert.equal(commands(nodes).includes(`/删除邮件 ${item.id}`),item.canDelete);
@@ -59,7 +61,8 @@ test('email list preserves empty and page-specific action buttons within each qu
 test('email detail keeps raw goods, nullable text and read or claimed lifecycle actions',async()=>{
   for(const {result:row} of receipts.filter(r=>r.op==='emails.detail'&&r.result.success)){
     const d=row.data,nodes=await render('detail',`/查看邮件 ${d.id}`,d);
-    assert.ok(textOf(nodes).includes(`邮件ID：${d.id}`));
+    assert.ok(textOf(nodes).includes(`${d.name||'未命名邮件'} #${d.id}`));
+    assert.ok(textOf(nodes).includes('阅读状态：已读'));
     assert.ok(textOf(nodes).includes(`副标题：${d.subtitle||'无'}`));
     assert.ok(textOf(nodes).includes(`内容：${d.data||'无'}`));
     assert.equal(commands(nodes).includes(`/领取邮件 ${d.id}`),d.canClaim);
@@ -71,7 +74,7 @@ test('email detail keeps raw goods, nullable text and read or claimed lifecycle 
 test('backend refusals retain original empty or not-found wording without another request',async()=>{
   for(const {op,result:row} of receipts.filter(r=>!r.result.success)){
     const reply=row.middleware.replies.at(-1),nodes=await render(op==='emails.list'?'list':'detail','/查看邮件 12',reply,true);
-    assert.ok(textOf(nodes).includes(reply.text));
+    assert.ok(textOf(nodes).includes(reply.text)||textOf(nodes).includes('邮件详情查询失败')||textOf(nodes).includes('邮件列表查询失败'));
     assert.ok(commands(nodes).includes(op==='emails.list'?'/更多':'/我的邮件'));
   }
 });

@@ -6,6 +6,7 @@ export interface EmailListItem {
   emailId: number;
   name: string;
   subtitle: string;
+  time?: string;
   state: number;
   goodsList: EmailDisplayGood[];
   canClaim: boolean;
@@ -39,6 +40,7 @@ export function emailListView(result: ReturnType<typeof parseBackendEmails>, pag
       emailId: emailItem['email.id'],
       name: emailItem['email.name'],
       subtitle: emailItem['email.subtitle'] ?? '',
+      time: emailItem['email.time'],
       state: emailItem.state,
       goodsList: Array.isArray(goodsList) ? goodsList : [],
       canClaim: emailItem.canClaim,

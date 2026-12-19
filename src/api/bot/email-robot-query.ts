@@ -23,7 +23,16 @@ export function parseRobotEmailList(value: unknown) {
     throw new Error('邮件列表响应不完整');
   }
 
-  return emailListView(parseBackendEmails(row.data), Number(row.pageText));
+  const pageData = row.data as { page?: unknown } | null;
+  const requested = Number(row.pageText);
+  const page =
+    typeof pageData?.page === 'number' && Number.isSafeInteger(pageData.page) && pageData.page > 0
+      ? pageData.page
+      : Number.isSafeInteger(requested) && requested > 0
+        ? requested
+        : 1;
+
+  return emailListView(parseBackendEmails(row.data), page);
 }
 export function parseRobotEmailDetail(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {

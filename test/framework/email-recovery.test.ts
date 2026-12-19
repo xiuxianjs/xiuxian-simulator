@@ -45,7 +45,8 @@ for (const entry of cases) for (const isPrivate of [false, true]) for (const mod
     assert.ok(requests[0].idempotencyKey);
     assert.equal(result.messages.length, 1);
     const view = inspectMessage(result.messages[0].nodes);
-    assert.ok(view.text.includes(entry.reason));
+    const reason = entry.operation === 'emails.list' ? '邮件列表查询失败' : entry.operation === 'emails.detail' ? '该邮件不存在或当前不可查看' : entry.reason;
+    assert.ok(view.text.includes(reason));
     assert.ok(view.text.includes(entry.text), view.text);
     assert.ok(view.commands.includes(entry.expected));
     if (entry.operation === 'emails.claim' || entry.operation === 'emails.claim-all') {
