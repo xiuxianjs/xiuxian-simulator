@@ -104,6 +104,7 @@ test('没有可回收物品、过期、报价变化及分页', async t => {
     assert.deepEqual(result.errors, []);
     const view = inspectMessage(result.messages[0].nodes);
     assert.ok(view.text.includes(expected), view.text);
+    if (text === '/回收说明') assert.match(view.text, /已绑定.*已上架.*交易中.*已隐藏.*托管中.*洗涤待确认/);
     if (text.endsWith('p2')) assert.ok(view.commands.includes('/回收 本命物 p1'), view.commands.join(','));
     assert.ok(view.commands.every(c => !c.startsWith('/确认回收 ')));
   }
@@ -125,3 +126,24 @@ test('群聊与私聊路由按类型分发，回收红包独立', async t => {
   await app.dispatch(app.events.groupMessage({ text: '/回收红包 3', platform: 'qq-bot' }));
   assert.equal(requests.filter(r => r.path.endsWith('/recycle.command')).length, 2);
 });
+
+test('灵晶和混合回收分别展示实付、报价、明细及到账余额',async t=>{
+ let mixed=false;
+ const {app}=await gameFixture(t,r=>{
+ const {action} = r.body.arguments as {action:string}
+ const v={...item,paid:mixed?480:0,amount:mixed?432:0, crystalPaid:6000, crystalAmount:5400,lines:[...(mixed?item.lines:[]),{...item.lines[0],crystal:true,unit:6000,count:1,amount:5400}]}
+ return businessEnvelope(r.bid,action==='list'?{mode:'list',page:1,pages:1,total:1,items:[v]}:{mode:action==='confirm'?'done':action,item:v,reference,balance:1234,crystalBalance:9400})
+ })
+ for(mixed of [false,true]){
+ for(const text of ['/回收 本命物','/回收 本命物 123','/回收明细 '+reference,'/确认回收 '+reference]){
+ const result=await app.runHandler(recycle,app.events.privateMessage({text,platform:'qq-bot'}))
+ assert.deepEqual(result.errors,[])
+ const view=inspectMessage(result.messages[0].nodes)
+ assert.match(view.text,/5,400 灵晶/)
+ if(mixed) assert.match(view.text,/432 道晶/)
+ else assert.doesNotMatch(view.text,/0 道晶|当前道晶/)
+ if(text.startsWith('/确认'))assert.match(view.text,/9,400/)
+ if(text.startsWith('/回收明细'))assert.match(view.text,/6,000 灵晶/)
+ }
+ }
+})

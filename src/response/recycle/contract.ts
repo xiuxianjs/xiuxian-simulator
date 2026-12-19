@@ -5,25 +5,43 @@ export function recycleCommand(text: string): { action: string; id?: number; pag
   const raw = text.trim().replace(/^[!！/#＃]/, '');
   const [verb, kind, arg, ref, ...extra] = raw.split(/\s+/);
 
-  if (!['回收', '回收说明', '回收明细', '确认回收', '取消回收'].includes(verb)) { return; }
+  if (!['回收', '回收说明', '回收明细', '确认回收', '取消回收'].includes(verb)) {
+    return;
+  }
   const usage = { action: 'usage' };
 
-  if (extra.length || [...raw].length > 79) { return usage; }
-  if (verb === '回收说明' && !kind) { return { action: 'rules' }; }
+  if (extra.length || [...raw].length > 79) {
+    return usage;
+  }
+  if (verb === '回收说明' && !kind) {
+    return { action: 'rules' };
+  }
   if (verb === '确认回收' || verb === '取消回收') {
     return !arg && reference.test(kind) ? { action: verb === '确认回收' ? 'confirm' : 'cancel', reference: kind } : usage;
   }
-  if (verb === '回收' && !kind) { return { action: 'home' }; }
-  if (verb === '回收明细' && reference.test(kind) && !ref && (!arg || /^p[1-9]\d{0,3}$/.test(arg))) { return { action: 'detail', reference: kind, page: arg ? Number(arg.slice(1)) : 1 }; }
-  if (kind !== '本命物') { return usage; }
-  if (verb === '回收明细' && validId(arg) && !ref) { return { action: 'detail', id: Number(arg) }; }
-  if (verb !== '回收' || ref) { return usage; }
-  if (!arg || /^p[1-9]\d{0,6}$/.test(arg)) { return { action: 'list', page: arg ? Number(arg.slice(1)) : 1 }; }
+  if (verb === '回收' && !kind) {
+    return { action: 'home' };
+  }
+  if (verb === '回收明细' && reference.test(kind) && !ref && (!arg || /^p[1-9]\d{0,3}$/.test(arg))) {
+    return { action: 'detail', reference: kind, page: arg ? Number(arg.slice(1)) : 1 };
+  }
+  if (kind !== '本命物') {
+    return usage;
+  }
+  if (verb === '回收明细' && validId(arg) && !ref) {
+    return { action: 'detail', id: Number(arg) };
+  }
+  if (verb !== '回收' || ref) {
+    return usage;
+  }
+  if (!arg || /^p[1-9]\d{0,6}$/.test(arg)) {
+    return { action: 'list', page: arg ? Number(arg.slice(1)) : 1 };
+  }
 
   return validId(arg) ? { action: 'quote', id: Number(arg) } : usage;
 }
 
-type Line = { body: boolean; date: string; days: number; rate: number; unit: number; count: number; amount: number };
+type Line = { crystal?: boolean; body: boolean; date: string; days: number; rate: number; unit: number; count: number; amount: number };
 export type RecycleItem = {
   id: number;
   name: string;
@@ -31,6 +49,8 @@ export type RecycleItem = {
   wash: number;
   upgraded: boolean;
   paid: number;
+  crystalPaid?: number;
+  crystalAmount?: number;
   count: number;
   amount: number;
   lines: Line[];
@@ -45,6 +65,7 @@ export type Result = {
   reason: string;
   reference: string;
   balance: number;
+  crystalBalance?: number;
 };
 const natural = (v: number) => Number.isSafeInteger(v) && v >= 0;
 const positive = (v: number) => natural(v) && v > 0;
@@ -62,10 +83,17 @@ function checkItem(i: RecycleItem, full: boolean) {
     !i.grade ||
     typeof i.upgraded !== 'boolean' ||
     !natural(i.wash) ||
-    !positive(i.paid) ||
-    !positive(i.amount) ||
+    !natural(i.paid) ||
+    !natural(i.amount) ||
+    (i.crystalPaid !== undefined && !natural(i.crystalPaid)) ||
+    (i.crystalAmount !== undefined && !natural(i.crystalAmount)) ||
+    (!i.amount && !i.crystalAmount) ||
+    i.amount > i.paid ||
+    (i.crystalAmount ?? 0) > (i.crystalPaid ?? 0) ||
     !positive(i.count)
-  ) { invalid(); }
+  ) {
+    invalid();
+  }
   if (
     full &&
     (!Array.isArray(i.lines) ||
@@ -73,6 +101,7 @@ function checkItem(i: RecycleItem, full: boolean) {
       i.lines.some(
         l => !l ||
           typeof l.body !== 'boolean' ||
+          (l.crystal !== undefined && typeof l.crystal !== 'boolean') ||
           !/^\d{4}-\d{2}-\d{2}$/.test(l.date) ||
           !natural(l.days) ||
           !positive(l.rate) ||
@@ -82,41 +111,66 @@ function checkItem(i: RecycleItem, full: boolean) {
           !positive(l.count) ||
           !natural(l.amount)
       ))
-  ) { invalid(); }
+  ) {
+    invalid();
+  }
 }
 
 export function parseRecycle(data: unknown, action: string, id?: number) {
   const v = data as Result;
 
-  if (!v || typeof v.mode !== 'string') { return invalid(); }
+  if (!v || typeof v.mode !== 'string') {
+    return invalid();
+  }
   switch (v.mode) {
     case 'rules':
     case 'usage':
     case 'home':
-      if (action !== v.mode) { invalid(); }
+      if (action !== v.mode) {
+        invalid();
+      }
       break;
     case 'list':
-      if (action !== 'list' || !positive(v.page) || !positive(v.pages) || v.page > v.pages || !natural(v.total)) { invalid(); }
-      if (v.total === 0 && v.items === undefined) { v.items = []; }
-      if (!Array.isArray(v.items) || v.items.length > 3 || !!v.items.length !== !!v.total) { invalid(); }
+      if (action !== 'list' || !positive(v.page) || !positive(v.pages) || v.page > v.pages || !natural(v.total)) {
+        invalid();
+      }
+      if (v.total === 0 && v.items === undefined) {
+        v.items = [];
+      }
+      if (!Array.isArray(v.items) || v.items.length > 3 || !!v.items.length !== !!v.total) {
+        invalid();
+      }
       v.items.forEach(i => checkItem(i, false));
       break;
     case 'quote':
     case 'detail':
-      if (action !== v.mode || !reference.test(v.reference)) { invalid(); }
+      if (action !== v.mode || !reference.test(v.reference)) {
+        invalid();
+      }
       checkItem(v.item, true);
-      if ((id !== undefined && v.item.id !== id) || [...('/回收明细 ' + v.reference + ' p9999')].length > 80) { invalid(); }
+      if ((id !== undefined && v.item.id !== id) || [...('/回收明细 ' + v.reference + ' p9999')].length > 80) {
+        invalid();
+      }
       break;
     case 'done':
-      if (!['confirm', 'cancel', 'detail'].includes(action) || !natural(v.balance)) { invalid(); }
+      if (!['confirm', 'cancel', 'detail'].includes(action) || !natural(v.balance)) {
+        invalid();
+      }
       checkItem(v.item, true);
+      if (v.item.crystalAmount && !natural(v.crystalBalance ?? -1)) {
+        invalid();
+      }
       break;
     case 'blocked':
     case 'expired':
-      if (typeof v.reason !== 'string' || !v.reason) { invalid(); }
+      if (typeof v.reason !== 'string' || !v.reason) {
+        invalid();
+      }
       break;
     case 'cancelled':
-      if (!['confirm', 'cancel', 'detail'].includes(action)) { invalid(); }
+      if (!['confirm', 'cancel', 'detail'].includes(action)) {
+        invalid();
+      }
       break;
     default:
       return invalid();

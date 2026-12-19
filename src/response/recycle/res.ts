@@ -13,12 +13,16 @@ const numberText = (value: number) => value.toLocaleString('zh-CN');
 const objectLine = (i: RecycleItem) => ({ title: i.name, id: i.id, suffix: '· ' + i.grade + (i.upgraded ? ' · 已升品' : '') });
 const percent = (rate: number) => String(rate / 100) + '%';
 
+const money = (dao: number, crystal = 0) => [dao && `${numberText(dao)} 道晶`, crystal && `${numberText(crystal)} 灵晶`].filter(Boolean).join(' + ');
+
 function bubble(v: Result, detailPage: number): BubbleInput {
   switch (v.mode) {
     case 'home':
       return {
         title: '物品回收',
-        sections: [{ lines: ['将闲置物品出售给系统，收回部分实付道晶。', '请选择回收类型。'], actions: [{ label: '本命物', command: list.command }] }],
+        sections: [
+          { lines: ['将闲置物品出售给系统，按原币种收回部分道晶或灵晶。', '请选择回收类型。'], actions: [{ label: '本命物', command: list.command }] }
+        ],
         footer: [rules, bag]
       };
     case 'rules':
@@ -27,13 +31,18 @@ function bubble(v: Result, detailPage: number): BubbleInput {
         sections: [
           {
             title: '回收价格',
-            lines: ['购入当天回收 90%，按北京时间逐日降低。', '满两年后保留 20%，物品不会过期。', '本体及升品材料按各自购入日期计算，合计向下取整。']
+            lines: [
+              '购入当天回收 90%，按北京时间逐日降低。',
+              '满两年后保留 20%，物品不会过期。',
+              '本体及升品材料按各自购入日期计算，按币种分别合计后向下取整。'
+            ]
           },
           {
             title: '回收条件',
             lines: [
-              '仅回收未炼化、未锁定、未上架、未被托管且无待确认洗涤的本命物。',
-              '只计入本人道晶实付部分。受赠、转手、免费获取及无法核实的投入不计价。',
+              '仅回收本人持有、未炼化且状态正常的本命物。',
+              '已绑定、已转手、已锁定、已上架、交易中、已隐藏、托管中或洗涤待确认时，均不能回收。',
+              '只计入本人实付的道晶和灵晶。免费获取及无法核实的投入不计价。',
               '回收后物品永久消失，养成资源不返还。'
             ]
           }
@@ -52,20 +61,29 @@ function bubble(v: Result, detailPage: number): BubbleInput {
         sections: v.items.length
           ? v.items.map(i => ({
               ...objectLine(i),
-              lines: [`洗涤：${i.wash}次`, { bold: `回收价格：${numberText(i.amount)} 道晶` }],
+              lines: [`洗涤：${i.wash}次`, { bold: `回收价格：${money(i.amount, i.crystalAmount)}` }],
               actions: [
                 { label: '回收', command: `/回收 本命物 ${i.id}` },
                 { label: '详情', command: `/本命物详情 ${i.id}` }
               ]
             }))
-          : [{ lines: ['暂无可回收的本命物。', '仅列出状态正常、未炼化且有可核实道晶投入的本命物。'] }],
+          : [{ lines: ['暂无可回收的本命物。', '仅列出状态正常、未炼化且有可核实道晶或灵晶投入的本命物。'] }],
         nav: v.pages > 1 ? { current: v.page, total: v.pages, command: '/回收 本命物 p{page}' } : undefined,
         footer: [rules, home]
       };
     case 'done':
       return {
         title: '回收成功',
-        sections: [{ ...objectLine(v.item), lines: [{ bold: `获得：道晶 ×${numberText(v.item.amount)}` }, `当前道晶：${numberText(v.balance)}`] }],
+        sections: [
+          {
+            ...objectLine(v.item),
+            lines: [
+              { bold: `获得：${money(v.item.amount, v.item.crystalAmount)}` },
+              ...(v.item.amount ? [`当前道晶：${numberText(v.balance)}`] : []),
+              ...(v.item.crystalAmount ? [`当前灵晶：${numberText(v.crystalBalance!)}`] : [])
+            ]
+          }
+        ],
         footer: [{ label: '继续回收', command: list.command }, home]
       };
     case 'cancelled':
@@ -85,8 +103,8 @@ function bubble(v: Result, detailPage: number): BubbleInput {
   const lines = [
     `洗涤：${i.wash}次`,
     ...(i.upgraded
-      ? [`计入数量：${i.count}件 · ${i.lines.some(l => l.body) ? '含本体' : '本体未计入'}`, `累计购入：${numberText(i.paid)} 道晶`]
-      : [`购入价格：${numberText(i.paid)} 道晶`, `持有时间：${first.days}天 · 回收比例：${percent(first.rate)}`])
+      ? [`计入数量：${i.count}件 · ${i.lines.some(l => l.body) ? '含本体' : '本体未计入'}`, `累计购入：${money(i.paid, i.crystalPaid)}`]
+      : [`购入价格：${money(i.paid, i.crystalPaid)}`, `持有时间：${first.days}天 · 回收比例：${percent(first.rate)}`])
   ];
   const sections: BubbleInput['sections'] = [{ ...objectLine(i), lines }];
 
@@ -94,13 +112,17 @@ function bubble(v: Result, detailPage: number): BubbleInput {
     for (const l of i.lines.slice((page - 1) * 3, page * 3)) {
       sections.push({
         title: l.body ? '本体' : `升品材料 ×${l.count}`,
-        lines: [`购入日期：${l.date} · ${l.days}天`, `实付单价：${numberText(l.unit)} 道晶`, `回收比例：${percent(l.rate)} · ${numberText(l.amount)} 道晶`]
+        lines: [
+          `购入日期：${l.date} · ${l.days}天`,
+          `实付单价：${numberText(l.unit)} ${l.crystal ? '灵晶' : '道晶'}`,
+          `回收比例：${percent(l.rate)} · ${numberText(l.amount)} ${l.crystal ? '灵晶' : '道晶'}`
+        ]
       });
     }
   }
   sections[sections.length - 1].lines.push(
-    { bold: `回收获得：${numberText(i.amount)} 道晶` },
-    ...(i.upgraded ? ['仅计入可核实的本人道晶投入。'] : []),
+    { bold: `回收获得：${money(i.amount, i.crystalAmount)}` },
+    ...(i.upgraded ? ['仅计入可核实的本人道晶或灵晶投入。'] : []),
     '报价有效期：5分钟',
     '回收后物品永久消失，养成资源不返还，无法撤销。'
   );
@@ -117,7 +139,9 @@ export default onResponse(selects, async e => {
   const [, next] = useEvent();
   const command = recycleCommand(e.MessageText ?? '');
 
-  if (!command) { return next(); }
+  if (!command) {
+    return next();
+  }
   const [message] = useMessage();
   const common = { bid: e.UserId, isPrivate: e.isPrivate ?? e.name.startsWith('private.') };
   const result = await runRobotBusiness(
@@ -139,5 +163,7 @@ export default onResponse(selects, async e => {
     return { handled: true as const };
   });
 
-  if (!result.handled) { await message.send(buildBubble({ ...common, ...bubble(result.data, command.page ?? 1) })); }
+  if (!result.handled) {
+    await message.send(buildBubble({ ...common, ...bubble(result.data, command.page ?? 1) }));
+  }
 });
