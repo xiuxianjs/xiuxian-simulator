@@ -7,6 +7,7 @@ type MeditationStartResult =
   | {
       code: 'OK';
       data: {
+        insightChanceText?: string;
         bonusLines?: string[];
         boost?: BackendMeditationBoost;
         success: boolean;

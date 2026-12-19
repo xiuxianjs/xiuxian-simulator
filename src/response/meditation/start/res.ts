@@ -145,7 +145,9 @@ export default onResponse(selects, async e => {
   const accelerated = data.boost?.enabled === true;
   const quote = Format.createMarkdown();
 
-  quote.addText(`已修炼 ${data.elapsedText}`).addNewline();
+  const insight = data.insightChanceText ? ` · ${data.insightChanceText}` : '';
+
+  quote.addText(`已修炼 ${data.elapsedText}${insight}`).addNewline();
   quote.addText(`当前可领取：修为${data.expSoFar ?? 0} · 真气${data.qiSoFar ?? 0}`);
   const bonuses = [...(data.bonusLines ?? [])];
 

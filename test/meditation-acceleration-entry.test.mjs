@@ -54,13 +54,13 @@ for (const command of ['/闭关加速','/打坐加速','/闭关 灵石 8']) {
 for (const isPrivate of [false,true]) {
  test(`approved progress bubble uses actual bonuses and one claim action (${isPrivate})`,async()=>{
   const page=await render('start','/闭关',{
-   success:true,alreadyMeditating:true,elapsedText:'3小时44分钟',expSoFar:87,qiSoFar:21,
+   success:true,alreadyMeditating:true,elapsedText:'3小时44分钟',insightChanceText:'感悟概率 27.5%',expSoFar:87,qiSoFar:21,
    bonusLines:['金手指：修为+10% · 真气+30%','灵根：修为+20%'],
    boost:{enabled:true,multiplier:1.5,estimatedCharge:350,reservedStone:0,billingMode:'settlement'}
   },isPrivate);
   assert.equal(page.title,'闭关中 · 灵石加速');
   const text=JSON.stringify(page.content);
-  for(const line of ['已修炼 3小时44分钟','当前可领取：修为87 · 真气21','本轮加成：','金手指：修为+10% · 真气+30%','灵根：修为+20%','本次加速费用：350灵石'])assert.ok(text.includes(line),line);
+  for(const line of ['已修炼 3小时44分钟 · 感悟概率 27.5%','当前可领取：修为87 · 真气21','本轮加成：','金手指：修为+10% · 真气+30%','灵根：修为+20%','本次加速费用：350灵石'])assert.ok(text.includes(line),line);
   for(const removed of ['预付','预算','退款','最长','金手指可强化'])assert.ok(!text.includes(removed),removed);
   assert.deepEqual(buttons(page.content).map(b=>b.options.data),['/出关']);
   assert.ok(!framework.result.messages[0].commands.includes('/闭关加速'));
@@ -83,3 +83,24 @@ test('exit displays credited rewards and actual cost, with legacy refund only wh
   assert.deepEqual(buttons(page.content).map(b=>b.options.data),['/闭关']);
  }
 });
+
+for (const isPrivate of [false,true]) {
+ test(`eight-hour meditation shows current chance then only the awarded insight (${isPrivate})`,async()=>{
+  const progress=await render('start','/闭关',{
+   success:true,alreadyMeditating:true,elapsedText:'8小时0分钟',insightChanceText:'感悟概率 50%',expSoFar:200,qiSoFar:32
+  },isPrivate);
+  const before=JSON.stringify(progress.content);
+  assert.ok(before.includes('已修炼 8小时0分钟 · 感悟概率 50%'));
+  assert.equal(before.match(/感悟/g)?.length,1);
+  assert.deepEqual(buttons(progress.content).map(b=>b.options.data),['/出关']);
+  const award='感悟三重·福至心灵，基础修为+5%（已计入10）';
+  const settled=await render('end','/出关',{
+   success:true,elapsedText:'8小时0分钟',qiGained:32,creditedExperience:210,bonusLines:[award]
+  },isPrivate);
+  const after=JSON.stringify(settled.content);
+  assert.ok(after.includes('本次获得修为：210'));
+  assert.ok(after.includes(award));
+  assert.equal(after.match(/感悟/g)?.length,1);
+  assert.deepEqual(buttons(settled.content).map(b=>b.options.data),['/闭关']);
+ });
+}

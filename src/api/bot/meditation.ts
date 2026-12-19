@@ -41,6 +41,7 @@ export type BackendMeditationBoost = {
   remainingMinutes?: number;
 };
 export type BackendMeditationStart = BackendMeditationBenefits & {
+  insightChanceText?: string;
   bonusLines?: string[];
   boost?: BackendMeditationBoost;
   success: boolean;
@@ -193,6 +194,7 @@ export function parseMeditationStart(value: unknown): BackendMeditationStart {
 
   return {
     ...benefits(row),
+    ...(row.insightChanceText === undefined ? {} : { insightChanceText: text(row.insightChanceText) }),
     ...(row.bonusLines === undefined ? {} : { bonusLines: parseBonusLines(row.bonusLines) }),
     ...(row.boost === null || row.boost === undefined ? {} : { boost: parseBoost(row.boost) }),
     success: flag(row.success),
@@ -246,8 +248,8 @@ export function parseMeditationEnd(value: unknown): BackendMeditationEnd {
   const row = record(value);
 
   return {
-    treasureEffects: parseTreasureEffects(row.treasureEffects),
-    normalExperienceGained: parseNormalExperienceGained(row.normalExperienceGained),
+    ...(row.treasureEffects === undefined ? {} : { treasureEffects: parseTreasureEffects(row.treasureEffects) }),
+    ...(row.normalExperienceGained === undefined ? {} : { normalExperienceGained: parseNormalExperienceGained(row.normalExperienceGained) }),
     ...benefits(row),
     ...(row.bonusLines === undefined ? {} : { bonusLines: parseBonusLines(row.bonusLines) }),
     ...(row.boost === null || row.boost === undefined ? {} : { boost: parseBoost(row.boost) }),

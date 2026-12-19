@@ -53,6 +53,10 @@ test('meditation adapters validate actual Go success, business failure, settleme
         assert.equal(lastBody, undefined);
       }
     }
+    assert.equal(fixtures.startInsight.insightChanceText, '感悟概率 50%');
+    assert.equal(fixtures.startInsight.expSoFar, 200);
+    assert.equal(fixtures.settleInsight.creditedExperience, 210);
+    assert.deepEqual(fixtures.settleInsight.bonusLines, ['感悟三重·福至心灵，基础修为+5%（已计入10）']);
     const start = fixtures.startstart;
     const end = fixtures.settlenormal;
     const invalidInteger = [undefined, null, '1', 1.5, Number.MAX_SAFE_INTEGER + 1, Infinity];
