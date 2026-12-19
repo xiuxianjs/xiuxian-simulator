@@ -1,79 +1,80 @@
-import { formatGameTimeAgo } from '@src/utils/gameTime';
+import { formatGameTime } from '@src/utils/gameTime';
 import { useMessage } from '@src/utils/useMessage';
 import { parseBackendFriendRequests } from '@src/api/bot/queries';
 import { parseGuardedSocialQuery } from '@src/api/bot/social-robot-query';
 import { runRobotBusiness } from '@src/response/robotBusiness';
-/**
- * 好友申请列表指令
- */
 import { sendFifthLayerLockedPage } from '@src/response/access/fifthLayer';
 import { selects } from '@src/response/config';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation';
+import { isPrivateEvent } from '@src/utils/privateEvent';
+import { PAGE_SIZE } from '@src/constants';
+import { onResponse, useEvent } from 'alemonjs';
+import { backToFriends, friendQueryFailure } from '../queryView';
+
 export default onResponse(selects, async e => {
   const [message] = useMessage();
-  const bid = e?.UserId;
+  const bid = e.UserId;
+  const isPrivate = isPrivateEvent(e);
   const [, next] = useEvent();
-  const result = await runRobotBusiness(e, 'friends.requests', {}, data => parseGuardedSocialQuery(data, parseBackendFriendRequests), next);
+  const frame = { isPrivate, bid, title: '结交申请' };
+  const match = (e.MessageText ?? '').trim().match(/^[!！/#＃]?好友申请\s*(\d+)?$/);
+  const requested = Number(match?.[1] ?? 1);
+  const page = Number.isSafeInteger(requested) && requested > 0 ? requested : 1;
+  const failure = friendQueryFailure(e, frame.title, `/好友申请 ${page}`, backToFriends, 'friends.requests');
+  let result;
 
-  if (result.handled) {
+  try {
+    result = await runRobotBusiness(
+      e,
+      'friends.requests',
+      {},
+      data => parseGuardedSocialQuery(data, parseBackendFriendRequests),
+      next,
+      failure.render,
+      undefined,
+      failure.handleError
+    );
+  } catch {
+    await failure.failure();
+
     return;
   }
-  const { access: fifthLayerAccess, data: requests } = result.data;
+  if (result.handled) { return; }
+  const { access, data: requests } = result.data;
 
-  if (!fifthLayerAccess.ok) {
-    sendFifthLayerLockedPage({
-      bid,
-      isPrivate: e.isPrivate ?? false,
-      message,
-      title: '结交申请',
-      realmName: fifthLayerAccess.realmName
-    });
+  if (!access.ok) {
+    sendFifthLayerLockedPage({ bid, isPrivate, message, title: frame.title, realmName: access.realmName });
 
     return;
   }
+  if (!requests) { return; }
+  const total = Math.max(1, Math.ceil(requests.length / PAGE_SIZE));
+  const current = Math.min(page, total);
 
-  if (requests === null) {
-    return;
-  }
-
-  const md = Format.createMarkdown();
-
-  if (requests.length === 0) {
-    md.addText('暂无待处理的结交申请');
-  } else {
-    md.addBlockquote(Format.createMarkdown().addText('1小时内有效'));
-
-    requests.forEach(request => {
-      const timeAgo = formatGameTimeAgo(request.createdAt, false);
-
-      md.addBlockquote(
-        createQuoteMarkdown(
-          [`${request.fromUserName}`, `ID:${request.fromUserId}`, `境界:${request.fromUserRealm}`, `时间:${timeAgo}`],
-          [
+  await message.send(
+    buildBubble({
+      ...frame,
+      sections: [
+        { lines: [requests.length ? `状态：${requests.length} 条待处理结交申请。` : '状态：暂无待处理的结交申请。', '说明：申请自提交起1小时内有效。'] },
+        ...requests.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE).map(request => ({
+          title: request.fromUserName,
+          id: request.fromUserId,
+          lines: [
+            '状态：待处理',
+            `申请编号：${request.id}`,
+            `境界：${request.fromUserRealm}`,
+            `申请时间：${formatGameTime(request.createdAt)}`,
+            ...(request.message ? [`附言：${request.message}`] : [])
+          ],
+          actions: [
+            { label: '查看信息', command: `/查看信息 ${request.fromUserId}` },
             { label: '同意', command: `/同意结交 ${request.id}` },
             { label: '拒绝', command: `/拒绝结交 ${request.id}` }
           ]
-        )
-      );
-      if (request.message) {
-        md.addNewline();
-        md.addText(`附言：${request.message}`);
-      }
-    });
-  }
-
-  void message.send(
-    FormatGui({
-      isPrivate: e.isPrivate ?? false,
-      bid,
-      title: '结交申请',
-      header: [{ label: '我的好友', command: '/我的好友' }],
-      content: md
+        }))
+      ],
+      nav: total > 1 ? { current, total, count: requests.length, command: '/好友申请 {page}' } : undefined,
+      footer: [[{ label: '刷新申请', command: `/好友申请 ${current}` }], [backToFriends]]
     })
   );
 });
-
-/**
- * 获取时间差描述
- */

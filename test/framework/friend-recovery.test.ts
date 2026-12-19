@@ -102,7 +102,8 @@ for (const entry of [
     assert.equal(result.messages.length, 1);
     const message = result.messages[0];
     const view = inspectMessage(message.nodes);
-    assert.ok(view.text.includes('尚未满足该功能的开放条件，具体境界要求请查看天书。当前境界：炼气四层'));
+    assert.ok(view.text.includes('状态：当前境界为炼气四层'));
+    assert.ok(view.text.includes('需要：达到天书标注的开放境界'));
     assert.ok(view.text.includes('挑战主线获取修为'));
     assert.ok(view.text.includes('核对当前修为和所需材料'));
     for (const command of ['/查看主线', '/我的信息', '/我的境界', '/闭关', '/天书']) assert.ok(view.commands.includes(command));
