@@ -57,6 +57,7 @@ test('储物袋菜单预填搜索，真实路由以短引用翻页并保留返�
   };
   const prefill = '/储物袋 搜索 ';
   const menu = await dispatch('/储物袋');
+  assert.ok(inspectMessage(menu).commands.includes('/回收'));
   const button = menu.flatMap(node => node.type === 'Markdown' ? node.value : [])
     .find(node => node.type === 'MD.button' && node.options?.data === prefill);
 

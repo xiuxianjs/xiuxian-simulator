@@ -566,6 +566,7 @@ export function createGameRouter() {
     xiuxian.use('邀请境界奖励', () => import('@src/response/referral/rewardRules/realm/res'));
     xiuxian.use(['初入仙途', '新人狂欢'], () => import('@src/response/activity/newcomerLogin/res'));
     xiuxian.use('物品详情', () => import('@src/response/itemDetail/res'));
+    xiuxian.use(['回收', '回收说明', '回收明细', '确认回收', '取消回收'], () => import('@src/response/recycle/res'));
     xiuxian.use('本命物详情', () => import('@src/response/soulArtifact/detail/res'));
     xiuxian.use('战斗回忆翻页', () => import('@src/response/battle/memoryPage/res'));
     xiuxian.use('查看战斗过程', () => import('@src/response/battle/viewLog/res'));

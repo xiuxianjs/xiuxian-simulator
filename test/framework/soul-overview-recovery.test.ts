@@ -69,3 +69,21 @@ for (const entry of entries) for (const isPrivate of [false, true]) test(`soul a
   }
   assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
 });
+
+for (const canRecycle of [true, false, undefined, 'true']) {
+  test(`本命物详情仅展示服务端明确允许的回收入口 ${typeof canRecycle} ${canRecycle}`, async t => {
+    const item = { ...artifact, isEquipped: false, statusText: '未炼化', capabilities: [] };
+    const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, {
+      mode: 'detail', canRecycle, overview: { ...overview, equippedInstanceId: null, items: [item] }
+    }));
+    const result = await app.runHandler(detail, app.events.groupMessage({ text: '/本命物详情 9', platform: 'qq-bot' }));
+    assert.deepEqual(result.errors, []);
+    assert.equal(requests.length, 1);
+    const message = result.messages[0];
+    assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
+    const view = inspectMessage(message.nodes);
+    assert.ok(view.text.includes('原本命物'), view.text);
+    assert.deepEqual(view.commands.filter(cmd => cmd.startsWith('/回收')), canRecycle === true ? ['/回收 本命物 9'] : []);
+    assert.ok(!view.commands.some(cmd => cmd.startsWith('/确认回收')));
+  });
+}

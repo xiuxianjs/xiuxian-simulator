@@ -100,6 +100,7 @@ export default onResponse(selects, async e => {
       isPrivate,
       bid,
       title: `${artifact.name}（${artifact.gradeName}）`,
+      ...(artifact.canRecycle ? { header: [{ label: '回收', command: `/回收 本命物 ${artifact.instanceId}` }] } : {}),
       bar: false,
       content: contentMd
     })

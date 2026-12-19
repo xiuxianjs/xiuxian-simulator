@@ -18,6 +18,8 @@ import { selects } from '@src/response/config';
 import { formatSoulArtifactItem } from '@src/response/storage/newBag/soulArtifacts/formatter';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
+const header = [{ label: '回收', command: '/回收 本命物' }];
+
 const response = onResponse(selects, async e => {
   const [message] = useMessage();
   const bid = e?.UserId;
@@ -73,7 +75,7 @@ const response = onResponse(selects, async e => {
       appendMiddlewareAdvice(md, storageBagRecoveryTips('storage.soul-artifacts', '暂无本命物'));
       md.addNewline();
 
-      void message.send(FormatGui({ isPrivate, bid, title: '储物袋 · 本命', content: md }));
+      void message.send(FormatGui({ isPrivate, bid, title: '储物袋 · 本命', header, content: md }));
 
       return;
     }
@@ -102,6 +104,7 @@ const response = onResponse(selects, async e => {
         isPrivate,
         bid,
         title: '储物袋 · 本命',
+        header,
         content: md,
         nav: {
           current: page,

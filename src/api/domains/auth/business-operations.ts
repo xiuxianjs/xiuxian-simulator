@@ -516,6 +516,7 @@ const robotBusinessOperations = [
   'skill-books.switch',
   'skill-books.unequip',
   'skill-books.wudao',
+  'recycle.command',
   'soul-artifacts.detail',
   'soul-artifacts.grade-upgrade',
   'soul-artifacts.info',

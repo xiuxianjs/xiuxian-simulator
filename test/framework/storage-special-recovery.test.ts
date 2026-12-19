@@ -77,6 +77,7 @@ for (const entry of bags) for (const isPrivate of [false, true]) for (const stat
     assert.equal(result.messages.length, 1);
     assert.ok(requests[0].path.endsWith('/' + entry.op));
     assert.ok(requests[0].idempotencyKey);
+    if (entry.handler === soul) assert.equal(view.commands.filter(command => command === '/回收 本命物').length, 1);
     if (state === 'empty') { assert.ok(view.text.includes(entry.empty)); assert.ok(view.commands.includes(entry.expected)); }
     if (state === 'page') {
       assert.ok(view.text.includes('7'));

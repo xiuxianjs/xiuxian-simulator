@@ -15,7 +15,7 @@ import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
 import type { RobotMiddlewareReply } from '@src/api/bot/middleware-entry';
-import { renderPrimaryTabs } from '../tabs';
+import { createPrimaryTabsBar, renderPrimaryTabs } from '../tabs';
 
 const response = onResponse(selects, async e => {
   const [message] = useMessage();
@@ -67,7 +67,7 @@ const response = onResponse(selects, async e => {
       bid,
       title: '储物袋',
       content: md,
-      footer: [[{ label: '返回我的主页', command: '/我' }]]
+      footer: createPrimaryTabsBar()
     })
   );
 

@@ -279,7 +279,7 @@ export function parseSoulArtifactOverview(value: unknown, view?: 'equipped') {
   };
 }
 
-export function parseRobotSoulDetail(value: unknown): SoulArtifactOverviewDisplayItem & { maxLevel: number } {
+export function parseRobotSoulDetail(value: unknown): SoulArtifactOverviewDisplayItem & { maxLevel: number; canRecycle?: boolean } {
   const out = record(value);
 
   if (out.mode !== 'detail') {
@@ -291,7 +291,7 @@ export function parseRobotSoulDetail(value: unknown): SoulArtifactOverviewDispla
     throw new Error('本命物查询返回格式不完整');
   }
 
-  return { ...facts.items[0], maxLevel: facts.maxLevel };
+  return { ...facts.items[0], maxLevel: facts.maxLevel, ...(out.canRecycle === true ? { canRecycle: true } : {}) };
 }
 
 export function parseRobotSoulInfo(value: unknown) {

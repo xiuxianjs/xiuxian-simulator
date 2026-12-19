@@ -30,7 +30,7 @@ const PRIMARY_TABS_ROW2: GuiButton[] = [
  * 一级分类分两行，每行4个，页脚另有主页入口。
  */
 export function createPrimaryTabsBar(selected?: string): GuiButton[][] {
-  return [[...(selected ? [] : [bagSearchButton]), { label: '返回我的主页', command: '/我' }]];
+  return [[...(selected ? [] : [bagSearchButton, { label: '物品回收', command: '/回收' }]), { label: '返回我的主页', command: '/我' }]];
 }
 
 export function renderPrimaryTabs(md: FormatMarkDown, selected?: string) {
