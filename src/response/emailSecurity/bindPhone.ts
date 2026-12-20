@@ -16,6 +16,8 @@ function bindingResult(data: unknown, uid: number) {
 }
 
 export default onResponse(selects, async e => {
+  const value = e.MessageText?.trim().match(/绑定手机\s*([0-9]+)$/)?.[1] ?? '';
+  e.MessageText = '/绑定手机';
   const [message] = useMessage();
   const [, parentNext] = useEvent();
   const isPrivate = isPrivateEvent(e) && e.Target?.scope !== 'group';
@@ -29,7 +31,6 @@ export default onResponse(selects, async e => {
 
     return;
   }
-  const value = e.MessageText?.trim().match(/绑定手机\s*([0-9]+)$/)?.[1] ?? '';
 
   if (!/^(?:1[3-9]\d{9}|\d{6})$/.test(value)) {
     await feedback('发送 /绑定手机 手机号。首次绑定将通过短信验证，未注册的手机号会创建钥匙泡账号。');
@@ -58,7 +59,18 @@ export default onResponse(selects, async e => {
       ? ['验证码已发送，5 分钟内有效。', '请发送 /绑定手机 六位验证码', '验证通过后将绑定此角色，未注册的手机号会创建钥匙泡账号。']
       : ['手机号绑定成功。'];
 
-    await message.send(buildBubble({ ...base, sections: [{ title: name, id: uid, lines }] }));
+    await message.send(
+      buildBubble({
+        ...base,
+        sections: [{ title: name, id: uid, lines }],
+        keyboard: sent
+          ? []
+          : [
+              { label: '管理密码', command: '/设置密码' },
+              { label: '安全中心', command: '/安全中心' }
+            ]
+      })
+    );
   } catch {
     await feedback('暂时无法核验，请稍后重试。');
   }

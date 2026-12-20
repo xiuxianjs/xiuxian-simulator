@@ -1,84 +1,73 @@
-import { parseBackendPasswordResult } from '@src/api/bot/account';
-import { runRobotBusiness } from '@src/response/robotBusiness';
-import { useMessage } from '@src/utils/useMessage';
-import { selects } from '@src/response/config';
-import { resultBubble, type BubbleAction, type BubbleStatus } from '@src/response/presentation';
-import { isPrivateEvent } from '@src/utils/privateEvent';
 import { onResponse, useEvent } from 'alemonjs';
+import { selects } from '@src/response/config';
+import { buildBubble } from '@src/response/presentation';
+import { runRobotBusiness } from '@src/response/robotBusiness';
+import { isPrivateEvent } from '@src/utils/privateEvent';
+import { useMessage } from '@src/utils/useMessage';
+
+function passwordResult(raw: unknown, uid: number) {
+  const data = raw as { uid: number; result: string; ticket?: string; configured?: boolean };
+  if (data?.uid !== uid) throw new Error('角色不匹配');
+  if (data.result === 'phone_required') return null;
+  if (data.result !== 'password' || !data.ticket || !/^[A-Za-z0-9_-]{43}$/.test(data.ticket)) throw new Error('链接无效');
+  return { ticket: data.ticket, configured: data.configured === true };
+}
 
 export default onResponse(selects, async e => {
+  e.MessageText = '/设置密码';
   const [message] = useMessage();
   const [, parentNext] = useEvent();
-  const bid = e.UserId;
-  const isPrivate = isPrivateEvent(e);
-  const sendReceipt = (status: BubbleStatus, lines: string[], actions?: BubbleAction[]) => message.send(
-      resultBubble({
-        isPrivate,
-        bid,
-        title: isPrivate ? '设置密码' : '账号安全',
-        bar: isPrivate ? undefined : false,
-        status,
-        lines,
-        actions: isPrivate ? actions : undefined,
-        footer: isPrivate ? [{ label: '返回安全中心', command: '/安全中心' }] : undefined
-      })
-    );
-  const privateOnly = () => sendReceipt('none', ['状态：安全中心及账号安全操作仅限私聊，请私聊机器人发送指令。']);
-  const pending = () => sendReceipt('warn', ['状态：密码设置结果待核对。', '说明：请返回安全中心查看密码状态，确认后再决定是否修改。']);
-  let response;
+  const isPrivate = isPrivateEvent(e) && e.Target?.scope !== 'group';
+  const base = { isPrivate, bid: e.UserId, title: '设置密码' };
+  const footer = [{ label: '返回安全中心', command: '/安全中心' }];
+  const feedback = async (text: string) => {
+    await message.send(buildBubble({ ...base, bar: false, sections: [{ lines: [text] }], footer: isPrivate ? footer : [] }));
+  };
 
+  if (!isPrivate) return feedback('请私聊机器人发送 /设置密码，不要发送密码。');
   try {
-    response = await runRobotBusiness(
+    const response = await runRobotBusiness(
       e,
       'account.set-password',
-      { input: e.MessageText, private: isPrivate },
-      (value, uid) => {
-        const data = parseBackendPasswordResult(value);
-
-        if (data.playerId !== uid || data.bid !== bid) {
-          throw new Error('设置密码响应身份不一致');
-        }
-
-        return { bid: data.bid, uid: data.playerId };
-      },
+      { private: true },
+      passwordResult,
       parentNext,
-      async reply => {
-        if (!isPrivate) {
-          await privateOnly();
-
-          return;
-        }
-        if (/^请输入密码，格式：\/设置密码 \[密码\]\n密码至少\d+位$/.test(reply.text) || /^密码至少\d+位，请重新输入$/.test(reply.text)) {
-          await sendReceipt(
-            'fail',
-            ['状态：密码设置未完成。', ...reply.text.split('\n')],
-            [{ label: '重新输入密码', command: '/设置密码 ', autoEnter: false }]
-          );
-        } else {
-          await pending();
-        }
-      }
+      () => feedback('暂时无法获取设置链接，请稍后重试。'),
+      undefined,
+      undefined,
+      false
+    );
+    if (response.handled) return;
+    const data = response.data;
+    if (!data) {
+      await message.send(
+        buildBubble({
+          ...base,
+          sections: [{ lines: ['当前角色还没有绑定手机号。绑定后可设置钥匙泡密码。'] }],
+          keyboard: [{ label: '绑定手机', command: '/绑定手机 ', autoEnter: false }],
+          footer
+        })
+      );
+      return;
+    }
+    const label = data.configured ? '修改密码' : '设置密码';
+    await message.send(
+      buildBubble({
+        ...base,
+        title: label,
+        sections: [
+          {
+            lines: [
+              data.configured ? '已设置钥匙泡密码，可直接登录。' : '请在钥匙泡验证手机号并设置密码。',
+              '该密码用于此账号的所有应用。链接 10 分钟内有效，请勿转发或在聊天中发送密码。'
+            ]
+          }
+        ],
+        keyboard: [{ label, type: 'link', command: 'https://auth.alemonjs.com/phone-password#ticket=' + data.ticket }],
+        footer
+      })
     );
   } catch {
-    if (isPrivate) {
-      await pending();
-    } else {
-      await privateOnly();
-    }
-
-    return;
+    await feedback('暂时无法获取设置链接，请稍后重试。');
   }
-  if (response.handled) {
-    return;
-  }
-  if (!isPrivate) {
-    await privateOnly();
-
-    return;
-  }
-  await sendReceipt(
-    'done',
-    ['状态：密码设置成功！', `游戏ID：${response.data.uid}`, '固定密码：已设置', '说明：可使用 UID 和固定密码登录网页，请妥善保管密码。'],
-    [{ label: '网页登录', command: '/登录', autoEnter: false }]
-  );
 });

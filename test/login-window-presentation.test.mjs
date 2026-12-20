@@ -40,7 +40,7 @@ async function run(mode,row){
  const e={name:row.private?'private.message.create':'message.create',UserId:'player',uid:1,MessageId:'catalog',MessageText:'/登录',isPrivate:row.private};
  await framework.run(handlers[mode], e, ()=>state.next++);await new Promise(resolve=>setImmediate(resolve));return state.sent;
 }
-test('private login delivers a single native link with fragment credentials and group login delivers none', async () => {
+test('private login delivers game and portal links with fragment credentials and group login delivers none', async () => {
  for (const row of standaloneRows) {
   const actual = await run('current', row);
   assert.deepEqual(state.calls, [{ operation: 'account.login', args: row.arguments }]);
@@ -54,17 +54,20 @@ test('private login delivers a single native link with fragment credentials and 
   assert.equal(delivery.error, undefined);
   assert.equal(delivery.results[0].data.id, 'receipt-1');
   const buttons = message.nodes.flatMap(node => node.type === 'BT.group' ? node.value.flatMap(group => group.value) : []);
-  const links = buttons.filter(button => button.options?.type === 'link' && button.value === '打开登录页');
+  const links = buttons.filter(button => button.options?.type === 'link' && ['进入游戏','进入官网'].includes(button.value));
   if (!row.private) {
    assert.equal(links.length, 0);
    assert.doesNotMatch(JSON.stringify(actual), /temporaryPassword/);
    continue;
   }
-  assert.equal(links.length, 1);
+  assert.equal(links.length, 2);
   const url = new URL(links[0].options.data);
   assert.equal(url.origin, 'https://tatian-online.alemonjs.com');
   assert.equal(url.pathname, '/login');
   assert.equal(url.search, '?server=official');
+  const portal = new URL(links[1].options.data);
+  assert.equal(portal.origin + portal.pathname, 'https://tatian.alemonjs.com/loadout');
+  assert.equal(portal.search + portal.hash, url.search + url.hash);
   const {playerId, temporaryPassword} = row.result.data;
   assert.deepEqual(Object.fromEntries(new URLSearchParams(url.hash.slice(1))), {UID: String(playerId), temporaryPassword});
   assert.doesNotMatch(message.text, new RegExp(temporaryPassword));

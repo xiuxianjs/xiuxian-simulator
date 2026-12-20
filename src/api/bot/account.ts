@@ -23,12 +23,6 @@ export async function getBackendSecurityProfile(bid: string, request?: BackendRe
   return data;
 }
 
-export async function setBackendPassword(bid: string, uid: number, password: string, request: BackendRequestContext): Promise<BackendPasswordResult> {
-  const data = await requestBackend(bid, 'put_players_id_auth_password', { path: { id: uid }, body: { password }, ...writeContext(request) });
-
-  return parseBackendPasswordResult(data, request);
-}
-
 export function parseBackendPasswordResult(value: unknown, request?: BackendRequestContext): BackendPasswordResult {
   requireAccountResponse(validPasswordResult(value), request);
 
@@ -38,7 +32,8 @@ export async function issueBackendLoginWindow(bid: string, uid: number, request:
   return parseBackendLoginWindow(
     await requestBackend(bid, 'post_players_id_auth_temporary_password', { path: { id: uid }, requestId: request.requestId }),
     uid,
-    request
+    request,
+    true
   );
 }
 
