@@ -648,6 +648,36 @@ export default onResponse(selects, async e => {
   const buildUsageHint = () => {
     const md = Format.createMarkdown();
 
+    const validReference = hasReference && REF_PRICE >= MIN_UNIT_PRICE && REF_PRICE <= MAX_UNIT_PRICE;
+    if (range.upgradeValue) {
+      const cmd = '/交易上架 ' + categoryCN + ' ' + userItemId + ' ';
+      const fmt = (v: number) => v.toLocaleString('zh-CN');
+      const suggested = range.suggestedPrice;
+      md.addBold(range.itemName || categoryCN).addText(' #' + userItemId);
+      if (range.equipmentGrade && range.equipmentSlot) md.addNewline().addText('品级：' + range.equipmentGrade + ' · ' + range.equipmentSlot);
+      if (hasReference) md.addNewline().addText('基础参考价：' + fmt(REF_PRICE) + ' 灵晶');
+      md.addNewline().addText('升级附加值：' + fmt(range.upgradeValue) + ' 灵晶');
+      if (suggested) md.addNewline().addText('建议售价：' + fmt(suggested) + ' 灵晶');
+      md.addNewline().addText('可售范围：' + fmt(MIN_UNIT_PRICE) + '～' + fmt(MAX_UNIT_PRICE) + ' 灵晶');
+      addOptions(md, [
+        { label: '最低价', command: cmd + MIN_UNIT_PRICE },
+        ...(suggested && suggested !== MIN_UNIT_PRICE && suggested !== MAX_UNIT_PRICE ? [{ label: '建议价', command: cmd + suggested }] : []),
+        ...(MIN_UNIT_PRICE !== MAX_UNIT_PRICE ? [{ label: '最高价', command: cmd + MAX_UNIT_PRICE }] : [])
+      ]);
+      void message.send(
+        FormatGui({
+          isPrivate,
+          bid,
+          title: '珍宝楼 · 装备上架',
+          content: md,
+          footer: [
+            { label: '自定义售价', command: cmd, autoEnter: false },
+            { label: '返回珍宝楼', command: '/珍宝楼' }
+          ]
+        })
+      );
+      return;
+    }
     md.addText(`分类：${categoryCN} | 背包ID：${userItemId}`);
     md.addNewline();
     if (isFixedQtyCategory) {
@@ -657,7 +687,7 @@ export default onResponse(selects, async e => {
       addOptions(md, [
         { label: '最低价', command: `/交易上架 ${categoryCN} ${userItemId} ${MIN_UNIT_PRICE}` },
         { label: '最高价', command: `/交易上架 ${categoryCN} ${userItemId} ${MAX_UNIT_PRICE}` },
-        ...(hasReference ? [{ label: '参考价', command: `/交易上架 ${categoryCN} ${userItemId} ${REF_PRICE}` }] : [])
+        ...(validReference ? [{ label: '参考价', command: `/交易上架 ${categoryCN} ${userItemId} ${REF_PRICE}` }] : [])
       ]);
     } else {
       md.addText(`请发送：/交易上架 ${categoryCN} ${userItemId} 数量 单价`);
@@ -666,7 +696,7 @@ export default onResponse(selects, async e => {
       addOptions(md, [
         { label: '最低价', command: `/交易上架 ${categoryCN} ${userItemId} 1 ${MIN_UNIT_PRICE}` },
         { label: '最高价', command: `/交易上架 ${categoryCN} ${userItemId} 1 ${MAX_UNIT_PRICE}` },
-        ...(hasReference ? [{ label: '参考价', command: `/交易上架 ${categoryCN} ${userItemId} 1 ${REF_PRICE}` }] : [])
+        ...(validReference ? [{ label: '参考价', command: `/交易上架 ${categoryCN} ${userItemId} 1 ${REF_PRICE}` }] : [])
       ]);
     }
 

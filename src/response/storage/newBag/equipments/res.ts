@@ -1,3 +1,4 @@
+import { selectedInstance } from './instance';
 import { giftStateLines } from '../giftState';
 import { appendMiddlewareAdvice, appendMiddlewareBlocks } from '@src/response/middlewareReply';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
@@ -29,7 +30,9 @@ const response = onResponse(selects, async e => {
   const isPrivate = e.isPrivate ?? false;
 
   try {
+    const choose = /\s分类\s*$/.test(e.MessageText);
     const args = (e.MessageText ?? EMPTY_STRING)
+      .replace(/\s+(?:分类|详情\s+[1-9]\d*)\s*$/, '')
       .replace(/\s+操作(?=\s|$)/, '')
       .replace(/^(!|！|\/|#|＃)?(我的)?(储物袋|背包)\s+装备\s*/, EMPTY_STRING)
       .trim()
@@ -39,7 +42,7 @@ const response = onResponse(selects, async e => {
     const response = await runRobotBusiness(
       e,
       'storage.equipment',
-      { args },
+      { args, compact: true },
       parseRobotStorageEquipment,
       parentNext,
       adviceRenderer(async reply => {
@@ -55,7 +58,16 @@ const response = onResponse(selects, async e => {
         appendMiddlewareAdvice(md, reply.advice);
 
         await message.send(
-          FormatGui({ isPrivate, bid, header: [{ label: '返回', command: '/储物袋' }], content: md, footer: reply.buttons.length ? reply.buttons : undefined })
+          FormatGui({
+            isPrivate,
+            bid,
+            header: [
+              { label: '装备分类', command: '/储物袋 装备 分类' },
+              { label: '返回', command: '/储物袋' }
+            ],
+            content: md,
+            footer: reply.buttons.length ? reply.buttons : undefined
+          })
         );
       })
     );
@@ -93,17 +105,62 @@ const response = onResponse(selects, async e => {
     const { types, activeType, total, totalPages, items } = result.data;
     const md = Format.createMarkdown();
 
-    renderPrimaryTabs(md, '装备');
-    // 二级子类 tabs（动态，内联 markdown）
-    const subTabs = types.map(t => ({ label: t, command: `/储物袋 装备 ${t}` }));
-
-    renderSubTabs(md, subTabs, activeType ?? undefined);
-
+    if (choose) {
+      renderPrimaryTabs(md, '装备');
+      renderSubTabs(
+        md,
+        types.map(t => ({ label: t, command: '/储物袋 装备 ' + t })),
+        activeType ?? undefined
+      );
+      await message.send(
+        FormatGui({
+          isPrivate,
+          bid,
+          title: '装备分类',
+          content: md,
+          footer: [
+            { label: '我的装备', command: '/我的装备' },
+            { label: '返回储物袋', command: '/储物袋' }
+          ]
+        })
+      );
+      return;
+    }
+    const current = '/储物袋 装备 ' + activeType + ' ' + page;
+    const item = selectedInstance(items, e.MessageText);
+    if (item !== undefined) {
+      if (item) {
+        const ops = equipmentItemActions({ ...item, capabilities: item.capabilities.filter(c => ['lock', 'unlock', 'decompose'].includes(c.kind)) });
+        const [catalog] = equipmentItemActions({ ...item, capabilities: item.capabilities.filter(c => c.kind === 'viewDetail') });
+        md.addBlockquote(
+          section({
+            title: item.displayName,
+            id: item.id,
+            lines: ['品级：' + item.displayGrade + ' · ' + item.displayEquipmentType, ...giftStateLines(item.giftState), ...item.attributeParts],
+            actions: ops
+          })
+        );
+        if (catalog) md.addNewline().addButton('图鉴', { data: catalog.command });
+      } else md.addText('装备已移动或列表已变化，请返回重新选择');
+      await message.send(FormatGui({ isPrivate, bid, title: '装备详情', content: md, footer: [{ label: '返回装备', command: current }] }));
+      return;
+    }
     if (!activeType) {
       md.addText('暂无装备类型');
       appendMiddlewareAdvice(md, equipmentRecoveryTips('storage.equipment', '暂无装备类型'));
 
-      void message.send(FormatGui({ isPrivate, bid, title: '', header: [{ label: '返回', command: '/储物袋' }], content: md }));
+      void message.send(
+        FormatGui({
+          isPrivate,
+          bid,
+          title: '',
+          header: [
+            { label: '装备分类', command: '/储物袋 装备 分类' },
+            { label: '返回', command: '/储物袋' }
+          ],
+          content: md
+        })
+      );
 
       return;
     }
@@ -113,7 +170,18 @@ const response = onResponse(selects, async e => {
       md.addText('该类型暂无装备');
       appendMiddlewareAdvice(md, equipmentRecoveryTips('storage.equipment', '该类型暂无装备'));
 
-      void message.send(FormatGui({ isPrivate, bid, title: '', header: [{ label: '返回', command: '/储物袋' }], content: md }));
+      void message.send(
+        FormatGui({
+          isPrivate,
+          bid,
+          title: '',
+          header: [
+            { label: '装备分类', command: '/储物袋 装备 分类' },
+            { label: '返回', command: '/储物袋' }
+          ],
+          content: md
+        })
+      );
 
       return;
     }
@@ -133,13 +201,14 @@ const response = onResponse(selects, async e => {
       for (let i = 0; i < item.attributeParts.length; i += 2) {
         lines.push(item.attributeParts.slice(i, i + 2).join(' · '));
       }
-      const actions = equipmentItemActions(item);
-      const lineActions = item.canUpgrade ? [[{ label: '升级', command: `/升级装备 ${item.id}` }]] : undefined;
+      const actions = equipmentItemActions({ ...item, capabilities: item.capabilities.filter(c => c.kind === 'equip') });
+      if (item.canUpgrade) actions.push({ label: '升级', command: '/升级装备 ' + item.id });
+      if (item.capabilities.some(c => c.kind === 'viewDetail')) actions.push({ label: '详情', command: current + ' 详情 ' + item.id });
       if (!actions.length) {
         lines.push('· 当前没有可用操作');
         hasUnavailableItem = true;
       }
-      md.addBlockquote(section({ title: item.displayName, id: item.id, lines, lineActions, actions }));
+      md.addBlockquote(section({ title: item.displayName, id: item.id, lines, actions }));
       md.addNewline();
     });
 
@@ -153,18 +222,15 @@ const response = onResponse(selects, async e => {
       FormatGui({
         isPrivate,
         bid,
-        title: '储物袋 · 装备',
-        header: [{ label: '返回', command: '/储物袋' }],
+        title: '储物袋 · ' + activeType,
+        header: [{ label: '装备分类', command: '/储物袋 装备 分类' }],
         content: md,
         nav: {
           current: page,
           total: totalPages,
           command: `/储物袋 装备 ${activeType} {page}`
         },
-        footer: [
-          { label: '我的装备', command: '/我的装备' },
-          { label: '批量处理', command: `${baseCommand} 操作` }
-        ]
+        footer: [{ label: '批量处理', command: `${baseCommand} 操作` }]
       })
     );
   } catch (error) {
@@ -174,7 +240,17 @@ const response = onResponse(selects, async e => {
     md.addText('查询装备失败，请稍后重试');
     appendMiddlewareAdvice(md, equipmentRecoveryTips('storage.equipment', '查询失败'));
 
-    void message.send(FormatGui({ isPrivate, bid, header: [{ label: '返回', command: '/储物袋' }], content: md }));
+    void message.send(
+      FormatGui({
+        isPrivate,
+        bid,
+        header: [
+          { label: '装备分类', command: '/储物袋 装备 分类' },
+          { label: '返回', command: '/储物袋' }
+        ],
+        content: md
+      })
+    );
   }
 });
 

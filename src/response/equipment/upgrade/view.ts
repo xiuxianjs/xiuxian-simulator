@@ -2,6 +2,7 @@ import type { BubbleInput, BubbleAction, BubbleSection } from '@src/response/pre
 
 type Amount = { ore: number; stone: number };
 type Line = {
+  slotName?: string;
   id: number;
   name: string;
   from: number;
@@ -16,6 +17,7 @@ type Line = {
 };
 type Plan = {
   mode: string;
+  target?: number;
   limit: number;
   realm: string;
   items: Line[];
@@ -77,6 +79,7 @@ export function decodeUpgrade(raw: unknown): Plan {
         nat(x.id) &&
         x.id > 0 &&
         typeof x.name === 'string' &&
+        (x.slotName === undefined || typeof x.slotName === 'string') &&
         [x.to, x.from, x.fromPercent, x.toPercent].every(nat) &&
         [x.before, x.after].every(a => Array.isArray(a) && a.length === 6 && a.every(nat))
     )
@@ -100,13 +103,21 @@ export function upgradeBubble(p: Plan): BubbleInput {
     sections.push({
       lines: [`境界：${p.realm} · 上限 +${p.limit}`, '持有：' + cost(p.wallet), '说明：每级提升六项装备基础值 3%', ...(!x ? ['状态：当前未穿戴装备'] : [])]
     });
-    for (const row of p.items)
-      sections.push({ ...object(row, row.from), lines: row.skip ? ['状态：' + row.skip] : [], actions: row.skip ? [] : [btn('升级', '/升级装备 ' + row.id)] });
+    for (const row of p.items) {
+      const title = (row.slotName ? row.slotName + ' · ' : '') + object(row, row.from).title;
+      const actions = row.skip ? [] : [btn('升一级', '/升级装备 ' + row.id)];
+      if (!row.skip && row.from + 1 < p.limit) actions.push(btn('升满', '/升级装备 ' + row.id + ' 满'));
+      sections.push({ title, id: row.id, lines: row.skip ? ['状态：' + row.skip] : [], actions });
+    }
     return {
       title: '装备升级',
       sections,
       footer: [
-        [...(p.items.some(v => !v.skip) ? [btn('全身升级', '/升级装备 全身')] : []), btn('背包装备', '/储物袋 装备')],
+        [
+          ...(p.items.some(v => !v.skip) ? [btn('全身升级', '/升级装备 全身')] : []),
+          btn('背包装备', '/储物袋 装备'),
+          ...(!x ? [btn('一键装备', '/一键装备')] : [])
+        ],
         [btn('返回我的装备', '/我的装备')]
       ]
     };
@@ -130,28 +141,56 @@ export function upgradeBubble(p: Plan): BubbleInput {
   if (!p.steps) {
     const lines: string[] = [];
     const actions: BubbleAction[] = [];
+    if (!all && x) lines.push('目标：+' + (p.mode === 'max' ? p.limit : p.mode === 'one' ? x.from + 1 : p.target));
     if (p.gap.stone) {
       lines.push(`灵石：需要 ${num(p.next.stone)}，现有 ${num(p.wallet.stone)}，还差 ${num(p.gap.stone)}`);
       actions.push(btn('探索秘境', '/探索秘境'));
     } else if (!p.gap.ore) lines.push('状态：当前没有可升级的穿戴装备');
     if (p.gap.ore) lines.push(`矿石精华：需要 ${num(p.next.ore)}，现有 ${num(p.wallet.ore)}，还差 ${num(p.gap.ore)}`);
-    if (p.affordable && x) actions.unshift(btn('预览升至 +' + p.affordable, `/升级装备 ${x.id} ${p.affordable}`));
-    return { title: '装备升级 · 未完成', status: 'skip', sections: [{ lines, actions }], footer };
+    if (p.affordable && x) {
+      lines.push('当前最多可升至 +' + p.affordable);
+      actions.unshift(btn('预览升至 +' + p.affordable, `/升级装备 ${x.id} ${p.affordable}`));
+    }
+    return {
+      title: p.gap.stone || p.gap.ore ? '装备升级 · 材料不足' : '装备升级 · 未完成',
+      status: 'skip',
+      sections: [{ ...(!all && x ? object(x, x.from) : {}), lines, actions }],
+      footer
+    };
   }
   const lines: string[] = [];
   const actions: BubbleAction[] = [];
+  const labels = ['物攻', '法攻', '物防', '法防', '生命', '速度'];
   if (all) {
-    lines.push(`数量：${p.count} 件，共升 ${p.steps} 级`, '顺序：低等级优先，同级按部位顺序');
-    for (const row of p.items) lines.push(`装备：${row.name} #${row.id} +${row.from}${row.to !== row.from ? ' → +' + row.to : ' · ' + (row.skip || '不变')}`);
+    lines.push('境界：' + p.realm + ' · 上限 +' + p.limit, '本次：' + p.count + ' 件装备，共提升 ' + p.steps + ' 级');
+    for (const row of p.items) {
+      const title = (row.slotName || '装备') + ' · ' + row.name;
+      lines.push(title + ' +' + row.from + (row.to !== row.from ? ' → +' + row.to : '（' + (row.skip || '不变') + '）'));
+    }
+    const gains = labels.flatMap((label, i) => {
+      const delta = p.items.reduce((n, row) => n + row.after[i] - row.before[i], 0);
+      return delta > 0 ? [label + ' +' + num(delta)] : [];
+    });
+    for (let i = 0; i < gains.length; i += 2) lines.push((i === 0 ? '装备提升：' : '') + gains.slice(i, i + 2).join(' · '));
+    if (!gains.length) lines.push('装备属性：本次取整后不变');
+    if (!p.settled) lines.push('顺序：低等级优先，同级按部位顺序');
   } else {
-    lines.push(
-      '状态：' + (x.equipped ? '已穿戴' : '背包') + (x.locked ? ' · 已锁定' : ''),
-      `等级：+${x.from} → +${x.to} · 上限 +${p.limit}`,
-      `增幅：${x.fromPercent}% → ${x.toPercent}%`
-    );
-    ['物攻', '法攻', '物防', '法防', '生命', '速度'].forEach((label, i) => lines.push(`${label}：${num(x.before[i])} → ${num(x.after[i])}`));
+    lines.push('等级：+' + x.from + ' → +' + x.to);
+    if (!p.settled) lines.push('增幅：' + x.fromPercent + '% → ' + x.toPercent + '%');
+    labels.forEach((label, i) => {
+      const before = x.before[i],
+        after = x.after[i],
+        delta = after - before;
+      if (!before && !after) return;
+      if (p.settled) {
+        if (delta) lines.push(label + '：+' + num(delta));
+        return;
+      }
+      lines.push(label + '：' + num(before) + (delta ? ' → ' + num(after) + '（+' + num(delta) + '）' : '（本次不变）'));
+    });
+    if (x.before.every((v, i) => v === x.after[i]) && (p.settled || !x.before.some(Boolean))) lines.push('装备属性：本次取整后不变');
+    if (p.settled && x.to === p.limit) lines.push('状态：已达' + p.realm + '上限 +' + p.limit);
   }
-  if (!all && p.settled && x.to === p.limit) lines.push(`状态：已达${p.realm}上限 +${p.limit}`);
   lines.push('消耗：' + cost(p.cost), '剩余：' + cost(p.remaining));
   if (p.gap.ore) lines.push('下一步：还差矿石精华 ' + num(p.gap.ore));
   if (p.gap.stone) lines.push('下一步：还差灵石 ' + num(p.gap.stone));
@@ -164,13 +203,13 @@ export function upgradeBubble(p: Plan): BubbleInput {
   }
   if (!all && x.to < p.limit) {
     if (p.settled) actions.push(btn('再升一级', '/升级装备 ' + x.id));
-    actions.push(btn('升至上限', `/升级装备 ${x.id} 满`));
+    if (!p.settled || x.to + 1 < p.limit) actions.push(btn('升至上限', `/升级装备 ${x.id} 满`));
   }
   if (p.settled) footer.unshift(btn('我的装备', '/我的装备'));
   return {
     title: (all ? '全身升级' : '装备升级') + (p.settled ? ' · 成功' : p.gap.ore || p.gap.stone ? ' · 本次可升' : ' · 确认'),
     status: p.settled ? 'done' : 'warn',
-    sections: [{ ...(!all ? object(x, p.settled ? x.to : x.from) : {}), lines, actions }],
+    sections: [{ ...(!all ? { title: x.name, id: x.id } : {}), lines, actions }],
     footer
   };
 }
