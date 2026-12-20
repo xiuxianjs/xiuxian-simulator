@@ -46,6 +46,7 @@ description: 新增或修改 QQ 气泡展示时的排版规范：涉及 src/resp
 ---
 
 常规页面保留 FormatGui 默认全局底栏「我、战、本、动、店」。页内按钮预算独立计算；仅既有特殊通知或受限场景可按原规则关闭底栏。
+对照图必须按真实按钮节点区分两种样式，并标注图例。正文内的 MD.button（header、section actions/lineActions、nav、footer）使用无底色无边框的蓝字「‹操作›」；BT.group/BT.row 下的 Button（keyboard、bar）使用独立有边框的普通按钮，按实际配置的样式模拟，未指定样式时使用灰色线框。优先从改前和改后的实际消息节点生成示意图，保留按钮所在位置、行结构及标签。标注模拟排版。
 
 ## 玩家输入与 QQ 输出安全
 
