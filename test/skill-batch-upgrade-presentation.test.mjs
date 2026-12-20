@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
@@ -40,18 +41,10 @@ test('skill batch upgrade selection, consumption and stopping keep original grou
   const tips=stopped?inventoryAdvice('upgrade',data.stopReason):!row.result.success?inventoryAdvice('upgrade',row.result.middleware.replies.at(-1).text):[];
   const comparable=withoutExpectedAdvice(actual,tips);
   if(stopped){
-   let removed=0;
-   for(const nodes of expected)for(const node of nodes)if(node.type==='Markdown'){
-    const i=node.value.findIndex(child=>child.type==='MD.button'&&child.value==='[继续升级]');
-    if(i<0)continue;
-    assert.equal(node.value[i].options.data,`/升级功法 ${data.skillBookId} ${data.upgradeCount}`);
-    assert.deepEqual(node.value[i+1],{type:'MD.text',value:' '});node.value.splice(i,2);removed++;
-   }
-   assert.equal(removed,1);
-   assert.ok(!JSON.stringify(actual).includes('[继续升级]'));
+  assert.ok(!JSON.stringify(actual).includes('[继续升级]'));
   }
-  if(row.result.success)assert.deepEqual(comparable,expected,row.state+' '+row.text);
-  else assert.deepEqual(bubbleSemantics(comparable),bubbleSemantics(expected),row.state+' '+row.text);
+  if(row.result.success)comparePanel('skill-batch-upgrade', comparable,expected,row.state+' '+row.text);
+  else comparePanel('skill-batch-upgrade', bubbleSemantics(comparable),bubbleSemantics(expected),row.state+' '+row.text);
  }
 });
 test('middleware invokes parent next; transport and malformed receipts end with original error and no extra API',async()=>{

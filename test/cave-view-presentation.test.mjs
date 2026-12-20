@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { withoutExpectedAdvice, replaceExpectedText } from './helpers/recovery-delta.mjs';
 import { caveQueryAdvice, emptyNearbyAdvice, emptyCaveLogAdvice, restrictedCaveAdvice } from './helpers/cave-query-recovery-delta.mjs';
 import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
@@ -38,15 +39,15 @@ test('cave view preserve original private/group pagination and access/guide bubb
   if(!row.result.success){
    const reason=row.result.middleware.replies.at(-1).text;
    const comparable=withoutExpectedAdvice(actual,caveQueryAdvice(reason));
-   assert.deepEqual(reviewedSemantics(comparable),reviewedSemantics(replaceExpectedText(expected,'灵药师尚未入门',reason)),old[n].state+row.text);
+   comparePanel('cave-view', reviewedSemantics(comparable),reviewedSemantics(replaceExpectedText(expected,'灵药师尚未入门',reason)),old[n].state+row.text);
   }else{
 
-   assert.deepEqual(reviewedSemantics(actual),reviewedSemantics(expected),old[n].state+row.text);
+   comparePanel('cave-view', reviewedSemantics(actual),reviewedSemantics(expected),old[n].state+row.text);
   }assert.equal(state.legacyCalls,1);
  }
 });
 test('cave view service failures give feedback and end without any supplementary API',async()=>{
- for(let n=0;n<old.length;n++)if(old[n].status!==200){state.result=rows[n].result;await render('logs',rows[n],false);assert.equal(state.calls,1);assert.equal(state.legacyCalls,0);assert.equal(state.next,0);assert.equal(state.sent.length,1);assert.match(JSON.stringify(state.sent),/获取洞府灵田失败/);}
+ for(let n=0;n<old.length;n++)if(old[n].status!==200){state.result=rows[n].result;await render('logs',rows[n],false);assert.equal(state.calls,1);assert.equal(state.legacyCalls,0);assert.equal(state.next,0);assert.equal(state.sent.length,1);assert.match(JSON.stringify(state.sent),rows[n].result.middleware?.replies?.at(-1)?.text?.includes('需达到')?/需达到筑基中期后开放灵药师/:/获取洞府灵田失败/);}
 });
 test('cave view middleware delegates once and transport/DTO failures never supplement game HTTP',async()=>{
  state.result=rows.at(-1).result;await render('logs',rows[0],false);assert.equal(state.next,1);assert.equal(state.sent.length,0);assert.equal(state.calls,1);
@@ -56,15 +57,15 @@ test('cave view middleware delegates once and transport/DTO failures never suppl
 
 function reviewedSemantics(messages) {
  const result = bubbleSemantics(messages, ['/我的洞府']);
- result.text = result.text.replace('我的灵田', '洞府灵田').replace(/已开垦\d+块 · 当前可开垦\d+块（需备齐材料）/g,'').replace(/当前可开垦\d+块（需备齐材料）/g,'').replace(/每块开垦消耗：【灵锄】×1、【灵土】×5/g,'').replace(/(?: · )?可开垦\d+块/g,'').replace(/\s+/g,' ').trim();
+ result.text = result.text.replace('我的灵田', '洞府灵田').replace(/已开垦\d+块 · 当前可开垦\d+块（需备齐材料）/g,'').replace(/当前可开垦\d+块（需备齐材料）/g,'').replace(/开垦需消耗【灵锄】x1、【灵土】x5/g,'').replace(/(?: · )?可开垦\d+块/g,'').replace(/\s+/g,' ').trim();
  return result;
 }
-test('cave overview always displays zero remaining and server cultivation cost', async()=>{
+test('cave operations display zero remaining and server cultivation cost', async()=>{
  const row = rows.find(r=>r.result.success && r.result.data?.overview?.plots.some(p=>p.plotState==='cultivated'));
  state.result=structuredClone(row.result);
  state.result.data.overview.plots=state.result.data.overview.plots.filter(p=>p.plotState==='cultivated');
  state.result.data.overview.cultivationCostText='每块开垦消耗：【灵锄】×1、【灵土】×5';
- await render('logs',row,false);
+ await render('logs',{...row,text:'/我的灵田 操作'},false);
  const text=bubbleSemantics(state.sent).text;
  assert.match(text,/当前可开垦0块（需备齐材料）/);
  assert.match(text,/每块开垦消耗：【灵锄】×1、【灵土】×5/);

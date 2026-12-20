@@ -30,7 +30,8 @@ test('分页后的操作行使用标准 input 样式，保留命令与多行分�
     for (const command of ['/开垦所有', '/播种', '/我的灵田 页 1', '/我的灵田 页 3']) {
       assert.ok(message.commands.includes(command));
     }
-    const rendered = message.nodes.filter(node => node.type === 'Markdown').map(node => createMarkdownText(node.value)).join('\n');
+    const encoded = message.nodes.filter(node => node.type === 'Markdown').map(node => createMarkdownText(node.value)).join('\n');
+    const rendered = encoded.replace(/(text|show)="([^"]*)"/g, (_, key, value) => `${key}="${decodeURIComponent(value)}"`);
     const lines = rendered.split('\n').filter(line => /text="\/(开垦所有|播种)"/.test(line));
     assert.equal(lines.length, grouped ? 2 : 1);
     for (const line of lines) assert.match(line, /^<qqbot-cmd-input/);

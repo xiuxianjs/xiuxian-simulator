@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { withoutEquipmentRecovery } from './helpers/equipment-recovery-delta.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
@@ -33,7 +34,7 @@ test('equipment original success attributes, refusals, errors, repeat and usage 
  for(const row of rows.filter(r=>r.result.branch==='business'))for(const isPrivate of [false,true]){
   const actual=await run('current',row,isPrivate);
   assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.legacyCalls,0);assert.deepEqual(state.args,row.arguments);assert.equal(actual.length,1);
-  assert.deepEqual(withoutEquipmentRecovery(actual,{...row,op:'equipment.equip'}),await run('original',row,isPrivate),row.text+' '+row.state);
+  comparePanel('equipment-equip', withoutEquipmentRecovery(actual,{...row,op:'equipment.equip'}),await run('original',row,isPrivate),row.text+' '+row.state);
  }
  assert.ok(rows.some(r=>r.v1?.presentation?.repeat?.suffix));
 });

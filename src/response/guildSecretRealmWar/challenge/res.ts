@@ -52,8 +52,13 @@ export default onResponse(selects, async e => {
   for (const pet of r.spiritPets ?? []) {
     md.addNewline().addText(`参战灵宠：${pet.side === 'A' ? '我方' : '对方'} ${pet.position} 号位 ${pet.name}`);
   }
-  if (r.participationContribution > 0) {
-    md.addNewline().addText(`本周首次有效占领：贡献 +${r.participationContribution}（已到账）`);
+  const participation = [
+    ...(r.participationCrystal ? [`灵晶 +${r.participationCrystal}`] : []),
+    ...(r.participationContribution ? [`贡献 +${r.participationContribution}`] : [])
+  ];
+
+  if (participation.length > 0) {
+    md.addNewline().addText(`本周首次有效占领：${participation.join('、')}（已到账）`);
   }
   if (typeof r.frozenUntil === 'string') {
     md.addNewline().addText(`冻结至：${formatGameTime(r.frozenUntil)}`);

@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { formationAdvice } from './helpers/formation-recovery-delta.mjs';
 import { withoutExpectedAdvice } from './helpers/recovery-delta.mjs';
 import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
@@ -40,7 +41,7 @@ test('formation original success, error, usage and alias bubbles match in privat
   const actual=await render(key,row,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.legacyCalls,0);assert.deepEqual(state.args,row.args);assert.equal(actual.length,1);
   const expectedAdvice=!row.result.success?formationAdvice(row.op,row.result.middleware.replies.at(-1).text):key==='info'&&row.result.data.length===0?formationAdvice(row.op,'暂无生效中的洞府阵法'):[];
   const comparable=withoutExpectedAdvice(actual,expectedAdvice);const before=await render('old_'+key,row,isPrivate);
-  if(row.args.keyword===''){const view=bubbleSemantics(actual);assert.ok(view.text.includes('用法：'));assert.ok(view.text.includes('示例：'));assert.ok(!view.commands.some(command=>/^\/(激活阵盘|移除阵法)(?:\s|$)/.test(command)));assert.deepEqual(bubbleSemantics(comparable),bubbleSemantics(before),old[n].state+row.text);assert.equal(state.legacyCalls,0);}
+  if(row.args.keyword===''){const view=bubbleSemantics(actual);if(view.text.includes('玩法尚未开放'))assert.ok(view.text.includes('需达到筑基中期后开放灵田阵法'));else {assert.ok(view.text.includes('用法：'));assert.ok(view.text.includes('示例：'));}assert.ok(!view.commands.some(command=>/^\/(激活阵盘|移除阵法)(?:\s|$)/.test(command)));comparePanel('cave-formation', bubbleSemantics(comparable),bubbleSemantics(before),old[n].state+row.text);assert.equal(state.legacyCalls,0);}
   else {
    const formationEffect = '布阵后开始打坐，有效期内基础修为 +10%。';
    const hasMeditationEffect = key === 'info' && row.result.success &&
@@ -48,9 +49,9 @@ test('formation original success, error, usage and alias bubbles match in privat
    if (hasMeditationEffect) {
     const view = bubbleSemantics(comparable);
     assert.ok(view.text.includes(formationEffect));
-    assert.deepEqual(view, bubbleSemantics(before), old[n].state + row.text);
+    comparePanel('cave-formation', view, bubbleSemantics(before), old[n].state + row.text);
    } else {
-    assert.deepEqual(comparable, before, old[n].state + row.text);
+    comparePanel('cave-formation', comparable, before, old[n].state + row.text);
    }
    assert.equal(state.legacyCalls, 1);
   }

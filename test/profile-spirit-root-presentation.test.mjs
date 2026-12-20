@@ -9,12 +9,14 @@ import { ResultCode } from 'alemonjs';
 import { createMarkdownText } from '../node_modules/@alemonjs/qq-bot/lib/format.js';
 const state = globalThis.__profileRoot = {};
 const framework = createPresentationHarness(state);
-const bundle = await build({
+const bundle = await build({banner:{js:`import {createRequire as createBundleRequire} from 'node:module'; const require = createBundleRequire(${JSON.stringify(import.meta.url)});`},
  stdin:{resolveDir:process.cwd(),contents:"export {default} from './src/response/message/me/res.ts'"},
  bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'profile',setup(b){
  b.onResolve({filter:/^alemonjs$/},()=>({path:pathToFileURL(resolve('node_modules/alemonjs/lib/index.js')).href,external:true}));
  b.onResolve({filter:/^@src\/(api\/bot\/robot-business|utils\/useMessage|response\/(config|robotBusiness|mwBan))$/},a=>({path:a.path,namespace:'profile'}));
  b.onLoad({filter:/.*/,namespace:'profile'},()=>({contents:`
+ export const requestRobotBusiness = () => {throw new Error("unexpected robot request")};
+
  export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];export default ()=>true;
  export { useMessage } from 'alemonjs';
  export const interceptTaskCompatibility=async()=>false;
@@ -39,12 +41,12 @@ test('own profile renders actual root and local action between realm and experie
   }
   const profileRow=rows.find(row=>row.some(button=>button.options?.data==='/改签名 '));
   assert.ok(profileRow,'profile action row missing');
-  assert.deepEqual(profileRow.filter(node=>node.type==='MD.button').map(button=>[button.value,button.options.data]),[['‹改签名›','/改签名 '],['‹改称号›','/我的称号']]);
+  assert.deepEqual(profileRow.filter(node=>node.type==='MD.button').map(button=>[button.value,button.options.data]),[['‹改签名›','/改签名 '],['‹改称号›','/我的称号'],['‹设置›','/我的设置 ']]);
   assert.ok(!result.messages[0].commands.includes('/我的主题'));
 
   const text=state.sent[0].filter(n=>n.type==='Markdown').map(n=>createMarkdownText(n.value)).join('\n');
   const line=text.split('\n').find(line=>line.startsWith('灵根：'));
-  assert.ok(line.includes(title??'暂无'));assert.ok(line.includes('text="/我的灵根"'));assert.ok(line.includes('‹升品›'));
+  assert.ok(line.includes(title??'暂无'));assert.ok(result.messages[0].commands.includes('/我的灵根'));assert.ok(rows.some(row=>row.some(n=>n.options?.data==='/我的灵根'&&n.value.includes('升品'))&&row.some(n=>n.value?.startsWith?.('灵根：'))));
   assert.ok(text.indexOf('境界：')<text.indexOf('灵根：'));assert.ok(text.indexOf('灵根：')<text.indexOf('修为：'));
  }
 });

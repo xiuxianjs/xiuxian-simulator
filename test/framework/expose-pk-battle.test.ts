@@ -38,7 +38,7 @@ test('争夺和免费反击返回真实战斗结果与暂存状态', async t => 
       if (current.kind === 'counter') assert.equal(response.counterHpCost, 0);
     }
     await call(); assert.equal(keys.at(-1), keys.at(-2));
-    data = { ...current.data, pkRulesVersion: 2 };
+    data = { ...current.data, pkRulesVersion: 99 };
     const invalid = await call(); assert.equal(invalid.value.ok, false);
   }
 });

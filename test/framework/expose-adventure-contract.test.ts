@@ -1,3 +1,4 @@
+import '../helpers/close-config.mjs';
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';

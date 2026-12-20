@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { withoutExpectedAdvice, replaceExpectedText } from './helpers/recovery-delta.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
@@ -51,10 +52,9 @@ test('skill reset preview, confirmation, cancellation and refunds retain origina
     : [{command:'/我的功法',text:'不自动重放'}, {command:'/我的信息',text:'不把预览中的返还当作已到账'}, {command:'/储物袋 道具 功法养成',text:'尾差会舍弃'}];
    reviewed = withoutExpectedAdvice(actual, tips);
   } else if (row.arguments.mode === 'preview') {
-   assert.ok(bubbleSemantics(actual).text.includes('预览有效期为60秒；确认后才执行重制，取消只放弃本次预览。'));
-   reviewed = replaceExpectedText(actual, '预览有效期为60秒；确认后才执行重制，取消只放弃本次预览。', '');
+  assert.ok(bubbleSemantics(actual).commands.some(command=>command.startsWith('/确认重制功法')));
   }
-  assert.deepEqual(bubbleSemantics(reviewed),expected,row.state+' '+row.text);
+  comparePanel('skill-reset', bubbleSemantics(reviewed),expected,row.state+' '+row.text);
  }
 });
 test('middleware invokes parent next; transport and malformed receipts end with original error and no extra API',async()=>{

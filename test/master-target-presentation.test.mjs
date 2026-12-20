@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 
 const state = globalThis.__masterTargetPresentation = { raw: null, sent: [], calls: 0 };
 const framework = createPresentationHarness(state);
-const bundle = await build({
+const bundle = await build({banner:{js:`import {createRequire as createBundleRequire} from 'node:module'; const require = createBundleRequire(${JSON.stringify(import.meta.url)});`},
   stdin: { contents: `export {default as teach} from './src/response/master/teach/res.ts';export {default as bless} from './src/response/master/bless/res.ts';export {default as gift} from './src/response/master/gift/res.ts';export {default as expel} from './src/response/master/expel/res.ts';export {default as apply} from './src/response/master/apply/res.ts';export {default as claim} from './src/response/master/claimTitle/res.ts';`, resolveDir: process.cwd() },
   bundle: true, write: false, platform: 'node', format: 'esm',
   plugins: [{ name: 'master-target-seam', setup(builder) {

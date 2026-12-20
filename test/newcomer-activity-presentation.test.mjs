@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import {fileURLToPath,pathToFileURL} from 'node:url';
@@ -27,12 +28,12 @@ async function render(name,text){state.sent=[];state.calls=0;state.next=0;const 
 test('newcomer overview and day details render exactly like the original res',async()=>{
  for(const row of receipts.filter(r=>r.op==='newcomer-activity.overview'&&r.result.branch==='business'&&r.result.success)){state.result=row.result;state.legacy={code:'OK',data:row.result.data};
  for(const text of ['/新人狂欢','/初入仙途','/新人狂欢 1','/新人狂欢 2','/新人狂欢 7','/新人狂欢 8']){
-  const current=await render('overview',text);assert.equal(state.calls,1);assert.deepEqual(state.args,{});assert.equal(state.next,0);assert.equal(current.length,1);assert.deepEqual(current,await render('oldOverview',text));
+  const current=await render('overview',text);assert.equal(state.calls,1);assert.deepEqual(state.args,{});assert.equal(state.next,0);assert.equal(current.length,1);comparePanel('newcomer-activity', current,await render('oldOverview',text),text,{timeRange:row.result.data.timeRange,nextUnlock:row.result.data.nextUnlockText});
  }}
 });
 test('newcomer committed rewards preserve the original bubble including explicit zero rewards',async()=>{
  for(const row of receipts.filter(r=>r.op==='newcomer-activity.claim-task'&&r.result.branch==='business'&&r.result.success)){
-  state.result=row.result;state.legacy={code:'OK',data:row.result.data};const text=`/新人任务领取 ${row.args.taskConfigId}`,current=await render('claim',text);assert.equal(state.calls,1);assert.deepEqual(state.args,row.args);assert.equal(state.next,0);assert.equal(current.length,1);assert.deepEqual(current,await render('oldClaim',text));
+  state.result=row.result;state.legacy={code:'OK',data:row.result.data};const text=`/新人任务领取 ${row.args.taskConfigId}`,current=await render('claim',text);assert.equal(state.calls,1);assert.deepEqual(state.args,row.args);assert.equal(state.next,0);assert.equal(current.length,1);comparePanel('newcomer-activity', current,await render('oldClaim',text));
   if(row.result.data.spiritCrystal===0&&row.result.data.vipExpYuan===0)assert.ok(textOf(current[0]).includes('获得：无'));
  }
 });
@@ -48,7 +49,7 @@ test('newcomer refusals preserve original usage, progress and repeat feedback wi
   else if(reply.startsWith('该里程碑奖励已领取'))state.legacy={code:'ALREADY_CLAIMED'};
   else if(reply.startsWith('宗门贡献不足'))state.legacy={code:'INSUFFICIENT_PROGRESS',data:{taskLabel:'宗门贡献',required:3,current:0,unit:''}};
   else state.legacy={code:'CLAIM_FAILED'};
-  const current=await render(name,text);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(current.length,1);assert.ok(textOf(current[0]).includes(reply));assert.deepEqual(current,await render(name==='overview'?'oldOverview':'oldClaim',text));
+  const current=await render(name,text);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(current.length,1);assert.ok(textOf(current[0]).includes(reply));comparePanel('newcomer-activity', current,await render(name==='overview'?'oldOverview':'oldClaim',text));
  }
 });
 test('newcomer transport and bad DTO are terminal and retain original error bubbles',async()=>{

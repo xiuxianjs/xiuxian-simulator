@@ -48,7 +48,7 @@ test('bounty bubbles preserve real progress, amounts, actions and settlement bra
   } else if(row.name==='claim'){
    const parsed=h.parseRobotBountyClaim(data);
    if(parsed.outcome==='list')for(const item of parsed.pending){assert.ok(text.includes(item.targetName));assert.ok(text.includes(`${item.rewardAmount}灵晶`));assert.ok(actions.includes(`/领赏 ${item.bountyId}`));}
-   else assert.ok(text.includes(`获得灵晶：${parsed.rewardAmount}`));
+   else assert.ok(text.includes(`奖励：灵晶 ×${parsed.rewardAmount}`));
   } else {
    if(data.battleWon&&data.completionId){assert.ok(actions.includes(`/领赏 ${row.args.bountyId}`));assert.ok(text.includes('赏金待领取'));}
    else if(data.battleWon){assert.ok(text.includes('元力已退还'));assert.ok(!actions.some(c=>c.startsWith('/领赏 ')));}

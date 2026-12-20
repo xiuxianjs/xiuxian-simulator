@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 
 const state = globalThis.__dungeonSweepsPresentation = { raw: null, sent: [], calls: 0 };
 const framework = createPresentationHarness(state);
-const bundle = await build({
+const bundle = await build({banner:{js:`import {createRequire as createBundleRequire} from 'node:module'; const require = createBundleRequire(${JSON.stringify(import.meta.url)});`},
   stdin: { contents: `export {default as sweep} from './src/response/dungeon/sweep/res.ts';`, resolveDir: process.cwd() },
   bundle: true, write: false, platform: 'node', format: 'esm',
   plugins: [{ name: 'ranking-query-seam', setup(builder) {
@@ -57,8 +57,12 @@ test('ordinary sweep renders actual affordable rounds, costs and returned reward
 test('free sweep keeps partial success, stop reason and navigation',async()=>{
   for(const {result:row} of receipts.filter(r=>r.op==='dungeon.sweep-free'&&r.result.success)){
     const d=row.data,nodes=await render('sweep','/扫荡免费秘境',d);
-    assert.ok(textOf(nodes).includes(`共结算 ${d.sweptDungeons.length} 个秘境 | 免费扫荡 ${d.totalTimes} 次 | 修为 +${d.totalExp}`));
-    for(const skipped of d.skippedDungeons)assert.ok(textOf(nodes).includes(`${skipped.dungeonName}：${skipped.message}`));
+    assert.ok(textOf(nodes).includes(`结果：${d.sweptDungeons.length} 个秘境 · 免费扫荡 ${d.totalTimes} 次`));
+    assert.ok(textOf(nodes).includes(`奖励：修为 +${d.totalExp}`));
+    for(const skipped of d.skippedDungeons){
+      assert.ok(textOf(nodes).includes(skipped.dungeonName));assert.ok(textOf(nodes).includes('未完成'));
+      assert.ok(textOf(nodes).includes(skipped.message));
+    }
     assert.equal(commands(nodes).includes('/扫荡免费秘境'), d.skippedDungeons.length === 0);
     assert.ok(commands(nodes).includes('/查看秘境'));
   }
@@ -75,6 +79,6 @@ test('no match stays silent and transport errors end after one attempt',async()=
   state.transportError=true;
   try{for(const text of ['/扫荡秘境 试炼 10','/扫荡免费秘境']){
     const nodes=await render('sweep',text,{});
-    assert.ok(textOf(nodes).includes('网络超时'));
+    assert.ok(textOf(nodes).includes('秘境扫荡结果暂不可确认'));
   }}finally{state.transportError=false;}
 });

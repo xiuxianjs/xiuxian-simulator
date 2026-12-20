@@ -80,14 +80,14 @@ test('registered real Context claims a command and sends real formatted buttons'
   assert.ok(output.includes('宋玉'));
 });
 
-test('real scope isolates users, allows group conversation and keeps help non-consuming', async () => {
+test('real scope isolates users, allows group conversation and routes help through the active guide', async () => {
   await open(event('/继续引导'), view());
   assert.deepEqual(await deliver(event('/我', { UserId: 'another' })), { claimed: false, next: 1 });
   assert.deepEqual(await deliver(event('路过聊天')), { claimed: true, next: 1 });
-  assert.deepEqual(await deliver(event('/帮助')), { claimed: true, next: 1 });
-  assert.equal(state.calls.length, 0);
+  assert.deepEqual(await deliver(event('/帮助')), { claimed: true, next: 0 });
+  assert.deepEqual(state.calls.map(c => [c.operation,c.args]), [['onboarding.view',{}]]);
   assert.deepEqual(await deliver(event('/我')), { claimed: true, next: 0 });
-  assert.equal(state.calls[0].args.version, 1);
+  assert.deepEqual(state.calls[1], { user: state.calls[0].user,operation:'onboarding.view',args:{} });
 });
 
 test('group/private message and interaction event kinds share the intended user scope', async () => {

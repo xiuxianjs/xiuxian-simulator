@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { withoutExpectedAdvice } from './helpers/recovery-delta.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
@@ -31,7 +32,7 @@ async function run(kind,row,isPrivate){Object.assign(state,{kind,row,sent:[],cal
 test('skill detail fields, effects, visibility/reset buttons and refusal preserve original group/private bubbles',async()=>{
  for(const row of rows.filter(r=>r.state!=='muted'))for(const isPrivate of [false,true]){
   const actual=await run('current',row,isPrivate);assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'skill-books.detail',args:row.arguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
-  assert.deepEqual(withoutExpectedAdvice(actual,row.result.success?[]:row.result.middleware.replies.at(-1).text.includes('暂无已学习的功法')?[{command:'/储物袋 功法',text:'未学习的秘籍不适用此已学详情入口'}]:[{command:'/我的功法',text:'不使用模板编号，未学习的秘籍不适用此入口'}]),await run('original',row,isPrivate),row.state+' '+row.text);
+  comparePanel('skill-detail', withoutExpectedAdvice(actual,row.result.success?[]:row.result.middleware.replies.at(-1).text.includes('暂无已学习的功法')?[{command:'/储物袋 功法',text:'未学习的秘籍不适用此已学详情入口'}]:[{command:'/我的功法',text:'不使用模板编号，未学习的秘籍不适用此入口'}]),await run('original',row,isPrivate),row.state+' '+row.text);
  }
 });
 test('middleware invokes parent next; transport and malformed receipts end with original error and no extra API',async()=>{

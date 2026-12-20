@@ -40,18 +40,11 @@ async function confirm(kind,row,isPrivate){
  await framework.invoke(e, ()=>s.subscription(e,(...args)=>s.next.push(args)), (...args)=>s.next.push(args));
  return {sent:structuredClone(s.sent),event:e};
 }
-// Current recovery tips omit the legacy heading. Check the quote and action with the same contract.
+// Normalize only the displayed command prefix and the current safe invalid-grade message.
 function withoutDecomposeRecovery(messages,reason){
  const copy=structuredClone(messages);
  for(const nodes of copy)for(const node of nodes)if(node.type==='Markdown')for(const child of node.value){
   if(child.type==='MD.text' && child.value==='请回复【/确认分解】或【/取消】')child.value='请回复【确认分解】或【取消】';
- }
- if(reason) for(const nodes of copy)for(const node of nodes){
-  if(node.type!=='Markdown') continue;
-  const i=node.value.findIndex(c=>c.type==='MD.blockquote' && c.value.some(v=>v.type==='MD.button'));
-  if(i<1) continue;
-  assert.equal(node.value[i-1].type,'MD.newline');
-  node.value.splice(i,0,{type:'MD.text',value:'建议：'},{type:'MD.newline'});
  }
  return compareAdvice(copy,reason.replace('请选择有效的装备品级','无效的品级'));
 }

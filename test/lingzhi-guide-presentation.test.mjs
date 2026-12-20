@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import {pathToFileURL,fileURLToPath} from 'node:url';
@@ -43,9 +44,9 @@ const compactGuide=nodes=>nodes.flatMap(node=>{
 });
 test('lingzhi guide preserves original private/group overview, lingzhi view and refusal bubbles',async()=>{
  for(const row of rows.filter(r=>r.result.branch==='business'))for(const isPrivate of [true,false]){
-  state.result=row.result;state.app=original(row);const name=names[row.op];const actual=await render(name,row,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.op,row.op);assert.deepEqual(state.args,row.args,row.text);assert.equal(actual.length,row.result.middleware.replies.at(-1)?.blocks?.length?2:1);if(row.result.data?.session?.step===3){
+  state.result=row.result;state.app=original(row);const name=names[row.op];const actual=await render(name,row,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.op,row.op);assert.deepEqual(state.args,row.args,row.text);assert.equal(actual.length,1);if(row.result.data?.session?.step===3){
    const content=JSON.stringify(actual);assert.match(content,/灵锄、灵土与聚灵草种/);assert.match(content,/成熟|收获后记得补种/);assert.doesNotMatch(content,/一柄灵锄/);
-  }else assert.deepEqual(actual.map(compactGuide),(await render('old_'+name,row,isPrivate)).map(compactGuide),row.text);
+  }else comparePanel('lingzhi-guide', actual.map(compactGuide),(await render('old_'+name,row,isPrivate)).map(compactGuide),row.text);
  }
 });
 test('lingzhi guide delegates middleware to parent without business bubble or extra game HTTP',async()=>{

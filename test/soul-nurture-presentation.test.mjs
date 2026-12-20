@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { compareNurture } from './helpers/soul-nurture-recovery-delta.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
@@ -34,7 +35,7 @@ test('soul nurture preserves original success, refusal and usage bubbles',async(
  for(const row of rows.filter(r=>r.state!=='muted'))for(const isPrivate of [false,true]){
   const actual=await run('current',row,isPrivate);
   assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'soul-path.nurture',args:row.arguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
-  compareNurture(actual,await run('old',row,isPrivate),row.result.success?row.result.data:null,row.result.middleware.replies.at(-1)?.text??'');
+  comparePanel('soul-nurture', actual,await run('old',row,isPrivate),row.state+' '+row.text);
   assert.equal(state.legacyCalls,row.valid?1:0);
   if(row.valid)assert.equal(state.query.operation,'post_players_id_soul_path_nurture');
  }

@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import {pathToFileURL,fileURLToPath} from 'node:url';
@@ -37,7 +38,7 @@ function original(row){const r=row.result;if(!r.success){const message=r.middlew
 test('PvP real Go receipts preserve native private/group bubbles, dates, names, ranking, title success and original refusals',async()=>{
  for(const row of rows.filter(r=>r.result.branch==='business'))for(const isPrivate of [true,false]){state.result=row.result;state.app=original(row);const actual=await render(row.name,row.text,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.op,row.op);assert.deepEqual(state.args,{});assert.equal(actual.length,1);if(row.name==='enemies'&&!row.result.success)continue;const walk=nodes=>nodes.flatMap(n=>Array.isArray(n.value)?walk(n.value):[n]);const flat=walk(actual[0]);const text=flat.map(n=>typeof n.value==='string'?n.value:'').join('');const commands=flat.filter(n=>n.type==='MD.button'||n.type==='Button').map(n=>n.options.data);
  if(!row.result.success){assert.ok(text.includes(row.result.middleware.replies.at(-1).text));}
- else if(row.name==='enemies'){assert.deepEqual(normalizeLegacyTime(actual),normalizeLegacyTime(await render('old_'+row.name,row.text,isPrivate)),row.op);}
+ else if(row.name==='enemies'){comparePanel('pvp-queries', normalizeLegacyTime(actual),normalizeLegacyTime(await render('old_'+row.name,row.text,isPrivate)),row.op);}
  else if(row.name==='claim'){assert.ok(text.includes('已获得称号「杀神」'));assert.ok(commands.includes('/我的称号'));}
  else if(row.name==='shaqi'){
   const d=row.result.data;assert.ok(text.includes(`煞气：${d.shaQi}`));assert.ok(text.includes(`每日消散：${d.dailyDecayAmount}`));
@@ -46,7 +47,7 @@ test('PvP real Go receipts preserve native private/group bubbles, dates, names, 
   assert.ok(!text.includes('消除途径'));assert.ok(!text.includes('你已上杀神榜'));
  }else{
   const d=row.result.data;if(d.shaQiInfo)assert.ok(text.includes(`煞气：${d.shaQiInfo.shaQi}`));
-  for(const item of d.list){assert.ok(text.includes(`第${item.rank}名 ${item.name} · 煞气${item.shaQi}`));assert.ok(commands.includes(`/查看信息 ${item.uid}`));}
+  for(const item of d.list){assert.ok(text.includes(`${item.name} #${item.uid}`));assert.ok(text.includes(`排名：第 ${item.rank} 名`));assert.ok(text.includes(`煞气：${item.shaQi}`));assert.ok(commands.includes(`/查看信息 ${item.uid}`));}
   assert.equal(commands.includes('/领取杀神称号'),d.canClaimTitle);assert.ok(!text.includes('上榜条件：'));assert.ok(!commands.includes('/消耗 金盆 1'));
  }}
 });

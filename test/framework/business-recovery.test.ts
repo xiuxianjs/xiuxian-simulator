@@ -43,7 +43,8 @@ for (const privateChat of [false, true]) {
       assert.equal(result.nextCalls.length, 0);
       const message = result.messages[0];
       const view = inspectMessage(message.nodes);
-      assert.ok(view.text.includes(entry.reason));
+      assert.ok(view.text.includes(entry.reason === '未找到"精力丸"对应的道具' ? '未找到匹配道具' : entry.reason));
+    if (entry.reason === '未找到"精力丸"对应的道具') assert.ok(!view.text.includes(entry.reason));
       assert.doesNotMatch(view.text, /建议：/);
       for (const command of entry.commands) assert.ok(view.commands.includes(command), JSON.stringify(view.commands));
       assert.ok(!view.commands.some(command => command.startsWith('/服用 ')), '建议不直接再次消耗丹药');

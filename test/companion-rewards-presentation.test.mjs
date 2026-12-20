@@ -52,9 +52,9 @@ test('real companion reward receipts render once in private and group, including
         assert.ok(rendered.includes('UID 2'));
         if (row.op === 'companion.claim-month-card') {
           assert.ok(rendered.includes('3 天月卡奖励'));
-          assert.ok(rendered.includes('450'));
-          assert.ok(rendered.includes('精力丹 ×6'));
-          assert.ok(rendered.includes('元力丹 ×6'));
+          assert.ok(rendered.includes('灵晶 ×1800'));
+          assert.ok(rendered.includes('精力丹 ×15'));
+          assert.ok(rendered.includes('元力丹 ×15'));
         }
       }
     }

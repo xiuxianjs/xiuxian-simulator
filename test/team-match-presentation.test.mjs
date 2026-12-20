@@ -1,3 +1,4 @@
+import './helpers/close-config.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import { fileURLToPath, pathToFileURL } from 'node:url';

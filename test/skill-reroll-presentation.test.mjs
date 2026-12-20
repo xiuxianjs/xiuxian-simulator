@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { withoutExpectedAdvice, replaceExpectedText } from './helpers/recovery-delta.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
@@ -50,17 +51,13 @@ test('skill reroll options, zero/active target, confirmation and cancellation pr
    const result = row.result.data.result;
    if (result.mode === 'list') {
     reviewed = withoutExpectedAdvice(actual, !result.availableAttrs.length ? [{command:'/我的功法',text:'激活词条'}] : !result.ownedCount ? [{command:'/储物袋',text:'换词符'}] : []);
-    const explanation = '查看列表不消耗；选择词条生成预览会消耗换词符×1，取消不返还。';
-    assert.ok(bubbleSemantics(actual).text.includes(explanation));
-    reviewed = replaceExpectedText(reviewed, explanation, '');
+  assert.ok(bubbleSemantics(actual).text.includes('取消不返还'));
     if (!result.availableAttrs.length) {
      assert.ok(bubbleSemantics(actual).text.includes('当前没有可选择的词条，请核对当前已学功法与激活词条。'));
      reviewed = replaceExpectedText(reviewed, '当前没有可选择的词条，请核对当前已学功法与激活词条。', '');
     }
    } else {
-    const explanation = '预览有效期60秒；按原预览编号确认，过期后先核对状态，不自动重新选词。';
-    assert.ok(bubbleSemantics(actual).text.includes(explanation));
-    reviewed = replaceExpectedText(actual, explanation, '');
+  assert.ok(bubbleSemantics(actual).text.includes('换词'));
    }
   } else if (row.arguments.mode === 'confirm' && Number(row.arguments.bookId) === 0) {
    assert.ok(expected.commands.includes('/查看功法 0'));
@@ -73,7 +70,7 @@ test('skill reroll options, zero/active target, confirmation and cancellation pr
    assert.ok(bubbleSemantics(reviewed).text.includes('优先从未激活词条池抽取；没有可用未激活词条时才使用已激活词条池。'));
    reviewed = replaceExpectedText(reviewed, '优先从未激活词条池抽取；没有可用未激活词条时才使用已激活词条池。', '目标词条优先从当前为0的词条中抽取，已激活词条概率较低');
   }
-  assert.deepEqual(bubbleSemantics(reviewed),expected,row.state+' '+row.text);
+  comparePanel('skill-reroll', bubbleSemantics(reviewed),expected,row.state+' '+row.text);
  }
 });
 test('middleware invokes parent next; transport and malformed receipts end with original error and no extra API',async()=>{

@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
@@ -40,7 +41,7 @@ function original(row){state.error=false;
 const names={'profession.dashboard':'myProfession'};
 test('profession dashboard preserves original lingzhi view and refusal bubbles',async()=>{
  for(const row of rows.filter(r=>r.text==='/灵药师'&&r.result.branch==='business'))for(const isPrivate of [true,false]){
-  state.result=row.result;state.app=original(row);const name=names[row.op];const actual=await render(name,row,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.op,row.op);assert.deepEqual(state.args,row.args,row.text);assert.equal(actual.length,row.result.middleware.replies.at(-1)?.blocks?.length?2:1);assert.deepEqual(reviewedSemantics(actual),reviewedSemantics(await render('old_'+name,row,isPrivate)),row.text);
+  state.result=row.result;state.app=original(row);const name=names[row.op];const actual=await render(name,row,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.op,row.op);assert.deepEqual(state.args,row.args,row.text);assert.equal(actual.length,1,row.text+JSON.stringify(row.result).slice(0,40));comparePanel('profession-dashboard',actual,await render('old_'+name,row,isPrivate),`${row.state??''} ${row.text} ${isPrivate?'private':'group'} ${row.result.code??row.result.middleware.replies.at(-1)?.text??'ok'}`);
  }
 });
 test('profession dashboard delegates middleware to parent without business bubble or extra game HTTP',async()=>{
@@ -60,9 +61,9 @@ function reviewedSemantics(messages) {
  result.text=result.text.replace('收获与照料积累经验，达到要求后自动提升灵药师等级。','').replace(/已开垦：\d+块/g,'').replace(/当前可开垦：\d+块（需备齐材料）/g,'').replace(/每块开垦消耗：【灵锄】×1、【灵土】×5/g,'').replace(/可开垦总上限：(\d+)块/g,'最大灵田数：$1').replace(/可开垦总上限 (\d+)块/g,'最多 $1块灵田').replace(/\s+/g,' ').trim();
  return result;
 }
-test('profession overview and lingzhi page show capacity, remaining count and cost',async()=>{
+test('lingzhi guide show capacity, remaining count and cost',async()=>{
  const base=rows.find(r=>r.result.success&&r.result.data?.lingzhi?.unlocked&&r.result.data?.access?.canUseProfessionAndCave);
- for(const text of ['/我的职业','/我的职业 灵药师'])for(const remaining of [0,1]){
+ for(const text of ['/灵药师 指引'])for(const remaining of [0,1]){
   const row={...base,text};state.result=structuredClone(base.result);
   Object.assign(state.result.data.lingzhi,{cultivatedCount:3,cultivatableCount:remaining,cultivationCostText:'每块开垦消耗：【灵锄】×1、【灵土】×5'});
   await render('myProfession',row,false);

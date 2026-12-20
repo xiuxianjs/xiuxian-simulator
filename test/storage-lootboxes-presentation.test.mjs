@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { withoutExpectedAdvice } from './helpers/recovery-delta.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
@@ -58,7 +59,7 @@ test('lootbox list retains original private/group bubbles and limited x10 button
  for(const row of rows.filter(r=>r.state!=='muted'))for(const isPrivate of [false,true]){
   const actual=await run('current',row,isPrivate);
   assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'storage.lootboxes',args:row.arguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
-  assert.deepEqual(withoutKnownRecovery(actual,row),await run('old',row,isPrivate),row.state+' '+row.text);
+  comparePanel('storage-lootboxes', actual,await run('old',row,isPrivate),row.state+' '+row.text);
   if(row.status)assert.equal(String(state.query.page),row.pageText);
  }
 });

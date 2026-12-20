@@ -35,7 +35,8 @@ test('相邻按钮紧贴，正文空格、分行、引用和原始输入均保�
     assert.equal(result.messages.length, 1);
     const message = result.messages[0];
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
-    const rendered = message.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value)] : []).join('\n');
+    const encoded = message.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value)] : []).join('\n');
+    const rendered = encoded.replace(/(text|show)="([^"]*)"/g, (_, key, value) => `${key}="${decodeURIComponent(value)}"`);
     assert.doesNotMatch(rendered, /\/>[ \t]+<qqbot-cmd-/);
     assert.match(rendered, /说明\s+<qqbot-cmd-/);
     assert.match(rendered, /show="‹乙›" \/>\n>\s+<qqbot-cmd-input text="\/丙"/);

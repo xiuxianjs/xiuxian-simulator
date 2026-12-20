@@ -1,3 +1,4 @@
+import '../helpers/close-config.mjs';
 import assert from 'node:assert/strict';
 import { after, before, mock, test } from 'node:test';
 import { ResultCode, shutdownLogger, useMessage } from 'alemonjs';

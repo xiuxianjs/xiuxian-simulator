@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import { withoutExpectedAdvice } from './helpers/recovery-delta.mjs';
@@ -48,7 +49,7 @@ test('profession tools preserve original private/group list, replacement, refusa
   for(const nodes of expected)for(const node of nodes)if(node.type==='Markdown')for(const child of node.value){
    if(child.type==='MD.button'&&/^\/切换 \d+$/.test(child.options?.data??''))child.options.data=child.options.data.replace('/切换 ','/替换 ');
   }
-  assert.deepEqual(comparable,expected,row.text);
+  comparePanel('profession-tools', comparable,expected,row.text);
  }
 });
 test('profession tools delegate middleware to parent without business bubble or extra game HTTP',async()=>{

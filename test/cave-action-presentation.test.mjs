@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { accelerationCommandAdvice } from './helpers/cave-acceleration-recovery-delta.mjs';
 import { unsafeCaveFixture, assertCaveInputRefusal } from './helpers/cave-input-recovery-delta.mjs';
 import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
@@ -14,7 +15,7 @@ import {build} from 'esbuild';
 
 const state=globalThis.__caveAction={sent:[],calls:0};
 const framework = createPresentationHarness(state);
-const bundle=await build({stdin:{contents:`export {default as logs} from './src/response/cavePlot/action/res.ts';export {default as old_logs} from 'old-logs';export * from './src/api/bot/cave-command.ts';export * from './src/api/bot/cave-robot-command.ts';`,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'caveAction',setup(b){
+const bundle=await build({banner:{js:`import {createRequire as createBundleRequire} from 'node:module'; const require = createBundleRequire(${JSON.stringify(import.meta.url)});`}, stdin:{contents:`export {default as logs} from './src/response/cavePlot/action/res.ts';export {default as old_logs} from 'old-logs';export * from './src/api/bot/cave-command.ts';export * from './src/api/bot/cave-robot-command.ts';`,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'caveAction',setup(b){
  b.onResolve({filter:/^old-logs$/},()=>({path:'logs',namespace:'legacy'}));
  b.onLoad({filter:/.*/,namespace:'legacy'},()=>({loader:'ts',contents:readFileSync(new URL('./fixtures/cave-action-before-v2.ts.txt',import.meta.url),'utf8'),resolveDir:process.cwd()}));
  b.onResolve({filter:/^alemonjs$/},()=>({path:pathToFileURL(resolve('node_modules/alemonjs/lib/index.js')).href,external:true}));
@@ -36,9 +37,9 @@ function withoutExpectedShop(messages, expected){
  for(const nodes of copy)for(const node of nodes)if(node.type==='Markdown'){
   const i=node.value.findIndex(child=>child.type==='MD.button'&&child.options?.data==='/商店 万宝楼');
   if(i<0)continue;
-  assert.equal(node.value[i].value,'[万宝楼]');
-  assert.deepEqual(node.value[i-1],{type:'MD.text',value:' '});
-  node.value.splice(i-1,2);found++;
+  assert.equal(node.value[i].value,'‹万宝楼›');
+  assert.equal(node.value[i].options.data,'/商店 万宝楼');
+  node.value.splice(i,1);found++;
  }
  assert.equal(found,expected?1:0,'expected shop navigation count');return copy;
 }
@@ -50,9 +51,9 @@ test('cave actions preserve original private/group pagination and access/guide b
   const preview=row.result.data?.mode==='preview'?row.result.data.preview:null;
   const advice=row.args.mode==='usage'?[{text:'先查看该地块预览',command:'/灵田'}]:row.op==='cave.accelerate'&&row.result.data?.mode==='command'?accelerationCommandAdvice(row):hasCaveSnapshotFailure(row.result.data?.result)?caveSnapshotAdvice():preview&&!preview.found?[{text:'无需再购买加速物资',command:'/灵田'}]:[];
   const comparable=withoutExpectedShop(withoutExpectedAdvice(actual,advice),Boolean(preview?.found));
-  if(row.args.mode==='usage'){let changed=0;for(const nodes of comparable)for(const node of nodes)if(node.type==='Markdown')for(const child of node.value)if(child.type==='MD.button'&&child.options?.data==='/灵田'){assert.equal(child.value,'[我的灵田]');child.value='[灵田]';changed++;}assert.equal(changed,1,'one retained service button label');}
+  if(row.args.mode==='usage'){let changed=0;for(const nodes of comparable)for(const node of nodes)if(node.type==='Markdown')for(const child of node.value)if(child.type==='MD.button'&&child.options?.data==='/灵田'){assert.equal(child.value,'‹我的灵田›');child.value='[灵田]';changed++;}assert.equal(changed,1,'one retained service button label');}
   const expected=replaceExpectedText(await render('old_logs',row,isPrivate),'当前无可用加速道具，或本轮加速次数已用尽。','暂无可用的加速道具');
-  assert.deepEqual(comparable,expected,old[n].state+row.text);assert.equal(state.legacyCalls,row.args.mode==='usage'?0:1);
+  comparePanel('cave-action', comparable,expected,old[n].state+row.text);assert.equal(state.legacyCalls,row.args.mode==='usage'?0:1);
  }
 });
 test('cave actions service failures give feedback and end without any supplementary API',async()=>{

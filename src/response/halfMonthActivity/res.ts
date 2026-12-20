@@ -23,7 +23,7 @@ type ProductReward = {
   soulArtifactId?: number;
 };
 type Product = { id: string; currency: Currency; price: number; limit: number; reward: ProductReward };
-type Sign = { crystals: number; jade: number };
+type Sign = { crystals: number; jade: number; fullAttendanceCrystals?: number };
 type SignResult = { signs: Array<Sign | null>; boxPool?: unknown[]; boxResult?: unknown[] };
 type Task = { name: string; action: string; tiers: Array<{ count: number; jade: number }> };
 type Overview = {
@@ -74,7 +74,9 @@ const taskCommands: Record<string, string> = {
 };
 
 function signRewards(sign: Sign): string[] {
-  return [`灵晶 ×${sign.crystals}`, `仙玉 ×${sign.jade}`];
+  const bonus = sign.fullAttendanceCrystals ? `（含全勤 +${sign.fullAttendanceCrystals}）` : '';
+
+  return [`灵晶 ×${sign.crystals}${bonus}`, `仙玉 ×${sign.jade}`];
 }
 
 function productDetails(reward: ProductReward): BubbleAction[] {

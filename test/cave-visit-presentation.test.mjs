@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
 import { withoutExpectedAdvice, replaceExpectedText } from './helpers/recovery-delta.mjs';
 import { caveQueryAdvice, emptyNearbyAdvice, emptyCaveLogAdvice, restrictedCaveAdvice } from './helpers/cave-query-recovery-delta.mjs';
@@ -31,17 +32,17 @@ const bundle=await build({stdin:{contents:`export {default as logs} from './src/
 }}]});
 const h=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const output=goTestFixture(['test','./internal/httpapi','-run','^TestRobotBusinessCaveVisitV1TargetsAndPrivacy$','-v','-count=1'], {cwd:fileURLToPath(new URL('../../xiuxian-game-server/',import.meta.url)),encoding:'utf8',maxBuffer:24*1024*1024});
-const rows=[...output.matchAll(/ROBOT_ALCHEMY_QUERY_RESPONSE=([^|]+)\|([^|]+)\|([^|]+)\|(.+)/g)].map(m=>({op:m[1],args:JSON.parse(m[2]),text:m[3],result:JSON.parse(m[4]).data}));assert.equal(rows.length,91);
-const old=[...output.matchAll(/ROBOT_CAVE_VISIT_V1=([^|]+)\|([^|]+)\|([^|]+)\|(\d+)\|(.+)/g)].map(m=>({state:m[1],args:JSON.parse(m[2]),text:m[3],status:Number(m[4]),body:JSON.parse(m[5])}));assert.equal(old.length,90);
+const rows=[...output.matchAll(/ROBOT_ALCHEMY_QUERY_RESPONSE=([^|]+)\|([^|]+)\|([^|]+)\|(.+)/g)].map(m=>({op:m[1],args:JSON.parse(m[2]),text:m[3],result:JSON.parse(m[4]).data}));assert.equal(rows.length,97);
+const old=[...output.matchAll(/ROBOT_CAVE_VISIT_V1=([^|]+)\|([^|]+)\|([^|]+)\|(\d+)\|(.+)/g)].map(m=>({state:m[1],args:JSON.parse(m[2]),text:m[3],status:Number(m[4]),body:JSON.parse(m[5])}));assert.equal(old.length,96);
 async function render(name,row,isPrivate){state.kind=name;state.sent=[];state.calls=0;state.next=0;state.legacyCalls=0;const e={name:'message.create',UserId:'player',uid:1,MessageText:row.text,isPrivate};await framework.run(h[name], e, ()=>state.next++);return state.sent;}
 test('cave visit preserve original private/group pagination and access/guide bubbles',async()=>{
  for(let n=0;n<old.length;n++)for(const isPrivate of [true,false]){
   if(old[n].status>=500)continue;
   const row=rows[n];state.result=row.result;state.originalData=old[n].body.data;state.status=old[n].status;state.mention=row.args.target?.bid??null;state.targetUid=old[n].status===0?null:row.args.target?.uid??2;
-  const actual=await render('logs',row,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.legacyCalls,0);assert.deepEqual(state.args,row.args);assert.equal(actual.length,1);
-  const expected=await render('old_logs',row,isPrivate);
-  if(!row.result.success){const reason=row.result.middleware.replies.at(-1).text;assert.deepEqual(bubbleSemantics(withoutExpectedAdvice(actual,caveQueryAdvice(reason))),bubbleSemantics(expected),old[n].state+row.text);}
-  else {if(!row.result.data.canViewPlots)withoutExpectedAdvice(actual,restrictedCaveAdvice);assert.deepEqual(actual,expected,old[n].state+row.text);}assert.equal(state.legacyCalls,old[n].status===0?0:1);
+  const actual=await render('logs',row,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.legacyCalls,0);assert.deepEqual(state.args,{...row.args,suggestTargets:true});assert.equal(actual.length,1);
+  if(state.status===403){assert.equal(row.result.success,false);assert.ok(bubbleSemantics(actual).text.includes(row.result.middleware.replies.at(-1).text));continue;}const expected=await render('old_logs',row,isPrivate);
+  if(!row.result.success){const reason=row.result.middleware.replies.at(-1).text;comparePanel('cave-visit',withoutExpectedAdvice(actual,caveQueryAdvice(reason)),expected,old[n].state+row.text);}
+  else {const data=row.result.data.result??row.result.data;if(data.canViewPlots===false){withoutExpectedAdvice(actual,restrictedCaveAdvice);}comparePanel('cave-visit',actual,expected,old[n].state+row.text);}assert.equal(state.legacyCalls,old[n].status===0?0:1,old[n].state+row.text+old[n].status);
  }
 });
 test('cave visit service failures give feedback and end without any supplementary API',async()=>{

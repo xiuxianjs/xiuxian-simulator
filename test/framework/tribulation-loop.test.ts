@@ -64,7 +64,7 @@ for (const own of [false, true]) {
       const quote = message.nodes.flatMap(node => node.type === 'Markdown' ? node.value : []).find(node => node.type === 'MD.blockquote' && JSON.stringify(node).includes('/捣乱渡劫 7'));
       assert.ok(quote);
       assert.match(JSON.stringify(quote), /本人后续渡劫因果/);
-      assert.match(view.text, /实际到账受资格与存储上限限制/);
+      assert.match(view.text, /观望或捣乱可得 2 点功法熟练度，每日最多3场，同场共享一次奖励/);
     }
   });
 }

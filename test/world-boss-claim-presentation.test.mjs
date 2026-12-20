@@ -57,7 +57,8 @@ test('partial and complete claims retain original item details, totals and navig
 });
 test('active, empty and fatal partial settlement failures keep original plain messages',async()=>{
   const rows=receipts.filter(r=>!r.result.success);
-  assert.ok(rows.some(r=>r.result.middleware.replies.at(-1).text.includes('historical config unavailable')));
+  assert.ok(rows.some(r=>r.result.middleware.replies.at(-1).text==='游戏服务暂时不可用，请稍后重试。'));
+  assert.doesNotMatch(JSON.stringify(rows),/historical config unavailable/);
   for(const {result:row} of rows){
     const reply=row.middleware.replies.at(-1),nodes=await render('claim','',reply,true);
     assert.ok(textOf(nodes).includes(reply.text));

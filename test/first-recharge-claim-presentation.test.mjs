@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { rechargeBubbleSemantics } from './helpers/recharge-bubble-semantics.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
@@ -42,7 +43,7 @@ async function run(kind,row,privateMessage){
 test('first recharge claim preserves original complete bubbles and embedded repeat suffix',async()=>{
  for(const row of [...rows,...repeats].filter(r=>r.state!=='muted'))for(const privateMessage of [false,true]){
   const actual=await run('current',row,privateMessage);assert.deepEqual(state.calls,[{operation:'recharge.first-claim',args:row.arguments}]);assert.equal(state.legacy.length,0);assert.equal(state.next,0);
-  assert.deepEqual(rechargeBubbleSemantics(actual,['/充值', '/礼包奖励', '/新人返利', '/周周返利', '/我的资料', '/储物袋', '/我的权益', '/我的订单']),rechargeBubbleSemantics(await run('old',row,privateMessage),['/充值', '/礼包奖励', '/新人返利', '/周周返利', '/我的资料', '/储物袋', '/我的权益', '/我的订单']),row.state+' '+row.input);assert.equal(state.legacy.length,row.status===0?0:1);
+  comparePanel('first-recharge-claim', rechargeBubbleSemantics(actual,['/充值', '/礼包奖励', '/新人返利', '/周周返利', '/我的资料', '/储物袋', '/我的权益', '/我的订单']),rechargeBubbleSemantics(await run('old',row,privateMessage),['/充值', '/礼包奖励', '/新人返利', '/周周返利', '/我的资料', '/储物袋', '/我的权益', '/我的订单']),row.state+' '+row.input);assert.equal(state.legacy.length,row.status===0?0:1);
   if(state.legacy.length)assert.equal(state.legacy[0].operation,'post_players_id_recharge_first_tiers_tierAmount_claim_overview');
  }
 });
@@ -53,6 +54,6 @@ test('first recharge claim only middleware advances next; empty rewards, malform
   const data=variant==='empty'?{...ready.result.data,issued:[]}:{};
   const oldData=variant==='empty'?{...ready.v1.data,result:{...ready.v1.data.result,issued:[]}}:{};
   const row={...ready,transport:variant==='transport',v1:{data:oldData},result:{...ready.result,data}};
-  const actual=await run('current',row,true);assert.equal(state.calls.length,1);assert.equal(state.legacy.length,0);assert.equal(state.next,0);assert.deepEqual(rechargeBubbleSemantics(actual,['/充值', '/礼包奖励', '/新人返利', '/周周返利', '/我的资料', '/储物袋', '/我的权益', '/我的订单']),rechargeBubbleSemantics(await run('old',row,true),['/充值', '/礼包奖励', '/新人返利', '/周周返利', '/我的资料', '/储物袋', '/我的权益', '/我的订单']));
+  const actual=await run('current',row,true);assert.equal(state.calls.length,1);assert.equal(state.legacy.length,0);assert.equal(state.next,0);comparePanel('first-recharge-claim', rechargeBubbleSemantics(actual,['/充值', '/礼包奖励', '/新人返利', '/周周返利', '/我的资料', '/储物袋', '/我的权益', '/我的订单']),rechargeBubbleSemantics(await run('old',row,true),['/充值', '/礼包奖励', '/新人返利', '/周周返利', '/我的资料', '/储物袋', '/我的权益', '/我的订单']));
  }
 });

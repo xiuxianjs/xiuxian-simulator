@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { unsafeCaveFixture, assertCaveInputRefusal } from './helpers/cave-input-recovery-delta.mjs';
 import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
 import { withoutExpectedAdvice } from './helpers/recovery-delta.mjs';
@@ -36,7 +37,7 @@ test('cave cultivate preserve original private/group pagination and access/guide
   const row=rows[n];state.result=row.result;state.originalData=old[n].body.data;
   const actual=await render('logs',row,isPrivate);if(unsafeCaveFixture(row)){assertCaveInputRefusal(state,actual);continue;}assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.legacyCalls,0);assert.deepEqual(state.args,row.args);assert.equal(actual.length,1);
   const comparable=withoutExpectedAdvice(actual,hasCaveSnapshotFailure(row.result.data)?caveSnapshotAdvice():[]);
-  assert.deepEqual(comparable,await render('old_logs',row,isPrivate),old[n].state+row.text);assert.equal(state.legacyCalls,1);
+  comparePanel('cave-cultivate', comparable,await render('old_logs',row,isPrivate),old[n].state+row.text);assert.equal(state.legacyCalls,1);
  }
 });
 test('cave cultivate service failures give feedback and end without any supplementary API',async()=>{

@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { inspectMessage } from 'alemonjs/testing';
 import { ResultCode } from 'alemonjs';
 import { rechargeBubbleSemantics } from './helpers/recharge-bubble-semantics.mjs';
@@ -69,10 +70,10 @@ function assertCheckout(actual, original, row) {
 test('normal checkout retains original feedback, QR options, image props and removes the identity request',async()=>{
  try{
  for(const row of createRows.filter(r=>r.state!=='muted')){
-  const actual=await start('current',row);assert.deepEqual(state.calls,[{operation:'normal.payment-create',args:row.arguments}]);assert.equal(state.identities,0);assert.equal(state.legacy.length,0);assert.equal(state.next,0);
+  const actual=await start('current',row);if(!row.private){assert.equal(state.calls.length,0);assert.match(JSON.stringify(actual),/请在机器人私聊/);assert.equal(state.timer,undefined);continue;}assert.deepEqual(state.calls,[{operation:'normal.payment-create',args:row.arguments}]);assert.equal(state.identities,0);assert.equal(state.legacy.length,0);assert.equal(state.next,0);
   const original=await start('old',row);assertCheckout(actual, original, row);assert.equal(state.identities,1);assert.equal(state.legacy.length,row.status===0?0:1);
  }
- for(const row of createRows.filter(r=>r.state==='muted')){await start('current',row);assert.equal(state.next,1);assert.equal(state.sent.length,0);assert.equal(state.timer,undefined);}
+ for(const row of createRows.filter(r=>r.state==='muted')){await start('current',row);if(!row.private){assert.equal(state.calls.length,0);assert.equal(state.next,0);assert.match(JSON.stringify(state.sent),/请在机器人私聊/);continue;}assert.equal(state.next,1);assert.equal(state.sent.length,0);assert.equal(state.timer,undefined);}
  const ready=createRows.find(r=>r.state==='ready'&&r.private&&r.status===201);
  const list=createRows.find(r=>r.state==='ready'&&r.private&&r.kind==='packages');
  const badList={...list,v1:{data:{packages:'invalid'}},result:{...list.result,data:{kind:'packages',packages:'invalid'}}};
@@ -98,14 +99,14 @@ test('each observation uses one API including receipt and timeout, while preserv
   if (!['PENDING','PAID','SUCCESS'].includes(row.state)) {
     const view = inspectMessage(actual.flat());
     assert.ok(view.text.includes(`订单状态：${row.state}`));
-    assert.ok(view.commands.includes('/我的权益')); assert.ok(view.commands.includes('/我的订单'));
+    assert.ok(view.commands.includes('/充值')); assert.ok(view.commands.includes('/我的订单'));
   } else if (row.operation === 'timeout' && ['PENDING','PAID'].includes(row.state)) {
     const view = inspectMessage(actual.flat());
     const cancelled = row.result.data.cancelled;
     assert.ok(view.text.includes(cancelled ? '服务端已关闭待支付订单' : row.state === 'PAID' ? '已支付，奖励仍在处理中' : '订单关闭结果尚未确认'));
     if (!cancelled) assert.ok(!view.text.includes('订单已取消'));
     assert.ok(view.commands.includes('/我的订单'));
-  } else assert.deepEqual(rechargeBubbleSemantics(actual, navigation), rechargeBubbleSemantics(state.sent, navigation), row.state + ' ' + row.operation);
+  } else comparePanel('normal-payment',actual,state.sent, row.state + ' ' + row.operation);
   assert.equal(state.legacy.length,row.state==='SUCCESS'||row.operation==='timeout'&&['PENDING','PAID'].includes(row.state)?2:1);
  }
  for(const row of observeRows.filter(r=>r.state==='muted'||!r.result.success)){

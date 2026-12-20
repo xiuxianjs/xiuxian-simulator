@@ -37,7 +37,8 @@ for (const explicit of [false, true]) {
     assert.ok(view.text.includes('同名且同品'), view.text);
     assert.ok(!view.text.includes('未获完整确认'), view.text);
     assert.ok(view.commands.includes('/储物袋 本命'));
-    const rendered = message.nodes.filter(node => node.type === 'Markdown').map(node => createMarkdownText(node.value)).join('\n');
+    const encoded = message.nodes.filter(node => node.type === 'Markdown').map(node => createMarkdownText(node.value)).join('\n');
+    const rendered = encoded.replace(/(text|show)="([^"]*)"/g, (_, key, value) => `${key}="${decodeURIComponent(value)}"`);
     assert.match(rendered, /^>.*需要：同名灵器 ×3/m);
     assert.match(rendered, /^>.*可用：0 件/m);
     assert.match(rendered, /^>.*text="\/储物袋 本命"/m);

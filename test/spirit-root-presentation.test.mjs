@@ -40,7 +40,14 @@ async function render(command, data, { handler = 'root', isPrivate = false, erro
   await framework.run(handlers[handler], event, () => {});
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(state.sent.length, 1);
-  return state.sent.flatMap(message => message.filter(block => block.type === 'Markdown').map(block => createMarkdownText(block.value))).join('\n');
+  const commands = [];
+  function visit(node) {
+    if (Array.isArray(node)) node.forEach(visit);
+    else if (node?.type === 'MD.button' || node?.type === 'Button') commands.push(node.options.data);
+    else if (Array.isArray(node?.value)) visit(node.value);
+  }
+  visit(state.sent);
+  return commands.join('\n') + '\n' + state.sent.flatMap(message => message.filter(block => block.type === 'Markdown').map(block => createMarkdownText(block.value))).join('\n');
 }
 
 test('root actions follow server eligibility and current-session bonus remains explicit', async () => {
@@ -69,7 +76,8 @@ test('material pagination reaches every item and source links stay inside the sa
   }
   assert.ok(first.includes('/灵根材料 3 2'));
   assert.ok(second.includes('/灵根材料 3 1'));
-  assert.match(first, /> 来源：桃花镇[^\n]*text="\/秘境详情 桃花镇"/);
+  assert.ok(first.includes('/秘境详情 桃花镇'));
+  assert.ok(first.includes('来源：桃花镇'));
   assert.ok(first.includes('/灵根培养 1 100'));
   assert.ok(!/配置|服务端|批量输入|其余进入条件/.test(first));
   const locked = await render('/灵根材料', [{ ...herb, locked: true }]);

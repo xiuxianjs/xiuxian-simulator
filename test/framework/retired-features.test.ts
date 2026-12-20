@@ -69,7 +69,7 @@ test('/充值忽略服务端仍返回的活动套餐，并保留普通套餐与�
   const view = inspectMessage(message.nodes);
   assert.match(view.text, /普通套餐说明/);
   assert.ok(view.commands.includes('/充值购买 1'));
-  assert.ok(view.commands.includes('/新人返利'));
+  assert.ok(view.commands.includes('/我的权益'), view.commands.join('|'));
   assert.doesNotMatch(JSON.stringify(message.nodes), /下架套餐|下架奖励|主题|theme/);
   assert.doesNotMatch(JSON.stringify(message.nodes), retired);
 });
@@ -141,7 +141,7 @@ test('排行榜隐藏服务端返回的小店入口及文案，保留其他排�
   assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
   const view = inspectMessage(message.nodes);
   assert.ok(view.commands.includes('/境界排行榜'));
-  assert.match(view.text, /查看各类排行/);
+  assert.match(view.text, /综合榜[\s\S]*玩法榜[\s\S]*境界榜 #1/);
   assert.doesNotMatch(JSON.stringify(message.nodes), /小店|修仙百业/);
 });
 

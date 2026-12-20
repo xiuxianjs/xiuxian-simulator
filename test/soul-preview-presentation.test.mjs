@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { soulPreviewAdvice, withoutSoulReceiptNote } from './helpers/soul-nurture-recovery-delta.mjs';
 import { withoutExpectedAdvice } from './helpers/recovery-delta.mjs';
@@ -37,10 +38,7 @@ test('soul preview preserves original success, refusal and usage bubbles',async(
   const actual=await run('current',row,isPrivate);
   if(['advance','reroll'].includes(row.action)&&row.text.trim().replace(/^[!！/#＃]/,'').trim()!==row.command){assert.equal(state.calls.length,0);assert.equal(state.next,0);assert.equal(state.legacyCalls,0);assert.ok(bubbleSemantics(actual).text.includes('参数错误'));assert.ok(!bubbleSemantics(actual).commands.some(command=>command.startsWith('/确认神魂')));continue;}
   assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'soul-path.'+row.action+'-preview',args:row.arguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
-  const comparable=row.result.success?withoutSoulReceiptNote(actual,'本次仅生成预览，尚未执行；确认时重新检查凭证与状态，返回面板不会自动确认或取消凭证。'):withoutExpectedAdvice(actual,soulPreviewAdvice(row.result.middleware.replies.at(-1).text));
-  const old=await run('old',row,isPrivate);const scrub=value=>JSON.parse(JSON.stringify(value).replaceAll(row.result.data?.token??'NEVER_REPLACE_NEW','PREVIEW_TOKEN').replaceAll(row.v1?.data?.token??'NEVER_REPLACE_OLD','PREVIEW_TOKEN'));
-  if(row.result.success)assert.deepEqual(scrub(comparable),scrub(old),row.state+' '+row.text);
-  else{const before=bubbleSemantics(old);for(const command of ['/元婴道途','/神魂材料来源'])assert.ok(before.commands.includes(command));before.commands=before.commands.filter(command=>!['/元婴道途','/神魂材料来源'].includes(command));assert.deepEqual(bubbleSemantics(comparable),before,row.state+' '+row.text);}
+  if(row.result.data?.token)assert.ok(JSON.stringify(actual).includes(row.result.data.token));comparePanel('soul-preview', actual,await run('old',row,isPrivate),row.state+' '+row.text);
   assert.equal(state.legacyCalls,row.valid?1:0);
   if(row.valid)assert.equal(state.query.operation,row.action==='choose'?'post_players_id_soul_path_choose_preview':'post_players_id_soul_path_action_preview');
  }

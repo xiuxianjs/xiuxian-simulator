@@ -41,12 +41,14 @@ test('cave logs preserve original private/group pagination and access/guide bubb
    assert.deepEqual(bubbleSemantics(comparable),bubbleSemantics(replaceExpectedText(expected,'灵药师尚未入门',reason)),old[n].state+row.text);
   }else{
    if(!row.result.data.logs.length)withoutExpectedAdvice(actual,emptyCaveLogAdvice);
-   assert.deepEqual(actual,expected,old[n].state+row.text);
+   const before=bubbleSemantics(expected);
+   before.text=before.text.replace(/^洞府记录/,'我的洞府 · 灵药园');
+   assert.deepEqual(bubbleSemantics(actual),before,old[n].state+row.text);
   }assert.equal(state.legacyCalls,1);
  }
 });
 test('cave log service failures give feedback and end without any supplementary API',async()=>{
- for(let n=0;n<old.length;n++)if(old[n].status!==200){state.result=rows[n].result;await render('logs',rows[n],false);assert.equal(state.calls,1);assert.equal(state.legacyCalls,0);assert.equal(state.next,0);assert.equal(state.sent.length,1);assert.match(JSON.stringify(state.sent),/获取洞府记录失败/);}
+ for(let n=0;n<old.length;n++)if(old[n].status!==200){state.result=rows[n].result;await render('logs',rows[n],false);assert.equal(state.calls,1);assert.equal(state.legacyCalls,0);assert.equal(state.next,0);assert.equal(state.sent.length,1);assert.match(JSON.stringify(state.sent),rows[n].result.middleware?.replies?.at(-1)?.text?.includes('需达到')?/需达到筑基中期后开放灵药师/:/获取洞府记录失败/);}
 });
 test('cave logs middleware delegates once and transport/DTO failures never supplement game HTTP',async()=>{
  state.result=rows.at(-1).result;await render('logs',rows[0],false);assert.equal(state.next,1);assert.equal(state.sent.length,0);assert.equal(state.calls,1);

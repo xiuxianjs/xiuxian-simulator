@@ -7,19 +7,21 @@ export function withoutExpectedAdvice(messages, expectations) {
   let found = 0;
   for (const nodes of copy) for (const node of nodes) {
     if (node.type !== 'Markdown') continue;
-    const index = node.value.findIndex(child => child.type === 'MD.text' && child.value === '建议：');
+    // Advice is rendered as contiguous quote rows with no tutorial heading.
+    if (!expectations.length) continue;
+    const index = node.value.findIndex(child => child.type === 'MD.blockquote' &&
+      child.value.some(part => part.type === 'MD.text' && part.value.includes(expectations[0].text)));
     if (index < 0) continue;
     found++;
-    assert.ok(expectations.length, 'unexpected advice');
-    assert.equal(node.value[index - 1].type, 'MD.newline');
     for (const [offset, expected] of expectations.entries()) {
-      assert.equal(node.value[index + 1 + offset * 2].type, 'MD.newline');
-      const quote = node.value[index + 2 + offset * 2];
+      const position = index + offset * 2;
+      assert.equal(node.value[position - 1].type, 'MD.newline');
+      const quote = node.value[position];
       assert.equal(quote.type, 'MD.blockquote');
-      assert.ok(quote.value[0].value.includes(expected.text), quote.value[0].value);
+      assert.ok(quote.value.some(part => part.type === 'MD.text' && part.value.includes(expected.text)), expected.text);
       assert.deepEqual(quote.value.filter(child => child.type === 'MD.button').map(child => child.options.data), [expected.command]);
     }
-    node.value.splice(index - 1, 2 + expectations.length * 2);
+    node.value.splice(index - 1, expectations.length * 2);
   }
   assert.equal(found, expectations.length ? 1 : 0, 'expected advice count');
   return copy;

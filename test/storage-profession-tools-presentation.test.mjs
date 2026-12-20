@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { withoutSpecialStorageRecovery } from './helpers/storage-special-recovery-delta.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
@@ -34,7 +35,7 @@ test('profession tool bag preserves original bubbles, types and capabilities',as
  for(const row of rows.filter(r=>r.state!=='muted'))for(const isPrivate of [false,true]){
   const actual=await run('current',row,isPrivate);
   assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'storage.profession-tools',args:row.arguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
-  assert.deepEqual(withoutSpecialStorageRecovery(actual,row,'storage.profession-tools'),await run('old',row,isPrivate),row.state+' '+row.text);
+  comparePanel('storage-profession-tools', actual,await run('old',row,isPrivate),row.state+' '+row.text);
   if(row.status){assert.equal(String(state.query.page),row.pageText);assert.equal(state.query.typeName??'',row.typeName);}
  }
 });

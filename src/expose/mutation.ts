@@ -75,6 +75,7 @@ export function observation<I extends Record<string, unknown>>(
 
 export const replySchema = object(
   {
+    shortages: list(object({ itemId: integer, name: text, required: integer, available: integer, missing: integer })),
     title: text,
     heading: text,
     text,
@@ -85,7 +86,7 @@ export const replySchema = object(
     nav: object({ current: integer, total: integer, count: integer, command: text }),
     blocks: list(object({ text, quoted: boolean, newline: boolean, inlineButtons: list(button) }, ['newline', 'inlineButtons']))
   },
-  ['quote', 'rawLines', 'nav', 'blocks']
+  ['quote', 'rawLines', 'nav', 'blocks', 'shortages']
 );
 
 /** Dedicated actions only. The server owns identity, entry checks and settlement. */

@@ -52,16 +52,16 @@ test('actual records receipts preserve native private/group bubbles, pagination,
   assert.equal(quotes.length, records.length);
   for (const [index, record] of records.entries()) {
    const actor = record.isCounterAttack ? '反击方' : '进攻方';
-   const expected = [`【战报 #${record.id}】`, `时间：${new Date(record.createdAt).toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' })}`, `${actor}：${record.attackerDisplayName}`, `类型：${record.typeText}`, `战斗结果：${actor}${record.isWin ? '获胜' : '未获胜'}`];
+   const expected = [...(record.attackerDisplayName ? [` #${record.id}`, ` · ${actor}`] : []), `时间：${new Date(record.createdAt).toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' })}`, `类型：${record.typeText}`, `结果：${record.isWin ? '获胜' : '未获胜'}`];
    if (record.lossText) {
     const loss = record.lossText.match(/^损失：(.*)$/);
-    expected.push('', ...(loss ? ['损失：', ...loss[1].split('、').map(value => value.replace(/^(灵石|灵晶)-/, '$1 -'))] : [record.lossText]));
+    expected.push(loss ? '损失：'+loss[1].split('、').map(value => value.replace(/^(灵石|灵晶)-/, '$1 -')).join(' · ') : record.lossText);
    }
-   if (record.dropText) expected.push(`物品状态：${record.dropText}`);
+   if (record.dropText) expected.push(`物品：${record.dropText}`);
    if (record.counterStatusText) expected.push(`反击状态：${record.counterStatusText}`);
    if (record.counterDeadline) expected.push(`反击截止：${new Date(record.counterDeadline).toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' })}`);
    const texts = quotes[index].value.filter(node => node.type === 'MD.text').map(node => node.value);
-   assert.deepEqual(texts, [...expected, ...(record.canCounterAttack ? [' '] : [])]);
+   assert.deepEqual(texts, [...expected, ...(record.canCounterAttack ? [' '] : [])],JSON.stringify(record));
   }
  }
 });

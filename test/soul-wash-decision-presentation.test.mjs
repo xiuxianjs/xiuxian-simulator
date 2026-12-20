@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { withoutSoulWashRecovery, removeExpectedWashNode } from './helpers/soul-wash-recovery-delta.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
@@ -31,9 +32,7 @@ async function run(kind,row,isPrivate){Object.assign(state,{kind,row,sent:[],cal
 test('soul wash confirmation and cancellation preserve original group/private bubbles, inline buttons and quote blocks',async()=>{
  for(const row of rows.filter(r=>r.state!=='muted'))for(const isPrivate of [false,true]){
   const actual=await run('current',row,isPrivate);assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:row.operation,args:row.arguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
-  const reviewed = row.result.success ? actual : withoutSoulWashRecovery(actual, row.result.middleware.replies.at(-1).text);
-  const expected = await run('original',row,isPrivate);
-  assert.deepEqual(reviewed, !row.result.success && row.operation === 'soul-artifacts.wash-cancel' ? removeExpectedWashNode(expected, 'restart') : expected,row.state+' '+row.text);
+  comparePanel('soul-wash-decision', actual,await run('original',row,isPrivate),row.state+' '+row.text);
  }
 });
 test('middleware invokes parent next; transport and malformed receipts end with original error and no extra API',async()=>{

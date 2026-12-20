@@ -50,7 +50,7 @@ for (const scenario of ['partial', 'repeated', 'missingConfig']) {
         assert.equal(message.text.includes('获得：'), false, '重复领取不能展示旧奖励为新所得');
         assert.equal(message.commands.includes('/新人狂欢签到'), false);
       } else {
-        assert.ok(message.text.includes('❌ 新人狂欢签到：签到奖励配置暂不可用，本次未领取，请稍后重试'), message.text);
+        assert.ok(message.text.includes('新人狂欢签到 ❌\n> 签到奖励配置暂不可用，本次未领取，请稍后重试'), message.text);
         assert.ok(message.commands.includes('/新人狂欢签到'));
         assert.equal(message.text.includes('灵晶 ×11'), false);
       }

@@ -51,7 +51,7 @@ for (const isPrivate of [false, true]) for (const outcome of ['unknown', 'change
     assert.equal(first.messages.length, 1);
     assert.ok(inspectMessage(first.messages[0].nodes).text.includes('确认时重新筛选当前范围'));
     const previewView = inspectMessage(first.messages[0].nodes);
-    assert.ok(previewView.text.includes('请在60秒内回复【/确认分解】或【/取消】'));
+    assert.ok(previewView.text.includes('请在 60 秒内发送 /确认分解 或 /取消。'));
     assert.ok(previewView.commands.includes('/确认分解'));
     assert.ok(previewView.commands.includes('/取消'));
     const follow = isPrivate ? app.events.privateMessage({ text: outcome === 'cancel' ? '/取消' : '/确认分解', platform: 'qq-bot' }) : app.events.groupMessage({ text: outcome === 'cancel' ? '/取消' : '/确认分解', platform: 'qq-bot' });

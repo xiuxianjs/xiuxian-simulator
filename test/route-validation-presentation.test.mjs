@@ -18,7 +18,9 @@ const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`export {Rout
  b.onResolve({filter:/^@alemonjs\/qq-bot$/},()=>({path:import.meta.resolve('@alemonjs/qq-bot'),external:true}));
  b.onResolve({filter:/^@src\/(utils\/useMessage|api\/bot\/(identity|robot-business)|response\/(config|mwFeatureTrack|mwBan))$/},a=>({path:a.path,namespace:'seam'}));
  b.onResolve({filter:/^\.\/(mwFeatureTrack|mwBan)$/},a=>({path:a.path,namespace:'seam'}));
- b.onLoad({filter:/.*/,namespace:'seam'},()=>({contents:`export default ()=>true;export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];export const isRobotPublicEntry=()=>false;export const seedEventBackendRobotIdentity=()=>{};export const requestRobotBusiness=()=>{throw new Error('unexpected API')};export { useMessage } from 'alemonjs';`}));
+ b.onLoad({filter:/.*/,namespace:'seam'},()=>({contents:`
+ export const trackFeatureOutcome = () => {};
+ export default ()=>true;export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];export const isRobotPublicEntry=()=>false;export const seedEventBackendRobotIdentity=()=>{};export const requestRobotBusiness=()=>{throw new Error('unexpected API')};export { useMessage } from 'alemonjs';`}));
 }}]});
 const h=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const original=new h.OriginalRouter({events:['message.create','private.message.create']});

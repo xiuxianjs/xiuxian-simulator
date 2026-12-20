@@ -46,7 +46,7 @@ test('active small and large cycles preserve bonus, expiry, ordered days and cla
  const rows=receipts.filter(r=>r.op==='native-comeback.overview'&&r.result.success&&r.result.data.current);assert.ok(rows.some(r=>r.result.data.current.comebackType==='small'));assert.ok(rows.some(r=>r.result.data.current.comebackType==='large'));
  for(const {result:row} of rows){
   const d=row.data,c=d.current,nodes=await render('overview','/回归奖励',d),text=textOf(nodes);
-  for(const part of [`回归类型：${c.comebackTypeText}`,`触发沉默：${c.silentDays}天`,`有效剩余：${c.remainingText}`,`回归加成：修为获取 +${c.expBonusPercent}%`,`周期时长：${d.rules.expireDays}天`,`7日签到（今日第${c.signIn.currentDayIndex}天）`])assert.ok(text.includes(part));
+  for(const part of [`${c.comebackTypeText} · 离开 ${c.silentDays} 天`,`活动剩余 ${c.remainingText} · 修为 +${c.expBonusPercent}%`,`回归签到 · 今日第 ${c.signIn.currentDayIndex} 天`])assert.ok(text.includes(part));
   for(const day of c.signIn.days){assert.ok(text.includes(`第${day.dayIndex}天【${day.statusText}】`));assert.ok(text.includes(day.rewardsPreviewText));}
   assert.ok(!text.includes('已错过'));
   assert.equal(commands(nodes).includes('/领取回归奖励'),c.signIn.canClaimToday);assert.ok(commands(nodes).includes('/我的信息'));

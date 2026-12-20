@@ -138,8 +138,8 @@ for (const [handler, command, privateChat, firstOperation, operation, expected, 
   [recharge, '/充值 灵脉租契', false, 'recharge.catalog', 'spirit-vein.overview', /灵脉租契 · ¥30.00/, '/充值购买 99'],
   [rights, '/我的权益', true, 'membership.rights', 'spirit-vein.overview', /状态：灵脉租契未开通/, '/我的权益 灵脉租契'],
   [rights, '/我的权益', false, 'membership.rights', 'spirit-vein.overview', /状态：灵脉租契未开通/, '/我的权益 灵脉租契'],
-  [treasures, '/上古遗珍 自选', true, 'ancient-relics.overview', 'treasures.overview', /601 九天息壤 · 未拥有/, '/上古遗珍 自选 601'],
-  [treasures, '/上古遗珍 自选', false, 'ancient-relics.overview', 'treasures.overview', /601 九天息壤 · 未拥有/, '/上古遗珍 自选 601']
+  [treasures, '/上古遗珍 自选', true, 'ancient-relics.overview', 'treasures.overview', /九天息壤 #601[\s\S]*状态：未拥有/, '/上古遗珍 自选 601'],
+  [treasures, '/上古遗珍 自选', false, 'ancient-relics.overview', 'treasures.overview', /九天息壤 #601[\s\S]*状态：未拥有/, '/上古遗珍 自选 601']
 ] as const) {
   test(`${command}（${privateChat ? '私聊' : '群聊'}）二次查询独立幂等，原消息重投稳定，新消息不冲突`, async t => {
     const { app, requests, ledger, conflicts } = await replayFixture(t);

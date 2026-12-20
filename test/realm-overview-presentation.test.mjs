@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import {readFileSync} from 'node:fs';
@@ -11,13 +12,16 @@ import { createTestApp } from 'alemonjs/testing';
 logger.error=()=>{};
 const state=globalThis.__realmOverview={sent:[],calls:[],next:0,legacyCalls:0};
 const framework = createPresentationHarness(state);
-const bundle=await build({stdin:{contents:`export {default as current} from './src/response/realms/myRealm/res.ts';export {default as old} from 'old-realm';`,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'realm-overview',setup(b){
+const bundle=await build({banner:{js:`import {createRequire as createBundleRequire} from 'node:module'; const require = createBundleRequire(${JSON.stringify(import.meta.url)});`}, stdin:{contents:`export {default as current} from './src/response/realms/myRealm/res.ts';export {default as old} from 'old-realm';`,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'realm-overview',setup(b){
  b.onResolve({filter:/^old-realm$/},()=>({path:'old',namespace:'legacy'}));
  b.onLoad({filter:/.*/,namespace:'legacy'},()=>({loader:'ts',contents:readFileSync(new URL('./fixtures/realm-overview-before-v2.ts.txt',import.meta.url),'utf8'),resolveDir:process.cwd()}));
  b.onResolve({filter:/^alemonjs$/},()=>({path:pathToFileURL(resolve('node_modules/alemonjs/lib/index.js')).href,external:true}));
  b.onResolve({filter:/^@src\/(utils\/useMessage|response\/(config|robotBusiness))$/},a=>({path:a.path,namespace:'seam'}));
  b.onResolve({filter:/^\.\/client$/},()=>({path:'client',namespace:'seam'}));
  b.onLoad({filter:/.*/,namespace:'seam'},()=>({contents:`
+ export class BackendAPIError extends Error {}
+ export const writeContext = () => ({requestId:"test", idempotencyKey:"test"});
+
  export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];
  export const requestBackend=async()=>{const s=globalThis.__realmOverview;if(!s.kind.startsWith('old'))throw new Error('supplementary API');s.legacyCalls++;if(s.row.status!==200)throw new Error(s.row.v1.error.message);return s.row.v1.data};
  export { useMessage } from 'alemonjs';
@@ -32,7 +36,7 @@ test('realm overview retains original private/group bubbles, material formatting
  for(const row of rows.filter(r=>r.state!=='muted'))for(const isPrivate of [false,true]){
   const actual=await run('current',row,isPrivate);
   assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'realm.overview',args:{}});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
-  assert.deepEqual(actual,await run('old',row,isPrivate),row.state);
+  comparePanel('realm-overview', actual,await run('old',row,isPrivate),row.state);
  }
 });
 test('realm middleware calls parent next; transport or invalid receipt ends with original failure bubble',async()=>{

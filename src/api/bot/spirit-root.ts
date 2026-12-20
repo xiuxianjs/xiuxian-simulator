@@ -30,6 +30,9 @@ const bool = (value: unknown): boolean => {
 };
 
 export type SpiritRootView = {
+  elements?: string[];
+  rootCount?: number;
+  rulesVersion?: number;
   fate?: FatePanel;
   granted: boolean;
   title: string;
@@ -52,7 +55,14 @@ export type SpiritRootView = {
 export function parseSpiritRoot(value: unknown): SpiritRootView {
   const v = row(value);
 
+  if (v.elements !== undefined && !Array.isArray(v.elements)) {
+    throw new Error('灵根属性不完整');
+  }
+
   return {
+    ...(Array.isArray(v.elements) ? { elements: v.elements.map(text) } : {}),
+    ...(v.rootCount === undefined ? {} : { rootCount: number(v.rootCount) }),
+    ...(v.rulesVersion === undefined ? {} : { rulesVersion: number(v.rulesVersion) }),
     ...(v.fate ? { fate: parseFatePanel(v.fate) } : {}),
     granted: bool(v.granted),
     title: text(v.title),

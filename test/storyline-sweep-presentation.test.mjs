@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import {readFileSync} from 'node:fs';
@@ -11,13 +12,15 @@ logger.error=()=>{};
 const state=globalThis.__storylineSweep={sent:[],calls:[],next:0,legacyCalls:0};
 const framework = createPresentationHarness(state);
 const exports="export {default as current} from './src/response/storyline/sweep/res.ts';export {default as old} from 'old-storyline-sweep';";
-const bundle=await build({stdin:{contents:exports,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'soul-state',setup(b){
+const bundle=await build({banner:{js:`import {createRequire as createBundleRequire} from 'node:module'; const require = createBundleRequire(${JSON.stringify(import.meta.url)});`}, stdin:{contents:exports,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'soul-state',setup(b){
  b.onResolve({filter:/^old-(storyline-sweep)$/},a=>({path:a.path.slice(4),namespace:'legacy'}));
  b.onLoad({filter:/.*/,namespace:'legacy'},a=>({loader:'ts',contents:readFileSync(new URL('./fixtures/'+a.path+'-before-v2.ts.txt',import.meta.url),'utf8'),resolveDir:resolve('src/response/storyline/sweep')}));
  b.onResolve({filter:/^alemonjs$/},()=>({path:pathToFileURL(resolve('node_modules/alemonjs/lib/index.js')).href,external:true}));
  b.onResolve({filter:/^@src\/(utils\/(useMessage|backendRepeatDetector)|response\/(config|robotBusiness))$/},a=>({path:a.path,namespace:'seam'}));
  b.onResolve({filter:/^\.\/client$/},()=>({path:'client',namespace:'seam'}));
  b.onLoad({filter:/.*/,namespace:'seam'},()=>({contents:`
+ export class BackendAPIError extends Error {}
+
  export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];
  export const withBackendRepeatDetection=async(bid,uid,command,text)=>{const suffix=globalThis.__storylineSweep.row.v1?.presentation?.repeat?.suffix;return suffix?text+'\\n\\n'+suffix:text};
  export const writeContext=request=>{if(!request?.idempotencyKey)throw new Error('missing identity');return request};
@@ -34,7 +37,7 @@ test('storyline sweep preserves original success, refusal and usage bubbles',asy
  for(const row of rows.filter(r=>r.state!=='muted'))for(const isPrivate of [false,true]){
   const actual=await run('current',row,isPrivate);
   assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'storyline.sweep',args:row.arguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
-  assert.deepEqual(actual,await run('old',row,isPrivate),row.state+' '+row.text);
+  comparePanel('storyline-sweep', actual,await run('old',row,isPrivate),row.state+' '+row.text);
   assert.equal(state.legacyCalls,row.callSDK?1:0);
   if(row.callSDK){assert.equal(state.query.operation,'post_players_id_storyline_sweep');if(!row.sdkError&&!row.bindingError)assert.deepEqual(state.query.args.body,row.parsed);}
  }

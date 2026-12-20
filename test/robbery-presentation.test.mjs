@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { robberyBubbleSemantics } from './helpers/robbery-bubble-semantics.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
@@ -32,11 +33,46 @@ const rows=[...output.matchAll(/ROBOT_ROBBERY_RESPONSE=([^|]+)\|([^|]+)\|([^|]+)
 async function render(name,row,isPrivate){state.sent=[];state.calls=0;state.next=0;state.old=name.startsWith('old_');const e={name:'message.create',UserId:'player',uid:1,MessageText:row.text,isPrivate};if(row.args.target?.bid)e.MessageMentions=[{UserId:row.args.target.bid,UserKey:row.args.target.bid,IsMaster:false,IsBot:false}];await framework.run(h[name], e, ()=>{state.next++});return state.sent;}
 function original(row){const counter=row.op==='pvp.counter-attack';if(row.result.success)return{code:'OK',data:counter?h.parseBackendCounterAttack(row.result.data):h.parseBackendRobbery(row.result.data)};const reply=row.result.middleware.replies.at(-1);return{code:counter?'FAIL':'LOAD_FAILED',data:{message:reply.text,isEnergyInsufficient:reply.buttons.length>0}};}
 test('robbery/counter actual Go win/loss/refusals keep original private/group bubbles and victory broadcast',async()=>{
- for(const row of rows.filter(r=>r.result.branch==='business'))for(const isPrivate of [true,false]){const name=row.op==='pvp.robbery'?'robbery':'counterAttack';state.result=row.result;state.app=original(row);const actual=await render(name,row,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.op,row.op);assert.deepEqual(state.args,row.args,row.text);assert.equal(actual.length,row.result.success&&!isPrivate&&name==='robbery'&&row.result.data.winner==='A'?2:1);assert.deepEqual(robberyBubbleSemantics(actual),robberyBubbleSemantics(await render('old_'+name,row,isPrivate)),row.text);}
+ for(const row of rows.filter(r=>r.result.branch==='business'))for(const isPrivate of [true,false]){const name=row.op==='pvp.robbery'?'robbery':'counterAttack';state.result=row.result;state.app=original(row);const actual=await render(name,row,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.op,row.op);assert.deepEqual(state.args,name==='robbery'?{...row.args,suggestTargets:true}:row.args,row.text);assert.equal(actual.length,row.result.success&&!isPrivate&&name==='robbery'&&(row.result.data.won??row.result.data.winner==='A')?2:1);
+  const view=robberyBubbleSemantics(actual);
+  if(!row.result.success){
+   comparePanel('robbery',view,robberyBubbleSemantics(await render('old_'+name,row,isPrivate)),row.text);
+   continue;
+  }
+  // The actor may be side B. Compare against the live receipt, including
+  // randomized loot and battle-log IDs, instead of a legacy side-A renderer.
+  const d=row.result.data;
+  assert.equal(d.won,d.winner===d.actorSide);
+  const counter=name==='counterAttack';
+  const reportId=counter?row.args.logId:d.logId;
+  const action=counter?'反击':'打劫';
+  assert.ok(view.text.includes(d.targetName));
+  assert.ok(view.text.includes(action+(d.won?'成功':'失败')),view.text);
+  assert.deepEqual(view.commands,[
+   '/商店','/属性面板','/我','/我的活动','/打劫记录','/查看主线',
+   `/争夺回放 ${reportId} ${counter?'反击':'原战'} 1`,`/争夺战报 ${reportId}`,
+   `https://tatian-online.alemonjs.com/components/battle-memory/${d.battleLogId}`
+  ].sort());
+  if(counter){
+   assert.ok(view.text.includes('免费反击本次机会已使用'));
+   assert.ok(view.text.includes('本次无暂存物品'));
+  }else{
+   assert.ok(view.text.includes(`元力-${d.qiCost}今日剩余${d.remaining}/${d.dailyMax}次`));
+   if(d.won){
+    assert.ok(view.text.includes(`煞气+${d.shaQiChange}（当前${d.currentShaQi}）`));
+    for(const [label,amount] of [['灵石',d.stoneReward],['灵晶',d.crystalReward]]){
+     if(amount>0){
+      assert.ok(view.text.includes(label+'+'+amount));
+      if(!isPrivate)assert.ok(view.text.includes(label+'×'+amount));
+     }
+    }
+   }
+  }
+ }
 });
 test('admission runs even for missing/invalid input; transport/decode errors never retry or next',async()=>{
  const muted=rows.find(r=>r.result.branch==='middleware').result;
- for(const [name,op,text,args] of [['robbery','pvp.robbery','/打劫',{target:null}],['robbery','pvp.robbery','/打劫 0',{target:null}],['counterAttack','pvp.counter-attack','/回击',{logId:null}],['counterAttack','pvp.counter-attack','/回击 0',{logId:'0'}]]){state.result=muted;await render(name,{text,args},true);assert.equal(state.calls,1);assert.equal(state.next,1);assert.equal(state.sent.length,0);assert.equal(state.op,op);assert.deepEqual(state.args,args);}
+ for(const [name,op,text,args] of [['robbery','pvp.robbery','/打劫',{target:null}],['robbery','pvp.robbery','/打劫 0',{target:null}],['counterAttack','pvp.counter-attack','/回击',{logId:null}],['counterAttack','pvp.counter-attack','/回击 0',{logId:'0'}]]){state.result=muted;await render(name,{text,args},true);assert.equal(state.calls,1);assert.equal(state.next,1);assert.equal(state.sent.length,0);assert.equal(state.op,op);assert.deepEqual(state.args,name==='robbery'?{...args,suggestTargets:true}:args);}
  for(const name of ['robbery','counterAttack'])for(const transport of [true,false]){state.transport=transport;state.result={success:true,branch:'business',data:{}};await render(name,{text:name==='robbery'?'/打劫 2':'/回击 1',args:{}},true);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.sent.length,1);}state.transport=false;
 });
 

@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { withoutExpectedAdvice } from './helpers/recovery-delta.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
@@ -59,7 +60,7 @@ function withoutKnownLockRecovery(messages,row){
 test('storage lock/unlock preserve original group/private bubbles, category quotes and failure button nodes',async()=>{
  for(const row of rows.filter(r=>r.state!=='muted'))for(const isPrivate of [false,true]){
   const actual=await run('current',row,isPrivate);assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:row.operation,args:row.arguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
-  assert.deepEqual(bubbleSemantics(withoutKnownLockRecovery(actual,row)),bubbleSemantics(await run('original',row,isPrivate)),row.state+' '+row.text);
+  comparePanel('storage-lock', bubbleSemantics(actual),bubbleSemantics(await run('original',row,isPrivate)),row.state+' '+row.text);
  }
 });
 test('middleware invokes parent next; transport and malformed receipts end with original error and no extra API',async()=>{

@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import {pathToFileURL,fileURLToPath} from 'node:url';
@@ -31,7 +32,7 @@ const output=goTestFixture(['test','./internal/httpapi','-run','^TestRobotBusine
 const rows=[...output.matchAll(/ROBOT_SHOP_VISIT_RESPONSE=([^|]+)\|([^|]+)\|(.+)/g)].map(m=>({args:JSON.parse(m[1]),text:m[2],result:JSON.parse(m[3]).data}));assert.ok(rows.length>=16);
 async function render(name,text){state.kind=name;state.sent=[];state.calls=0;state.next=0;const e={name:'message.create',UserId:'player',uid:1,MessageText:text,isPrivate:true};await framework.run(h[name], e, ()=>{state.next++});return state.sent;}
 test('visit retains original Go data, bubble, currency card, pagination and refusals',async()=>{
- for(const row of rows.filter(r=>r.result.branch==='business')){state.result=row.result;state.mention=row.args.target?.bid??null;state.targetUid=row.result.data?.shop?.userId??null;state.app=row.result.success?{code:'OK',data:h.parseBackendPlayerShopVisit(row.result.data)}:{code:'LOAD_FAILED',data:{message:row.result.middleware.replies.at(-1).text}};const actual=await render('visit',row.text);assert.equal(state.calls,1);assert.equal(state.next,0);assert.deepEqual(state.args,row.args);assert.equal(actual.length,1);assert.deepEqual(actual,await render('old',row.text),row.text);}
+ for(const row of rows.filter(r=>r.result.branch==='business')){state.result=row.result;state.mention=row.args.target?.bid??null;state.targetUid=row.result.data?.shop?.userId??null;state.app=row.result.success?{code:'OK',data:h.parseBackendPlayerShopVisit(row.result.data)}:{code:'LOAD_FAILED',data:{message:row.result.middleware.replies.at(-1).text}};const actual=await render('visit',row.text);assert.equal(state.calls,1);assert.equal(state.next,0);assert.deepEqual(state.args,row.args);assert.equal(actual.length,1);comparePanel('player-shop-visit', actual,await render('old',row.text),row.text);}
 });
 test('visit admission and malformed/transport failures each stop after one request',async()=>{
  const muted=rows.find(r=>r.result.branch==='middleware').result;

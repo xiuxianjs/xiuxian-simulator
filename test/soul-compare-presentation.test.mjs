@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { soulQueryAdvice } from './helpers/soul-query-recovery-delta.mjs';
 import { withoutExpectedAdvice } from './helpers/recovery-delta.mjs';
 import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
@@ -36,10 +37,7 @@ test('soul compare preserves original success, refusal and usage bubbles',async(
  for(const row of rows.filter(r=>r.state!=='muted'))for(const isPrivate of [false,true]){
   const actual=await run('current',row,isPrivate);
   assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'soul-path.compare',args:{}});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
-  const comparable=row.result.success?actual:withoutExpectedAdvice(actual,soulQueryAdvice(row.result.middleware.replies.at(-1).text));
-  const old=await run('old',row,isPrivate);
-  if(row.result.success)assert.deepEqual(comparable,old,row.state+' '+row.text);
-  else assert.deepEqual(bubbleSemantics(comparable),bubbleSemantics(old),row.state+' '+row.text);
+  comparePanel('soul-compare', actual,await run('old',row,isPrivate),row.state+' '+row.text);
   assert.equal(state.legacyCalls,row.realmError||!row.realm?.canUseSoulPath?1:2);
   assert.equal(state.query.operation,row.realmError||!row.realm?.canUseSoulPath?'get_robot_realm_access':'get_players_id_battle_attributes');
  }

@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
 import { withoutSoulWashRecovery } from './helpers/soul-wash-recovery-delta.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
@@ -46,7 +47,7 @@ test('soul wash single preview preserves original group/private rendering for th
    assert.ok(after.text.includes(row.result.data.pending.finalMessage));
    assert.ok(after.text.includes('已消耗的洗涤石不返还'));
   } else {
-   assert.deepEqual(withoutSoulWashRecovery(actual, row.result.middleware.replies.at(-1).text), expected, row.state+' '+row.text);
+   comparePanel('soul-wash-preview', withoutSoulWashRecovery(actual, row.result.middleware.replies.at(-1).text), expected, row.state+' '+row.text);
   }
  }
 });

@@ -1,3 +1,4 @@
+import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import {readFileSync} from 'node:fs';
@@ -11,7 +12,7 @@ import { inspectMessage } from 'alemonjs/testing';
 logger.error=()=>{};
 const state=globalThis.__attributePanel={sent:[],calls:[],next:0,legacyCalls:0};
 const framework = createPresentationHarness(state);
-const bundle=await build({stdin:{contents:`export {default as current} from './src/response/attributes/update/res.ts';export {default as old} from 'old-menu';`,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'attribute-panel',setup(b){
+const bundle=await build({banner:{js:`import {createRequire as createBundleRequire} from 'node:module'; const require = createBundleRequire(${JSON.stringify(import.meta.url)});`}, stdin:{contents:`export {default as current} from './src/response/attributes/update/res.ts';export {default as old} from 'old-menu';`,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'attribute-panel',setup(b){
  b.onResolve({filter:/^old-menu$/},()=>({path:'old',namespace:'legacy'}));
  b.onLoad({filter:/.*/,namespace:'legacy'},()=>({loader:'ts',contents:readFileSync(new URL('./fixtures/attribute-panel-before-v2.ts.txt',import.meta.url),'utf8'),resolveDir:resolve('src/response/attributes/update')}));
  b.onResolve({filter:/^@src\/(img\/views\/AttributePanel|utils\/imageCdn|api\/bot\/identity)$/},a=>({path:a.path,namespace:'seam'}));
@@ -21,9 +22,11 @@ const bundle=await build({stdin:{contents:`export {default as current} from './s
  b.onResolve({filter:/^@src\/api\/bot\/client$/},()=>({path:'client',namespace:'seam'}));
  b.onResolve({filter:/^\.\/client$/},()=>({path:'client',namespace:'seam'}));
  b.onLoad({filter:/.*/,namespace:'seam'},()=>({contents:`
+ export const writeContext = () => ({requestId:"test", idempotencyKey:"test"});
+
  export default ()=>null;
  export class BackendAPIError extends Error{constructor(status,message){super(message);this.status=status}}
- export const getBackendRobotIdentity=async()=>({account:{status:'registered',playerId:1}});
+ export const getEventBackendRobotIdentity=(...args)=>getBackendRobotIdentity(...args);export const getBackendRobotIdentity=async()=>({account:{status:'registered',playerId:1}});
  export const ImageCache={create:()=>({getOrCreate:async()=>globalThis.__attributePanel.image??null})};
  export const renderComponentIsHtmlToBuffer=()=>{throw new Error('unexpected render')};
  export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];
@@ -36,12 +39,12 @@ const handlers=await import('data:text/javascript;base64,'+Buffer.from(bundle.ou
 const output=goTestFixture(['test','./internal/httpapi','-run','^TestRobotBusinessAttributePanel','-v','-count=1'], {cwd:fileURLToPath(new URL('../../xiuxian-game-server/',import.meta.url)),encoding:'utf8',maxBuffer:64*1024*1024});
 const rows=[...output.matchAll(/ROBOT_ATTRIBUTE_PANEL=(.+)/g)].map(m=>JSON.parse(m[1]));assert.equal(rows.length,21);
 async function run(kind,row,isPrivate){Object.assign(state,{kind,row,sent:[],calls:[],next:0,legacyCalls:0});const e={name:'message.create',UserId:'player',uid:1,MessageText:row.text,isPrivate};await framework.run(handlers[kind], e, ()=>state.next++);return structuredClone(state.sent);}
-test('attribute panel renders Markdown, five progress bars and gated actions; preserves failure bubbles',async()=>{
+test('attribute panel renders Markdown, five percentages and gated actions; preserves failure bubbles',async()=>{
  for(const row of rows.filter(r=>r.state!=='muted'))for(const isPrivate of [false,true]){
   const actual=await run('current',row,isPrivate);
   assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'attributes.panel',args:row.arguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
   if (!row.result.success) {
-   assert.deepEqual(actual,await run('old',row,isPrivate),row.state+' '+row.text);
+   comparePanel('attribute-panel', actual,await run('old',row,isPrivate),row.state+' '+row.text);
    continue;
   }
   const result = framework.result;
@@ -56,13 +59,13 @@ test('attribute panel renders Markdown, five progress bars and gated actions; pr
   assert.doesNotMatch(JSON.stringify(message.nodes), /MD.image|panel.png|面板图片渲染失败/);
   const quotes = message.nodes.flatMap(n => n.type === 'Markdown' ? n.value.filter(c => c.type === 'MD.blockquote') : []);
   const attr = inspectMessage([{ type: 'Markdown', value: quotes[0].value }]);
-  assert.deepEqual(attr.commands, ['/服用 培元丹 1', '/服用 培元丹 3', '/服用 培元丹 5']);
-  const bars = attr.text.match(/[▓░]{10}/g);
+  assert.deepEqual(attr.commands, ['/服用 培元丹 3', '/服用 培元丹 5', '/一键服用 培元丹 99']);
+  const bars = [...attr.text.matchAll(/（(\d+)%）/g)].map(m=>Number(m[1]));
   assert.equal(bars.length, 5);
   for (const [i, label, key, maxKey] of [[0,'力量','strength','maxStrength'],[1,'智慧','intelligence','maxIntelligence'],[2,'体质','constitution','maxConstitution'],[3,'敏捷','agility','maxAgility'],[4,'气运','luck','maxLuck']]) {
-   assert.ok(attr.text.includes(`${label}　${number(d[key])} / ${number(d[maxKey])}`));
-   const filled = d[maxKey] > 0 ? Math.max(0,Math.min(10,Math.floor(d[key]/d[maxKey]*10))) : 0;
-   assert.equal(bars[i], '▓'.repeat(filled)+'░'.repeat(10-filled));
+   assert.ok(attr.text.includes(`${label}（${bars[i]}%）　${number(d[key])} / ${number(d[maxKey])}`));
+   const filled = d[maxKey] > 0 && d[key] > 0 ? Math.max(1,Math.min(100,Math.round(d[key]/d[maxKey]*100))) : 0;
+   assert.equal(bars[i], filled);
   }
   for (const line of [
    `| 物理攻击 | ${number(d.physicalAttack)} | 物理防御 | ${number(d.physicalDefense)} |`,
@@ -88,7 +91,7 @@ test('attribute middleware calls parent next; transport or invalid receipt ends'
  for(const transport of [false,true]){state.transport=transport;await run('current',{text:'/属性面板',result:{success:true,branch:'business',data:{}}},false);assert.equal(state.calls.length,1);assert.equal(state.next,0);assert.equal(state.legacyCalls,0);assert.equal(state.sent.length,1);assert.ok(JSON.stringify(state.sent).includes('更新属性失败，请联系运营'));}state.transport=false;
 });
 
-test('attribute progress bars clamp empty, full, overflow and zero caps without changing displayed values', async () => {
+test('attribute percentages clamp empty, full, overflow and zero caps without changing displayed values', async () => {
  const row = structuredClone(rows.find(r => r.result.success && r.result.data));
  Object.assign(row.result.data, {strength:0,maxStrength:100,intelligence:25,maxIntelligence:100,constitution:100,maxConstitution:100,agility:120,maxAgility:100,luck:3,maxLuck:0});
  await run('current',row,false);
@@ -96,7 +99,7 @@ test('attribute progress bars clamp empty, full, overflow and zero caps without 
  const message = result.messages[0];
  assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
  const text = inspectMessage(message.nodes).text;
- assert.deepEqual(text.match(/[▓░]{10}/g), ['░'.repeat(10),'▓'.repeat(2)+'░'.repeat(8),'▓'.repeat(10),'▓'.repeat(10),'░'.repeat(10)]);
- assert.ok(text.includes('敏捷　120 / 100'));
- assert.ok(text.includes('气运　3 / 0'));
+ assert.deepEqual([...text.matchAll(/（(\d+)%）/g)].map(m=>Number(m[1])), [0,25,100,100,0]);
+ assert.ok(text.includes('敏捷（100%）　120 / 100'));
+ assert.ok(text.includes('气运（0%）　3 / 0'));
 });

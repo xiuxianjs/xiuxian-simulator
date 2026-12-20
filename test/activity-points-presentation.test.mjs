@@ -34,7 +34,13 @@ test('daily and weekly pages preserve tasks, exact completion, reward status and
   assert.ok(text.includes(`当前活跃度：${data.currentPoints}`));
   if(!data.tasks.length)assert.ok(text.includes(`暂无${label}任务配置。`));
   for(const task of data.tasks)assert.ok(text.includes(`${task.completed?'◆':'◇'} ${task.name}（${task.currentValue}/${task.targetValue}）+${task.activityPoints}活跃`));
-  for(const reward of data.rewards){assert.ok(text.includes(`${reward.claimed?'✅':reward.canClaim?'🔓':'🔒'}${reward.requiredPoints}点 → ${reward.name} x${reward.quantity}`));assert.equal(commands(nodes).includes(`/领取${label}活跃奖励 ${reward.requiredPoints}`),data.rewards.some(r=>r.requiredPoints===reward.requiredPoints&&r.canClaim));}
+  for(const points of new Set(data.rewards.map(r=>r.requiredPoints))){
+    const tiers=data.rewards.filter(r=>r.requiredPoints===points);
+    const claimable=tiers.some(r=>r.canClaim);
+    const status=claimable?'🔓':tiers.every(r=>r.claimed)?'✅':'🔒';
+    assert.ok(text.includes(`${status}${points}点 → ${tiers.map(r=>r.name+' x'+r.quantity).join('、')}`));
+    assert.equal(commands(nodes).includes(`/领取${label}活跃奖励 ${points}`),claimable);
+  }
   assert.equal(commands(nodes).includes(`/一键领取${label}活跃奖励`),data.rewards.some(r=>r.canClaim));assert.ok(commands(nodes).includes('/日常活跃'));assert.ok(commands(nodes).includes('/周常活跃'));
  }
 });

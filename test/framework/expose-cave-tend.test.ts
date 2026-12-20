@@ -10,7 +10,7 @@ import { gameExpose, GAME_EXPOSE_PROTOCOL } from '../../src/expose';
 after(() => shutdownLogger());
 const output = goTestFixture(['test', './internal/httpapi', '-run', '^TestRobotBusinessCaveTendAllActionsAndReplay$', '-v', '-count=1'], { cwd: fileURLToPath(new URL('../../../xiuxian-game-server/', import.meta.url)), encoding: 'utf8' }).toString();
 const rows = [...output.matchAll(/ROBOT_CAVE_TEND_EXPOSE=([^|]+)\|(true|false)\|(.+)/g)].map(row => ({ op: row[1], harvest: row[2] === 'true', envelope: JSON.parse(row[3]) }));
-assert.equal(rows.length, 5);
+assert.equal(rows.length, 7);
 test('本人和道侣打理保留实际数量、收获归属和幂等键', async t => {
   const app = createTestApp({ config: { 'qq-bot': { app_id: '123' }, 'xiuxian-game': { backend: { api_url: 'https://offline.invalid', robot_auth_token: 'offline' } } } });
   t.after(() => app.dispose()); await app.mount({ expose: gameExpose }, undefined, 'xiuxian-game');
