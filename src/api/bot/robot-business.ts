@@ -228,6 +228,7 @@ export type RobotBusinessOperation =
   | 'equipment.batch-decompose'
   | 'equipment.batch-decompose-prepare-reference'
   | 'equipment.batch-decompose-confirm-reference'
+  | 'equipment.upgrade'
   | 'equipment.decompose'
   | 'equipment.equipped'
   | 'equipment.detail'

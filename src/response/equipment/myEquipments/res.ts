@@ -100,6 +100,7 @@ export default onResponse(selects, async e => {
         footer: [
           { label: '属性面板', command: '/属性面板' },
           { label: '一键装备', command: '/一键装备' },
+          { label: '升级装备', command: '/升级装备' },
           { label: '一键分解预览', command: '/一键分解装备' },
           ...(data.canUseFifthLayerFeature ? [{ label: '模板', command: '/战斗模板' }] : []),
           { label: '储物袋', command: '/我的储物袋 装备' }

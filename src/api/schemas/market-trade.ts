@@ -88,6 +88,7 @@ export function assertMarketPurchasePreview(value: unknown, message: string): as
     !record(value) ||
     !['listingId', 'quantity', 'totalPrice'].every(key => integer(value[key])) ||
     !['itemName', 'currencyName', 'overpriceWarning'].every(key => typeof value[key] === 'string') ||
+    (value.equipmentHint !== undefined && typeof value.equipmentHint !== 'string') ||
     typeof value.shouldConfirm !== 'boolean'
   ) {
     throw new Error(message);

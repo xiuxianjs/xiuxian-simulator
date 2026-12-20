@@ -1206,6 +1206,7 @@ export function createGameRouter() {
           seclusion.use('开启礼盒', () => import('@src/response/lootbox/open/res'));
           seclusion.use('创建宗门', () => import('@src/response/guild/createGuild/res'));
           seclusion.use('分解功法', () => import('@src/response/skillBook/decompose/res'));
+          seclusion.use(['升级装备', '确认升级装备', '确认分解装备', '查询装备回执'], () => import('@src/response/equipment/upgrade/res'));
           seclusion.use('分解装备', () => import('@src/response/equipment/decompose/res'));
           seclusion.use('一键分解装备', () => import('@src/response/equipment/batchDecompose/res'));
           seclusion.use(['出关', '打坐结束', '结束打坐'], () => import('@src/response/meditation/end/res'));

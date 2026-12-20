@@ -134,6 +134,11 @@ export default onResponse(selects, async e => {
     }
     const confirmMd = Format.createMarkdown();
 
+    if (data.equipmentHint) {
+      confirmMd.addText(data.equipmentHint);
+      confirmMd.addNewline();
+    }
+
     if (data.overpriceWarning) {
       confirmMd.addText(data.overpriceWarning);
       confirmMd.addNewline();

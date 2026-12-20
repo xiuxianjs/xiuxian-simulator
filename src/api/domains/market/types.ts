@@ -34,6 +34,7 @@ export interface MarketOperations {
       totalPrice: number;
       currencyName: string;
       shouldConfirm: boolean;
+      equipmentHint?: string;
       overpriceWarning: string;
     } | null;
   };

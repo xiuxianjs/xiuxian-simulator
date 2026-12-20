@@ -102,7 +102,10 @@ export default onResponse(selects, async e => {
         bid,
         title: `${playerName}的${equipmentTypeName}详情`,
         content: md,
-        footer: [{ label: `卸下 ${equipmentTypeName}`, command: `/卸下 ${equipmentTypeName}` }]
+        footer: [
+          { label: '升级', command: `/升级装备 ${equippedItem.id}` },
+          { label: `卸下 ${equipmentTypeName}`, command: `/卸下 ${equipmentTypeName}` }
+        ]
       })
     );
   } catch (error) {

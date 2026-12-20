@@ -624,7 +624,9 @@ export default onResponse(selects, async e => {
   const MAX_LISTING_QTY = range.maxListingQuantity;
   const hasReference = range.source !== 'fallback' && REF_PRICE > 0;
   const sourceLabel = range.source === 'median' ? '市场参考价' : '基础定价';
-  const priceRangeHint = !hasReference ? '（暂无可靠参考价，请自行输入单价）' : `（${sourceLabel} ${REF_PRICE} 灵晶）`;
+  const priceRangeHint =
+    (range.upgradeValue ? `（底价已含升级价值 ${range.upgradeValue} 灵晶）` : '') +
+    (!hasReference ? '（暂无可靠参考价，请自行输入单价）' : `（${sourceLabel} ${REF_PRICE} 灵晶）`);
 
   // 装备、天工和功法数量固定为1
   const isFixedQtyCategory = range.fixedQuantity;

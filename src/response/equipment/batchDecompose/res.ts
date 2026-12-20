@@ -98,7 +98,7 @@ const response = onResponse(selects, async e => {
       md.addNewline();
       md.addText('选择分解范围，每次最多分解300件。');
       md.addNewline();
-      md.addText('💡 已装备、已锁定的装备不会被分解');
+      md.addText('💡 批量分解跳过已升级、已穿戴和已锁定的装备');
 
       void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer: footerRows }));
 
@@ -133,7 +133,7 @@ const response = onResponse(selects, async e => {
     previewMd.addText(`📦 预估获得 矿石精华 ×${previewResult.data.totalYield}`);
     previewMd.addNewline();
     previewMd.addNewline();
-    previewMd.addText('确认时重新筛选当前范围；要保留的装备请先锁定');
+    previewMd.addText('批量分解跳过已升级装备，确认时重新核对范围');
 
     const confirmFooter = [
       { label: '确认分解', command: '确认分解' },

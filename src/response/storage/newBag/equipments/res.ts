@@ -134,12 +134,12 @@ const response = onResponse(selects, async e => {
         lines.push(item.attributeParts.slice(i, i + 2).join(' · '));
       }
       const actions = equipmentItemActions(item);
-
+      const lineActions = item.canUpgrade ? [[{ label: '升级', command: `/升级装备 ${item.id}` }]] : undefined;
       if (!actions.length) {
         lines.push('· 当前没有可用操作');
         hasUnavailableItem = true;
       }
-      md.addBlockquote(section({ title: item.displayName, id: item.id, lines, actions }));
+      md.addBlockquote(section({ title: item.displayName, id: item.id, lines, lineActions, actions }));
       md.addNewline();
     });
 

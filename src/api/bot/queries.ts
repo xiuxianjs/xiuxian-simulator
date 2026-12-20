@@ -1036,6 +1036,7 @@ export function parseEquipmentBag(value: unknown) {
         equipmentId: integer(item.equipmentId),
         isEquipped: integer(item.isEquipped),
         isLocked: integer(item.isLocked),
+        canUpgrade: item.canUpgrade === true,
         name: item.name === null ? '未知装备' : text(item.name),
         equipmentType: item.equipmentType === null ? '未知' : text(item.equipmentType),
         grade: item.grade === null ? '未知' : text(item.grade),

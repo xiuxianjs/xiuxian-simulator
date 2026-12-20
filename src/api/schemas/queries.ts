@@ -473,6 +473,7 @@ export interface EquipmentBagCapability {
 }
 
 export interface EquipmentBagItemData {
+  canUpgrade?: boolean;
   giftState?: AssetGiftState;
   id: number;
   equipmentId: number;
