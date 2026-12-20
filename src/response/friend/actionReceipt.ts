@@ -11,8 +11,11 @@ import { withBusinessRecovery } from '@src/response/businessRecovery';
 import type { GameEvent } from '@src/types/event';
 import type { RobotMiddlewareReply } from '@src/api/bot/middleware-entry';
 import { backToFriends, friendRequests } from './queryView';
+import { cleanLegacyInputFeedback } from '@src/response/legacyInputFeedback';
+import { MSG_FRIEND } from '@src/constants/messages';
 
-type FriendOperation = 'friends.request' | 'friends.accept' | 'friends.reject';
+type FriendOperation = 'friends.request' | 'friends.accept' | 'friends.reject' | 'friends.remove' | 'friends.block' | 'friends.unblock';
+export const backToBlocklist = { label: '返回黑名单', command: '/黑名单' };
 
 const knownReasons = new Map([
   ['不能添加自己为好友', '申请未发送'],
@@ -29,14 +32,30 @@ const knownReasons = new Map([
   ['申请不存在', '申请不可处理'],
   ['好友申请已过期', '申请已过期'],
   ['该申请已处理或已过期', '申请已处理或已过期'],
-  ['申请 ID 超出可查询范围', '申请编号无效']
+  ['申请 ID 超出可查询范围', '申请编号无效'],
+  [MSG_FRIEND.CANNOT_OPERATE_SELF, '删除未完成'],
+  ['不能对自己执行此操作', '删除未完成'],
+  [MSG_FRIEND.NOT_YOUR_FRIEND, '当前不是好友'],
+  ['不是好友', '当前不是好友'],
+  [MSG_FRIEND.IS_COMPANION, '道侣关系受保护'],
+  ['道侣关系不能直接删除', '道侣关系受保护'],
+  [MSG_FRIEND.DELETE_FAILED, '结果待核对'],
+  ['未找到匹配玩家，请检查目标', '操作未完成'],
+  ['不能拉黑自己', '拉黑未完成'],
+  ['黑名单数量已达上限（100人）', '黑名单已满'],
+  ['该用户已在黑名单中', '当前已拉黑'],
+  ['该用户不在黑名单中', '当前未拉黑'],
+  ['该记录不存在', '记录不可处理'],
+  ['记录 ID 超出可查询范围', '记录编号无效']
 ]);
 
 export function friendActionReceipt(event: GameEvent, operation: FriendOperation, title: string) {
   const [message] = useMessage(event);
   const frame = { title, isPrivate: isPrivateEvent(event), bid: event.UserId };
-  const decision = operation !== 'friends.request';
-  const footer = decision ? [[friendRequests], [backToFriends]] : [[backToFriends]];
+  const decision = operation === 'friends.accept' || operation === 'friends.reject';
+  const managingBlocklist = operation === 'friends.block' || operation === 'friends.unblock';
+  const secondary = decision ? [friendRequests] : managingBlocklist ? [backToBlocklist] : [];
+  const footer = secondary.length ? [secondary, [backToFriends]] : [[backToFriends]];
   const render = async (reply: RobotMiddlewareReply) => {
     if (reply.quote || reply.blocks?.length || reply.rawLines || reply.nav || reply.shortages?.length || reply.treasureEffects) {
       await sendMiddlewareReply(
@@ -44,7 +63,7 @@ export function friendActionReceipt(event: GameEvent, operation: FriendOperation
         {
           ...reply,
           title,
-          buttons: [...reply.buttons.filter(button => button.command !== backToFriends.command), backToFriends]
+          buttons: [...reply.buttons.filter(button => !footer.flat().some(action => action.command === button.command)), ...footer.flat()]
         },
         'footer',
         true
@@ -71,7 +90,7 @@ export function friendActionReceipt(event: GameEvent, operation: FriendOperation
     }
     const actions = reply.buttons.filter(button => !footer.flat().some(action => action.command === button.command));
 
-    await message.send(FormatGui({ ...frame, content, footer: [[...actions, ...(decision ? [friendRequests] : [])], [backToFriends]] }));
+    await message.send(FormatGui({ ...frame, content, footer: [[...actions, ...secondary], [backToFriends]] }));
   };
 
   return {
@@ -81,12 +100,14 @@ export function friendActionReceipt(event: GameEvent, operation: FriendOperation
     handleError: async (error: unknown) => {
       const reason = getCommandBusinessErrorMessage(error);
 
-      if (reason === undefined) { return false; }
-      await render(withBusinessRecovery(operation, { title, heading: '', text: reason, buttons: [], advice: [] }));
+      if (reason === undefined) {
+        return false;
+      }
+      await render(withBusinessRecovery(operation, cleanLegacyInputFeedback(operation, { title, heading: '', text: reason, buttons: [], advice: [] })));
 
       return true;
     },
-    pending: () => render({ title, heading: '', text: '操作失败，请稍后再试', buttons: [], advice: [] }),
+    pending: () => render({ title, heading: '', text: operation === 'friends.remove' ? MSG_FRIEND.DELETE_FAILED : '操作失败，请稍后再试', buttons: [], advice: [] }),
     usage: () => message.send(
         buildBubble({
           ...frame,

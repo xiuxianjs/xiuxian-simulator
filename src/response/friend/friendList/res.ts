@@ -52,7 +52,9 @@ export default onResponse(selects, async e => {
 
     return;
   }
-  if (result.handled) { return; }
+  if (result.handled) {
+    return;
+  }
   const { access, data } = result.data;
 
   if (!access.ok) {
@@ -60,7 +62,9 @@ export default onResponse(selects, async e => {
 
     return;
   }
-  if (!data) { return; }
+  if (!data) {
+    return;
+  }
   const { list, total, maxFriends, currentPage, pageSize } = data;
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const sections: BubbleSection[] = [
@@ -110,7 +114,8 @@ export default onResponse(selects, async e => {
         [
           { label: '刷新', command: `/我的好友 ${currentPage > 0 && currentPage <= pages ? currentPage : 1}` },
           { label: '赠礼记录', command: '/赠礼记录' },
-          { label: '飞信收件', command: '/飞信' }
+          { label: '飞信收件', command: '/飞信' },
+          { label: '黑名单', command: '/黑名单' }
         ],
         [backToSocial]
       ]
