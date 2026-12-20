@@ -37,6 +37,13 @@ export function teamRecoveryTips(operation: string, text: string): RecoveryTip[]
   const review = operation === 'teams.application-approve' || operation === 'teams.application-reject';
   const managing = review || operation === 'teams.invite';
 
+  if (
+    ['teams.create', 'teams.leave', 'teams.disband'].includes(operation) &&
+    /^(你未加入有效队伍，请刷新队伍信息|队伍已失效，请刷新队伍列表|当前队长身份已失效，请刷新队伍信息)$/.test(text)
+  ) {
+    return [{ label: '核对当前队伍', command: '/我的队伍', description: '核对当前队伍是否有效及本人身份；有残留成员记录时可按页面入口处理。' }];
+  }
+
   if (operation === 'teams.battle-detail' && /记录不存在|无权查看该队伍战斗记录|recordId必须为正整数|队伍战斗详情参数无效/.test(text)) {
     return [
       {

@@ -46,6 +46,9 @@ test('队伍查询沿用原路由、角色权限和五键，区分缺失及加�
       assert.equal(view.commands.includes('/加入队伍 19'), state === 'visitor');
       assert.equal(view.commands.includes('/队伍位置设置 18 '), state === 'leader');
       assert.equal(view.commands.includes('/离开队伍'), state === 'leader' || state === 'member');
+      assert.equal(view.commands.includes('/解散队伍'), state === 'leader');
+      if (state === 'leader') assert.match(view.text, /继任队长[\s\S]*仅队长可操作[\s\S]*所有成员退出/);
+      if (state === 'member') assert.match(view.text, /仅本人退出，其余成员继续留队/);
       if (state === 'visitor') assert.match(view.text, /自动审批或等待审核/);
     } else if (state === 'list') {
       assert.match(view.text, /青云的队伍 #19[\s\S]*队长编号：12/);
@@ -54,6 +57,7 @@ test('队伍查询沿用原路由、角色权限和五键，区分缺失及加�
       assert.ok(!view.commands.includes('/加入队伍 21'));
     } else if (state === 'orphan') {
       assert.match(view.text, /队伍信息已失效/);
+      assert.match(view.text, /解除本人的失效成员记录/);
       assert.ok(view.commands.includes('/离开队伍'));
       assert.ok(!view.commands.includes('/解散队伍'));
     } else if (state === 'empty') {

@@ -69,7 +69,8 @@ for (const isPrivate of [false, true]) {
     assert.equal(result.messages.length, 1);
     const message = result.messages[0];
     const view = inspectMessage(message.nodes);
-    assert.ok(view.text.includes('队伍ID：23'));
+    assert.ok(view.text.includes('新队伍 #23'));
+    assert.ok(view.text.includes('身份：你是队长'));
     assert.ok(view.commands.includes('/我的队伍'));
     assert.ok(view.commands.includes('/队伍申请'));
     assert.ok(!view.commands.some(command => command.startsWith('/加入队伍')));
@@ -84,7 +85,8 @@ for (const text of ['队伍服务未启用', '创建队伍响应不完整', 'rec
     assert.equal(result.messages.length, 1);
     const message = result.messages[0];
     const view = inspectMessage(message.nodes);
-    assert.ok(view.text.includes(text));
+    assert.ok(view.text.includes(text === '队伍服务未启用' ? '服务暂不可用' : '结果待核对'));
+    assert.ok(view.commands.includes('/我的队伍'));
     assert.ok(!view.text.includes('建议：'));
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
   });

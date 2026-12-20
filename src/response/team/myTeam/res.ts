@@ -41,7 +41,7 @@ export default onResponse(selects, async e => {
         ...frame,
         sections: [
           {
-            lines: ['状态：你还没有加入任何队伍。', '说明：可创建队伍，或查看队伍列表后申请入队。'],
+            lines: ['状态：你还没有加入任何队伍。', '说明：创建后你将成为队长，也可查看队伍列表后申请入队。'],
             actions: [
               { label: '创建队伍', command: '/创建队伍' },
               { label: '队伍列表', command: '/队伍列表' }

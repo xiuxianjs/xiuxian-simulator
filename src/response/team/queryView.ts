@@ -81,11 +81,7 @@ export function teamPage(frame: { title: string; isPrivate: boolean; bid: string
     ...(actions.canViewDungeon ? [{ label: '查看秘境', command: '/查看秘境' }] : []),
     ...(actions.canViewInvitations ? [myInvitations] : [])
   ];
-  const management: BubbleAction[] = [
-    ...(actions.canReviewApplications ? [{ label: '入队申请', command: '/我的队伍申请' }] : []),
-    ...(overview && actions.canDisband ? [{ label: '解散队伍', command: '/解散队伍' }] : []),
-    ...(actions.canLeave ? [{ label: '离开队伍', command: '/离开队伍' }] : [])
-  ];
+
   const sections = teamSections(team, overview);
 
   if (activities.length) {
@@ -94,8 +90,30 @@ export function teamPage(frame: { title: string; isPrivate: boolean; bid: string
   if (activities.length > 3) {
     sections.push({ lines: [], actions: activities.slice(3) });
   }
-  if (management.length) {
-    sections.push({ title: '队伍管理', lines: [], actions: management });
+  if (actions.canReviewApplications) {
+    sections.push({ title: '队伍管理', lines: [], actions: [{ label: '入队申请', command: '/我的队伍申请' }] });
+  }
+  if (actions.canLeave) {
+    const leader = overview ? team.ownMembershipLeader : team.isLeader;
+
+    sections.push({
+      title: '离开队伍',
+      lines: [
+        !team.exists
+          ? '影响：解除本人的失效成员记录。'
+          : leader
+            ? '影响：你将退出队伍；若还有有效队员，按出战位置顺序继任队长。'
+            : '影响：仅本人退出，其余成员继续留队。'
+      ],
+      actions: [{ label: '离开队伍', command: '/离开队伍' }]
+    });
+  }
+  if (overview && actions.canDisband) {
+    sections.push({
+      title: '解散队伍',
+      lines: ['权限：仅队长可操作。', '影响：所有成员退出，原队伍及申请记录移除，待处理邀请失效。'],
+      actions: [{ label: '解散队伍', command: '/解散队伍' }]
+    });
   }
 
   return buildBubble({

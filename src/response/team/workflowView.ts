@@ -15,6 +15,9 @@ import { backToTeam, backToTeamList, myApplications, myInvitations } from './que
 
 const reviewApplications = { label: '查看申请', command: '/队伍申请' };
 const receiptActions = {
+  'teams.create': [],
+  'teams.leave': [backToTeamList],
+  'teams.disband': [backToTeamList],
   'teams.application-approve': [reviewApplications],
   'teams.application-reject': [reviewApplications],
   'teams.application-cancel': [myApplications, backToTeamList],
@@ -32,6 +35,7 @@ export function teamWorkflowView(event: GameEvent, operation: ReceiptOperation |
   const [message] = useMessage(event);
   const frame = { title, isPrivate: isPrivateEvent(event), bid: event.UserId };
   const list = retry !== undefined;
+  const lifecycle = operation === 'teams.create' || operation === 'teams.leave' || operation === 'teams.disband';
   const secondary: BubbleAction[] = retry ? [{ label: '重试', command: retry }] : (receiptActions[operation as ReceiptOperation] ?? []);
   const footer = [secondary, [backToTeam]];
   const send = (sections: BubbleSection[], actions = footer) => message.send(buildBubble({ ...frame, sections, footer: actions }));
@@ -42,6 +46,7 @@ export function teamWorkflowView(event: GameEvent, operation: ReceiptOperation |
           : [
               '状态：结果待核对。',
               '说明：暂未获得完整操作回执，请核对当前队伍及相关记录。',
+              ...(lifecycle ? ['说明：核对后再决定是否操作。'] : []),
               ...(['teams.invite', 'teams.invitation-cancel'].includes(operation) ? ['说明：结合原邀请回执和当前成员核对；我的邀请仅包含收到的邀请。'] : [])
             ]
       }
@@ -58,6 +63,17 @@ export function teamWorkflowView(event: GameEvent, operation: ReceiptOperation |
       return;
     }
     const [reason] = reply.text.split('\n');
+
+    if (lifecycle && ['队伍服务未启用', '队伍服务未配置'].includes(reason)) {
+      await send([{ lines: ['状态：服务暂不可用。', reply.text, '说明：请稍后查看我的队伍。'] }]);
+
+      return;
+    }
+    if (operation === 'teams.leave' && reason === 'record not found') {
+      await send([{ lines: ['状态：离开未完成。', '原因：本次未找到可离开的成员记录。', '说明：请查看我的队伍核对当前状态。'] }]);
+
+      return;
+    }
     const tips = teamRecoveryTips(operation, reason);
     const resolved =
       tips.length > 0 ||
