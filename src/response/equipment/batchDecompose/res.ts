@@ -121,6 +121,10 @@ const response = onResponse(selects, async e => {
     previewMd.addNewline();
     previewMd.addText(`本次分解：${previewResult.data.processCount} 件；剩余：${previewResult.data.remainingCount} 件`);
     previewMd.addNewline();
+    if (previewResult.data.protectedCount) {
+      previewMd.addText(`保护：已跳过 ${previewResult.data.protectedCount} 件升级装备`);
+      previewMd.addNewline();
+    }
     previewMd.addBold('范围内品级分布：');
     previewMd.addNewline();
 

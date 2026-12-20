@@ -151,6 +151,7 @@ export function upgradeBubble(p: Plan): BubbleInput {
     );
     ['物攻', '法攻', '物防', '法防', '生命', '速度'].forEach((label, i) => lines.push(`${label}：${num(x.before[i])} → ${num(x.after[i])}`));
   }
+  if (!all && p.settled && x.to === p.limit) lines.push(`状态：已达${p.realm}上限 +${p.limit}`);
   lines.push('消耗：' + cost(p.cost), '剩余：' + cost(p.remaining));
   if (p.gap.ore) lines.push('下一步：还差矿石精华 ' + num(p.gap.ore));
   if (p.gap.stone) lines.push('下一步：还差灵石 ' + num(p.gap.stone));

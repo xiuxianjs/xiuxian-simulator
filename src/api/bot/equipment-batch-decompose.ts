@@ -3,6 +3,7 @@ import type { BackendRequestContext } from './context';
 
 export type BackendEquipmentBatchGrade = { id: number; gradeName: string; level: number; count: number };
 export type BackendEquipmentBatchPreview = {
+  protectedCount?: number;
   success: boolean;
   message: string;
   totalCount: number;
@@ -63,6 +64,7 @@ export function preview(value: unknown): BackendEquipmentBatchPreview {
   return {
     success: data.success,
     message: text(data.message, 'message'),
+    ...(data.protectedCount === undefined ? {} : { protectedCount: integer(data.protectedCount, 'protectedCount', true) }),
     totalCount,
     processCount,
     remainingCount,
