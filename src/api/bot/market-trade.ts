@@ -40,6 +40,7 @@ export type BackendMarketPriceRange = {
   equipmentSlot?: string;
   suggestedPrice?: number;
   upgradeValue?: number;
+  refineValue?: number;
   minPrice: number;
   maxPrice: number;
   referencePrice: number;
@@ -83,6 +84,7 @@ export function assertMarketPriceRange(value: unknown, message: string): asserts
         range.suggestedPrice < range.minPrice ||
         range.suggestedPrice > range.maxPrice)) ||
     (range.upgradeValue !== undefined && (!integer(range.upgradeValue) || range.upgradeValue < 0)) ||
+    (range.refineValue !== undefined && (!integer(range.refineValue) || range.refineValue < 0)) ||
     !['minPrice', 'maxPrice', 'referencePrice', 'templateItemId', 'maxListingQuantity'].every(key => integer(range[key])) ||
     (range.referenceFee !== undefined &&
       (!integer(range.referenceFee) || !integer(range.referencePrice) || range.referenceFee < 0 || range.referenceFee > range.referencePrice)) ||

@@ -7,6 +7,7 @@ for (const key of ['post_robot_business_operation', 'post_v2_robot_business_oper
   test(key + ' accepts equipment upgrade and rejects unknown operations', () => {
     const { schema, name } = authOperationDefinitions[key].pathParams[0];
     assert.doesNotThrow(() => validateParameter('equipment.upgrade', schema, name, 'upgrade-test'));
+    assert.doesNotThrow(() => validateParameter('equipment.refine', schema, name, 'upgrade-test'));
     assert.throws(() => validateParameter('equipment.unknown', schema, name, 'upgrade-test'), /Invalid parameter operation/);
   });
 }

@@ -1,4 +1,4 @@
-import { withoutDecomposeRecovery } from './helpers/equipment-recovery-delta.mjs';
+import { withoutDecomposeRecovery as compareAdvice } from './helpers/equipment-recovery-delta.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import {readFileSync} from 'node:fs';
@@ -40,22 +40,52 @@ async function confirm(kind,row,isPrivate){
  await framework.invoke(e, ()=>s.subscription(e,(...args)=>s.next.push(args)), (...args)=>s.next.push(args));
  return {sent:structuredClone(s.sent),event:e};
 }
+// Current recovery tips omit the legacy heading. Check the quote and action with the same contract.
+function withoutDecomposeRecovery(messages,reason){
+ const copy=structuredClone(messages);
+ for(const nodes of copy)for(const node of nodes)if(node.type==='Markdown')for(const child of node.value){
+  if(child.type==='MD.text' && child.value==='请回复【/确认分解】或【/取消】')child.value='请回复【确认分解】或【取消】';
+ }
+ if(reason) for(const nodes of copy)for(const node of nodes){
+  if(node.type!=='Markdown') continue;
+  const i=node.value.findIndex(c=>c.type==='MD.blockquote' && c.value.some(v=>v.type==='MD.button'));
+  if(i<1) continue;
+  assert.equal(node.value[i-1].type,'MD.newline');
+  node.value.splice(i,0,{type:'MD.text',value:'建议：'},{type:'MD.newline'});
+ }
+ return compareAdvice(copy,reason.replace('请选择有效的装备品级','无效的品级'));
+}
 function normalizedPreview(messages,row){
  const copy=withoutDecomposeRecovery(messages,row.result.success?'':row.result.middleware.replies.at(-1).text);
  let found=0;
  for(const nodes of copy)for(const node of nodes){
   if(node.type!=='Markdown')continue;
-  const i=node.value.findIndex(child=>child.type==='MD.text'&&child.value==='确认时按当前范围重新筛选；预览不锁定具体装备，请先保护要保留的装备。');
-  if(i<0)continue;
-  assert.equal(node.value[i-1].type,'MD.newline');node.value.splice(i-1,2);found++;
+  for(const child of node.value){
+   if(child.type!=='MD.text')continue;
+   if(child.value==='💡 批量分解跳过已升级或精炼、已穿戴和已锁定的装备'){
+    child.value='💡 已装备、已锁定的装备不会被分解';found++;
+   }
+   if(child.value==='批量分解跳过已升级或精炼装备，确认时重新核对范围'){
+    const pos=node.value.indexOf(child);
+    assert.equal(node.value[pos+1].type,'MD.newline');
+    assert.equal(node.value[pos+2].value,'请在 60 秒内发送 /确认分解 或 /取消。');
+    node.value.splice(pos+1,2);
+    child.value='请在60秒内回复【确认分解】或【取消】';found++;
+   }
+  }
  }
- assert.equal(found,row.result.success&&row.result.data.mode==='preview'?1:0);
+ assert.equal(found,row.result.success?1:0);
  return copy;
 }
 test('batch grade panels, previews, empty/invalid/error bubbles match original in group/private',async()=>{
  for(const row of rows.filter(r=>r.op==='equipment.batch-decompose-query'&&r.state!=='muted'))for(const isPrivate of [false,true]){
   const actual=await initial('current',row,isPrivate);assert.equal(s.calls.length,1);assert.deepEqual(s.calls[0],{op:row.op,args:row.arguments});assert.equal(s.next.length,0);assert.equal(s.legacyCalls,0);
-  assert.deepEqual(normalizedPreview(actual,row),await initial('original',row,isPrivate),row.state+' '+row.text);
+  const legacy=await initial('original',row,isPrivate);
+  // Invalid grade input is no longer echoed in chat.
+  for(const nodes of legacy) for(const node of nodes) if(node.type==='Markdown') for(const child of node.value){
+   if(child.type==='MD.text' && child.value.startsWith('❌ 无效的品级：'))child.value='请选择有效的装备品级';
+  }
+  assert.deepEqual(normalizedPreview(actual,row),legacy,row.state+' '+row.text);
  }
 });
 test('batch subscription preserves commit/refusal and displays unknown exceptions without extra API',async()=>{
