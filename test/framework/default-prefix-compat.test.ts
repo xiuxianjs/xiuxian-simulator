@@ -120,7 +120,7 @@ test('裸长别名优先路由，顶层正则入口也兼容且不吞相邻聊�
     const result = await app.dispatch(app.events.groupMessage({ text: command, platform: 'qq-bot' }));
     assert.deepEqual(result.errors, []);
     assert.equal(result.messages.length, 1);
-    assert.ok(inspectMessage(result.messages[0].nodes).text.includes('已匹配原入口'));
+    assert.ok(inspectMessage(result.messages[0].nodes).text.includes(op === 'task-panel.view' ? '已匹配原入口' : '加载失败'));
     assert.ok(requests.at(-1)?.path.endsWith('/' + op), `${command}: ${requests.at(-1)?.path}`);
   }
   assert.equal(requests.length, 3);

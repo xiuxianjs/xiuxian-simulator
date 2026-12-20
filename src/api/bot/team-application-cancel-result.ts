@@ -35,6 +35,7 @@ export function parseRobotTeamApplicationCancel(value: unknown): RobotTeamApplic
     if (
       !Number.isSafeInteger(row.id) ||
       Number(row.id) <= 0 ||
+      (row.status !== undefined && row.status !== 0) ||
       (row.leaderName !== null && typeof row.leaderName !== 'string') ||
       typeof row.createdAt !== 'string' ||
       !Number.isFinite(new Date(row.createdAt).getTime())
@@ -42,7 +43,12 @@ export function parseRobotTeamApplicationCancel(value: unknown): RobotTeamApplic
       throw new Error('取消申请列表不完整');
     }
 
-    return { id: Number(row.id), leaderName: row.leaderName ?? '未知', createdAt: formatGameTime(row.createdAt) };
+    return {
+      id: Number(row.id),
+      ...(Number.isSafeInteger(row.teamId) && Number(row.teamId) > 0 ? { teamId: Number(row.teamId) } : {}),
+      leaderName: row.leaderName ?? '未知',
+      createdAt: formatGameTime(row.createdAt)
+    };
   });
 
   return { code: 'LIST', data: { applications } };

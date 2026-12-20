@@ -1,51 +1,36 @@
-import { useMessage } from '@src/utils/useMessage';
-/**
- * 拒绝入队申请
- * 指令：队伍拒绝 [申请编号]
- */
-
-import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseTeamAcknowledgement } from '@src/api/bot/team-actions';
+import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { onResponse, useEvent } from 'alemonjs';
+import { teamWorkflowView } from '../workflowView';
 
 export default onResponse(selects, async e => {
-  const [message] = useMessage();
   const [, next] = useEvent();
-  const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
-  const regex = /^(!|！|\/|#|＃)?队伍拒绝\s+(\d+)$/;
-  const messageText = e.MessageText || '';
-  const match = messageText.match(regex);
+  const match = (e.MessageText ?? '').match(/^[!！/#＃]?队伍拒绝\s+(\d+)$/);
 
   if (!match) {
     return;
   }
+  const id = Number(match[1]).toString();
+  const view = teamWorkflowView(e, 'teams.application-reject', '拒绝入队申请');
+
   try {
-    const result = await runRobotBusiness(
+    const loaded = await runRobotBusiness(
       e,
       'teams.application-reject',
-      { applicationId: Number(match[2]).toString() },
+      { applicationId: id },
       value => parseTeamAcknowledgement(value, 'rejected'),
-      next
+      next,
+      view.render,
+      undefined,
+      view.handleError
     );
 
-    if (result.handled) {
+    if (loaded.handled) {
       return;
     }
-  } catch (error) {
-    const md = Format.createMarkdown();
-
-    md.addText(error instanceof Error ? error.message : '操作失败');
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
-
-    return;
+    await view.send([{ lines: ['状态：已拒绝该玩家的入队申请。', `申请编号：${id}`, '说明：本次申请已结束。'] }]);
+  } catch {
+    await view.failure();
   }
-
-  const md = Format.createMarkdown();
-
-  md.addText('已拒绝该玩家的入队申请');
-
-  void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
 });

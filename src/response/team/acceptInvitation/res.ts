@@ -1,51 +1,27 @@
-import { useMessage } from '@src/utils/useMessage';
-/**
- * 接受队伍邀请
- * 指令：队伍邀请同意 [邀请ID]
- */
-
+import { parseJoinedTeam } from '@src/api/bot/team-decision-result';
 import { runRobotBusiness } from '@src/response/robotBusiness';
-import { requireTeamObject } from '@src/api/bot/team-actions';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { onResponse, useEvent } from 'alemonjs';
+import { teamWorkflowView } from '../workflowView';
 
 export default onResponse(selects, async e => {
-  const [message] = useMessage();
   const [, next] = useEvent();
-  const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
-  const regex = /^(!|！|\/|#|＃)?队伍邀请同意\s+(\d+)$/;
-  const messageText = e.MessageText || '';
-  const match = messageText.match(regex);
+  const match = (e.MessageText ?? '').match(/^[!！/#＃]?队伍邀请同意\s+(\d+)$/);
 
   if (!match) {
     return;
   }
-  try {
-    const result = await runRobotBusiness(
-      e,
-      'teams.invitation-accept',
-      { invitationId: parseInt(match[2]).toString() },
-      value => requireTeamObject(value, '接受队伍邀请'),
-      next
-    );
+  const id = Number(match[1]).toString();
+  const view = teamWorkflowView(e, 'teams.invitation-accept', '同意队伍邀请');
 
-    if (result.handled) {
+  try {
+    const loaded = await runRobotBusiness(e, 'teams.invitation-accept', { invitationId: id }, parseJoinedTeam, next, view.render, undefined, view.handleError);
+
+    if (loaded.handled) {
       return;
     }
-  } catch (error) {
-    const md = Format.createMarkdown();
-
-    md.addText(error instanceof Error ? error.message : '操作失败');
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
-
-    return;
+    await view.send([{ lines: ['状态：已接受邀请，加入队伍。', `邀请编号：${id}`, `队伍编号：${loaded.data}`] }]);
+  } catch {
+    await view.failure();
   }
-
-  const md = Format.createMarkdown();
-
-  md.addText('已接受邀请，加入队伍');
-
-  void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
 });

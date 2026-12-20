@@ -6,6 +6,7 @@ import { logger } from 'alemonjs';
 
 export type CancelApplicationItem = {
   id: number;
+  teamId?: number;
   leaderName: string;
   createdAt: string | null;
 };

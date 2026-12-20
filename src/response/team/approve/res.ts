@@ -1,62 +1,36 @@
-import { useMessage } from '@src/utils/useMessage';
-/**
- * 同意入队申请
- * 指令：队伍同意 [申请编号]
- */
-
+import { parseJoinedTeam } from '@src/api/bot/team-decision-result';
 import { runRobotBusiness } from '@src/response/robotBusiness';
-import { requireTeamObject } from '@src/api/bot/team-actions';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { onResponse, useEvent } from 'alemonjs';
+import { teamWorkflowView } from '../workflowView';
 
 export default onResponse(selects, async e => {
-  const [message] = useMessage();
   const [, next] = useEvent();
-  const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
-  const regex = /^(!|！|\/|#|＃)?队伍同意\s+(\d+)$/;
-  const messageText = e.MessageText || '';
-  const match = messageText.match(regex);
+  const match = (e.MessageText ?? '').match(/^[!！/#＃]?队伍同意\s+(\d+)$/);
 
   if (!match) {
     return;
   }
+  const id = Number(match[1]).toString();
+  const view = teamWorkflowView(e, 'teams.application-approve', '同意入队申请');
+
   try {
-    const result = await runRobotBusiness(
+    const loaded = await runRobotBusiness(
       e,
       'teams.application-approve',
-      { applicationId: Number(match[2]).toString() },
-      value => requireTeamObject(value, '同意队伍申请'),
-      next
+      { applicationId: id },
+      parseJoinedTeam,
+      next,
+      view.render,
+      undefined,
+      view.handleError
     );
 
-    if (result.handled) {
+    if (loaded.handled) {
       return;
     }
-  } catch (error) {
-    const md = Format.createMarkdown();
-
-    md.addText(error instanceof Error ? error.message : '操作失败');
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
-
-    return;
+    await view.send([{ lines: ['状态：已同意该玩家的入队申请。', `申请编号：${id}`, `队伍编号：${loaded.data}`, '说明：申请人已加入队伍。'] }]);
+  } catch {
+    await view.failure();
   }
-
-  const md = Format.createMarkdown();
-
-  md.addNewline();
-
-  void message.send(
-    FormatGui({
-      isPrivate,
-      bid,
-      title: '已同意该玩家的入队申请',
-      content: md,
-      footer: [
-        { label: '我的队伍', command: '/我的队伍' },
-        { label: '查看申请', command: '/队伍申请' }
-      ]
-    })
-  );
 });

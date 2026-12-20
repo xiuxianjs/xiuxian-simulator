@@ -1,94 +1,69 @@
 import { useMessage } from '@src/utils/useMessage';
-/**
- * 队伍申请列表
- * 指令：队伍申请
- */
-
-import type { TeamApplicationsResult } from '@src/response-apps/team/applications/app';
 import { parseBackendTeamPendingApplications } from '@src/api/bot/queries';
-import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
-import { teamRecoveryTips } from '@src/response/teamRecovery';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { section } from '@src/response/presentation/sections';
-import { Format, onResponse, useEvent, logger } from 'alemonjs';
+import { onResponse, useEvent } from 'alemonjs';
+import { backToTeam } from '../queryView';
+import { applicationSections, teamWorkflowView, workflowList } from '../workflowView';
+
 export default onResponse(selects, async e => {
   const [message] = useMessage();
   const [, next] = useEvent();
-  const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
-  const regex = /^(!|！|\/|#|＃)?(处理)?队伍申请$/;
-  const messageText = e.MessageText || '';
+  const match = (e.MessageText ?? '').match(/^[!！/#＃]?(?:处理)?队伍申请(?:\s+(\d+))?$/);
 
-  if (!regex.test(messageText)) {
+  if (!match) {
     return;
   }
-
-  const back = [{ label: '我的队伍', command: '/我的队伍' }];
-  let result: TeamApplicationsResult;
+  const requested = Number(match[1] ?? 1);
+  const page = Number.isSafeInteger(requested) && requested > 0 ? requested : 1;
+  const view = teamWorkflowView(e, 'teams.applications', '队伍申请', `/队伍申请 ${page}`);
 
   try {
     const loaded = await runRobotBusiness(
       e,
       'teams.applications',
       {},
-      (value): TeamApplicationsResult => {
+      value => {
         if (value && typeof value === 'object' && 'error' in value && typeof value.error === 'string') {
-          return { code: 'LOAD_FAILED', data: { message: value.error } };
+          return { error: value.error };
         }
 
-        return { code: 'OK', data: parseBackendTeamPendingApplications(value) };
+        return parseBackendTeamPendingApplications(value);
       },
-      next
+      next,
+      view.render,
+      undefined,
+      view.handleError
     );
 
     if (loaded.handled) {
       return;
     }
-    result = loaded.data;
-  } catch (error) {
-    logger.error('查询队伍申请失败:', error);
-    result = { code: 'LOAD_FAILED', data: { message: error instanceof Error ? error.message : '查询失败' } };
-  }
+    if ('error' in loaded.data) {
+      await view.render({ title: '', heading: '', text: loaded.data.error ?? '', buttons: [], advice: [] });
 
-  if (result.code !== 'OK') {
-    const md = Format.createMarkdown();
+      return;
+    }
+    const { applications, leaderName, teamId } = loaded.data;
 
-    md.addText(result.data.message);
-    appendMiddlewareAdvice(md, teamRecoveryTips('teams.applications', result.data.message));
-
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer: back }));
-
-    return;
-  }
-
-  if (result.data.applications.length === 0) {
-    const md = Format.createMarkdown();
-
-    md.addText('暂无入队申请');
-
-    void message.send(FormatGui({ isPrivate, bid, title: '队伍申请', content: md, footer: back }));
-
-    return;
-  }
-
-  const md = Format.createMarkdown();
-
-  for (const app of result.data.applications) {
-    md.addBlockquote(
-      section({
-        title: app.userName,
-        id: app.userId,
-        lines: [`申请编号：${app.id}`],
-        actions: [
-          { label: '同意', command: `/队伍同意 ${app.id}` },
-          { label: '拒绝', command: `/队伍拒绝 ${app.id}` }
-        ]
-      })
+    await message.send(
+      workflowList(
+        view.frame,
+        applicationSections(applications),
+        {
+          title: `${leaderName}的队伍`,
+          id: teamId,
+          lines: [
+            applications.length ? `状态：${applications.length} 条待处理入队申请。` : '状态：暂无入队申请。',
+            '说明：同意后申请人加入队伍，拒绝后结束本次申请。'
+          ]
+        },
+        page,
+        '/队伍申请',
+        [[backToTeam]]
+      )
     );
-    md.addNewline();
+  } catch {
+    await view.failure();
   }
-
-  void message.send(FormatGui({ isPrivate, bid, title: `${result.data.leaderName}的队伍`, content: md, footer: back }));
 });

@@ -18,9 +18,13 @@ export type TeamApplicationOverview = {
     isLeader: boolean;
     canUseSecondLayerFeature: boolean;
     realmName: string;
-    applications: Array<{ id: number; leaderName: string | null; createdAt: string | null }>;
+    applications: Array<{ id: number; teamId?: number; leaderName: string | null; createdAt: string | null }>;
   };
-  pending: { leaderName: string | null; applications: Array<{ id: number; userId: number; userName: string | null }> } | null;
+  pending: {
+    teamId?: number;
+    leaderName: string | null;
+    applications: Array<{ id: number; userId: number; teamId?: number; userName: string | null; createdAt?: string | null }>;
+  } | null;
 };
 export type TeamWorkflowResult = TeamPositionUpdateResult | TeamLeadershipTransferResult | { outcome: 'target_missing' } | TeamApplicationOverview;
 export type MasterProposalDecisionInput = { kind: 'binding' | 'graduation'; discipleId: number; accept: boolean };

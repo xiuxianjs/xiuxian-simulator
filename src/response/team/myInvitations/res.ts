@@ -1,142 +1,63 @@
 import { formatGameTime } from '@src/utils/gameTime';
 import { useMessage } from '@src/utils/useMessage';
-/**
- * 我的队伍邀请列表
- * 指令：我的队伍邀请
- */
-
 import { sendSecondLayerLockedPage } from '@src/response/access/secondLayer';
-import type { MyInvitationsResult } from '@src/response-apps/team/myInvitations/app';
 import { parseBackendTeamInvitationInbox } from '@src/api/bot/team-invitation-inbox';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
-import { addOptions, FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent, logger } from 'alemonjs';
+import { onResponse, useEvent } from 'alemonjs';
+import { backToTeam, backToTeamList } from '../queryView';
+import { teamWorkflowView, workflowList } from '../workflowView';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
   const [, next] = useEvent();
-  const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
-  const regex = /^(!|！|\/|#|＃)?我的队伍邀请$/;
-  const messageText = e.MessageText || '';
+  const match = (e.MessageText ?? '').match(/^[!！/#＃]?我的队伍邀请(?:\s+(\d+))?$/);
 
-  if (!regex.test(messageText)) {
+  if (!match) {
     return;
   }
-
-  let result: MyInvitationsResult;
+  const requested = Number(match[1] ?? 1);
+  const page = Number.isSafeInteger(requested) && requested > 0 ? requested : 1;
+  const view = teamWorkflowView(e, 'teams.invitations', '我的队伍邀请', `/我的队伍邀请 ${page}`);
 
   try {
-    const loaded = await runRobotBusiness(
-      e,
-      'teams.invitations',
-      {},
-      (value): MyInvitationsResult => {
-        const data = parseBackendTeamInvitationInbox(value);
-
-        if (!data.access.ok) {
-          return { code: 'LOCKED', data: { realmName: data.access.realmName ?? '未知' } };
-        }
-        const invitations = data.invitations.map(row => ({
-          ...row,
-          leaderName: row.leaderName ?? '未知',
-          inviterName: row.inviterName ?? '未知',
-          createdAt: row.createdAt
-        }));
-
-        return { code: 'OK', data: { invitations, message: invitations.length === 0 ? '暂无待处理的队伍邀请' : undefined } };
-      },
-      next
-    );
+    const loaded = await runRobotBusiness(e, 'teams.invitations', {}, parseBackendTeamInvitationInbox, next, view.render, undefined, view.handleError);
 
     if (loaded.handled) {
       return;
     }
-    result = loaded.data;
-  } catch (error) {
-    logger.error('获取邀请列表失败:', error);
-    result = { code: 'LOAD_FAILED', data: { message: error instanceof Error ? error.message : '查询失败' } };
-  }
+    const { access, invitations } = loaded.data;
 
-  if (result.code === 'LOCKED') {
-    sendSecondLayerLockedPage({ bid, isPrivate, message, title: '我的队伍邀请', realmName: result.data.realmName });
+    if (!access.ok) {
+      sendSecondLayerLockedPage({ ...view.frame, message, realmName: access.realmName ?? '未知' });
 
-    return;
-  }
-
-  if (result.code !== 'OK') {
-    const md = Format.createMarkdown();
-
-    md.addText(result.data.message);
-
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
-
-    return;
-  }
-
-  if (result.data.invitations.length === 0) {
-    const md = Format.createMarkdown();
-
-    md.addText('暂无待处理的队伍邀请');
-
-    void message.send(
-      FormatGui({
-        isPrivate,
-        bid,
-        title: '队伍邀请',
-        content: md,
-        footer: [
-          { label: '我的队伍', command: '/我的队伍' },
-          { label: '队伍列表', command: '/队伍列表' }
-        ]
-      })
-    );
-
-    return;
-  }
-
-  const md = Format.createMarkdown();
-
-  md.addText(`共有 ${result.data.invitations.length} 条待处理邀请`);
-  md.addNewline();
-  md.addText('');
-  md.addNewline();
-
-  for (let i = 0; i < result.data.invitations.length; i++) {
-    const inv = result.data.invitations[i];
-
-    md.addText(`邀请ID：${inv.id}`);
-    md.addNewline();
-    md.addText(`队伍ID：${inv.teamId}`);
-    md.addNewline();
-    md.addText(`队长：${inv.leaderName}`);
-    md.addNewline();
-    md.addText(`邀请者：${inv.inviterName}`);
-    md.addNewline();
-    md.addText(`时间：${formatGameTime(inv.createdAt)}`);
-    md.addNewline();
-
-    addOptions(md, [
-      { label: '同意', command: `/队伍邀请同意 ${inv.id}` },
-      { label: '拒绝', command: `/队伍邀请拒绝 ${inv.id}` }
-    ]);
-
-    md.addNewline();
-
-    if (i < result.data.invitations.length - 1) {
-      md.addText('');
-      md.addNewline();
+      return;
     }
+    await message.send(
+      workflowList(
+        view.frame,
+        invitations.map(inv => ({
+          title: `${inv.leaderName ?? '未知'}的队伍`,
+          id: inv.teamId,
+          lines: ['状态：待本人处理', `邀请编号：${inv.id}`, `邀请人：${inv.inviterName ?? '未知'}`, `时间：${formatGameTime(inv.createdAt)}`],
+          actions: [
+            { label: '查看队伍', command: `/队伍信息 ${inv.teamId}` },
+            { label: '同意邀请', command: `/队伍邀请同意 ${inv.id}` },
+            { label: '拒绝邀请', command: `/队伍邀请拒绝 ${inv.id}` }
+          ]
+        })),
+        {
+          lines: [
+            invitations.length ? `状态：收到 ${invitations.length} 条待处理邀请。` : '状态：暂无待处理的队伍邀请。',
+            '说明：邀请有效期为24小时，同意后按当前入队条件核验。'
+          ]
+        },
+        page,
+        '/我的队伍邀请',
+        [[backToTeamList], [backToTeam]]
+      )
+    );
+  } catch {
+    await view.failure();
   }
-
-  void message.send(
-    FormatGui({
-      isPrivate,
-      bid,
-      title: '我的队伍邀请',
-      content: md,
-      footer: [{ label: '我的队伍', command: '/我的队伍' }]
-    })
-  );
 });

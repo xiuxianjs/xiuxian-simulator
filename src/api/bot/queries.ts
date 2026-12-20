@@ -731,13 +731,31 @@ export async function getBackendTeamPendingApplications(bid: string | undefined,
 export function parseBackendTeamPendingApplications(value: unknown) {
   const data = record(value);
 
+  const applications = rows(data.applications);
+
+  if (
+    applications.some(
+      item => !Number.isSafeInteger(item.id) ||
+        Number(item.id) <= 0 ||
+        !Number.isSafeInteger(item.userId) ||
+        Number(item.userId) <= 0 ||
+        !Number.isSafeInteger(item.teamId) ||
+        Number(item.teamId) <= 0 ||
+        (item.status !== undefined && item.status !== 0)
+    )
+  ) {
+    throw new Error('队伍待审核申请响应不完整');
+  }
+
   return {
     leaderName: data.leaderName === null ? '未知' : text(data.leaderName),
-    applications: rows(data.applications).map(item => ({
+    teamId: data.teamId === undefined ? undefined : integer(data.teamId),
+    applications: applications.map(item => ({
       id: integer(item.id),
       userId: integer(item.userId),
       teamId: integer(item.teamId),
-      userName: item.userName === null ? '未知' : text(item.userName)
+      userName: item.userName === null ? '未知' : text(item.userName),
+      createdAt: item.createdAt === undefined || item.createdAt === null ? null : text(item.createdAt)
     }))
   };
 }

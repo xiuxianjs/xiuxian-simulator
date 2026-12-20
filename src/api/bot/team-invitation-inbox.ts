@@ -23,8 +23,10 @@ export function parseBackendTeamInvitationInbox(value: unknown): TeamInvitationI
     !Array.isArray(data.invitations) ||
     data.invitations.some(
       row => !row ||
-        !Number.isInteger(row.id) ||
-        !Number.isInteger(row.teamId) ||
+        !Number.isSafeInteger(row.id) ||
+        row.id <= 0 ||
+        !Number.isSafeInteger(row.teamId) ||
+        row.teamId <= 0 ||
         !nullableText(row.leaderName) ||
         !nullableText(row.inviterName) ||
         !nullableText(row.createdAt) ||

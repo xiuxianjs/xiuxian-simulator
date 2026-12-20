@@ -189,16 +189,19 @@ export function parseTeamCreated(value: unknown): { teamId: number } {
   return { teamId: Number(data.id) };
 }
 
-export function parseTeamApplicationStatus(value: unknown): { autoApproved: boolean } {
+export function parseTeamApplicationStatus(value: unknown): { autoApproved: boolean; applicationId?: number; teamId?: number } {
   const data = requireTeamObject(value, '队伍申请');
 
-  if (typeof data.status !== 'number') {
+  if (data.status !== 0 && data.status !== 1) {
     throw new Error('队伍申请响应不完整');
   }
 
-  return { autoApproved: data.status === 1 };
+  return {
+    autoApproved: data.status === 1,
+    ...(Number.isSafeInteger(data.id) && Number(data.id) > 0 ? { applicationId: Number(data.id) } : {}),
+    ...(Number.isSafeInteger(data.teamId) && Number(data.teamId) > 0 ? { teamId: Number(data.teamId) } : {})
+  };
 }
-
 export function parseTeamAcknowledgement(value: unknown, key: 'left' | 'disbanded' | 'rejected'): Record<string, unknown> {
   const data = requireTeamObject(value, '队伍操作');
 
@@ -218,7 +221,7 @@ export function parseTeamTargetMutation(
   if (data.outcome === 'target_missing') {
     return { outcome: 'target_missing' };
   }
-  if (invite ? typeof data.status !== 'number' : data.kicked !== true) {
+  if (invite ? data.status !== 0 && data.status !== 1 : data.kicked !== true) {
     throw new Error('队伍操作响应不完整');
   }
 

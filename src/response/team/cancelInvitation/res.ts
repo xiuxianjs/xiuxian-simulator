@@ -1,59 +1,44 @@
-import { useMessage } from '@src/utils/useMessage';
-/**
- * 取消队伍邀请
- * 指令：取消队伍邀请 [邀请ID]
- */
-
+import { requireTeamObject } from '@src/api/bot/team-actions';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent, logger } from 'alemonjs';
+import { onResponse, useEvent } from 'alemonjs';
+import { teamWorkflowView } from '../workflowView';
 
 export default onResponse(selects, async e => {
-  const [message] = useMessage();
   const [, next] = useEvent();
-  const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
-  const regex = /^(!|！|\/|#|＃)?取消队伍邀请\s+(\d+)$/;
-  const messageText = e.MessageText || '';
-  const match = messageText.match(regex);
+  const match = (e.MessageText ?? '').match(/^[!！/#＃]?取消队伍邀请\s+(\d+)$/);
 
   if (!match) {
     return;
   }
-  const invitationId = match[2];
+  const id = Number(match[1]).toString();
+  const view = teamWorkflowView(e, 'teams.invitation-cancel', '取消队伍邀请');
 
   try {
-    const result = await runRobotBusiness(
+    const loaded = await runRobotBusiness(
       e,
       'teams.invitation-cancel',
-      { invitationId: parseInt(invitationId, 10).toString() },
+      { invitationId: id },
       value => {
-        if (!value || typeof value !== 'object' || Array.isArray(value) || !('outcome' in value) || value.outcome !== 'cancelled') {
+        const data = requireTeamObject(value, '取消队伍邀请');
+
+        if (data.outcome !== 'cancelled') {
           throw new Error('队伍邀请响应不完整');
         }
 
-        return value;
+        return data;
       },
-      next
+      next,
+      view.render,
+      undefined,
+      view.handleError
     );
 
-    if (result.handled) {
+    if (loaded.handled) {
       return;
     }
-  } catch (error) {
-    logger.error(error);
-    const md = Format.createMarkdown();
-
-    md.addText(error instanceof Error ? error.message : '操作失败');
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
-
-    return;
+    await view.send([{ lines: ['状态：已取消邀请。', `邀请编号：${id}`, '说明：本次待处理邀请已撤回。'] }]);
+  } catch {
+    await view.failure();
   }
-
-  const md = Format.createMarkdown();
-
-  md.addText('已取消邀请');
-
-  void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
 });

@@ -116,7 +116,10 @@ export function parseBackendTeamWorkflow(value: unknown, action: 'applications' 
       !Array.isArray(records.applications) ||
       records.applications.some(
         item => !item ||
-          !Number.isFinite(item.id) ||
+          !Number.isSafeInteger(item.id) ||
+          item.id <= 0 ||
+          (item.status !== undefined && item.status !== 0) ||
+          (item.teamId !== undefined && (!Number.isSafeInteger(item.teamId) || item.teamId <= 0)) ||
           (item.leaderName !== null && typeof item.leaderName !== 'string') ||
           (item.createdAt !== null && (typeof item.createdAt !== 'string' || !Number.isFinite(new Date(item.createdAt).getTime())))
       )
@@ -127,10 +130,21 @@ export function parseBackendTeamWorkflow(value: unknown, action: 'applications' 
       const pending = record(data.pending);
 
       if (
+        (pending.teamId !== undefined && (!Number.isSafeInteger(pending.teamId) || Number(pending.teamId) <= 0)) ||
         (pending.leaderName !== null && typeof pending.leaderName !== 'string') ||
         !Array.isArray(pending.applications) ||
         pending.applications.some(
-          item => !item || !Number.isFinite(item.id) || !Number.isFinite(item.userId) || (item.userName !== null && typeof item.userName !== 'string')
+          item => !item ||
+            !Number.isSafeInteger(item.id) ||
+            item.id <= 0 ||
+            (item.status !== undefined && item.status !== 0) ||
+            (item.teamId !== undefined && (!Number.isSafeInteger(item.teamId) || item.teamId <= 0)) ||
+            !Number.isSafeInteger(item.userId) ||
+            item.userId <= 0 ||
+            (item.createdAt !== undefined &&
+              item.createdAt !== null &&
+              (typeof item.createdAt !== 'string' || !Number.isFinite(new Date(item.createdAt).getTime()))) ||
+            (item.userName !== null && typeof item.userName !== 'string')
         )
       ) {
         throw new Error('队伍申请响应不完整');

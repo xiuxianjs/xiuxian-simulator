@@ -9,6 +9,8 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseTeamTargetMutation } from '@src/api/bot/team-actions';
 import { selects } from '@src/response/config';
 import { MSG_TEAM } from '@src/constants/messages';
+import { teamWorkflowView } from '../workflowView';
+import { backToTeam } from '../queryView';
 import { FormatGui } from '@src/utils/messageHelper';
 import { resolveRobotTarget } from '@src/utils/targetUid';
 import { Format, onResponse, useMention, useEvent } from 'alemonjs';
@@ -22,6 +24,7 @@ export default onResponse(selects, async e => {
   const messageText = e.MessageText || '';
   const targetUid = await resolveRobotTarget(messageText, mention);
 
+  const view = teamWorkflowView(e, 'teams.invite', '邀请入队');
   let data;
 
   try {
@@ -30,7 +33,10 @@ export default onResponse(selects, async e => {
       'teams.invite',
       { target: targetUid, suggestTargets: true },
       value => parseTargetSuggestions(value, raw => parseTeamTargetMutation(raw, true)),
-      next
+      next,
+      view.render,
+      undefined,
+      view.handleError
     );
 
     if (result.handled) {
@@ -42,11 +48,8 @@ export default onResponse(selects, async e => {
       return;
     }
     data = result.data.result;
-  } catch (error) {
-    const md = Format.createMarkdown();
-
-    md.addText(error instanceof Error ? error.message : '操作失败');
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
+  } catch {
+    await view.failure();
 
     return;
   }
@@ -55,30 +58,25 @@ export default onResponse(selects, async e => {
       FormatGui({
         isPrivate,
         bid,
-        title: '',
-        content: Format.createMarkdown().addText('未找到有效的目标玩家，请核对真实UID，或直接 @已注册道友。'),
-        footer: [{ label: '查看好友', command: '/我的好友' }]
+        title: '邀请入队',
+        content: Format.createMarkdown().addText('状态：未找到有效的目标玩家，请核对真实UID，或直接 @已注册道友。'),
+        footer: [[{ label: '查看好友', command: '/我的好友' }], [backToTeam]]
       })
     );
 
     return;
   }
 
-  const md = Format.createMarkdown();
-  const successMsg = data.autoAccepted ? MSG_TEAM.INVITE_AUTO_ACCEPTED : MSG_TEAM.INVITE_SENT;
-
-  md.addText(successMsg);
-  if (data.invitationId) {
-    md.addNewline().addText(`邀请编号：${data.invitationId}`);
-  }
-
-  void message.send(
-    FormatGui({
-      isPrivate,
-      bid,
-      title: '',
-      content: md,
-      footer: data.invitationId ? [{ label: '取消本次邀请', command: `/取消队伍邀请 ${data.invitationId}` }] : []
-    })
-  );
+  await view.send([
+    {
+      lines: [
+        `状态：${data.autoAccepted ? MSG_TEAM.INVITE_AUTO_ACCEPTED : MSG_TEAM.INVITE_SENT}。`,
+        ...(data.invitationId ? [`邀请编号：${data.invitationId}`] : []),
+        ...(data.autoAccepted
+          ? ['说明：可在我的队伍核对成员。']
+          : ['说明：等待受邀道友处理。', ...(data.invitationId ? ['说明：取消邀请使用本次回执的邀请编号。'] : ['说明：本次回执未返回有效邀请编号。'])])
+      ],
+      actions: data.invitationId ? [{ label: '取消本次邀请', command: `/取消队伍邀请 ${data.invitationId}` }] : []
+    }
+  ]);
 });

@@ -1,4 +1,4 @@
-import { useMessage } from '@src/utils/useMessage';
+import { teamWorkflowView } from '../workflowView';
 /**
  * 加入队伍
  * 指令：加入队伍 [队伍ID]
@@ -7,14 +7,11 @@ import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseTeamApplicationStatus } from '@src/api/bot/team-actions';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { onResponse, useEvent } from 'alemonjs';
 
 export default onResponse(selects, async e => {
-  const [message] = useMessage();
   const [, next] = useEvent();
-  const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
+
   const regex = /^(!|！|\/|#|＃)?加入队伍(?:\s+([\s\S]*))?$/;
   const messageText = (e.MessageText || '').trim();
   const match = messageText.match(regex);
@@ -25,31 +22,44 @@ export default onResponse(selects, async e => {
   const input = String(match[2] ?? '').trim();
   // Preserve the original numeric conversion; validation belongs to the backend.
   const teamId = /^\d+$/.test(input) ? Number(input).toString() : input;
-  let data;
+  const view = teamWorkflowView(e, 'teams.apply', '申请入队');
 
   try {
-    const result = await runRobotBusiness(e, 'teams.apply', { teamId }, parseTeamApplicationStatus, next);
+    const result = await runRobotBusiness(
+      e,
+      'teams.apply',
+      { teamId },
+      value => {
+        const data = parseTeamApplicationStatus(value);
+
+        if (data.teamId !== undefined && String(data.teamId) !== teamId) {
+          throw new Error('队伍编号不一致');
+        }
+
+        return data;
+      },
+      next,
+      view.render,
+      undefined,
+      view.handleError
+    );
 
     if (result.handled) {
       return;
     }
-    data = result.data;
-  } catch (error) {
-    const md = Format.createMarkdown();
+    const data = result.data;
 
-    md.addText(error instanceof Error ? error.message : '操作失败');
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
-
-    return;
+    await view.send([
+      {
+        lines: [
+          data.autoApproved ? '状态：队长已开启好友自动审批，你已成功加入队伍。' : '状态：入队申请已发送，请等待队长审核。',
+          ...(data.teamId ? [`队伍编号：${data.teamId}`] : []),
+          ...(data.applicationId ? [`申请编号：${data.applicationId}`] : [])
+        ],
+        actions: !data.autoApproved && data.applicationId ? [{ label: '取消申请', command: `/取消队伍申请 ${data.applicationId}` }] : []
+      }
+    ]);
+  } catch {
+    await view.failure();
   }
-
-  const md = Format.createMarkdown();
-
-  if (data.autoApproved) {
-    md.addText('队长已开启好友自动审批，你已成功加入队伍');
-  } else {
-    md.addText('入队申请已发送，请等待队长审核');
-  }
-
-  void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
 });
