@@ -614,6 +614,7 @@ export function createGameRouter() {
     xiuxian.use(['提交反馈', '反馈', '提交反馈游戏', '反馈游戏'], () => import('@src/response/feedbacks/feedbackGame/res'));
     xiuxian.use('查看反馈', () => import('@src/response/feedbacks/feedbackInfo/res'));
     xiuxian.use('我的反馈', () => import('@src/response/feedbacks/feedbacksMe/res'));
+    xiuxian.use('绑定手机', () => import('@src/response/emailSecurity/bindPhone'));
     xiuxian.use('登录', () => import('@src/response/emailSecurity/login'));
     xiuxian.use('设置密码', () => import('@src/response/emailSecurity/setPassword'));
     // 仅限侧睡环境使用

@@ -152,6 +152,7 @@ export type RobotBusinessOperation =
   | 'tasks.start'
   | 'tasks.overview'
   | 'account.set-password'
+  | 'account.bind-phone'
   | 'account.login'
   | 'account.security-center'
   | 'peiyuan.cancel'
@@ -664,6 +665,10 @@ export async function requestRobotBusiness<T>(
 ): Promise<RobotBusinessResult<T>> {
   await beginGamePresentation(event);
   const input = businessInputFromEvent(event);
+
+  if (operation === 'account.bind-phone') {
+    input.messageText = '/绑定手机';
+  }
 
   // A native group can also carry a private reply address. Keep that
   // address while using only the native group ID for candidate ordering.
