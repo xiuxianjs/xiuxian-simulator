@@ -99,7 +99,7 @@ test('站位从裸指令到两个真实按钮回跳，只有最后一步提交�
   assert.deepEqual(menu.errors, []);
   const first = menu.messages[0];
   assert.equal(menu.actions[first.actionIndex].results?.[0].code, ResultCode.Ok);
-  assert.deepEqual(first.commands.filter(command => command.startsWith('/队伍位置设置 ')), [1, 2, 3, 4, 5, 6].map(i => `/队伍位置设置 ${i}`));
+  assert.deepEqual(first.commands.filter(command => command.startsWith('/队伍位置设置 ')), [1, 2, 3].map(i => `/队伍位置设置 ${i}`));
 
   const selectSlot = first.commands.find(command => command === '/队伍位置设置 3');
   assert.ok(selectSlot);

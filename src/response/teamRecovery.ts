@@ -38,7 +38,7 @@ export function teamRecoveryTips(operation: string, text: string): RecoveryTip[]
   const managing = review || operation === 'teams.invite';
 
   if (
-    ['teams.create', 'teams.leave', 'teams.disband'].includes(operation) &&
+    ['teams.create', 'teams.leave', 'teams.disband', 'teams.leadership', 'teams.kick', 'teams.position', 'teams.realm'].includes(operation) &&
     /^(你未加入有效队伍，请刷新队伍信息|队伍已失效，请刷新队伍列表|当前队长身份已失效，请刷新队伍信息)$/.test(text)
   ) {
     return [{ label: '核对当前队伍', command: '/我的队伍', description: '核对当前队伍是否有效及本人身份；有残留成员记录时可按页面入口处理。' }];
@@ -108,14 +108,17 @@ export function teamRecoveryTips(operation: string, text: string): RecoveryTip[]
   if (/你还未加入队伍|你当前没有加入任何队伍/.test(text)) {
     return [{ label: '查看可加入队伍', command: '/队伍列表', description: '先查看现有队伍和入队条件，加入后再按本人权限管理成员' }];
   }
-  if (/目标成员不在队伍中|目标不在队伍中|不能转让给自己|不能踢出自己|该成员已经在此位置|位置(?:序号)?必须在1-6之间|队员编号无效|目标编号无效/.test(text)) {
+  if (/目标成员不在队伍中|目标不在队伍中|不能转让给自己|不能踢出自己|该成员已经在此位置|位置(?:序号)?必须在1-[36]之间|队员编号无效|目标编号无效/.test(text)) {
     return [
       {
         label: '核对成员与位置',
         command: '/我的队伍',
-        description: '从当前成员列表核对真实UID、队长和位置；转让与踢出须选择其他成员，位置使用1至6的整数，已在目标位置时无需再次移动'
+        description: '从当前成员列表核对真实UID、队长和位置；转让与踢出须选择其他成员，当前普通队伍位置使用1至3的整数，已在目标位置时无需再次移动'
       }
     ];
+  }
+  if (operation === 'teams.position' && /^当前队伍 \d+ 人，上限 \d+ 人，还需减少 \d+ 人。可返回队伍调整后再参加。$/.test(text)) {
+    return [{ label: '核对队伍成员', command: '/我的队伍', description: '按服务端提示调整队伍人数后，再选择出战位置。' }];
   }
   if (/不能邀请自己/.test(text)) {
     return [{ label: '查看好友', command: '/我的好友', description: '选择愿意入队的其他道友，使用其真实UID或直接 @对方，再发出邀请' }];

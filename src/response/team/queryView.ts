@@ -43,6 +43,13 @@ export function teamSections(team: Team, overview: boolean): BubbleSection[] {
     }
   ];
 
+  if (overview && actions.canManageMembers) {
+    sections.push({
+      title: '成员管理',
+      lines: ['权限：仅队长可操作。', '转让：交接队长权限，原队长继续留队。', '踢出：目标退出队伍。', '调整位置：目标位置已有队员时互换。']
+    });
+  }
+
   for (const member of team.members) {
     const pet = member.spiritPet;
 
@@ -57,11 +64,11 @@ export function teamSections(team: Team, overview: boolean): BubbleSection[] {
       actions: [
         ...(overview && actions.canManageMembers
           ? [
-              { label: '移动', command: `/队伍位置设置 ${member.uid} `, autoEnter: false },
+              { label: '调整位置', command: `/队伍位置设置 ${member.uid} `, autoEnter: false },
               ...(!member.isLeader
                 ? [
                     { label: '转让队长', command: `/转让队长 ${member.uid}` },
-                    { label: '踢出', command: `/队伍踢出 ${member.uid}` }
+                    { label: '踢出队员', command: `/队伍踢出 ${member.uid}` }
                   ]
                 : [])
             ]
@@ -92,6 +99,13 @@ export function teamPage(frame: { title: string; isPrivate: boolean; bid: string
   }
   if (actions.canReviewApplications) {
     sections.push({ title: '队伍管理', lines: [], actions: [{ label: '入队申请', command: '/我的队伍申请' }] });
+  }
+  if (overview && actions.canManageMembers) {
+    sections.push({
+      title: '境界门槛',
+      lines: [`当前：${team.minRealmName ?? '无'}`, '影响：之后入队按新门槛校验，当前成员继续留队。'],
+      actions: [{ label: '设置门槛', command: '/设置队伍境界门槛 ', autoEnter: false }]
+    });
   }
   if (actions.canLeave) {
     const leader = overview ? team.ownMembershipLeader : team.isLeader;

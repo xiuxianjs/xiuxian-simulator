@@ -47,6 +47,8 @@ test('队伍查询沿用原路由、角色权限和五键，区分缺失及加�
       assert.equal(view.commands.includes('/队伍位置设置 18 '), state === 'leader');
       assert.equal(view.commands.includes('/离开队伍'), state === 'leader' || state === 'member');
       assert.equal(view.commands.includes('/解散队伍'), state === 'leader');
+      assert.equal(view.commands.includes('/设置队伍境界门槛 '), state === 'leader');
+      if (state === 'leader') assert.match(view.text, /交接队长权限[\s\S]*目标位置已有队员时互换/);
       if (state === 'leader') assert.match(view.text, /继任队长[\s\S]*仅队长可操作[\s\S]*所有成员退出/);
       if (state === 'member') assert.match(view.text, /仅本人退出，其余成员继续留队/);
       if (state === 'visitor') assert.match(view.text, /自动审批或等待审核/);

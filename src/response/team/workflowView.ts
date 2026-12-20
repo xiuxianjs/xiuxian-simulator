@@ -16,6 +16,10 @@ import { backToTeam, backToTeamList, myApplications, myInvitations } from './que
 const reviewApplications = { label: '查看申请', command: '/队伍申请' };
 const receiptActions = {
   'teams.create': [],
+  'teams.leadership': [],
+  'teams.kick': [],
+  'teams.position': [],
+  'teams.realm': [],
   'teams.leave': [backToTeamList],
   'teams.disband': [backToTeamList],
   'teams.application-approve': [reviewApplications],
@@ -36,6 +40,7 @@ export function teamWorkflowView(event: GameEvent, operation: ReceiptOperation |
   const frame = { title, isPrivate: isPrivateEvent(event), bid: event.UserId };
   const list = retry !== undefined;
   const lifecycle = operation === 'teams.create' || operation === 'teams.leave' || operation === 'teams.disband';
+  const memberManagement = ['teams.leadership', 'teams.kick', 'teams.position', 'teams.realm'].includes(operation);
   const secondary: BubbleAction[] = retry ? [{ label: '重试', command: retry }] : (receiptActions[operation as ReceiptOperation] ?? []);
   const footer = [secondary, [backToTeam]];
   const send = (sections: BubbleSection[], actions = footer) => message.send(buildBubble({ ...frame, sections, footer: actions }));
@@ -46,7 +51,7 @@ export function teamWorkflowView(event: GameEvent, operation: ReceiptOperation |
           : [
               '状态：结果待核对。',
               '说明：暂未获得完整操作回执，请核对当前队伍及相关记录。',
-              ...(lifecycle ? ['说明：核对后再决定是否操作。'] : []),
+              ...(lifecycle || memberManagement ? ['说明：核对后再决定是否操作。'] : []),
               ...(['teams.invite', 'teams.invitation-cancel'].includes(operation) ? ['说明：结合原邀请回执和当前成员核对；我的邀请仅包含收到的邀请。'] : [])
             ]
       }
@@ -64,7 +69,7 @@ export function teamWorkflowView(event: GameEvent, operation: ReceiptOperation |
     }
     const [reason] = reply.text.split('\n');
 
-    if (lifecycle && ['队伍服务未启用', '队伍服务未配置'].includes(reason)) {
+    if ((lifecycle || memberManagement) && ['队伍服务未启用', '队伍服务未配置'].includes(reason)) {
       await send([{ lines: ['状态：服务暂不可用。', reply.text, '说明：请稍后查看我的队伍。'] }]);
 
       return;
@@ -85,10 +90,15 @@ export function teamWorkflowView(event: GameEvent, operation: ReceiptOperation |
 
       return;
     }
-    const content = Format.createMarkdown()
-      .addText(`状态：${list ? '查询未完成' : '操作未完成'}。`)
-      .addNewline()
-      .addText(reply.text);
+    const status =
+      operation === 'teams.position' && reason === '该成员已经在此位置'
+        ? '无需调整'
+        : operation === 'teams.realm' && reason === '本次未取消境界门槛，请查询当前队伍要求'
+          ? '门槛取消未生效'
+          : list
+            ? '查询未完成'
+            : '操作未完成';
+    const content = Format.createMarkdown().addText(`状态：${status}。`).addNewline().addText(reply.text);
     const allTips = [...tips, ...reply.advice.filter(tip => !tips.some(local => local.command === tip.command))];
 
     for (const tip of allTips) {
