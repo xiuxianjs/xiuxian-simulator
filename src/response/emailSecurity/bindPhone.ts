@@ -57,7 +57,7 @@ export default onResponse(selects, async e => {
     const { uid, name, sent } = response.data;
     const lines = sent
       ? ['验证码已发送，5 分钟内有效。', '请发送 /绑定手机 六位验证码', '验证通过后将绑定此角色，未注册的手机号会创建修仙通行证。']
-      : ['手机号绑定成功。'];
+      : ['手机号绑定成功。', '首次设密或忘记密码，请在登录页点「找回密码」。'];
 
     await message.send(
       buildBubble({
@@ -66,7 +66,6 @@ export default onResponse(selects, async e => {
         keyboard: sent
           ? []
           : [
-              { label: '管理密码', command: '/设置密码' },
               { label: '安全中心', command: '/安全中心' }
             ]
       })

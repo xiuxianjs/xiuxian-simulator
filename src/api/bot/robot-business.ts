@@ -151,7 +151,6 @@ export type RobotBusinessOperation =
   | 'tasks.skip'
   | 'tasks.start'
   | 'tasks.overview'
-  | 'account.set-password'
   | 'account.bind-phone'
   | 'account.login'
   | 'account.security-center'
@@ -668,8 +667,6 @@ export async function requestRobotBusiness<T>(
 
   if (operation === 'account.bind-phone') {
     input.messageText = '/绑定手机';
-  } else if (operation === 'account.set-password') {
-    input.messageText = '/设置密码';
   }
 
   // A native group can also carry a private reply address. Keep that

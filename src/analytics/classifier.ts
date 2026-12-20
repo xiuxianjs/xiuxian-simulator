@@ -403,7 +403,6 @@ const classificationRules: Array<{
   { pattern: /^(!|！|\/|#|＃)?配置自动同意队伍邀请/, feature_name: '配置自动同意队伍邀请', feature_category: '信息系统' },
   { pattern: /^(!|！|\/|#|＃)?配置信息隐藏/, feature_name: '配置信息隐藏', feature_category: '信息系统' },
   { pattern: /^(!|！|\/|#|＃)?我的设置/, feature_name: '我的设置', feature_category: '信息系统' },
-  { pattern: /^(!|！|\/|#|＃)?设置密码/, feature_name: '设置密码', feature_category: '信息系统' },
   { pattern: /^(!|！|\/|#|＃)?安全中心/, feature_name: '安全中心', feature_category: '信息系统' },
   // { pattern: /^(!|！|\/|#|＃)?攻略/, feature_name: '攻略', feature_category: '信息系统' },
   { pattern: /^(!|！|\/|#|＃)?词典分类/, feature_name: '词典分类', feature_category: '信息系统' },

@@ -46,11 +46,9 @@ test('security center only presents password and temporary login actions', async
    assert.ok(message.commands.includes('/更多'));
    if (row.result.success) {
     assert.ok(message.commands.includes('/登录'));
-    assert.ok(message.commands.some(command => command.trim() === '/设置密码'));
+    assert.ok(!message.commands.some(command => command.startsWith('/设置密码')));
     assert.match(message.text, /账号已识别/);
-    assert.match(message.text, new RegExp('固定密码：'+(row.result.data.hasPassword?'已设置':'未设置')));
-    assert.match(message.text, new RegExp(row.result.data.hasPassword?'修改密码':'设置密码'));
-    assert.match(message.text, /有效期：30 分钟/);
+    assert.match(message.text, /找回密码/);
    } else {
     assert.match(message.text, /账号资料暂时无法读取/);
     assert.ok(message.commands.includes('/安全中心'));

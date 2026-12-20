@@ -5,7 +5,6 @@ import { createResult, ResultCode } from 'alemonjs';
 import { createTestApp } from 'alemonjs/testing';
 import securityCenter from '../src/response/emailSecurity/securityCenter';
 import login from '../src/response/emailSecurity/login';
-import password from '../src/response/emailSecurity/setPassword';
 import switchUid from '../src/response/emailSecurity/switchUid';
 
 test('group account commands never fall through to separate profile, credential or write routes', async t => {
@@ -28,7 +27,6 @@ test('group account commands never fall through to separate profile, credential 
   const commands = [
     [securityCenter, '/安全中心', 'account.security-center'],
     [login, '/登录', 'account.login'],
-    [password, '/设置密码 example-password', 'account.set-password'],
     [switchUid, '/切换UID 2', null]
   ] as const;
   for (const [handler, text, operation] of commands) {

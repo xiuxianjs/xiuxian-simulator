@@ -4291,17 +4291,6 @@ test('login window route uses one HTTP for credentials, public refusal and all a
  }
 });
 
-test('set password route uses one HTTP for credentials, public refusal and all admission branches',async t=>{
- const output=execFileSync('go',['test','./internal/httpapi','-run','^TestRobotBusinessSetPassword','-v','-count=1'],{cwd:fileURLToPath(new URL('../../xiuxian-game-server/',import.meta.url)),encoding:'utf8',maxBuffer:64*1024*1024});
- const rows=[...output.matchAll(/ROBOT_SET_PASSWORD=(.+)/g)].map(m=>JSON.parse(m[1]));assert.equal(rows.length,72);
- let answer:unknown;const calls=transport(t,()=>response(answer));
- for(const row of rows)for(const result of [row.result,muted,handled,rejected]){
-  answer=result;calls.length=0;const e=event(row.arguments.input);e.isPrivate=row.private;
-  await dispatchRouterEvent(e,async()=>{throw new Error('set password escaped fallback')});
-  assert.equal(calls.length,1,row.state+' '+row.private);assert.equal(new URL(calls[0].url).pathname,'/api/v2/robot/business/account.set-password');assert.deepEqual(JSON.parse(calls[0].data!).arguments,row.arguments);assert.equal(e.__res,undefined);assert.equal(e.uid,1);
- }
-});
-
 test('tasks overview route uses one HTTP for credentials, public refusal and all admission branches',async t=>{
  const output=execFileSync('go',['test','./internal/httpapi','-run','^TestRobotBusinessTasksOverview','-v','-count=1'],{cwd:fileURLToPath(new URL('../../xiuxian-game-server/',import.meta.url)),encoding:'utf8',maxBuffer:64*1024*1024});
  const rows=[...output.matchAll(/ROBOT_TASKS_OVERVIEW=(.+)/g)].map(m=>JSON.parse(m[1]));assert.equal(rows.length,13);

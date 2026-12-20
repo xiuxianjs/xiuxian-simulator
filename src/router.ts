@@ -616,7 +616,6 @@ export function createGameRouter() {
     xiuxian.use('我的反馈', () => import('@src/response/feedbacks/feedbacksMe/res'));
     xiuxian.use('绑定手机', () => import('@src/response/emailSecurity/bindPhone'));
     xiuxian.use('登录', () => import('@src/response/emailSecurity/login'));
-    xiuxian.use('设置密码', () => import('@src/response/emailSecurity/setPassword'));
     // 仅限侧睡环境使用
     // xiuxian.use('切换UID', () => import('@src/response/emailSecurity/switchUid'));
     xiuxian.use(['我的账号', '安全中心', '我的安全中心'], () => import('@src/response/emailSecurity/securityCenter'));

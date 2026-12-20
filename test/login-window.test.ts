@@ -42,18 +42,3 @@ test('channel login uses a native link, keeps the credential in the fragment, an
   assert.ok(buttons.some(button => button.options?.data === '/我'));
   assert.equal(JSON.stringify(createLoginReply(result, false, 'sender').format.value).includes(result.data.temporaryPassword), false);
 });
-
-test('missing fixed password returns a setup prompt with a native command button', async t => {
-  mockBackendConfig(t, { api_url: 'https://login.test', robot_auth_token: 'test-token' });
-  t.mock.method(axios, 'create', () => ({ request: async () => ({
-    status: 400, headers: {}, data: JSON.stringify({ error: { code: 'PASSWORD_NOT_SET', message: '请先设置密码' } })
-  }) }));
-  const result = await getLoginWindowData(1, 'sender', true, request);
-  assert.deepEqual(result, { code: 'PASSWORD_NOT_SET', message: '请先设置固定密码。' });
-  const data = createLoginReply(result, true, 'sender').format.value;
-  const buttons = data.flatMap(item => item.type === 'BT.group' ? item.value.flatMap(row => row.value) : []);
-  const setup = buttons.find(button => button.value === '设置密码');
-  assert.equal(setup?.options?.type, 'command');
-  assert.equal(setup?.options?.data, '/设置密码 ');
-  assert.equal(buttons.some(button => button.options?.type === 'link'), false);
-});

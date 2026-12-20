@@ -90,11 +90,10 @@ export default onResponse(selects, async e => {
           actions: [{ label: '临时登录', command: '/登录' }]
         },
         {
-          title: '密码管理',
-          lines: ['绑定手机后可用手机号和固定密码登录，登录后选择服务器。', '请勿在聊天中发送密码。'],
+          title: '手机绑定',
+          lines: ['绑定后可用手机号和固定密码登录。首次设密或忘记密码，请在登录页点「找回密码」。', '请勿在聊天中发送密码。'],
           actions: [
-            { label: '绑定手机', command: '/绑定手机 ', autoEnter: false },
-            { label: '管理密码', command: '/设置密码' }
+            { label: '绑定手机', command: '/绑定手机 ', autoEnter: false }
           ]
         }
       ],
