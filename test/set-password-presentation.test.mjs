@@ -44,7 +44,7 @@ for (const mode of ['official', 'channel']) {
         assert.ok(view.commands.includes('/绑定手机 '));
       } else {
         assert.match(view.text, /修改密码/);
-        assert.ok(decodeURIComponent(JSON.stringify(nodes)).includes('https://auth.alemonjs.com/phone-password#ticket=' + row.result.data.ticket));
+        assert.ok(decodeURIComponent(JSON.stringify(nodes)).includes('https://xiuxian-simulator-auth.alemonjs.com/phone-password#ticket=' + row.result.data.ticket));
       }
     }
     assert.equal(requests.length, 2);

@@ -43,7 +43,7 @@ export default onResponse(selects, async e => {
       await message.send(
         buildBubble({
           ...base,
-          sections: [{ lines: ['当前角色还没有绑定手机号。绑定后可设置钥匙泡密码。'] }],
+          sections: [{ lines: ['当前角色还没有绑定手机号。绑定后可设置固定密码。'] }],
           keyboard: [{ label: '绑定手机', command: '/绑定手机 ', autoEnter: false }],
           footer
         })
@@ -58,12 +58,12 @@ export default onResponse(selects, async e => {
         sections: [
           {
             lines: [
-              data.configured ? '已设置钥匙泡密码，可直接登录。' : '请在钥匙泡验证手机号并设置密码。',
+              data.configured ? '已设置固定密码，可直接登录。' : '请验证手机号并设置密码。',
               '该密码用于此账号的所有应用。链接 10 分钟内有效，请勿转发或在聊天中发送密码。'
             ]
           }
         ],
-        keyboard: [{ label, type: 'link', command: 'https://auth.alemonjs.com/phone-password#ticket=' + data.ticket }],
+        keyboard: [{ label, type: 'link', command: 'https://xiuxian-simulator-auth.alemonjs.com/phone-password#ticket=' + data.ticket }],
         footer
       })
     );

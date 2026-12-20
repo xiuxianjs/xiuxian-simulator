@@ -91,7 +91,7 @@ export default onResponse(selects, async e => {
         },
         {
           title: '密码管理',
-          lines: ['绑定手机后可用手机号和钥匙泡密码登录，登录后选择服务器。', '请勿在聊天中发送密码。'],
+          lines: ['绑定手机后可用手机号和固定密码登录，登录后选择服务器。', '请勿在聊天中发送密码。'],
           actions: [
             { label: '绑定手机', command: '/绑定手机 ', autoEnter: false },
             { label: '管理密码', command: '/设置密码' }

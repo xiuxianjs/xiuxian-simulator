@@ -27,14 +27,14 @@ test('安全中心真实路由展示本人状态及操作，拒绝群聊异常�
   };
   for (const text of ['/安全中心', '/我的账号', '/我的安全中心']) {
     const view = await open(text, true);
-    assert.match(view.text, /测试角色 #1[\s\S]*账号已识别[\s\S]*钥匙泡密码/);
+    assert.match(view.text, /测试角色 #1[\s\S]*账号已识别[\s\S]*固定密码/);
     assert.match(view.text, /临时登录[\s\S]*管理密码/);
     assert.deepEqual(view.commands, ['/登录', '/绑定手机 ', '/设置密码', '/更多', ...globalNavigationCommands]);
     assert.deepEqual(requests.at(-1)?.body.arguments, { private: true, profileVersion: 2 });
   }
   hasPassword = true;
   const configured = await open('/安全中心', true);
-  assert.match(configured.text, /钥匙泡密码/);
+  assert.match(configured.text, /固定密码/);
   assert.match(configured.text, /管理密码/);
   const group = await open('/安全中心', false);
   assert.match(group.text, /仅限私聊/);

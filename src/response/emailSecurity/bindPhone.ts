@@ -33,7 +33,7 @@ export default onResponse(selects, async e => {
   }
 
   if (!/^(?:1[3-9]\d{9}|\d{6})$/.test(value)) {
-    await feedback('发送 /绑定手机 手机号。首次绑定将通过短信验证，未注册的手机号会创建钥匙泡账号。');
+    await feedback('发送 /绑定手机 手机号。首次绑定将通过短信验证，未注册的手机号会创建修仙通行证。');
 
     return;
   }
@@ -56,7 +56,7 @@ export default onResponse(selects, async e => {
     }
     const { uid, name, sent } = response.data;
     const lines = sent
-      ? ['验证码已发送，5 分钟内有效。', '请发送 /绑定手机 六位验证码', '验证通过后将绑定此角色，未注册的手机号会创建钥匙泡账号。']
+      ? ['验证码已发送，5 分钟内有效。', '请发送 /绑定手机 六位验证码', '验证通过后将绑定此角色，未注册的手机号会创建修仙通行证。']
       : ['手机号绑定成功。'];
 
     await message.send(

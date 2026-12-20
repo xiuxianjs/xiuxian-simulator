@@ -21,7 +21,7 @@ test('密码回执明确成功、失败与待核对，任何群聊成功回执�
       playerId: 1, temporaryPassword: 'MDEyMzQ1Njc4OWFiY2RlZg', expiresAt: '2027-01-01T00:00:00Z', expiresIn: 1800
     } : { result:'password',uid:1,configured:true,ticket:'A'.repeat(43) });
   });
-  for (const [state, pattern] of [['success', /已设置钥匙泡密码/], ['unbound', /还没有绑定/], ['failure', /暂时无法/], ['pending', /暂时无法/]] as const) {
+  for (const [state, pattern] of [['success', /已设置固定密码/], ['unbound', /还没有绑定/], ['failure', /暂时无法/], ['pending', /暂时无法/]] as const) {
     mode = state;
     const result = await app.runHandler(password, app.events.privateMessage({ text: '/设置密码 占位密码', platform: 'qq-bot' }));
     const view = inspectMessage(result.messages[0].nodes);
