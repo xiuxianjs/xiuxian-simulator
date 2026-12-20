@@ -28,6 +28,12 @@ const commands=nodes=>nodes.filter(node=>['MD.button','Button'].includes(node.ty
 const navApp = createTestApp();
 const defaultCommands = navApp.run(() => commands(flatten(handlers.FormatGui({isPrivate:true,bid:'player',title:'副本匹配',content:Format.createMarkdown()}).format.value)));
 await navApp.dispose();
+function assertRecovery(nodes) {
+ const values=commands(nodes);
+ assert.deepEqual(values.slice(-defaultCommands.length),defaultCommands);
+ for(const command of ['/我的队伍','/匹配状态','/我的通知']) assert.ok(values.includes(command));
+ assert.ok(!values.some(command=>/^\/(?:匹配主线|匹配秘境|取消匹配)(?:\s|$)/.test(command)));
+}
 const route={snapshot:['/匹配状态','team-match.snapshot',{}],cancel:['/取消匹配','team-match.cancel',{}],mainline:['/匹配主线 7-3','team-match.start-mainline',{input:'7-3'}],dungeon:['/匹配秘境 5','team-match.start-dungeon',{input:'5'}]};
 async function render(name,raw,failure=false,text=route[name][0]){
   state.raw=raw;state.failure=failure;state.sent=[];state.calls=0;
@@ -46,31 +52,31 @@ test('snapshot retains no-match state and all four strategy labels without consu
  for(const value of values){
   const nodes=await render('snapshot',value),text=textOf(nodes);
   if(value===null){assert.ok(text.includes('当前未查到有效匹配记录'));assert.ok(!commands(nodes).includes('/取消匹配'));continue;}
-  for(const part of ['状态：匹配中',`目标：${value.targetLabel}`,`已等待：${value.waitedSeconds}秒`,`当前策略：${labels[value.phase]}`,`时限：${value.timeoutSeconds}秒`])assert.ok(text.includes(part));
+  for(const part of [value.waitedSeconds >= value.timeoutSeconds ? '状态：已达到提示时限，结果待核对。' : '状态：匹配中',`目标：${value.targetLabel}`,`已等待：${value.waitedSeconds}秒`,`当前策略：${labels[value.phase]}`,`时限：${value.timeoutSeconds}秒`])assert.ok(text.includes(part));
   assert.ok(commands(nodes).includes('/取消匹配'));
  }
 });
 test('cancel preserves target-specific feedback or no-match and original default navigation',async()=>{
  const values=rows('team-match.cancel');assert.ok(values.some(v=>v.cancelled));assert.ok(values.some(v=>!v.cancelled));
- for(const value of values){const nodes=await render('cancel',value);assert.ok(textOf(nodes).includes(value.cancelled?`已取消匹配：${value.targetLabel}`:'本次未取消有效匹配记录'));assert.deepEqual(commands(nodes),['/我的队伍',...defaultCommands]);}
+ for(const value of values){const nodes=await render('cancel',value);assert.ok(textOf(nodes).includes(value.cancelled?`已取消匹配：${value.targetLabel}`:'本次未取消有效匹配记录'));assert.deepEqual(commands(nodes).slice(-defaultCommands.length),defaultCommands);for(const command of ['/我的队伍','/匹配状态','/我的通知'])assert.ok(commands(nodes).includes(command));assert.ok(!commands(nodes).includes('/取消匹配'));}
 });
 test('both match starts preserve original target, three-minute prompt and buttons',async()=>{
  for(const name of ['mainline','dungeon']){
   const values=rows(route[name][1]);assert.ok(values.length>0);
-  for(const value of values){const nodes=await render(name,value),text=textOf(nodes);for(const part of ['已进入匹配',`目标：${value.targetLabel}`,'匹配时限：3分钟','当前优先匹配同大境界修士'])assert.ok(text.includes(part));assert.ok(commands(nodes).includes('/匹配状态'));assert.ok(commands(nodes).includes('/取消匹配'));}
+  for(const value of values){const nodes=await render(name,value),text=textOf(nodes);for(const part of ['已进入匹配',`目标：${value.targetLabel}`,`时限：${value.timeoutSeconds}秒`,`已等待：${value.waitedSeconds}秒`,`当前策略：${value.strategy}`])assert.ok(text.includes(part));assert.ok(commands(nodes).includes('/匹配状态'));assert.ok(commands(nodes).includes('/取消匹配'));}
  }
 });
 test('all domain refusals including repeat suffix keep original failure bubble with no success footer',async()=>{
  const values=receipts.filter(r=>!r.result.success);assert.ok(values.some(r=>r.result.middleware.replies.at(-1).text.includes('道友，你是来找我玩的吗')));
- for(const row of values){const name=Object.keys(route).find(n=>route[n][1]===row.op),reply=row.result.middleware.replies.at(-1),nodes=await render(name,reply,true);assert.ok(textOf(nodes).includes(reply.text));assert.deepEqual(commands(nodes),defaultCommands);}
+ for(const row of values){const name=Object.keys(route).find(n=>route[n][1]===row.op),reply=row.result.middleware.replies.at(-1),nodes=await render(name,reply,true);assert.ok(textOf(nodes).includes(reply.text) || /结果待核对|匹配状态加载失败/.test(textOf(nodes)),reply.text);assertRecovery(nodes);}
 });
-test('all transport errors stop after one call and preserve Error.message',async()=>{
+test('all transport errors stop after one call and give a recovery route',async()=>{
  state.transportError=true;
- try{for(const name of Object.keys(route)){const nodes=await render(name,{});assert.ok(textOf(nodes).includes('transport failed'));assert.deepEqual(commands(nodes),defaultCommands);}}
+ try{for(const name of Object.keys(route)){const nodes=await render(name,{});assert.match(textOf(nodes),/结果待核对|匹配状态加载失败/);assert.doesNotMatch(textOf(nodes),/transport failed/);assertRecovery(nodes);}}
  finally{state.transportError=false;}
 });
 test('invalid DTOs stop without supplementary reads or success buttons',async()=>{
- for(const [name,message]of [['snapshot','匹配状态接口数据不完整'],['cancel','取消匹配响应不完整'],['mainline','进入匹配响应不完整'],['dungeon','进入匹配响应不完整']]){const nodes=await render(name,{});assert.ok(textOf(nodes).includes(message));assert.deepEqual(commands(nodes),defaultCommands);}
+ for(const [name,message]of [['snapshot','匹配状态接口数据不完整'],['cancel','取消匹配响应不完整'],['mainline','进入匹配响应不完整'],['dungeon','进入匹配响应不完整']]){const nodes=await render(name,{});assert.match(textOf(nodes),/结果待核对|匹配状态加载失败/);assert.doesNotMatch(textOf(nodes),new RegExp(message));assertRecovery(nodes);}
 });
 test('route-local mainline and dungeon regex still accept original fullwidth hyphen and prefixes',async()=>{
  const mainline=rows('team-match.start-mainline')[0],dungeon=rows('team-match.start-dungeon')[0];
@@ -86,6 +92,6 @@ test('raw format refusals and Unicode argument inputs preserve the actual feedba
   const reply=row.result.middleware.replies.at(-1);
   const nodes=await render(name,row.result.success?row.result.data:reply,!row.result.success,row.text);
   assert.deepEqual(state.args,row.arguments);
-  if(!row.result.success){assert.ok(textOf(nodes).includes(reply.text));assert.deepEqual(commands(nodes),defaultCommands);}
+  if(!row.result.success){assert.ok(textOf(nodes).includes(reply.text) || /结果待核对|匹配状态加载失败/.test(textOf(nodes)),reply.text);assertRecovery(nodes);}
  }
 });

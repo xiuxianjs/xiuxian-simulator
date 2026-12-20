@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { goTestFixture } from '../helpers/go-fixture.mjs';
-import { createResult, Format, onResponse, ResultCode, shutdownLogger, useMessage, type DataEnums } from 'alemonjs';
+import { createResult, Format, getConfig, onResponse, ResultCode, shutdownLogger, useMessage, type DataEnums } from 'alemonjs';
 import { createTestApp, inspectMessage } from 'alemonjs/testing';
 import { notificationNoticeData } from '../../src/notification/presentation';
 import { PushMessageTask } from '../../src/task/pushMessageTask';
@@ -19,7 +19,7 @@ import { businessEnvelope, gameFixture } from './fixture';
 
 // 框架时钟由 createTestApp 管理，单独冻结业务中的延迟平台 Hook。
 before(() => mock.timers.enable({ apis: ['setTimeout'] }));
-after(() => { mock.timers.reset(); shutdownLogger(); });
+after(async () => { mock.timers.reset(); getConfig().dispose(); await shutdownLogger(); });
 
 test('纯文本通知实际发送 Markdown，业务入口与原文保留在同一引用块', async t => {
   const app = createTestApp();
@@ -152,6 +152,10 @@ test('已有富内容和空通知保持原样，旧群提及保留且不重复�
 });
 
 test('真实中继任务为玩家与旧消息池发送按钮，归档仍保存原文，成功后才 ack', async t => {
+  const cwd = process.cwd();
+  const scratch = mkdtempSync(join(tmpdir(), 'match-notice-relay-'));
+  process.chdir(scratch);
+  t.after(() => { process.chdir(cwd); rmSync(scratch, { recursive: true, force: true }); });
   const previousLogin = process.env.login;
   process.env.login = 'qq-bot';
   t.after(() => { if (previousLogin === undefined) delete process.env.login; else process.env.login = previousLogin; });

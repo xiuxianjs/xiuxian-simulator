@@ -6,14 +6,19 @@ import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import axios, { AxiosError } from 'axios';
 import { mockBackendConfig } from '../backend-config-helper';
+import { getConfig, shutdownLogger } from 'alemonjs';
 
 test('join request outbox preserves the summary and reminder across recovery', async parent => {
   const previousDirectory = process.cwd();
   const directory = await mkdtemp(join(tmpdir(), 'join-request-outbox-'));
   process.chdir(directory);
+  let stopOutbox: (() => Promise<void>) | undefined;
   parent.after(async () => {
+    await stopOutbox?.();
+    getConfig().dispose();
+    await shutdownLogger();
     process.chdir(previousDirectory);
-    await rm(directory, { recursive: true, force: true });
+    await rm(directory, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
   });
   let now = 1000;
   parent.mock.method(Date, 'now', () => now);
@@ -22,9 +27,10 @@ test('join request outbox preserves the summary and reminder across recovery', a
   const { handleCommunityJoinRequest } = artifact
     ? await import(pathToFileURL(join(artifact, 'notification/community.js')).href) as typeof import('../../src/notification/community')
     : await import('../../src/notification/community');
-  const { PlatformObservationOutbox } = artifact
+  const { PlatformObservationOutbox, platformObservationOutbox } = artifact
     ? await import(pathToFileURL(join(artifact, 'notification/platformObservationOutbox.js')).href) as typeof import('../../src/notification/platformObservationOutbox')
     : await import('../../src/notification/platformObservationOutbox');
+  stopOutbox = () => platformObservationOutbox.stop();
   const pendingPath = join(directory, 'data/notification-availability/observations.sqlite');
   for (const scenario of ['summary outage', 'queue reply lost', 'approved before replay', 'already approved']) {
     await parent.test(scenario, async t => {

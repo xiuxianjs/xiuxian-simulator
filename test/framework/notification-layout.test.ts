@@ -65,6 +65,7 @@ test('模板通知保持具体标题、独立换行与战报操作，匹配超�
       assert.ok(!message.commands.some(command => /^\/(回击|开始匹配)/.test(command)));
       const [quote] = quoteLines(message.nodes);
       const body = row.body.split('\n');
+      if (row.source === 'team.match') body[0] = '状态：匹配超时';
       assert.deepEqual(quote.filter(node => node.type === 'MD.text').map(node => node.value).slice(0, body.length), body);
       assert.ok(quote.filter(node => node.type === 'MD.newline').length >= body.length - 1);
     }

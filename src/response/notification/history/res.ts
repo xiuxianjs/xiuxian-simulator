@@ -6,6 +6,7 @@ import {
   fishingNotificationLayout,
   isRetiredActivityNotification,
   notificationTextLayout,
+  teamMatchNoticeLayout,
   pkHistoryReportLayout
 } from '@src/notification/presentation';
 import { selects } from '@src/response/config';
@@ -94,10 +95,13 @@ export default onResponse(selects, async e => {
       }
       const fishingCastId = item.fishingCastId ?? /^fishing\.result:(fc_[0-9a-f]{32}):[1-9]\d*$/.exec(item.id)?.[1];
       const fishing = fishingCastId === undefined ? undefined : fishingNotificationLayout(item.text, fishingCastId);
-      const { title, lines } = fishing ?? notificationTextLayout(item.text);
+      const matchNotice = /^team\.match:[1-9]\d*:[1-9]\d*:\d+:(?:success|timeout|target-unavailable)$/.test(item.id)
+        ? teamMatchNoticeLayout(item.text)
+        : undefined;
+      const { title, lines } = fishing ?? matchNotice ?? notificationTextLayout(item.text);
       const pk = pkHistoryReportLayout(item.id, lines);
       const reportCommand = fishing?.reportCommand ?? pk.reportCommand;
-      const actions: BubbleAction[] = [];
+      const actions: BubbleAction[] = matchNotice?.actions ?? [];
 
       if (reportCommand) {
         actions.push({ label: '查看战报', command: reportCommand, autoEnter: false });

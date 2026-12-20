@@ -13,10 +13,11 @@ export function parseTeamMatchSnapshot(value: unknown, message: string): TeamMat
 
   if (
     typeof data.targetLabel !== 'string' ||
+    !data.targetLabel.trim() ||
     !Number.isSafeInteger(data.waitedSeconds) ||
     Number(data.waitedSeconds) < 0 ||
     !Number.isSafeInteger(data.timeoutSeconds) ||
-    Number(data.timeoutSeconds) < 0 ||
+    Number(data.timeoutSeconds) <= 0 ||
     typeof data.phase !== 'string' ||
     !['WAITING', 'SAME_REALM', 'ADJACENT_REALM', 'NEAREST_REALM'].includes(data.phase)
   ) {

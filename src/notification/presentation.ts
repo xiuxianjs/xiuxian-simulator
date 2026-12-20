@@ -97,12 +97,8 @@ function notificationActions(source: string, text: string): Action[] {
       { label: '寻找队伍', command: '/队伍列表' }
     ];
   }
-  if (source === 'team.match' && /^(?:匹配超时\n|【组队匹配超时】)/.test(text)) {
-    // 通知未下发模式和目标编号，先选择目标，不能猜测并自动重新排队。
-    return [
-      { label: '选择秘境', command: '/查看秘境' },
-      { label: '选择主线', command: '/查看主线' }
-    ];
+  if (source === 'team.match') {
+    return teamMatchNoticeLayout(text).actions;
   }
   if (source.startsWith('team.') || source.startsWith('team:')) {
     return [{ label: '我的队伍', command: '/我的队伍' }];
@@ -154,6 +150,29 @@ export function notificationTextLayout(text: string): { title: string; lines: st
   return { title: match?.[1] ?? '修仙 · 通知', lines: (match ? normalized.slice(match[0].length) : normalized).split('\n') };
 }
 
+/** Match completion is a worker notification. Never derive a completion from a wait snapshot. */
+export function teamMatchNoticeLayout(text: string) {
+  const layout = notificationTextLayout(text);
+  const first = layout.lines[0];
+  const back = { label: '查看我的队伍', command: '/我的队伍' };
+  const status = { label: '查看匹配状态', command: '/匹配状态' };
+
+  if (first === '匹配成功') {
+    return { title: '组队匹配成功', lines: ['状态：匹配成功', ...layout.lines.slice(1).filter(line => line !== '请使用 /我的队伍 查看详情')], actions: [back] };
+  }
+  if (first === '匹配超时') {
+    return {
+      title: '组队匹配超时',
+      lines: ['状态：匹配超时', ...layout.lines.slice(1).filter(line => line !== '请重新尝试匹配')],
+      actions: [{ label: '选择秘境', command: '/查看秘境' }, { label: '选择主线', command: '/查看主线' }, back]
+    };
+  }
+  if (first === '匹配已取消') {
+    return { title: '组队匹配已取消', lines: ['状态：匹配已取消', ...layout.lines.slice(1)], actions: [status, back] };
+  }
+
+  return { ...layout, title: layout.title === '修仙 · 通知' ? '组队匹配结果' : layout.title, actions: [status, back] };
+}
 /** Only fishing-result callers may turn the original cast reference into a link. */
 export function fishingNotificationLayout(text: string, castId?: unknown) {
   const normalized = text.replace(/\r\n/g, '\n');
@@ -302,11 +321,15 @@ const notificationTitles = new Map([
 
 function notificationGroupTitle(source: string, firstLine: string): string | undefined {
   if (source === 'team.match') {
-    if (firstLine.startsWith('匹配超时')) {
+    if (firstLine.includes('匹配超时')) {
       return '组队匹配超时';
     }
-    if (firstLine.startsWith('匹配成功')) {
+    if (firstLine.includes('匹配成功')) {
       return '组队匹配成功';
+    }
+
+    if (firstLine.includes('匹配已取消')) {
+      return '组队匹配已取消';
     }
 
     return '组队匹配结果';
@@ -434,7 +457,7 @@ export function notificationNoticeData(data: DataEnums[], source = '', fishingRe
       : []
     : notificationActions(source, text);
   const body = source === 'market.listing.expired' ? text.replace(/(?:\r?\n){2}查看：\/(?:我的灵宠|灵宠历史)[ \t]*(?:\r?\n)?$/, '') : text;
-  const { title, lines } = fishing ?? notificationTextLayout(body);
+  const { title, lines } = fishing ?? (source === 'team.match' ? teamMatchNoticeLayout(body) : notificationTextLayout(body));
   const built = noticeBubble({
     title: fishingNotice ? '修仙 · 通知' : noticeTitle(title),
     heading: fishingNotice && title !== '修仙 · 通知' ? title : undefined,
