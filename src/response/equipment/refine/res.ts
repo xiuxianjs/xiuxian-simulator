@@ -25,7 +25,7 @@ export default onResponse(selects, async e => {
   }
   try {
     const result = await runRobotBusiness(e, 'equipment.refine', req, decodeRefine, next);
-    if (!result.handled) await send(refineBubble(result.data));
+    if (!result.handled) await send(refineBubble(result.data, req.mode === 'rates' && typeof req.id === 'number' ? req.id : undefined));
   } catch (error) {
     logger.error('装备精炼请求未确认', error);
     await send({
