@@ -104,6 +104,7 @@ export default onResponse(selects, async e => {
         content: md,
         footer: [
           { label: '升级', command: `/升级装备 ${equippedItem.id}` },
+          { label: '精炼', command: `/精炼装备 ${equippedItem.id}` },
           { label: `卸下 ${equipmentTypeName}`, command: `/卸下 ${equipmentTypeName}` }
         ]
       })

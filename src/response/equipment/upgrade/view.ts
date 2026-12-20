@@ -30,6 +30,8 @@ type Plan = {
   reference?: string;
   settled: boolean;
   refund: Amount;
+  refineMaterial?: number;
+  refineStone?: number;
   baseOre: number;
   totalOre: number;
   affordable: number;
@@ -70,7 +72,7 @@ export function decodeUpgrade(raw: unknown): Plan {
     typeof p.realm !== 'string' ||
     typeof p.settled !== 'boolean' ||
     ![p.wallet, p.cost, p.remaining, p.next, p.refund, p.gap].every(amount) ||
-    ![p.limit, p.steps, p.count, p.baseOre, p.totalOre, p.affordable].every(nat) ||
+    ![p.limit, p.steps, p.count, p.baseOre, p.refineStone ?? 0, p.refineMaterial ?? 0, p.totalOre, p.affordable].every(nat) ||
     (p.reference && (!validRef(p.reference) || [...('/确认升级装备 ' + p.reference)].length > 80)) ||
     (!['all', 'home'].includes(p.mode) && p.items.length !== 1) ||
     !p.items.every(
@@ -124,11 +126,12 @@ export function upgradeBubble(p: Plan): BubbleInput {
   }
   if (p.mode === 'break') {
     const lines = p.settled
-      ? ['获得：' + cost({ ore: p.totalOre, stone: p.refund.stone })]
+      ? ['获得：' + cost({ ore: p.totalOre, stone: p.refund.stone + (p.refineStone ?? 0) }) + (p.refineMaterial ? '、精炼石 ' + p.refineMaterial : '')]
       : [
           '装备分解：矿石精华 ' + p.baseOre,
-          '升级返还：' + cost(p.refund),
-          '合计：' + cost({ ore: p.totalOre, stone: p.refund.stone }),
+          ...(x.from ? ['升级返还：' + cost(p.refund)] : []),
+          ...(p.refineStone ? ['精炼返还：精炼石 ' + p.refineMaterial + '、灵石 ' + p.refineStone] : []),
+          '合计：' + cost({ ore: p.totalOre, stone: p.refund.stone + (p.refineStone ?? 0) }) + (p.refineMaterial ? '、精炼石 ' + p.refineMaterial : ''),
           '提示：分解后装备永久消失'
         ];
     return {

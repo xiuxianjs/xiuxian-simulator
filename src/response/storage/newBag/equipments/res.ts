@@ -131,6 +131,7 @@ const response = onResponse(selects, async e => {
     if (item !== undefined) {
       if (item) {
         const ops = equipmentItemActions({ ...item, capabilities: item.capabilities.filter(c => ['lock', 'unlock', 'decompose'].includes(c.kind)) });
+        if (item.canUpgrade) ops.push({ label: '精炼', command: '/精炼装备 ' + item.id });
         const [catalog] = equipmentItemActions({ ...item, capabilities: item.capabilities.filter(c => c.kind === 'viewDetail') });
         md.addBlockquote(
           section({

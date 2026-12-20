@@ -157,6 +157,7 @@ const robotBusinessOperations = [
   'equipment.unequip-one',
   'equipment.unequip-instance',
   'equipment.upgrade',
+  'equipment.refine',
   'feedback.compose',
   'feedback.detail',
   'feedback.mine',
