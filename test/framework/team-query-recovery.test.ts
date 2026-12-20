@@ -36,7 +36,8 @@ for (const entry of [
     assert.equal(result.messages.length, 1);
     const message = result.messages[0];
     const view = inspectMessage(message.nodes);
-    assert.ok(view.text.includes('练气二层及以上方可开启该功能，当前境界：练气一层'));
+    assert.ok(view.text.includes('状态：当前境界为练气一层'));
+    assert.ok(view.text.includes('需要：达到练气二层及以上'));
     assert.ok(view.text.includes('挑战主线获取修为'));
     assert.ok(view.text.includes('已三星通关的关卡'));
     assert.ok(view.text.includes('核对当前修为和所需材料'));

@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { build } from 'esbuild';
 import { Format } from 'alemonjs';
+import { createTestApp } from 'alemonjs/testing';
+
 
 const state = globalThis.__teamMatchPresentation = { raw:null, sent:[], calls:0 };
 const framework = createPresentationHarness(state);
@@ -23,7 +25,9 @@ const handlers=await import('data:text/javascript;base64,'+Buffer.from(bundle.ou
 const flatten=nodes=>nodes.flatMap(node=>Array.isArray(node.value)?flatten(node.value):[node]);
 const textOf=nodes=>nodes.map(node=>String(node.value??'')).join('');
 const commands=nodes=>nodes.filter(node=>['MD.button','Button'].includes(node.type)).map(node=>node.options.data);
-const defaultCommands=commands(flatten(handlers.FormatGui({isPrivate:true,bid:'player',title:'副本匹配',content:Format.createMarkdown()}).format.value));
+const navApp = createTestApp();
+const defaultCommands = navApp.run(() => commands(flatten(handlers.FormatGui({isPrivate:true,bid:'player',title:'副本匹配',content:Format.createMarkdown()}).format.value)));
+await navApp.dispose();
 const route={snapshot:['/匹配状态','team-match.snapshot',{}],cancel:['/取消匹配','team-match.cancel',{}],mainline:['/匹配主线 7-3','team-match.start-mainline',{input:'7-3'}],dungeon:['/匹配秘境 5','team-match.start-dungeon',{input:'5'}]};
 async function render(name,raw,failure=false,text=route[name][0]){
   state.raw=raw;state.failure=failure;state.sent=[];state.calls=0;

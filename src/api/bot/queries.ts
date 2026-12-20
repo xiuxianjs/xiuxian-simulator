@@ -497,10 +497,12 @@ export function parseBackendTeams(value: unknown) {
   const data = record(value);
   const teams = rows(data.items).map(row => ({
     teamId: integer(row.id),
+    leaderId: row.leaderId === undefined ? undefined : integer(row.leaderId),
     leaderName: row.leaderName === null ? '未知' : text(row.leaderName),
     memberCount: integer(row.memberCount),
     maxMembers: integer(row.maxMembers),
-    minRealmName: row.minRealmName === null ? null : text(row.minRealmName)
+    minRealmName: row.minRealmName === null ? null : text(row.minRealmName),
+    atCapacity: row.atCapacity === undefined ? undefined : boolean(row.atCapacity)
   }));
   const total = integer(data.total);
   const responsePageSize = integer(data.pageSize);
