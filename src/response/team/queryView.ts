@@ -133,7 +133,15 @@ export function teamPage(frame: { title: string; isPrivate: boolean; bid: string
   return buildBubble({
     ...frame,
     sections,
-    footer: overview ? [[{ label: '队伍列表', command: '/队伍列表' }], [backToSocial]] : [[backToTeam], [backToTeamList]]
+    footer: overview
+      ? [
+          [
+            { label: '队伍列表', command: '/队伍列表' },
+            { label: '战斗记录', command: '/队伍战斗记录' }
+          ],
+          [backToSocial]
+        ]
+      : [[backToTeam], [backToTeamList]]
   });
 }
 

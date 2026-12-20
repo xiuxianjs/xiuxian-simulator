@@ -48,7 +48,7 @@ export default onResponse(selects, async e => {
             ]
           }
         ],
-        footer: [[myApplications, myInvitations], [backToSocial]]
+        footer: [[myApplications, myInvitations, { label: '战斗记录', command: '/队伍战斗记录' }], [backToSocial]]
       })
     );
 

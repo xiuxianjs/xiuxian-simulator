@@ -662,6 +662,14 @@ export function parseSoulArtifactBag(value: unknown) {
 }
 
 function teamBattleRecord(data: Record<string, unknown>) {
+  if (
+    [data.id, data.teamId, data.leaderUserId].some(id => !Number.isSafeInteger(id) || Number(id) <= 0) ||
+    !Number.isSafeInteger(data.participantCount) ||
+    Number(data.participantCount) < 0
+  ) {
+    throw new Error('队伍战斗记录数据不完整');
+  }
+
   return {
     id: integer(data.id),
     teamId: integer(data.teamId),
@@ -683,6 +691,17 @@ export async function getBackendTeamBattleRecords(bid: string | undefined, page:
 
 export function parseBackendTeamBattleRecords(value: unknown) {
   const data = record(value);
+
+  if (
+    !Number.isSafeInteger(data.total) ||
+    Number(data.total) < 0 ||
+    !Number.isSafeInteger(data.totalPages) ||
+    Number(data.totalPages) < 0 ||
+    !Number.isSafeInteger(data.page) ||
+    Number(data.page) < 1
+  ) {
+    throw new Error('队伍战斗列表分页数据无效');
+  }
 
   return {
     currentPage: integer(data.page),

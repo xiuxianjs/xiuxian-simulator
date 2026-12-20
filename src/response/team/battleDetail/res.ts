@@ -1,102 +1,124 @@
 import { exactInteger } from '@src/api/core/exact-json';
 import { formatNumber } from '@src/utils/formatHelper';
 import { formatGameTime } from '@src/utils/gameTime';
-import { BattleFormatGui } from '@src/utils/battleMemoryMessage';
+import { battleMemoryUrl } from '@src/utils/battleMemoryMessage';
 import { useMessage } from '@src/utils/useMessage';
-import type { TeamBattleDetailResult } from '@src/response-apps/team/battleDetail/app';
 import { parseBackendTeamBattleDetail } from '@src/api/bot/queries';
-import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
-import { teamRecoveryTips } from '@src/response/teamRecovery';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent, logger } from 'alemonjs';
+import { buildBubble, type BubbleSection } from '@src/response/presentation';
+import { commandCharacterLength } from '@src/utils/commandPrefix';
+import { BUBBLE_LIMITS } from '@src/response/presentation/tokens';
+import { onResponse, useEvent } from 'alemonjs';
+import { battleQueryView, battleSummary } from '../battleView';
 
+function memberRewards(reward: Record<string, unknown> | null): string[] {
+  if (!reward) {
+    return ['结算：暂无个人奖励记录。'];
+  }
+  try {
+    const fields = [
+      ['expGained', '修为', '+'],
+      ['spiritStoneGained', '灵石', '+'],
+      ['spiritCostPaid', '精力消耗', '']
+    ] as const;
+    const lines = fields.flatMap(([key, label, prefix]) => {
+      const value = reward[key];
+
+      return value === undefined || value === null ? [] : [`${label}：${prefix}${formatNumber(exactInteger(value))}`];
+    });
+
+    return lines.length ? lines : ['结算：暂无可展示的个人奖励数值。'];
+  } catch {
+    return ['结算：奖励数据待核对。'];
+  }
+}
 export default onResponse(selects, async e => {
   const [message] = useMessage();
   const [, next] = useEvent();
-  const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
   const match = (e.MessageText ?? '').match(/^(!|！|\/|#|＃)?队伍战斗详情\s+(\d+)$/);
-
-  let result: TeamBattleDetailResult;
+  const recordId = Number(match?.[2] ?? 0);
+  const retry = Number.isSafeInteger(recordId) && recordId > 0 ? `/队伍战斗详情 ${recordId}` : '/队伍战斗记录';
+  const view = battleQueryView(e, 'teams.battle-detail', retry);
 
   try {
-    const recordID = Number(match?.[2] ?? 0);
     const loaded = await runRobotBusiness(
       e,
       'teams.battle-detail',
-      { recordId: recordID.toString() },
-      (value): TeamBattleDetailResult => {
+      { recordId: recordId.toString() },
+      value => {
         if (value && typeof value === 'object') {
           if ('found' in value && value.found === false) {
-            return { code: 'NOT_FOUND' };
+            return { found: false as const };
           }
           if ('error' in value && typeof value.error === 'string') {
-            return { code: 'LOAD_FAILED', data: { message: value.error } };
+            return { error: value.error };
           }
         }
+        const detail = parseBackendTeamBattleDetail(value, recordId);
+        const startedAt =
+          value && typeof value === 'object' && 'startedAt' in value && typeof value.startedAt === 'string' ? formatGameTime(value.startedAt) : undefined;
 
-        return { code: 'OK', data: parseBackendTeamBattleDetail(value, recordID) };
+        return { detail, startedAt };
       },
-      next
+      next,
+      view.render,
+      undefined,
+      view.handleError
     );
 
     if (loaded.handled) {
       return;
     }
-    result = loaded.data;
-  } catch (error) {
-    logger.error('查询队伍战斗详情失败:', error);
-    result = { code: 'LOAD_FAILED', data: { message: error instanceof Error ? error.message : '查询失败' } };
-  }
-  const md = Format.createMarkdown();
+    const result = loaded.data;
 
-  if (result.code === 'NOT_FOUND') {
-    md.addText('记录不存在');
-    appendMiddlewareAdvice(md, teamRecoveryTips('teams.battle-detail', '记录不存在'));
-  } else if (result.code === 'LOAD_FAILED') {
-    md.addText(result.data.message);
-    appendMiddlewareAdvice(md, teamRecoveryTips('teams.battle-detail', result.data.message));
-  } else {
-    const d = result.data;
+    if ('found' in result) {
+      await view.renderReason('记录不存在');
 
-    md.addText(`记录ID：${d.id}`);
-    md.addNewline();
-    md.addText(`队伍ID：${d.teamId}`);
-    md.addNewline();
-    md.addText(`目标：${d.targetLabel}`);
-    md.addNewline();
-    md.addText(`结果：${d.battleResult === 'win' ? '胜利' : d.battleResult === 'lose' ? '失败' : '逃跑'}`);
-    md.addNewline();
-    md.addText(`参战人数：${d.participantCount}`);
-    md.addNewline();
-    md.addText(`时间：${formatGameTime(d.settledAt)}`);
-    md.addNewline();
-    md.addNewline();
-    md.addBold('【成员列表】');
-
-    for (const member of d.members) {
-      const reward = member.rewardSnapshot;
-      const rewardText =
-        reward && (exactInteger(reward.expGained ?? 0) > 0 || exactInteger(reward.spiritStoneGained ?? 0) > 0 || exactInteger(reward.spiritCostPaid ?? 0) > 0)
-          ? [
-              ` · 修为+${formatNumber(exactInteger(reward.expGained ?? 0))}`,
-              ` · 灵石+${formatNumber(exactInteger(reward.spiritStoneGained ?? 0))}`,
-              ` · 精力${formatNumber(exactInteger(reward.spiritCostPaid ?? 0))}`
-            ].join('')
-          : '';
-
-      md.addNewline();
-      md.addText(`位置${member.position} ${member.userName}${member.isLeader ? '（队长）' : ''}${rewardText}`);
+      return;
     }
+    if ('error' in result) {
+      if (result.error === '你无权查看该队伍战斗记录' || result.error === '无权查看该队伍战斗记录') {
+        await view.renderReason(result.error);
+      } else {
+        await view.failure();
+      }
 
-    const footer = d.battleLogId ? [{ label: '文字记录', command: `/查看战斗过程 ${d.battleLogId}` }] : undefined;
+      return;
+    }
+    const { detail, startedAt } = result;
+    const summary = battleSummary(detail);
 
-    void message.send(await BattleFormatGui({ isPrivate, bid, title: '队伍战斗详情', content: md, footer }, [{ id: d.battleLogId }]));
+    if (startedAt) {
+      summary.lines.push(`开始时间：${startedAt}`);
+    }
+    const memberSections: BubbleSection[] = detail.members.map(member => ({
+      title: member.userName || '未知',
+      id: member.userId,
+      suffix: member.isLeader ? '· 当时队长' : '· 参战队员',
+      lines: [`出战位置：${member.position} 号位`, ...memberRewards(member.rewardSnapshot)]
+    }));
+    const logId = detail.battleLogId;
+    const command = logId ? `/查看战斗过程 ${logId}` : undefined;
+    const safeLogId = logId && [...logId].every(char => char.charCodeAt(0) >= 32 && char.charCodeAt(0) !== 127);
+    const hasText = command && safeLogId && commandCharacterLength(command) <= BUBBLE_LIMITS.commandCharacters;
 
-    return;
+    await message.send(
+      buildBubble({
+        ...view.frame,
+        sections: [
+          summary,
+          ...(memberSections.length ? memberSections : [{ lines: ['状态：暂无参战成员明细。'] }]),
+          {
+            lines: [!logId ? '战报：暂无可查看的战斗日志。' : hasText ? '战报：可查看文字记录或战斗回忆。' : '战报：可通过战斗回忆查看。'],
+            actions: hasText ? [{ label: '查看战报（文字）', command }] : []
+          }
+        ],
+        footer: [view.backs],
+        keyboard: logId ? [[{ label: '战斗回忆', command: battleMemoryUrl(logId), type: 'link' }]] : undefined
+      })
+    );
+  } catch {
+    await view.failure();
   }
-
-  void message.send(FormatGui({ isPrivate, bid, title: '队伍战斗详情', content: md }));
 });
