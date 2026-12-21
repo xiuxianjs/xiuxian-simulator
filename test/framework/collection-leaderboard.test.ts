@@ -61,7 +61,7 @@ test('leaderboard menu exposes the current fishing, world boss and collection bu
   assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
 });
 
-test('paginated catalog exposes all twenty-two buttons through the real router', async t => {
+test('legacy page commands open the complete category, including newly advertised boards', async t => {
   const names = Array.from({ length: 22 }, (_, i) => `/测试榜${i + 1}`);
   const { app, requests } = await gameFixture(t, request =>
     businessEnvelope(request.bid, names.map((command, i) => ({
@@ -77,24 +77,14 @@ test('paginated catalog exposes all twenty-two buttons through the real router',
     const [message] = sent.messages;
     assert.equal(sent.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
     const view = inspectMessage(message.nodes);
-    const offset = (page - 1) * 5;
-    const expected = names.slice(tabIndex * 11, (tabIndex + 1) * 11).slice(offset, offset + 5);
+    const expected = names.slice(tabIndex * 11, (tabIndex + 1) * 11);
     assert.deepEqual(view.commands.filter(command => command.startsWith('/测试榜')), expected);
     assert.deepEqual(view.text.match(/‹▸[^›]+›/g), [`‹▸${tab}›`]);
-    const nodes = message.nodes.flatMap(node => node.type === 'Markdown' ? node.value : []);
-    const blocks = nodes.filter(node => node.type === 'MD.blockquote');
-    blocks.forEach((block, index) => {
-      const entry = inspectMessage([{ type: 'Markdown', value: [block] }]);
-      assert.match(entry.text, new RegExp(`${expected[index].slice(1)} #${offset + index + 1}\\b`));
-      assert.deepEqual(entry.commands, [expected[index]]);
-    });
-    const navIndex = nodes.findIndex(node => node.type === 'MD.button' && node.options?.data === `/排行榜 ${tab} ${page === 3 ? 2 : page + 1}`);
-    const backIndex = nodes.findIndex(node => node.type === 'MD.button' && node.options?.data === '/我的资料');
-    assert.ok(navIndex >= 0 && backIndex > navIndex);
-    assert.ok(nodes.slice(navIndex + 1, backIndex).some(node => node.type === 'MD.newline'));
+    assert.ok(!view.commands.some(command => /^\/排行榜 .* \d+$/.test(command)));
+    assert.ok(!view.text.includes('查看榜单'));
   }
   const legacy = await app.dispatch(app.events.privateMessage({ text: '/排行榜 2', platform: 'qq-bot' }));
-  assert.deepEqual(inspectMessage(legacy.messages[0].nodes).commands.filter(command => command.startsWith('/测试榜')), names.slice(11, 16));
+  assert.deepEqual(inspectMessage(legacy.messages[0].nodes).commands.filter(command => command.startsWith('/测试榜')), names.slice(11));
   assert.equal(requests.length, 7);
 });
 

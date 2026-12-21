@@ -135,11 +135,12 @@ for (const entry of entries) for (const isPrivate of [false, true]) {
       assert.ok(markdown && Array.isArray(markdown.value));
       const row = markdown.value.find(node => node.type === 'MD.blockquote');
       assert.ok(row?.type === 'MD.blockquote' && Array.isArray(row.value));
-      assert.deepEqual(row.value.slice(0, 2).map(node => 'value' in node ? node.value : undefined), ['境界榜', ' #1']);
+      assert.ok(row.value.some(node => node.type === 'MD.bold' && node.value === '修为战力'));
       const button = row.value.find(node => node.type === 'MD.button');
       const description = row.value.find(node => node.type === 'MD.text' && node.value === '说明：原描述');
       assert.ok(button?.type === 'MD.button' && button.options);
-      assert.ok(description);
+      assert.equal(description, undefined);
+      assert.equal(button.value, '‹境界榜›');
       assert.equal(button.options.data, '/境界排行榜');
       assert.equal(button.options.autoEnter, false);
     } else {
