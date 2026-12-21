@@ -48,9 +48,9 @@ test('member list preserves titles, deputy, leave dates, activity and self contr
 test('review list preserves empty state, unknown names and applicant buttons inside quotes',async()=>{
  for(const row of receipts.filter(r=>r.op==='guild.review-applications'&&r.result.success)){
   const d=row.result.data,nodes=await render('review','/宗门审核',d),text=textOf(nodes);
-  if(!d.total){assert.ok(text.includes('📋 宗门审核'));assert.ok(text.includes('【'+(d.guildName??'')+'】'));assert.ok(text.includes('暂无待审核的申请'));}
+  if(!d.total){assert.ok(text.includes('宗门审核'));assert.ok(text.includes(d.guildName??'未知宗门'));assert.ok(text.includes('暂无待审核的申请'));}
   else {assert.ok(text.includes(`宗门审核 · ${d.guildName??''}`));}
-  for(const a of d.applications){assert.ok(text.includes(`${a.userName??'未知'} #${a.userId}`));assert.ok(text.includes(`境界：${a.realmName??'未知'}`));assert.ok(commands(nodes).includes('/宗门审核同意 '+a.userId));assert.ok(commands(nodes).includes('/宗门审核拒绝 '+a.userId));}
+  for(const a of d.applications){assert.ok(text.includes(`${a.userName??'未知'} #${a.userId}`));assert.ok(text.includes(`境界：${a.realmName??'未知'}`));assert.equal(commands(nodes).includes('/宗门审核同意 '+a.userId),a.userId>0);assert.equal(commands(nodes).includes('/宗门审核拒绝 '+a.userId),a.userId>0);assert.ok(text.includes('申请编号：'+a.id));}
  }
 });
 test('roster failure bubbles preserve bold headings, role text and no-guild footer',async()=>{

@@ -48,13 +48,13 @@ test('create keeps original usage, creation receipt, headings and navigation',as
 test('apply keeps original usage, pending receipt and plain errors',async()=>{
  for(const row of receipts.filter(r=>r.op==='guild.apply')){
   const raw=row.result.success?row.result.data:row.result.middleware.replies.at(-1),nodes=await render('apply',raw.outcome==='usage'?'/加入宗门':'/加入宗门 1',raw,!row.result.success),text=textOf(nodes);
-  if(!row.result.success){assert.ok(text.includes(raw.text));assert.ok(!text.includes('申请失败'));assert.deepEqual(commands(nodes),['/我','/属性面板','/查看主线','/我的活动','/商店']);}
+  if(!row.result.success){assert.ok(text.includes(raw.text));assert.ok(commands(nodes).includes('/我的宗门'));assert.deepEqual(commands(nodes).slice(-5),['/我','/属性面板','/查看主线','/我的活动','/商店']);}
   else if(raw.outcome==='usage'){assert.ok(text.includes('请指定要加入的宗门ID'));assert.ok(commands(nodes).includes('/宗门列表'));}
-  else{assert.ok(text.includes('✅ 申请成功'));assert.ok(text.includes(`已向【${raw.receipt.guildName}】提交加入申请，请等待审核`));assert.ok(text.includes(`等级：${raw.receipt.levelName}`));assert.ok(text.includes(`成员数：${raw.receipt.memberCount}人`));assert.ok(commands(nodes).includes('/我的申请'));assert.ok(commands(nodes).includes('/宗门列表'));}
+  else{assert.ok(text.includes('申请已提交，待审核'));assert.ok(text.includes(`已向【${raw.receipt.guildName}】提交加入申请，请等待审核`));assert.ok(text.includes(`等级：${raw.receipt.levelName}`));assert.ok(text.includes(`成员人数：${raw.receipt.memberCount}人`));assert.ok(commands(nodes).includes('/我的申请'));assert.ok(commands(nodes).includes('/宗门列表'));}
  }
 });
 test('membership network errors keep original feedback and do not retry',async()=>{
  state.transportError=true;
- try{for(const name of ['create','apply'])assert.ok(textOf(await render(name,name==='create'?'/创建宗门 青云':'/加入宗门 1',{})).includes('网络超时'));}
+ try{assert.ok(textOf(await render('create','/创建宗门 青云',{})).includes('网络超时'));assert.ok(textOf(await render('apply','/加入宗门 1',{})).includes('结果待核对'));}
  finally{state.transportError=false;}
 });

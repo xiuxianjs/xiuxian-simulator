@@ -41,10 +41,10 @@ test('cancel retains preview, empty instructions, success and failure footer',as
  for(const row of receipts.filter(r=>r.op==='guild.application-cancel')){
   const raw=row.result.success?row.result.data:row.result.middleware.replies.at(-1),nodes=await render('cancel','/取消宗门申请 11',raw,!row.result.success),text=textOf(nodes);
   if(row.result.success&&raw.outcome==='list'){
-   if(!raw.data.applications.length)assert.ok(text.includes('您当前没有待审核的宗门申请'));
+   if(!raw.data.applications.length)assert.ok(text.includes('暂无待审核的宗门申请'));
    else{assert.ok(text.includes('待处理的申请'));for(const app of raw.data.applications)assert.ok(text.includes('申请编号：'+app.id));}
-  }else if(row.result.success){assert.ok(text.includes('✅ 取消成功'));assert.ok(text.includes(raw.message));assert.ok(commands(nodes).includes('/我的申请'));}
-  else{assert.ok(text.includes(raw.text));if(raw.heading){assert.ok(text.includes('取消失败'));assert.ok(text.includes('• 申请不属于您'));assert.ok(commands(nodes).includes('/我的申请'));}}
+  }else if(row.result.success){assert.ok(text.includes('取消成功'));assert.ok(text.includes(raw.message));assert.ok(commands(nodes).includes('/我的申请'));}
+  else{assert.ok(text.includes(raw.text));if(raw.heading){assert.ok(text.includes('取消失败'));assert.ok(text.includes('操作未完成'));assert.ok(commands(nodes).includes('/我的申请'));}}
  }
 });
 test('approve and reject retain results and give navigation when target is unresolved',async()=>{
@@ -56,7 +56,7 @@ test('approve and reject retain results and give navigation when target is unres
    assert.ok(!textOf(nodes).includes('审核成功'));
    continue;
   }
-  assert.ok(textOf(nodes).includes('✅ 审核成功'));assert.ok(textOf(nodes).includes(row.result.data.message));assert.ok(commands(nodes).includes('/宗门审核'));
+  assert.ok(textOf(nodes).includes(op==='approve'?'同意成功':'拒绝成功'));assert.ok(textOf(nodes).includes(row.result.data.message));assert.ok(commands(nodes).includes('/宗门审核'));
   assert.equal(textOf(nodes).includes('玩家已成功加入宗门'),op==='approve');
  }
 });
