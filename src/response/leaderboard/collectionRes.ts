@@ -30,7 +30,18 @@ const wealth = (currency: string) => (row: CollectionLeaderboardEntry) => {
   return [`余额：${balanceFormat.format(BigInt(row.balance))} ${currency}`];
 };
 
+const guildMetric =
+  (name: string, level = false) => (row: CollectionLeaderboardEntry) => [(level ? row.level + ' 级 · ' : '') + name + '：' + balanceFormat.format(BigInt(row.metric))];
+const change = (row: CollectionLeaderboardEntry) => (row.rankChange ? ' · 较昨日' + (row.rankChange > 0 ? '↑' : '↓') + Math.abs(row.rankChange) : '');
 const boards: Record<string, Board> = {
+  宗门实力榜: { operation: 'leaderboard.guild-power', guild: true, score: guildMetric('总战力') },
+  宗门天骄榜: { operation: 'leaderboard.guild-elite', guild: true, score: guildMetric('前十战力') },
+  宗门等级榜: { operation: 'leaderboard.guild-level', guild: true, score: guildMetric('声望', true) },
+  宗门声望榜: { operation: 'leaderboard.guild-prestige', guild: true, score: guildMetric('声望') },
+  宗门财富榜: { operation: 'leaderboard.guild-wealth', guild: true, score: guildMetric('公共灵石') },
+  宗门灵脉榜: { operation: 'leaderboard.guild-vein', guild: true, score: guildMetric('灵脉等级') },
+  宗门活跃榜: { operation: 'leaderboard.guild-activity', guild: true, score: guildMetric('本周活跃') },
+  宗门成长榜: { operation: 'leaderboard.guild-growth', guild: true, score: guildMetric('战力净增长') },
   灵石榜: { operation: 'leaderboard.spirit-stone', score: wealth('灵石') },
   灵晶榜: { operation: 'leaderboard.spirit-crystal', score: wealth('灵晶') },
   锻造师榜: { operation: 'leaderboard.forge', home: { label: '我的锻造', command: '/我的锻造' }, score: profession('锻造') },
@@ -55,26 +66,27 @@ const boards: Record<string, Board> = {
 
 export default onResponse(selects, async e => {
   const text = e.MessageText?.trim().replace(/^[!！/#＃]\s*/u, '') ?? '';
-  const match = text.match(/^([^\s\d]+)(?:\s*(\d+))?(?:\s+(\d+))?$/u);
+  const match = text.match(/^([^\s\d]+)(?:\s*(\d+|我的))?(?:\s+(\d+))?$/u);
   const [, title = '', requestedPage, requestedBattlefield] = match ?? [];
   const board = Object.hasOwn(boards, title) ? boards[title] : undefined;
   const [, next] = useEvent();
 
-  if (!board || (requestedBattlefield && board.operation !== 'leaderboard.spirit-war')) {
+  if (!board || (requestedPage === '我的' && !board.guild) || (requestedBattlefield && board.operation !== 'leaderboard.spirit-war')) {
     next();
 
     return;
   }
 
   const command = `/${title}`;
-  const page = Math.min(5, Math.max(1, Number(requestedPage ?? 1)));
+  const mine = requestedPage === '我的';
+  const page = mine ? 1 : Math.min(board.guild ? 10 : 5, Math.max(1, Number(requestedPage ?? 1)));
   const battlefield = requestedBattlefield === undefined ? undefined : Math.min(32768, Math.max(1, Number(requestedBattlefield)));
   const [message] = useMessage();
   const frame = {
     isPrivate: e.isPrivate ?? false,
     bid: e.UserId,
     title,
-    footer: [...(board.home ? [[board.home]] : []), [backToRankings]]
+    footer: [...(board.home ? [[board.home]] : []), [...(board.guild ? [{ label: '宗门榜', command: '/排行榜 宗门榜' }] : []), backToRankings]]
   };
 
   try {
@@ -82,7 +94,7 @@ export default onResponse(selects, async e => {
       e,
       board.operation,
       { page, ...(battlefield === undefined ? {} : { battlefield }) },
-      parseCollectionLeaderboard,
+      value => parseCollectionLeaderboard(value, board.guild),
       next,
       adviceRenderer(async reply => {
         await message.send(
@@ -95,22 +107,49 @@ export default onResponse(selects, async e => {
       return;
     }
 
-    const { items, self, page: current, total, totalPages, scope, battlefield: field } = result.data;
+    const { items, gap, self, page: current, total, totalPages, scope, battlefield: field } = result.data;
+
+    const mineCommand = command + (mine ? ' 1' : ' 我的') + (field ? ' ' + field : '');
+    const selfItem = self
+      ? {
+          title: board.guild ? '我的宗门 · ' + self.name : undefined,
+          lines: [`${board.guild ? '本宗排名' : '我的排名'}：第 ${self.rank} 名${change(self)}`, ...board.score(self), ...(gap ? ['距上一名：' + gap] : [])]
+        }
+      : { lines: [board.guild ? '本宗暂未上榜' : '状态：当前未上榜'] };
 
     await message.send(
       listBubble({
         ...frame,
         items: [
           ...(scope ? [{ lines: [`范围：${scope}`] }] : []),
-          { lines: self ? [`${board.guild ? '本宗排名' : '我的排名'}：第 ${self.rank} 名`, ...board.score(self)] : ['状态：当前未上榜'] },
-          ...items.map(row => ({
-            title: row.name || (row.hidden ? '匿名道友' : board.guild ? '未知宗门' : '未知道友'),
-            id: row.hidden ? undefined : row.playerId,
-            lines: [`排名：第 ${row.rank} 名`, ...board.score(row)]
-          })),
-          ...(items.length === 0 ? [{ lines: ['状态：暂无排行数据'] }] : [])
+          ...(!board.guild ? [selfItem] : []),
+          ...(mine ? [] : items).map(row => {
+            if (board.guild) {
+              const place = ['🥇', '🥈', '🥉'][row.rank - 1] ?? '第 ' + row.rank + ' 名';
+
+              return { title: place + ' ' + (row.name || '未知宗门'), suffix: board.score(row).join(' · ') + change(row), lines: [] };
+            }
+
+            return {
+              title: row.name || (row.hidden ? '匿名道友' : '未知道友'),
+              id: row.hidden ? undefined : row.playerId,
+              lines: [`排名：第 ${row.rank} 名`, ...board.score(row)]
+            };
+          }),
+          ...(board.guild ? [selfItem] : []),
+          ...(!mine && items.length === 0 ? [{ lines: ['状态：暂无排行数据'] }] : [])
         ],
-        nav: totalPages > 1 ? { current, total: totalPages, count: total, command: `${command} {page}${field ? ` ${field}` : ''}` } : undefined
+        footer: board.guild
+          ? [
+              [
+                { label: mine ? '查看榜单' : '我的排名', command: mineCommand },
+                { label: '宗门榜', command: '/排行榜 宗门榜' },
+                ...(board.home ? [board.home] : []),
+                backToRankings
+              ]
+            ]
+          : frame.footer,
+        nav: !mine && totalPages > 1 ? { current, total: totalPages, count: total, command: `${command} {page}${field ? ` ${field}` : ''}` } : undefined
       })
     );
   } catch (error) {

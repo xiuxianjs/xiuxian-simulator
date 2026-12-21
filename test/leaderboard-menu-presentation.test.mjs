@@ -29,7 +29,7 @@ const output=goTestFixture(['test','./internal/httpapi','-run','^TestRobotBusine
 const rows=[...output.matchAll(/ROBOT_LEADERBOARD_MENU=(.+)/g)].map(m=>JSON.parse(m[1]));assert.equal(rows.length,12);
 async function run(kind,row,isPrivate){Object.assign(state,{kind,row,sent:[],calls:[],next:0,legacyCalls:0});const e={name:'message.create',UserId:'player',uid:1,MessageText:row.text,isPrivate};await framework.run(handlers[kind], e, ()=>state.next++);return structuredClone(state.sent);}
 test('leaderboard tabs number entries and reach every active board', async () => {
- const tabs=['/排行榜 综合榜','/排行榜 玩法榜'];
+ const tabs=['/排行榜 综合榜','/排行榜 玩法榜','/排行榜 宗门榜'];
  const toolbar=['/我','/属性面板','/查看主线','/我的活动','/商店'];
  for(const row of rows.filter(r=>r.state==='ready')) for(const isPrivate of [false,true]){
   const entries=row.v1.data.flatMap(({menu})=>menu && !mentionsRetiredFeature(menu.command) && !mentionsRetiredFeature(menu.label)?[menu]:[]);
@@ -41,11 +41,16 @@ test('leaderboard tabs number entries and reach every active board', async () =>
    assert.equal(state.next,0);
    assert.equal(actual.length,1);
    const view=inspectMessage(actual[0]);
-   assert.deepEqual(view.commands.slice(0,2),tabs);
+   assert.deepEqual(view.commands.slice(0,3),tabs);
    assert.deepEqual(view.commands.slice(-5),toolbar);
    assert.ok(!view.text.includes(row.v1.data.find(entry=>entry.menuHint).menuHint));
    const markdown=actual[0].find(node=>node.type==='Markdown');
    const blocks=markdown.value.filter(node=>node.type==='MD.blockquote');
+   if(text===tabs[2]){
+    const commands=view.commands.slice(3, -7);
+    assert.equal(commands.length,10);
+    return {view,commands};
+   }
    const commands=blocks.map(({value})=>{
     assert.equal(value[0].type, 'MD.bold');
     assert.match(value[1].value, /^ #\d+$/u);
@@ -57,7 +62,7 @@ test('leaderboard tabs number entries and reach every active board', async () =>
     if (description) assert.ok(value.some(node => node.type === 'MD.text' && node.value === '说明：' + description));
     return button.options.data;
    });
-   assert.deepEqual(view.commands.slice(2, 2 + commands.length),commands);
+   assert.deepEqual(view.commands.slice(3, 3 + commands.length),commands);
    assert.equal(view.commands.at(-6), '/我的资料');
    return {view,commands};
   };

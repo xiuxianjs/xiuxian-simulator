@@ -19,14 +19,15 @@ for (const [title, operation, home, score] of [
   ['珍宝楼商誉榜', 'leaderboard.merchants', '/珍宝楼', '20 位独立买家']
 ]) {
   test(`${title} renders bounded pagination and a personal rank outside the top 50`, async t => {
+    const guild = title === '宗门主线榜' || title === '灵脉宗门榜';
     const logged = t.mock.method(logger, "error", () => {});
     const { app, requests } = await gameFixture(t, request =>
       businessEnvelope(request.bid, {
-        page: 5,
-        totalPages: 5,
+        page: guild ? 10 : 5,
+        totalPages: guild ? 10 : 5,
         total: 50,
         ...(operation === 'leaderboard.spirit-war' ? { scope: '战场 2', battlefield: 2 } : {}),
-        items: [{ rank: 41, playerId: 101, name: '青崖', level: 5, exp: 820, unlocked: 20, score: 20, progress: 7500 }],
+        items: [{ rank: guild ? 46 : 41, playerId: 101, name: '青崖', level: 5, exp: 820, unlocked: 20, score: 20, progress: 7500 }],
         self: { rank: 66, playerId: 1, name: '本人', level: 3, exp: 240, unlocked: 8 }
       })
     );
@@ -36,11 +37,11 @@ for (const [title, operation, home, score] of [
     assert.deepEqual(result.errors, []);
     assert.equal(requests.length, 1, String(logged.mock.calls[0]?.arguments[1]));
     assert.ok(requests[0].path.endsWith('/' + operation));
-    assert.deepEqual(requests[0].body.arguments, operation === 'leaderboard.spirit-war' ? { page: 5, battlefield: 2 } : { page: 5 });
+    assert.deepEqual(requests[0].body.arguments, operation === 'leaderboard.spirit-war' ? { page: 10, battlefield: 2 } : { page: guild ? 10 : 5 });
     assert.equal(result.messages.length, 1);
     const view = inspectMessage(result.messages[0].nodes);
-    for (const fact of [title, '青崖 #101', '排名：第 41 名', '第 66 名', score]) assert.ok(view.text.includes(fact), view.text);
-    for (const command of [home, '/排行榜', `/${title} 4${operation === 'leaderboard.spirit-war' ? ' 2' : ''}`]) assert.ok(view.commands.includes(command), view.commands.join(','));
+    for (const fact of [title, guild ? '青崖' : '青崖 #101', guild ? '第 46 名' : '排名：第 41 名', '第 66 名', score]) assert.ok(view.text.includes(fact), view.text);
+    for (const command of [home, '/排行榜', `/${title} ${guild ? 9 : 4}${operation === 'leaderboard.spirit-war' ? ' 2' : ''}`]) assert.ok(view.commands.includes(command), view.commands.join(','));
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   });
 }
@@ -126,3 +127,34 @@ for (const [currency, operation] of [
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   });
 }
+
+const guildBoards = [['宗门实力榜','guild-power'],['宗门天骄榜','guild-elite'],['宗门等级榜','guild-level'],['宗门声望榜','guild-prestige'],['宗门财富榜','guild-wealth'],['宗门灵脉榜','guild-vein'],['宗门活跃榜','guild-activity'],['宗门成长榜','guild-growth'],['宗门主线榜','guild-story'],['灵脉宗门榜','spirit-war']];
+test('guild tab exposes all ten boards together',async t=>{
+ const {app}=await gameFixture(t,request=>businessEnvelope(request.bid,guildBoards.map(([title],i)=>({
+ ...(i===0?{menuHint:'榜单说明'}:{}),menu:{group:'宗门榜',label:title,command:'/'+title,description:title}
+ }))));
+ const router=app.run(createGameRouter);
+ await app.mount({responseRouter:router.router});
+ for(const text of ['/排行榜 宗门榜','/宗门榜','/宗门排行']){
+ const result=await app.dispatch(app.events.groupMessage({text,platform:'qq-bot'}));
+ assert.deepEqual(result.errors,[]);
+ const view=inspectMessage(result.messages[0].nodes);
+ for(const [name] of guildBoards)assert.ok(view.commands.includes('/'+name),view.commands.join(','));
+ assert.ok(view.commands.includes('/我的宗门'));
+ assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code,ResultCode.Ok);
+ }
+});
+for(const [title,id] of guildBoards.slice(0,8))test(title+' renders my guild, change, gap and return',async t=>{
+ const {app,requests}=await gameFixture(t,request=>businessEnvelope(request.bid,{
+ page:1,totalPages:1,total:1,items:[],gap:'3 战力',self:{rank:66,playerId:12,name:'玄天宗',level:3,exp:0,unlocked:0,value:'9007199254740993',rankChange:2}
+ }));
+ const router=app.run(createGameRouter);
+ await app.mount({responseRouter:router.router});
+ const result=await app.dispatch(app.events.groupMessage({text:'/'+title+' 我的',platform:'qq-bot'}));
+ assert.deepEqual(result.errors,[]);
+ assert.ok(requests[0].path.endsWith('/leaderboard.'+id));
+ const view=inspectMessage(result.messages[0].nodes);
+ for(const fact of ['玄天宗','第 66 名','↑2','距上一名：3 战力','9,007,199,254,740,993'])assert.ok(view.text.includes(fact),view.text);
+ assert.ok(view.commands.includes('/排行榜 宗门榜'));
+ assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code,ResultCode.Ok);
+});
