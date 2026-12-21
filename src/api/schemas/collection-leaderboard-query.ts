@@ -24,7 +24,9 @@ function parseEntry(value: unknown) {
 
   const metric = row.value === undefined ? '0' : text(row.value);
 
-  if (!/^-?\d{1,19}$/u.test(metric)) { throw new Error('宗门榜数值无效'); }
+  if (!/^-?\d{1,19}$/u.test(metric)) {
+    throw new Error('宗门榜数值无效');
+  }
 
   return { metric, rankChange: number(row.rankChange ?? 0), rank, playerId, name: text(row.name), level, exp, unlocked, score, progress, balance, hidden };
 }

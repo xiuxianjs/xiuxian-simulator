@@ -142,7 +142,9 @@ export default onResponse(selects, async e => {
         .filter(([command]) => active.has(command))
         .map(([command, label]) => ({ command, label, autoEnter: false }));
 
-      if (!buttons.length) { return []; }
+      if (!buttons.length) {
+        return [];
+      }
 
       return [
         {
