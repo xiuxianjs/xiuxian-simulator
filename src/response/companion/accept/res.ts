@@ -1,82 +1,55 @@
-import { useMessage } from '@src/utils/useMessage';
-/**
- * 同意道侣申请指令
- */
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotCompanionProposalAction } from '@src/api/bot/companion-actions-robot';
+import { formatGameTime } from '@src/utils/gameTime';
 import { selects } from '@src/response/config';
-import { addOptions, FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { onResponse, useEvent } from 'alemonjs';
+import { proposalView } from '../proposalView';
+import { backToCompanion } from '../queryView';
+
 export default onResponse(selects, async e => {
-  const [message] = useMessage();
-  const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
-  const text = e.MessageText?.trim() ?? '';
-  const match = text.match(/^[!！/#＃]?同意道侣\s+(.+)$/);
-
-  const proposerName = match?.[1]?.trim();
-
   const [, next] = useEvent();
+  const match = (e.MessageText ?? '').trim().match(/^[!！/#＃]?同意道侣(?:\s+(.+))?$/);
 
-  if (!/^[!！/#＃]?同意道侣(?:\s+.+)?$/.test(text)) {
+  if (!match) {
     return next();
   }
-  const response = await runRobotBusiness(e, 'companion.accept', { name: proposerName ?? '' }, parseRobotCompanionProposalAction, next, async reply => {
-    await message.send(
-      FormatGui({
-        isPrivate,
-        bid,
-        title: reply.title,
-        content: Format.createMarkdown().addText(reply.text),
-        footer: reply.buttons.length ? reply.buttons : undefined
-      })
-    );
-  });
+  const name = match[1]?.trim() ?? '';
+  const view = proposalView(e, 'companion.accept', '道侣申请');
 
-  if (response.handled) {
-    return;
-  }
-  const result = response.data;
+  try {
+    const response = await runRobotBusiness(e, 'companion.accept', { name }, parseRobotCompanionProposalAction, next, view.render, undefined, view.handleError);
 
-  if (result.mode === 'list') {
-    if (result.received.length === 0) {
-      const md = Format.createMarkdown();
+    if (response.handled) {
+      return;
+    }
+    const data = response.data;
 
-      md.addBold('【道侣申请】');
-      md.addNewline();
-      md.addText('暂无待处理的道侣申请');
-
-      void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
+    if (data.mode === 'list') {
+      await view.send(
+        [
+          {
+            lines: [
+              data.received.length ? `状态：收到 ${data.received.length} 条待处理申请。` : '状态：暂无待处理的道侣申请。',
+              '说明：申请有效期24小时，同意后双方结为道侣，消耗申请人的誓约道具；拒绝后结束该申请。'
+            ]
+          },
+          ...data.received.map(p => ({
+            title: p.fromName,
+            id: p.proposerId,
+            lines: ['状态：待本人处理', `申请编号：${p.proposalId}`, `灵契值：${p.intimacy}`, `申请时间：${formatGameTime(p.createdAt)}`],
+            actions: [
+              { label: '同意结缘', command: `/同意道侣 ${p.fromName}` },
+              { label: '拒绝结缘', command: `/拒绝道侣 ${p.fromName}` }
+            ]
+          }))
+        ],
+        [[backToCompanion]]
+      );
 
       return;
     }
-
-    const md = Format.createMarkdown();
-
-    md.addBold('【道侣申请】');
-    md.addNewline();
-    md.addText('待处理的道侣申请：');
-    md.addNewline();
-    for (let i = 0; i < result.received.length; i++) {
-      const p = result.received[i];
-
-      md.addText(`【${i + 1}】${p.fromName}（灵契值：${p.intimacy}）`);
-
-      addOptions(md, [
-        { label: '同意', command: `/同意道侣 ${p.fromName}` },
-        { label: '拒绝', command: `/拒绝道侣 ${p.fromName}` }
-      ]);
-    }
-
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
-
-    return;
+    await view.send([{ lines: ['状态：已同意道侣申请。', data.message, '说明：可返回我的道侣查看当前关系。'] }]);
+  } catch {
+    await view.pending(!name);
   }
-
-  const md = Format.createMarkdown();
-  const repeatMsg = result.message;
-
-  md.addText(repeatMsg);
-
-  void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
 });

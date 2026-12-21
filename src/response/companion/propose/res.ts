@@ -1,23 +1,15 @@
-import { commandText } from '@src/utils/commandPrefix';
-import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { useMessage } from '@src/utils/useMessage';
-/**
- * 结为道侣指令
- * - /结为道侣                   → 显示我的好友（排除已有道侣关系），带分页和[结缘]按钮
- * - /结为道侣 2                 → 我的好友第2页
- * - /结为道侣 <名称|UID|@目标>         → 发起道侣申请（仅一种誓约道具时直接使用；多种时列出供选择）
- * - /结为道侣 <名称|UID|@目标> <序号>  → 直接使用第 <序号> 个誓约道具发起申请
- */
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotCompanionPropose } from '@src/api/bot/companion-propose-robot';
 import { selects } from '@src/response/config';
-import { addOptions, FormatGui, GuiButton } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent, useMention } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation';
+import { onResponse, useEvent, useMention } from 'alemonjs';
+import { proposalView, proposalInbox } from '../proposalView';
+import { backToCompanion } from '../queryView';
 export default onResponse(selects, async e => {
   const [message] = useMessage();
   const [mention] = useMention();
-  const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
+
   const [, next] = useEvent();
 
   const text = e.MessageText?.trim() ?? '';
@@ -47,120 +39,96 @@ export default onResponse(selects, async e => {
         fallbackPage: isPureNumber ? Number(first) || 1 : 1
       }
     : { mode: 'friends', page: String(page) };
-  const response = await runRobotBusiness(e, 'companion.propose', input, parseRobotCompanionPropose, next, async reply => {
-    const md = Format.createMarkdown().addText(reply.text);
+  const view = proposalView(e, 'companion.propose', '结为道侣');
 
-    if (reply.quote) {
-      md.addNewline().addBlockquote(Format.createMarkdown().addText(reply.quote));
-    }
-    await message.send(FormatGui({ isPrivate, bid, title: reply.title, content: md, footer: reply.buttons.length ? reply.buttons : undefined }));
-  });
+  try {
+    const response = await runRobotBusiness(e, 'companion.propose', input, parseRobotCompanionPropose, next, view.render, undefined, view.handleError);
 
-  if (response.handled) {
-    return;
-  }
-  if (response.data.mode === 'command') {
-    const command = response.data.command;
-    const { preflight } = command;
-
-    if (command.code === 'COMPLETED') {
-      const md = Format.createMarkdown();
-
-      md.addText(command.mutationError ?? command.result?.message ?? '发起道侣申请失败，请稍后再试');
-      if (!command.mutationError && command.result?.success) {
-        addOptions(md, [
-          { label: '同意结缘', command: `/同意道侣 ${command.result.initiatorName}` },
-          { label: '拒绝结缘', command: `/拒绝道侣 ${command.result.initiatorName}` }
-        ]);
-      }
-      void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
-
+    if (response.handled) {
       return;
-    } else {
-      const oathItems = preflight.oathItems;
-      const targetName = preflight.target!.name;
-      // 多种道具，提示玩家指定序号
-      const selectMd = Format.createMarkdown();
+    }
+    if (response.data.mode === 'command') {
+      const { command } = response.data;
+      const { preflight, result } = command;
 
-      selectMd.addBold(`向「${targetName}」发起道侣申请`);
-      selectMd.addNewline();
-      selectMd.addText('请选择誓约道具：');
-      selectMd.addNewline();
-      selectMd.addNewline();
+      if (command.code === 'COMPLETED') {
+        if (!command.mutationError && result?.success) {
+          await view.send(
+            [
+              {
+                title: preflight.target?.name ?? '道友',
+                id: preflight.target?.id,
+                lines: [`状态：${result.message}。`, '说明：等待对方同意，申请有效期24小时。结缘成功时消耗所选誓约道具。'],
+                actions: [
+                  { label: '同意结缘（受邀方）', command: `/同意道侣 ${result.initiatorName}` },
+                  { label: '拒绝结缘（受邀方）', command: `/拒绝道侣 ${result.initiatorName}` }
+                ]
+              }
+            ],
+            [[proposalInbox], [backToCompanion]]
+          );
+        } else {
+          await view.pending();
+        }
 
-      for (let i = 0; i < oathItems.length; i++) {
-        const item = oathItems[i];
-        const typeLabel = item.oathType === 'advanced' ? '高级誓约' : '普通誓约';
-
-        selectMd.addText(`【${i + 1}】${item.name}（${typeLabel}）x${item.quantity}`);
-        selectMd.addNewline();
-        selectMd.addBlockquote(Format.createMarkdown().addText(`${item.desc}`));
+        return;
       }
+      if (command.code !== 'SELECTION_REQUIRED' || !preflight.target || !preflight.oathItems.length) {
+        await view.pending();
 
-      selectMd.addNewline();
-
-      const footer: GuiButton[] = [];
-
-      for (let i = 0; i < oathItems.length; i++) {
-        footer.push({ label: oathItems[i].name, command: `/结为道侣 ${targetName} ${i + 1}` });
+        return;
       }
+      const target = preflight.target;
 
-      void message.send(FormatGui({ isPrivate, bid, title: '选择誓约道具', content: selectMd, footer }));
+      await message.send(
+        buildBubble({
+          ...view.frame,
+          title: '选择誓约道具',
+          sections: [
+            { title: target.name, id: target.id, lines: ['状态：请选择誓约道具。', '影响：发送申请后等待对方同意，结缘成功时消耗所选道具1件。'] },
+            ...preflight.oathItems.map((item, index) => ({
+              title: item.name,
+              id: index + 1,
+              lines: [`誓约类型：${item.oathType === 'advanced' ? '高级誓约' : '普通誓约'}`, `现有：${item.quantity} 件`, `说明：${item.desc}`],
+              actions: [{ label: '选择并申请', command: `/结为道侣 ${target.id} ${index + 1}` }]
+            }))
+          ],
+          footer: [[{ label: '返回结缘候选', command: '/结为道侣' }], [backToCompanion]]
+        })
+      );
 
       return;
     }
-  }
+    const { friends, currentPage, totalPages, totalCount, oathItems } = response.data.preflight;
+    const summary = {
+      lines: [
+        totalCount === 0 ? '状态：当前没有可结缘的好友。' : friends.length === 0 ? '状态：本页暂无候选好友。' : `状态：共 ${totalCount} 位候选好友。`,
+        '条件：双方为好友、灵契值达到100，且持有誓约道具。',
+        `誓约道具：${oathItems.length ? oathItems.map(item => `${item.name} ×${item.quantity}`).join('、') : '暂无'}`
+      ],
+      actions: totalCount === 0 ? [{ label: '结交好友', command: '/结交 ', autoEnter: false }] : []
+    };
 
-  const friendData = response.data.preflight;
-  const { friends: eligibleFriends, currentPage, totalPages, totalCount } = friendData;
-
-  if (totalCount === 0) {
-    const noFriendMd = Format.createMarkdown();
-
-    noFriendMd.addBold('【结为道侣】');
-    noFriendMd.addNewline();
-    noFriendMd.addText('当前没有可结缘的好友');
-    noFriendMd.addNewline();
-    noFriendMd.addBlockquote(
-      Format.createMarkdown()
-        .addText('需要先 ')
-        .addButton(markdownButtonLabel('结交好友'), { data: commandText('结交 ') })
-        .addText('，双方成为好友后方可结缘')
+    await message.send(
+      buildBubble({
+        ...view.frame,
+        sections: [
+          summary,
+          ...friends.map(friend => ({
+            title: friend.friendName,
+            id: friend.friendId,
+            lines: [`境界：${friend.friendRealm}`, `灵契值：${friend.intimacy}（${friend.spiritBondLevel}）`],
+            actions: [{ label: '结缘', command: `/结为道侣 ${friend.friendName}` }]
+          }))
+        ],
+        nav:
+          totalPages > 1 && currentPage >= 1 && currentPage <= totalPages
+            ? { current: currentPage, total: totalPages, count: totalCount, command: '/结为道侣 {page}' }
+            : undefined,
+        footer: [[...(friends.length === 0 && totalCount > 0 ? [{ label: '返回第一页', command: '/结为道侣 1' }] : []), proposalInbox], [backToCompanion]]
+      })
     );
-
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: noFriendMd }));
-
-    return;
+  } catch {
+    await view.pending(!isCommand);
   }
-
-  const contentMd = Format.createMarkdown();
-
-  contentMd.addBlockquote(Format.createMarkdown().addText('点击 [结缘] 向好友发起道侣申请'));
-
-  contentMd.addText(totalPages > 1 ? '我的好友' : `我的好友（${totalCount}人）`);
-  contentMd.addNewline();
-  contentMd.addBlockquote(Format.createMarkdown().addText('要求：双方为好友且灵契值≥100，需持有誓约道具'));
-
-  for (const friend of eligibleFriends) {
-    contentMd.addText(`${friend.friendName}（${friend.friendRealm}）`);
-    contentMd.addNewline();
-    contentMd.addBlockquote(
-      addOptions(Format.createMarkdown().addText(`${friend.spiritBondLevel}（${friend.intimacy}） `), [
-        { label: '结缘', command: `/结为道侣 ${friend.friendName}` }
-      ])
-    );
-
-    contentMd.addNewline();
-  }
-
-  void message.send(
-    FormatGui({
-      isPrivate: e.isPrivate ?? false,
-      bid,
-      title: '结为道侣',
-      header: [{ label: '返回', command: '/我的道侣' }],
-      content: contentMd,
-      nav: totalPages > 1 ? { current: currentPage, total: totalPages, count: totalCount, command: '/结为道侣 {page}' } : undefined
-    })
-  );
 });

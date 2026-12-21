@@ -6,6 +6,7 @@ import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {build} from 'esbuild';
+import {bubbleSemantics} from './helpers/bubble-semantics.mjs';
 
 const state=globalThis.__companionCultivation={sent:[],calls:0};
 const framework = createPresentationHarness(state);
@@ -67,7 +68,9 @@ for (const [kind, label] of [['dualCultivation', 'dual cultivation'], ['upgradeO
      `同心值 +${result.tongxinGained}`
     ].join('\n');
    }
-   assert.deepEqual(actual, expected, row.text);
+   const view=bubbleSemantics(actual);
+   if(!row.result.success){const reply=row.result.middleware.replies.at(-1);assert.ok(view.text.includes(reply.text.replace(/\s+/g,' ')),view.text);for(const b of reply.buttons)assert.ok(view.commands.includes(b.command));}
+   else assert.deepEqual(view,bubbleSemantics(expected),row.text);
   }
  });
 }

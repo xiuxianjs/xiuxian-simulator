@@ -82,7 +82,7 @@ test('按礼物名称查询真实服务端赠礼候选', async t => {
       if (result.success) {
         assert.deepEqual(result.result.friends, current.envelope.data.data.targets.friends);
         assert.equal(result.result.giftExists, current.envelope.data.data.targets.giftExists);
-      } else assert.match(result.replies[0].text, /未找到礼物/);
+      } else assert.match(result.replies[0].text, /未找到匹配礼物/);
     }
   }
   const before = calls;

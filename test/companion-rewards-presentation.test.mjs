@@ -51,10 +51,11 @@ test('real companion reward receipts render once in private and group, including
         assert.ok(rendered.includes('奖励已发放至道侣账户'));
         assert.ok(rendered.includes('UID 2'));
         if (row.op === 'companion.claim-month-card') {
-          assert.ok(rendered.includes('3 天月卡奖励'));
-          assert.ok(rendered.includes('450'));
-          assert.ok(rendered.includes('精力丹 ×6'));
-          assert.ok(rendered.includes('元力丹 ×6'));
+          const { days, rewards } = row.result.data.monthCard;
+          assert.ok(rendered.includes(`${days} 天月卡奖励`));
+          assert.ok(rendered.includes(`灵晶 ×${rewards.spiritCrystal}`));
+          assert.ok(rendered.includes(`精力丹 ×${rewards.mentalPill}`));
+          assert.ok(rendered.includes(`元力丹 ×${rewards.qiPill}`));
         }
       }
     }

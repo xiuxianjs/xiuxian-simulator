@@ -19,7 +19,7 @@ export function parseRobotCompanionProposalAction(value: unknown) {
   const data = record(value);
 
   if (data.mode === 'list') {
-    return { mode: 'list' as const, received: parseCompanionProposalInbox(data).map(p => ({ fromName: p.fromName, intimacy: p.intimacy })) };
+    return { mode: 'list' as const, received: parseCompanionProposalInbox(data) };
   }
 
   return result(data);

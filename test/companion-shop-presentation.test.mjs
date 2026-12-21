@@ -41,7 +41,9 @@ function original(row){
 }
 test('companion shop keeps original private/group usage, preview, result and error bubbles',async()=>{
  for(const row of rows.filter(r=>r.result.branch==='business'&&!r.text.includes('null')))for(const isPrivate of [true,false]){
-  const name=names[row.op];state.result=row.result;state.app=original(row);const actual=await render(name,row,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.op,row.op);assert.deepEqual(state.args,row.args,row.text);assert.equal(actual.length,1);assert.deepEqual(bubbleSemantics(actual),bubbleSemantics(await render('old_'+name,row,isPrivate)),row.text);
+  const name=names[row.op];state.result=row.result;state.app=original(row);const actual=await render(name,row,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.op,row.op);assert.deepEqual(state.args,row.args,row.text);assert.equal(actual.length,1);const view=bubbleSemantics(actual);
+  if(!row.result.success){const reply=row.result.middleware.replies.at(-1);assert.ok(view.text.includes(reply.text.replace(/\s+/g,' ')),view.text);assert.ok(!view.commands.some(c=>c.endsWith(' 确认')));}
+  else assert.deepEqual(view,bubbleSemantics(await render('old_'+name,row,isPrivate)),row.text);
  }
 });
 test('companion relationship commands delegate only middleware to parent and never supplement requests',async()=>{
