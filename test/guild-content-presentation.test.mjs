@@ -40,10 +40,10 @@ const receipts=[...output.matchAll(/ROBOT_GUILD_CONTENT_RESPONSE=([^|]+)\|([^|]+
 test('guild notice and intro show existing content without placeholders and retain return buttons',async()=>{
  for(const name of ['notice','intro'])for(const row of receipts.filter(r=>r.op==='guild.'+name&&r.result.success)){
   const d=row.result.data,nodes=await render(name,name==='notice'?'/宗门公告':'/宗门简介',d);
-  assert.ok(textOf(nodes).includes(`【${d.guildName??''}】宗门${name==='notice'?'公告':'简介'}`));
+  if(name==='intro'){assert.ok(textOf(nodes).includes(d.guildName??''));assert.ok(textOf(nodes).includes('宗门简介'));assert.ok(textOf(nodes).includes(d.intro?.trim()?'已发布简介':'暂无宗门简介'));}else assert.ok(textOf(nodes).includes(`【${d.guildName??''}】宗门公告`));
   if(d[name]?.trim())assert.ok(nodes.some(node=>node.type==='MD.text'&&node.value===d[name]));
-  else assert.ok(!nodes.some(node=>node.type==='MD.text'&&String(node.value).trim()));
-  assert.doesNotMatch(textOf(nodes),/暂无简介|暂无公告/);
+  else if(name==='notice')assert.ok(!nodes.some(node=>node.type==='MD.text'&&String(node.value).trim()));
+  if(name==='notice')assert.doesNotMatch(textOf(nodes),/暂无简介|暂无公告/);
   assert.ok(commands(nodes).includes('/我的宗门'));
  }
 });

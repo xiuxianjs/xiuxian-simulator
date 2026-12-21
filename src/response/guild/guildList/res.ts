@@ -1,42 +1,57 @@
 import { useMessage } from '@src/utils/useMessage';
+import { isPrivateEvent } from '@src/utils/privateEvent';
+import { getCommandBusinessErrorMessage } from '@src/utils/commandError';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotGuildList } from '@src/api/bot/guild-directory-robot-query';
-/**
- * 宗门列表指令响应处理
- * 指令格式: /宗门列表
- * 显示所有现有宗门信息
- */
-
 import { selects } from '@src/response/config';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
-import { listBubble } from '@src/response/presentation/presets';
+import { listBubble, section } from '@src/response/presentation';
+import { FormatGui } from '@src/utils/messageHelper';
+import { adviceRenderer } from '@src/response/feedbackRenderer';
+import { appendMiddlewareAdvice, appendMiddlewareBlocks } from '@src/response/middlewareReply';
 import { Format, onResponse, useEvent } from 'alemonjs';
+import type { RobotMiddlewareReply } from '@src/api/bot/middleware-entry';
+
 export default onResponse(selects, async e => {
   const [message] = useMessage();
   const [, next] = useEvent();
-  const bid = e?.UserId;
+  const frame = { isPrivate: isPrivateEvent(e), bid: e.UserId, title: '宗门列表' };
+  const match = (e.MessageText ?? '').trim().match(/^[!！/#＃]?宗门列表(?:\s+(\d+))?$/);
+  let page = match?.[1] ? parseInt(match[1], 10) : 1;
+
+  if (page < 1 || !Number.isInteger(page)) {
+    page = 1;
+  }
+  const back = { label: '返回我的宗门', command: '/我的宗门' };
+  const refresh = (current: number, failed = false) => ({
+    label: failed ? '重试' : '刷新',
+    command: '/宗门列表 ' + (Number.isSafeInteger(current) && current > 0 ? current : 1)
+  });
+  const renderFailure = async (reply: RobotMiddlewareReply) => {
+    const locked = /需达到.+后开放/.test(reply.text);
+    const md = Format.createMarkdown().addBlockquote(section({ lines: [locked ? '状态：宗门列表尚未开放。' : '状态：宗门列表加载失败。', reply.text] }));
+
+    if (reply.quote && reply.quote !== reply.text) {
+      md.addNewline().addBlockquote(Format.createMarkdown().addText(reply.quote));
+    }
+    appendMiddlewareBlocks(md, reply.blocks);
+    appendMiddlewareAdvice(md, reply.advice);
+    const actions = reply.buttons.filter(button => button.command !== back.command);
+
+    actions.push(locked ? { label: '查看境界', command: '/我的境界' } : refresh(page, true));
+    await message.send(FormatGui({ ...frame, content: md, footer: [[...new Map(actions.map(button => [button.command, button])).values()], [back]] }));
+  };
+  const failed = () => renderFailure({ title: frame.title, heading: '', text: '获取宗门列表失败，请稍后重试', buttons: [], advice: [] });
 
   try {
-    // 解析指令参数
-    const messageText = e.MessageText ?? '';
-    const match = messageText.match(/^[!！/#＃]?宗门列表(?:\s+(\d+))?$/);
+    const loaded = await runRobotBusiness(e, 'guild.list', { page }, parseRobotGuildList, next, adviceRenderer(renderFailure), undefined, async error => {
+      const reason = getCommandBusinessErrorMessage(error);
 
-    let page = match?.[1] ? parseInt(match[1], 10) : 1;
+      if (reason === undefined) {
+        return false;
+      }
+      await renderFailure({ title: frame.title, heading: '', text: reason, buttons: [], advice: [] });
 
-    // 验证页码合法性
-    if (page < 1 || !Number.isInteger(page)) {
-      page = 1;
-    }
-
-    const loaded = await runRobotBusiness(e, 'guild.list', { page }, parseRobotGuildList, next, async reply => {
-      await message.send(
-        FormatGui({
-          isPrivate: e.isPrivate ?? false,
-          bid,
-          title: '宗门列表',
-          content: reply.quote ? createQuoteMarkdown([reply.text]) : Format.createMarkdown().addText(reply.text)
-        })
-      );
+      return true;
     });
 
     if (loaded.handled) {
@@ -45,116 +60,47 @@ export default onResponse(selects, async e => {
     const { result, canCreateOrApplyGuild, redirected } = loaded.data;
 
     if (!result) {
-      return;
-    }
-    if (redirected) {
-      const subMd = Format.createMarkdown();
-
-      subMd.addBlockquote(Format.createMarkdown().addText(`页码超出范围，已自动跳转到最后一页（第 ${result.currentPage} 页）`));
-
-      void message.send(
-        FormatGui({
-          isPrivate: e.isPrivate ?? false,
-          bid,
-          title: '宗门列表',
-          header: canCreateOrApplyGuild ? [{ label: '创建宗门', command: '/创建宗门' }] : [],
-          content: subMd
-        })
-      );
-
-      void handleGuildListDisplay(result, message, bid, e.isPrivate ?? false, canCreateOrApplyGuild);
+      await failed();
 
       return;
     }
-    void handleGuildListDisplay(result, message, bid, e.isPrivate ?? false, canCreateOrApplyGuild);
-  } catch (error) {
-    logger.error('[宗门列表] 处理错误:', error);
-    const errMd = Format.createMarkdown();
+    const items = result.guilds.map(guild => ({
+      title: guild.name,
+      id: guild.id,
+      lines: [
+        '等级：' + (guild.levelName ?? '暂无') + ' · 人数：' + guild.memberCount,
+        '入宗要求：' + (guild.minRealmName ? guild.minRealmName + '及以上' : '无额外境界要求'),
+        '称号：' + (guild.titles.length ? guild.titles.join('、') : '无'),
+        ...(guild.intro.trim() ? [guild.intro] : [])
+      ],
+      actions: canCreateOrApplyGuild ? [{ label: '申请入宗', command: '/加入宗门 ' + guild.id }] : []
+    }));
 
-    errMd.addBlockquote(Format.createMarkdown().addText('获取宗门列表失败，请稍后重试'));
-
-    void message.send(
-      FormatGui({
-        isPrivate: e.isPrivate ?? false,
-        bid,
-        title: '宗门列表',
-        content: errMd
+    await message.send(
+      listBubble({
+        ...frame,
+        items: [
+          {
+            lines: [
+              result.total === 0 ? '状态：当前还没有任何宗门创建。' : '状态：当前有 ' + result.total + ' 个宗门。',
+              ...(redirected ? ['页码超出范围，已自动跳转到最后一页（第 ' + result.currentPage + ' 页）'] : []),
+              ...(canCreateOrApplyGuild ? [result.total > 0 ? '说明：提交申请后由宗门审核。' : '说明：可通过创建宗门建立新宗门。'] : [])
+            ]
+          },
+          ...items
+        ],
+        nav: result.totalPages > 1 ? { current: result.currentPage, total: result.totalPages, count: result.total, command: '/宗门列表 {page}' } : undefined,
+        footer: [
+          [
+            ...(canCreateOrApplyGuild ? [{ label: '创建宗门', command: '/创建宗门' }] : []),
+            { label: '我的申请', command: '/我的申请' },
+            refresh(result.currentPage)
+          ],
+          [back]
+        ]
       })
     );
+  } catch {
+    await failed();
   }
 });
-
-// 提取显示逻辑为独立函数
-function handleGuildListDisplay(result: any, message: any, bid: string | undefined, isPrivate: boolean, canCreateOrApply?: boolean) {
-  try {
-    if (result.total === 0) {
-      const subMd = Format.createMarkdown();
-
-      subMd.addBlockquote(
-        Format.createMarkdown().addText(canCreateOrApply ? '当前还没有任何宗门创建，您可以使用 /创建宗门 指令创建一个新宗门' : '当前还没有任何宗门创建')
-      );
-
-      void message.send(
-        FormatGui({
-          isPrivate,
-          bid,
-          title: '暂无宗门',
-          header: canCreateOrApply ? [{ label: '创建宗门', command: '/创建宗门' }] : [],
-          content: subMd
-        })
-      );
-
-      return;
-    }
-
-    // 构建宗门列表显示（列表条目：对象行 + 事实行 + 入宗按钮）
-    const items = result.guilds.map((guild: any) => {
-      const titles = guild.titles?.filter((t: string) => t?.trim()).map((t: string) => t.trim()) ?? [];
-      const lines = [`等级：${guild.levelName ?? '无'} · 人数：${guild.memberCount}`, `称号：${titles.length > 0 ? titles.join('、') : '无'}`];
-
-      if (guild.intro.trim()) {
-        lines.push(guild.intro);
-      }
-      if (guild.minRealmName) {
-        lines.push(`入宗要求：${guild.minRealmName}及以上`);
-      }
-
-      return {
-        title: guild.name,
-        id: guild.id,
-        lines,
-        actions: canCreateOrApply ? [{ label: '加入', command: `/加入宗门 ${guild.id}` }] : []
-      };
-    });
-
-    void message.send(
-      listBubble({
-        isPrivate,
-        bid,
-        title: '宗门列表',
-        items,
-        header: [...(canCreateOrApply ? [{ label: '创建宗门', command: '/创建宗门' }] : []), { label: '我的申请', command: '/我的申请' }],
-        nav: {
-          current: result.currentPage,
-          total: result.totalPages,
-          count: result.total,
-          command: '/宗门列表 {page}'
-        }
-      })
-    );
-  } catch (error) {
-    logger.error('[宗门列表显示] 处理错误:', error);
-    const errMd = Format.createMarkdown();
-
-    errMd.addBlockquote(Format.createMarkdown().addText('显示宗门列表失败，请稍后重试'));
-
-    void message.send(
-      FormatGui({
-        isPrivate,
-        bid,
-        title: '宗门列表',
-        content: errMd
-      })
-    );
-  }
-}

@@ -1,7 +1,4 @@
-import { commandText } from '@src/utils/commandPrefix';
-import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import type { GuildHomeQueryData } from '@src/api/schemas/guild-home-query';
-import { createQuoteMarkdown } from '@src/utils/messageHelper';
 import { formatGuildShopAutoRefreshHours } from '@src/response-apps/guild/autoRefreshShop/view';
 import { Format } from 'alemonjs';
 import { section as bubbleSection } from '@src/response/presentation';
@@ -28,10 +25,10 @@ export function buildGuildHomePage(data: GuildHomeQueryData, section?: GuildHome
     return { title: '宗门', content: md.addText('获取宗门信息失败'), footer: back };
   }
   const permissions = guildHomePermissions(data);
-  const quote = (lines: string[], buttons: Button[] = []) => {
-    const contentLines = section && lines.length > 1 && /^【.+】$/.test(lines[0]) ? lines.slice(1) : lines;
+  const quote = (lines: string[], actions: Button[] = []) => {
+    const heading = /^【(.+)】$/.exec(lines[0] ?? '');
 
-    md.addBlockquote(createQuoteMarkdown(contentLines, buttons));
+    md.addBlockquote(bubbleSection({ title: heading?.[1], lines: heading ? lines.slice(1) : lines, actions }));
   };
   const upgrade = (kind: 'level' | 'vein' | 'shop') => {
     const name = { level: '宗门', vein: '灵脉', shop: '商店' }[kind];
@@ -65,18 +62,40 @@ export function buildGuildHomePage(data: GuildHomeQueryData, section?: GuildHome
   const header = [
     { label: '宗门', command: '/我的宗门' },
     { label: '演武', command: '/我的宗门 活动' },
-    { label: '宗门志', command: '/我的宗门 资料' },
-    ...(permissions.management ? [{ label: '议事', command: '/我的宗门 管理' }] : [])
+    { label: '宗门志', command: '/我的宗门 资料' }
   ].map(button => ({ ...button, selected: button.command === currentCommand }));
 
   const guildName = membership.guildName ?? '';
   const position = membership.isDeputy ? '代理宗主' : (membership.roleName ?? '未知');
   const storylineText = storyline.initialized ? (storyline.allCleared ? '今日主线已全部通关' : `主线战况：第${storyline.stageIndex}关`) : '主线战况：待查看';
 
-  if (section) {
-    md.addText(`${guild.level}级 · ID:${membership.guildId} · ${position}`);
-    md.addNewline();
-  }
+  const leaderTag = guild.leader.name?.trim() ? guild.leader.name + ' #' + guild.leader.userId : '#' + guild.leader.userId;
+  const requirements = guild.minRealmName ? '入宗要求：' + guild.minRealmName + '及以上' : '入宗要求：无额外境界要求';
+  const titles =
+    guild.titles
+      .map(title => title.trim())
+      .filter(Boolean)
+      .join('、') || '无';
+
+  md.addBlockquote(
+    bubbleSection({
+      title: guildName || '宗门',
+      id: membership.guildId,
+      lines: [
+        '状态：已加入宗门。',
+        '身份：' + position,
+        '等级：' + guild.level + '级',
+        '宗主：' + leaderTag,
+        '成员人数：' + guild.memberCount + '/' + guild.memberCapacity,
+        requirements,
+        '称号：' + titles
+      ],
+      actions: [
+        ...(permissions.management && section !== '管理' ? [{ label: '议事', command: '/我的宗门 管理' }] : []),
+        ...(!section && permissions.leader ? [{ label: '改名', command: '/宗门改名' }] : [])
+      ]
+    })
+  );
   if (section === '活动') {
     quote(
       ['【宗门演武】', storylineText],
@@ -96,13 +115,13 @@ export function buildGuildHomePage(data: GuildHomeQueryData, section?: GuildHome
       ]
     );
 
-    return { title: `【${guildName}】宗门演武`, header, content: md, footer: back };
+    return { title: '宗门 · 演武', header, content: md, footer: back };
   }
   if (section === '管理') {
     if (!permissions.management) {
       quote(['【宗门议事】', `当前身份：${position}`, '宗门事务由宗主、副宗主与长老主持。']);
 
-      return { title: `【${guildName}】宗门议事`, header, content: md, footer: back };
+      return { title: '宗门 · 议事', header, content: md, footer: back };
     }
     quote(['【宗门议事】', `当前身份：${position}`]);
     if (permissions.reviewer) {
@@ -139,7 +158,7 @@ export function buildGuildHomePage(data: GuildHomeQueryData, section?: GuildHome
     }
     if (permissions.leader) {
       quote(
-        ['【宗主事务】', `宗主：${guild.leader.name ?? ''} · 宗门ID：${membership.guildId}`],
+        ['【宗主事务】'],
         [
           { label: '改名', command: '/宗门改名' },
           { label: '入宗门槛', command: '/设置申请宗门最低境界' },
@@ -152,19 +171,9 @@ export function buildGuildHomePage(data: GuildHomeQueryData, section?: GuildHome
       quote(['【入宗要求】', guild.minRealmName ? `${guild.minRealmName}及以上` : '无境界要求'], [{ label: '入宗门槛', command: '/设置申请宗门最低境界' }]);
     }
 
-    return { title: `【${guildName}】宗门议事`, header, content: md, footer: back };
+    return { title: '宗门 · 议事', header, content: md, footer: back };
   }
   if (section === '资料') {
-    quote([
-      '【宗门志】',
-      `ID：${membership.guildId} · 宗主：${guild.leader.name ?? ''}(ID:${guild.leader.userId})`,
-      `称号：${
-        guild.titles
-          .map(title => title.trim())
-          .filter(Boolean)
-          .join('、') || '无'
-      }`
-    ]);
     quote([
       '【宗门底蕴】',
       `灵石：${guild.spiritStone}/${guild.spiritStoneCap} · 声望：${guild.prestige}/${guild.prestigeCap}`,
@@ -173,18 +182,17 @@ export function buildGuildHomePage(data: GuildHomeQueryData, section?: GuildHome
     const shopText = guild.shopLevel === null ? (unlockLevels.shop ? `${unlockLevels.shop}级开放` : '未开放') : `${guild.shopLevel}级`;
     const refreshText = guild.shopAutoRefresh.enabled ? ` · 自动刷新：${formatGuildShopAutoRefreshHours(guild.shopAutoRefresh.hours)}` : '';
 
-    quote(['【宗门商店】', `${shopText}${refreshText}`]);
+    quote(['【宗门商店】', `等级：${shopText}${refreshText}`]);
     quote([
       '【同门名册】',
-      `成员：${guild.memberCount}/${guild.memberCapacity}`,
+
       guild.viceLeaderLimit > 0
         ? `副宗主：${guild.viceLeaderCount}/${guild.viceLeaderLimit}`
         : `副宗主：${unlockLevels.viceLeader ? `${unlockLevels.viceLeader}级宗门开放` : '未开放'}`,
-      guild.elderLimit > 0 ? `长老：${guild.elderCount}/${guild.elderLimit}` : `长老：${unlockLevels.elder ? `${unlockLevels.elder}级宗门开放` : '未开放'}`,
-      guild.minRealmName ? `入宗要求：${guild.minRealmName}及以上` : '入宗要求：无'
+      guild.elderLimit > 0 ? `长老：${guild.elderCount}/${guild.elderLimit}` : `长老：${unlockLevels.elder ? `${unlockLevels.elder}级宗门开放` : '未开放'}`
     ]);
     quote(
-      ['【宗门记事】', `宗门ID：${membership.guildId}`],
+      ['【宗门记事】'],
       [
         { label: '简介', command: '/宗门简介' },
         { label: '公告', command: '/宗门公告' },
@@ -200,34 +208,13 @@ export function buildGuildHomePage(data: GuildHomeQueryData, section?: GuildHome
       ]
     );
 
-    return { title: `【${guildName}】宗门志`, header, content: md, footer: back };
+    return { title: '宗门 · 宗门志', header, content: md, footer: back };
   }
   if (guild.notice?.trim()) {
-    quote([guild.notice]);
+    quote(['【宗门公告】', guild.notice]);
   }
-  md.addBold(`【${guildName}】 ${guild.level}级(ID:${membership.guildId})`);
-  if (permissions.upgrade) {
-    md.addText(' ').addButton(markdownButtonLabel('升级条件'), { data: commandText('/我的宗门 管理') });
-  }
-  if (permissions.leader) {
-    md.addText(' ').addButton(markdownButtonLabel('改名'), { data: commandText('宗门改名') });
-  }
-  md.addNewline();
-  quote([
-    `称号：${
-      guild.titles
-        .map(title => title.trim())
-        .filter(Boolean)
-        .join('、') || '无'
-    }`
-  ]);
-  quote([`宗主：${guild.leader.name ?? ''}(ID:${guild.leader.userId})`]);
-  quote([`灵石：${guild.spiritStone}/${guild.spiritStoneCap}`]);
-  quote([`声望：${guild.prestige}/${guild.prestigeCap}`]);
-  quote(
-    [`灵脉：${guild.veinLevel === null ? '未开放' : `${guild.veinLevel}级`}`],
-    permissions.upgrade && guild.veinLevel !== null ? [{ label: '升级条件', command: '/我的宗门 管理' }] : []
-  );
+  quote(['【宗门资源】', `灵石：${guild.spiritStone}/${guild.spiritStoneCap}`, `声望：${guild.prestige}/${guild.prestigeCap}`]);
+  quote([`灵脉：${guild.veinLevel === null ? '未开放' : `${guild.veinLevel}级`}`]);
   const shopText = guild.shopLevel === null ? (unlockLevels.shop ? `${unlockLevels.shop}级开放` : '未开放') : `${guild.shopLevel}级`;
   const refreshText = guild.shopAutoRefresh.enabled ? ` · 自动刷新：${formatGuildShopAutoRefreshHours(guild.shopAutoRefresh.hours)}` : '';
 
@@ -235,7 +222,6 @@ export function buildGuildHomePage(data: GuildHomeQueryData, section?: GuildHome
     [`商店：${shopText}${refreshText}`],
     [
       ...(guild.shopLevel !== null ? [{ label: '商店', command: '/宗门商店' }] : []),
-      ...(permissions.upgrade && guild.shopLevel !== null ? [{ label: '升级条件', command: '/我的宗门 管理' }] : []),
       ...(membership.isLeader && guild.shopLevel !== null ? [{ label: '自动刷新', command: '/宗门商店自动刷新' }] : [])
     ]
   );
@@ -247,22 +233,30 @@ export function buildGuildHomePage(data: GuildHomeQueryData, section?: GuildHome
       { label: '宗门排行', command: '/排行榜 宗门榜' }
     ]
   );
-  quote([`副宗主人数：${guild.viceLeaderCount}/${guild.viceLeaderLimit}`]);
-  quote([`长老人数：${guild.elderCount}/${guild.elderLimit}`]);
   quote(
-    [`成员人数：${guild.memberCount}/${guild.memberCapacity}`],
+    [
+      '【同门事务】',
+      `副宗主人数：${guild.viceLeaderCount}/${guild.viceLeaderLimit}`,
+      `长老人数：${guild.elderCount}/${guild.elderLimit}`,
+      ...(permissions.reviewer ? [`待入宗申请：${data.pendingApplications}`] : [])
+    ],
     permissions.reviewer ? [{ label: data.pendingApplications > 0 ? `审核(${data.pendingApplications})` : '审核', command: '/宗门审核' }] : []
   );
-  quote([guild.minRealmName ? `入宗要求：${guild.minRealmName}及以上` : '入宗要求：无']);
 
   return {
+    title: '我的宗门',
     header,
     content: md,
     footer: [
-      { label: '日常', command: '/宗门日常' },
-      { label: '周常', command: '/宗门周常' },
-      { label: '同门', command: '/宗门成员列表' },
-      { label: '飞信', command: '/飞信 宗门' }
+      [
+        { label: '日常', command: '/宗门日常' },
+        { label: '周常', command: '/宗门周常' },
+        { label: '同门', command: '/宗门成员列表' }
+      ],
+      [
+        { label: '飞信', command: '/飞信 宗门' },
+        { label: '宗门列表', command: '/宗门列表' }
+      ]
     ]
   };
 }
