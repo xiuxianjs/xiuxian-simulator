@@ -12,7 +12,7 @@ const cases = [
   { handler: detail, command: '/我的武器', operation: 'equipment.detail', args: { typeName: '武器' }, reason: '未装备任何武器', expected: '/储物袋 装备', text: '没有穿戴不等于背包没有' },
   { handler: detail, command: '/我的饰品', operation: 'equipment.detail', args: { typeName: '饰品' }, reason: '请指定装备类型，例如：我的武器', expected: '/我的装备', text: '从当前穿戴面板核对部位名称' },
   { handler: detail, command: '/我的鞋子', operation: 'equipment.detail', args: { typeName: '鞋子' }, reason: '获取装备详情失败，请稍后重试\n\n重复提醒', expected: '/我的装备', text: '不自动换装、卸下或重试写入' },
-  { handler: bag, command: '/储物袋 装备 武器 2', operation: 'storage.equipment', args: { args: ['武器', '2'] }, reason: '查询装备失败，请稍后重试', expected: '/储物袋 装备', text: '不能证明没有持有装备' }
+  { handler: bag, command: '/储物袋 装备 武器 2', operation: 'storage.equipment', args: { args: ['武器', '2'], compact: true }, reason: '查询装备失败，请稍后重试', expected: '/储物袋 装备', text: '不能证明没有持有装备' }
 ];
 for (const entry of cases) for (const isPrivate of [false, true]) for (const mode of ['http', 'feedback']) {
   test(`${entry.command} ${mode} private=${isPrivate} ${entry.reason}`, async t => {
@@ -65,7 +65,7 @@ for (const capabilities of [[], [{ kind: 'viewDetail' }]]) for (const isPrivate 
     for (const text of ['原剑 #101', '品级：一品', '类型：武器', '物攻:12']) assert.ok(view.text.includes(text), view.text);
     assert.ok(view.text.includes(isPrivate ? '道晶购入 · 赠送后绑定' : '受赠绑定 · 不可转赠或上架'));
     assert.equal(view.text.includes('当前没有可用操作'), capabilities.length === 0);
-    assert.equal(view.commands.includes('/物品详情 装备 5'), capabilities.length > 0);
+    assert.equal(view.commands.includes('/储物袋 装备 武器 1 详情 101'), capabilities.length > 0);
     for (const command of ['/装备 101', '/解锁 装备 101', '/分解装备 101']) assert.ok(!view.commands.includes(command));
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   });

@@ -49,7 +49,7 @@ for (const isPrivate of [false, true]) for (const outcome of ['unknown', 'change
     const event = isPrivate ? app.events.privateMessage({ text: '/一键分解装备 一品', platform: 'qq-bot' }) : app.events.groupMessage({ text: '/一键分解装备 一品', platform: 'qq-bot' });
     const first = await app.runHandler(batch, event);
     assert.equal(first.messages.length, 1);
-    assert.ok(inspectMessage(first.messages[0].nodes).text.includes('确认时重新筛选当前范围'));
+    assert.ok(inspectMessage(first.messages[0].nodes).text.includes('批量分解跳过已升级或精炼装备，确认时重新核对范围'));
     const previewView = inspectMessage(first.messages[0].nodes);
     assert.ok(previewView.text.includes('请在 60 秒内发送 /确认分解 或 /取消。'));
     assert.ok(previewView.commands.includes('/确认分解'));

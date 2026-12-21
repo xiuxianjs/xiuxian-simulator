@@ -56,10 +56,10 @@ const renderNodes=nodes=>joinMarkdownParts(nodes,nodes.map(node=>{
 }));
 const panelText=payload=>renderNodes(md(payload))+'\n\n'+defaultBar(payload).map(button=>`[${button.value}]`).join(' ')+'\n';
 
-function assertPanel(payload, bar = true) {
-  assert.deepEqual(payload.map(part=>part.type),bar?['Markdown','BT.group']:['Markdown']);
-  assert.deepEqual(defaultBar(payload).map(button=>button.value),bar?['我','战','本','动','店']:[]);
-  assert.deepEqual(defaultBar(payload).map(button=>button.options.data),bar?['/我','/属性面板','/查看主线','/我的活动','/商店']:[]);
+function assertPanel(payload, compactHeader = true) {
+  assert.deepEqual(payload.map(part=>part.type),['Markdown','BT.group']);
+  assert.deepEqual(defaultBar(payload).map(button=>button.value),['我','战','本','动','店']);
+  assert.deepEqual(defaultBar(payload).map(button=>button.options.data),['/我','/属性面板','/查看主线','/我的活动','/商店']);
   assert.equal(md(payload)[0].type,'MD.bold');
   for(const button of buttons(md(payload)))assert.match(button.value,/^‹.+›$/);
   for(const quote of md(payload).filter(node=>node.type==='MD.blockquote')){
@@ -67,7 +67,7 @@ function assertPanel(payload, bar = true) {
     assert.ok(quote.value.some(node=>node.type==='MD.button'));
   }
   const firstQuote=md(payload).findIndex(node=>node.type==='MD.blockquote');
-  if(bar) assert.ok(md(payload).slice(0,firstQuote).some(node=>node.type==='MD.button'),'compact header precedes objects');
+  if(compactHeader) assert.ok(md(payload).slice(0,firstQuote).some(node=>node.type==='MD.button'),'compact header precedes objects');
 }
 
 test('settings preserves its native bubble and local controls after the combined API', async()=>{

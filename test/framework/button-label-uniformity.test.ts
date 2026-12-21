@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import ts from 'typescript';
 import { Format, onResponse, ResultCode, shutdownLogger } from 'alemonjs';
@@ -42,7 +43,11 @@ test('所有源码 Markdown 按钮必须经统一标题函数，原生键盘单�
     };
     visit(source);
   }
-  assert.ok(markdownCount >= 195, `扫描到 ${markdownCount} 个 Markdown 按钮`);
+  const sites = readdirSync('src', { recursive: true })
+    .filter(file => /\.tsx?$/.test(file))
+    .reduce((count, file) => count + (readFileSync(resolve('src', file), 'utf8').match(/\.addButton\s*\(/g)?.length ?? 0), 0);
+  assert.equal(markdownCount + keyboardCount, sites, '源码按钮调用必须全部经过类型检查');
+  assert.ok(markdownCount > 0);
   assert.ok(keyboardCount > 0);
   assert.deepEqual(missing, []);
 });

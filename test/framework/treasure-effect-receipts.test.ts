@@ -418,7 +418,10 @@ for (const scenario of scenarios) for (const isPrivate of [true, false]) {
       assert.match(view.text, /本次获得修为：100/);
       assert.doesNotMatch(view.text, /本次获得修为：120/);
     }
-    if (scenario.slug === 'dual-cultivation-jade') assert.match(view.text, /你的修为 100/);
+    if (scenario.slug === 'dual-cultivation-jade') {
+      assert.match(view.text, /你的修为：\+120/);
+      assert.match(view.text, /基础修为：\+100/);
+    }
     if (scenario.slug === 'counter-attack-jade') {
       assert.match(view.text, /修为 \+0/);
       assert.doesNotMatch(view.text, /修为 \+20/);

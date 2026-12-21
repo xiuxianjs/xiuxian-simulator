@@ -1,3 +1,4 @@
+import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { selectedInstance } from './instance';
 import { giftStateLines } from '../giftState';
 import { appendMiddlewareAdvice, appendMiddlewareBlocks } from '@src/response/middlewareReply';
@@ -124,15 +125,19 @@ const response = onResponse(selects, async e => {
           ]
         })
       );
+
       return;
     }
     const current = '/储物袋 装备 ' + activeType + ' ' + page;
     const item = selectedInstance(items, e.MessageText);
+
     if (item !== undefined) {
       if (item) {
         const ops = equipmentItemActions({ ...item, capabilities: item.capabilities.filter(c => ['lock', 'unlock', 'decompose'].includes(c.kind)) });
-        if (item.canUpgrade) ops.push({ label: '精炼', command: '/精炼装备 ' + item.id });
+
+        if (item.canUpgrade) { ops.push({ label: '精炼', command: '/精炼装备 ' + item.id }); }
         const [catalog] = equipmentItemActions({ ...item, capabilities: item.capabilities.filter(c => c.kind === 'viewDetail') });
+
         md.addBlockquote(
           section({
             title: item.displayName,
@@ -141,9 +146,10 @@ const response = onResponse(selects, async e => {
             actions: ops
           })
         );
-        if (catalog) md.addNewline().addButton('图鉴', { data: catalog.command });
-      } else md.addText('装备已移动或列表已变化，请返回重新选择');
+        if (catalog) { md.addNewline().addButton(markdownButtonLabel('图鉴'), { data: catalog.command }); }
+      } else { md.addText('装备已移动或列表已变化，请返回重新选择'); }
       await message.send(FormatGui({ isPrivate, bid, title: '装备详情', content: md, footer: [{ label: '返回装备', command: current }] }));
+
       return;
     }
     if (!activeType) {
@@ -203,8 +209,9 @@ const response = onResponse(selects, async e => {
         lines.push(item.attributeParts.slice(i, i + 2).join(' · '));
       }
       const actions = equipmentItemActions({ ...item, capabilities: item.capabilities.filter(c => c.kind === 'equip') });
-      if (item.canUpgrade) actions.push({ label: '升级', command: '/升级装备 ' + item.id });
-      if (item.capabilities.some(c => c.kind === 'viewDetail')) actions.push({ label: '详情', command: current + ' 详情 ' + item.id });
+
+      if (item.canUpgrade) { actions.push({ label: '升级', command: '/升级装备 ' + item.id }); }
+      if (item.capabilities.some(c => c.kind === 'viewDetail')) { actions.push({ label: '详情', command: current + ' 详情 ' + item.id }); }
       if (!actions.length) {
         lines.push('· 当前没有可用操作');
         hasUnavailableItem = true;

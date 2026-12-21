@@ -18,7 +18,8 @@ const bundle = await build({
     builder.onResolve({ filter: /^alemonjs$/ }, () => ({ path: pathToFileURL(resolve('node_modules/alemonjs/lib/index.js')).href, external: true }));
     builder.onResolve({ filter: /.*/ }, args => apps.has(args.path) || args.path.startsWith('@src/api/bot/') || ['@src/utils/useMessage', '@src/response/config', '@src/response/robotBusiness'].includes(args.path) ? { path: args.path, namespace: 'seam' } : undefined);
     builder.onLoad({ filter: /.*/, namespace: 'seam' }, () => ({ contents: `const s=globalThis.__moduleReturnNavigation;export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];export { useMessage } from 'alemonjs';// Navigation tests provide the decoded view model; HTTP decoding has separate contract tests.
-export const runRobotBusiness=async(_event,operation)=>({handled:false,data:operation==='player-shop.list'?s.result.data:s.result});
+export const runRobotBusiness=async(_event,operation)=>({handled:false,data:operation==='teams.overview'?{access:{ok:true},team:s.result.data}:
+  operation==='teams.my-applications'?{records:{...s.result.data,canUseSecondLayerFeature:true,isLeader:s.result.code==='LEADER'},pending:s.result.code==='LEADER'?s.result.data:null}:s.result.data});
 export const parseBackendTeamInfo=()=>{};export const parseBackendTeams=()=>{};export const parseBackendTeamWorkflow=()=>{};export const parseBackendTeamPendingApplications=()=>{};export const parseBackendShopList=()=>{};
 export default async()=>s.result;` }));
   }}]
@@ -39,11 +40,11 @@ async function render(name, command, result) {
 }
 
 test('no-team state reaches applications and invites; member state retains only service-authorized actions', async () => {
-  assert.deepEqual(await render('team', '/我的队伍', { code: 'NO_TEAM' }), ['/创建队伍', '/队伍列表', '/我的队伍申请', '/我的队伍邀请', '/更多 社交']);
+  assert.deepEqual(await render('team', '/我的队伍', { code: 'NO_TEAM' }), ['/创建队伍', '/队伍列表', '/我的队伍申请', '/我的队伍邀请', '/队伍战斗记录', '/更多 社交']);
   const actions = { canInvite: false, canManageMembers: false, canReviewApplications: false, canUseTeamMail: true, canViewDungeon: true, canDisband: false, canLeave: true };
   const data = { leaderName: '青云', members: [], actions };
   const member = await render('team', '/我的队伍', { code: 'OK', data });
-  assert.deepEqual(member, ['/飞信 队伍', '/查看秘境', '/离开队伍', '/更多 社交']);
+  assert.deepEqual(member, ['/飞信 队伍', '/查看秘境', '/离开队伍', '/队伍列表', '/队伍战斗记录', '/更多 社交']);
   const leader = await render('team', '/我的队伍', { code: 'OK', data: { ...data, actions: { ...actions, canReviewApplications: true, canDisband: true } } });
   assert.ok(leader.includes('/我的队伍申请'));
   assert.ok(leader.includes('/解散队伍'));

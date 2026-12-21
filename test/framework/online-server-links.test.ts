@@ -88,7 +88,7 @@ test('图鉴新分类、宝物稀有度与模板详情可直达网页', async t 
     assert.equal(result.messages.length, 1);
     const message = result.messages[0];
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
-    assert.match(message.text, /游戏图鉴提供公开资料，无需登录/);
+    assert.match(message.text, /状态：公开资料，无需登录/);
     const links = message.nodes.flatMap(node => node.type === 'BT.group' ? node.value.flatMap(row => row.value) : [])
       .filter(button => button.options?.type === 'link');
     assert.equal(links.length, 1);
@@ -131,14 +131,18 @@ for (const channelMode of [undefined, false, true]) {
         }
       }
     }
-    assert.equal(urls.length, 4);
+    assert.equal(urls.length, 5);
+    assert.equal(urls[4].origin, 'https://tatian.alemonjs.com');
+    assert.equal(urls[4].pathname, '/loadout');
+    assert.equal(urls[4].search, urls[3].search);
+    assert.equal(urls[4].hash, urls[3].hash);
     for (const url of urls.slice(0, 2)) {
       assert.equal(url.origin, 'https://tatian.alemonjs.com');
       assert.equal(url.pathname, '/');
       assert.equal(url.searchParams.get('nav'), 'encyclopedia');
       assert.equal(url.searchParams.has('server'), false);
     }
-    for (const url of urls.slice(2)) {
+    for (const url of urls.slice(2, 4)) {
       assert.equal(url.origin, 'https://tatian-online.alemonjs.com');
       assert.deepEqual(url.searchParams.getAll('server'), channelMode ? ['channel'] : url.pathname === '/login' ? ['official'] : []);
     }
