@@ -276,7 +276,7 @@ export function createGameRouter() {
     xiuxian.use(['我的灵根', '灵根', '灵根材料', '灵根培养', '灵根确认培养', '灵根晋品'], () => import('@src/response/spiritRoot/res'));
 
     // 基础查询层
-    xiuxian.use('排行榜', () => import('@src/response/leaderboard/res'));
+    xiuxian.use(['排行榜', '宗门榜', '宗门排行'], () => import('@src/response/leaderboard/res'));
     xiuxian.use('所有成就', () => import('@src/response/achievements/allAchievements/res'));
     xiuxian.use('我的称号', () => import('@src/response/title/myTitles/res'));
     xiuxian.use('佩戴称号', () => import('@src/response/title/activateTitle/res'));
@@ -665,7 +665,26 @@ export function createGameRouter() {
     xiuxian.use('妖塔排行榜', () => import('@src/response/demonTower/leaderboard/res'));
     xiuxian.use(['丹师排行榜', '炼丹师排行榜'], () => import('@src/response/alchemy/leaderboard/res'));
     xiuxian.use(
-      ['锻造师榜', '宝录收藏榜', '灵植师榜', '同届新秀榜', '灵脉宗门榜', '宗门主线榜', '竞技周榜', '珍宝楼商誉榜', '灵石榜', '灵晶榜'],
+      [
+        '锻造师榜',
+        '宝录收藏榜',
+        '灵植师榜',
+        '同届新秀榜',
+        '宗门实力榜',
+        '宗门天骄榜',
+        '宗门等级榜',
+        '宗门声望榜',
+        '宗门财富榜',
+        '宗门灵脉榜',
+        '宗门活跃榜',
+        '宗门成长榜',
+        '灵脉宗门榜',
+        '宗门主线榜',
+        '竞技周榜',
+        '珍宝楼商誉榜',
+        '灵石榜',
+        '灵晶榜'
+      ],
       () => import('@src/response/leaderboard/collectionRes')
     );
     xiuxian.use('人气排行榜', () => import('@src/response/leaderboard/popularity/res'));

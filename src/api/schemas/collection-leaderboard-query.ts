@@ -22,10 +22,16 @@ function parseEntry(value: unknown) {
     throw new Error('排行榜条目无效');
   }
 
-  return { rank, playerId, name: text(row.name), level, exp, unlocked, score, progress, balance, hidden };
+  const metric = row.value === undefined ? '0' : text(row.value);
+
+  if (!/^-?\d{1,19}$/u.test(metric)) {
+    throw new Error('宗门榜数值无效');
+  }
+
+  return { metric, rankChange: number(row.rankChange ?? 0), rank, playerId, name: text(row.name), level, exp, unlocked, score, progress, balance, hidden };
 }
 
-export function parseCollectionLeaderboard(value: unknown) {
+export function parseCollectionLeaderboard(value: unknown, guild = false) {
   const result = record(value);
 
   if (!Array.isArray(result.items) || result.items.length > 10) {
@@ -36,11 +42,12 @@ export function parseCollectionLeaderboard(value: unknown) {
   const total = number(result.total);
   const totalPages = number(result.totalPages);
 
-  if (page < 1 || page > totalPages || totalPages > 5 || total < 0 || total > 50) {
+  if (page < 1 || page > totalPages || totalPages > (guild ? 10 : 5) || total < 0 || total > 50) {
     throw new Error('排行榜分页无效');
   }
 
   return {
+    gap: result.gap === undefined ? '' : text(result.gap),
     items: result.items.map(parseEntry),
     self: result.self === null ? null : parseEntry(result.self),
     scope: result.scope === undefined ? '' : text(result.scope),

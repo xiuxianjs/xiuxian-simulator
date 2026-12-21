@@ -243,7 +243,8 @@ export function buildGuildHomePage(data: GuildHomeQueryData, section?: GuildHome
     [storylineText],
     [
       { label: '查看', command: '/宗门主线' },
-      { label: '战备', command: '/宗门战备' }
+      { label: '战备', command: '/宗门战备' },
+      { label: '宗门排行', command: '/排行榜 宗门榜' }
     ]
   );
   quote([`副宗主人数：${guild.viceLeaderCount}/${guild.viceLeaderLimit}`]);
