@@ -28,12 +28,11 @@ const handlers=await import('data:text/javascript;base64,'+Buffer.from(bundle.ou
 const output=goTestFixture(['test','./internal/httpapi','-run','^TestRobotBusinessLeaderboardMenu','-v','-count=1'], {cwd:fileURLToPath(new URL('../../xiuxian-game-server/',import.meta.url)),encoding:'utf8',maxBuffer:64*1024*1024});
 const rows=[...output.matchAll(/ROBOT_LEADERBOARD_MENU=(.+)/g)].map(m=>JSON.parse(m[1]));assert.equal(rows.length,12);
 async function run(kind,row,isPrivate){Object.assign(state,{kind,row,sent:[],calls:[],next:0,legacyCalls:0});const e={name:'message.create',UserId:'player',uid:1,MessageText:row.text,isPrivate};await framework.run(handlers[kind], e, ()=>state.next++);return structuredClone(state.sent);}
-test('leaderboard tabs number entries and reach every active board', async () => {
+test('leaderboard tabs show all active boards in grouped buttons without navigation', async () => {
  const tabs=['/排行榜 综合榜','/排行榜 玩法榜','/排行榜 宗门榜'];
  const toolbar=['/我','/属性面板','/查看主线','/我的活动','/商店'];
  for(const row of rows.filter(r=>r.state==='ready')) for(const isPrivate of [false,true]){
   const entries=row.v1.data.flatMap(({menu})=>menu && !mentionsRetiredFeature(menu.command) && !mentionsRetiredFeature(menu.label)?[menu]:[]);
-  const descriptions=new Map(entries.map(entry=>[entry.command,entry.description]));
   const render=async text=>{
    const actual=await run('current',{...row,text},isPrivate);
    assert.deepEqual(state.calls,[{op:'leaderboard.menu',args:row.arguments}]);
@@ -46,24 +45,26 @@ test('leaderboard tabs number entries and reach every active board', async () =>
    assert.ok(!view.text.includes(row.v1.data.find(entry=>entry.menuHint).menuHint));
    const markdown=actual[0].find(node=>node.type==='Markdown');
    const blocks=markdown.value.filter(node=>node.type==='MD.blockquote');
-   if(text===tabs[2]){
-    const commands=view.commands.slice(3, -7);
-    assert.equal(commands.length,10);
-    return {view,commands};
-   }
-   const commands=blocks.map(({value})=>{
-    assert.equal(value[0].type, 'MD.bold');
-    assert.match(value[1].value, /^ #\d+$/u);
-    const [button] = value.filter(node => node.type === 'MD.button');
-    assert.equal(button.value, '‹查看榜单›');
-    assert.equal(button.options.autoEnter,false);
-    assert.ok([...button.options.data].length<=80);
-    const description = descriptions.get(button.options.data);
-    if (description) assert.ok(value.some(node => node.type === 'MD.text' && node.value === '说明：' + description));
-    return button.options.data;
+   const commands=blocks.flatMap(({value})=>{
+    assert.equal(value[0].type,'MD.bold');
+    const buttons=value.filter(node=>node.type==='MD.button');
+    assert.ok(buttons.length>0);
+    let inRow=0;
+    for(const node of value){
+     if(node.type==='MD.newline')inRow=0;
+     if(node.type==='MD.button')assert.ok(++inRow<=3);
+    }
+    return buttons.map(button=>{
+     assert.notEqual(button.value,'‹查看榜单›');
+     assert.equal(button.options.autoEnter,false);
+     assert.ok([...button.options.data].length<=80);
+     return button.options.data;
+    });
    });
-   assert.deepEqual(view.commands.slice(3, 3 + commands.length),commands);
-   assert.equal(view.commands.at(-6), '/我的资料');
+   assert.deepEqual(view.commands.slice(3,3+commands.length),commands);
+   assert.ok(view.commands.length-toolbar.length<=18);
+   assert.ok(!view.commands.some(command=>/^\/排行榜 .* \d+$/.test(command)));
+   assert.equal(view.commands.at(-6),text===tabs[2]?'/排行榜':'/我的资料');
    return {view,commands};
   };
   const general=await render('/排行榜');
@@ -72,16 +73,10 @@ test('leaderboard tabs number entries and reach every active board', async () =>
   assert.ok(gameplay.view.text.includes('▸玩法榜'));
   assert.deepEqual((await render('/排行榜 2')).view.commands,gameplay.view.commands);
   assert.deepEqual((await render(tabs[0])).view.commands,general.view.commands);
-  const pages = [];
-  for (const tab of tabs) {
-   let page = 1;
-   let result = await render(tab);
-   pages.push(result);
-   while (result.view.commands.includes(`${tab} ${page + 1}`)) {
-    page++;
-    result = await render(`${tab} ${page}`);
-    pages.push(result);
-   }
+  const pages=[general,gameplay,await render(tabs[2])];
+  assert.deepEqual(pages.map(page=>page.commands.length),[13,9,10]);
+  for(const [page,labels] of [[general,['修为战力','历练成长','财富经营','道友声望']],[gameplay,['修仙百业','收藏垂钓','竞技挑战']]]){
+   for(const label of labels)assert.ok(page.view.text.includes(label));
   }
   const allText = pages.map(result => result.view.text).join('\n');
   assert.match(allText, /个人主线榜/);
