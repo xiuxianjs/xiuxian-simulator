@@ -6,6 +6,7 @@ import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {build} from 'esbuild';
+import {inspectMessage} from 'alemonjs/testing';
 
 const state=globalThis.__companionQueries={sent:[],calls:0};
 const framework = createPresentationHarness(state);
@@ -40,7 +41,27 @@ function original(row){state.error=false;state.access={ok:true,realmName:'炼气
 const names={'companion.info':'info','companion.tasks':'dailyTask','companion.gift-records':'giftRecords'};
 test('companion info/tasks/gift records preserve native private/group bubbles and original page/claim behavior',async()=>{
  for(const row of rows.filter(r=>r.result.branch==='business'))for(const isPrivate of [true,false]){
-  state.result=row.result;state.app=original(row);const name=names[row.op];const actual=await render(name,row,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.op,row.op);assert.deepEqual(state.args,row.args,row.text);assert.equal(actual.length,1);assert.deepEqual(actual,await render('old_'+name,row,isPrivate),row.text);
+  state.result=row.result;state.app=original(row);const name=names[row.op];const actual=await render(name,row,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.op,row.op);assert.deepEqual(state.args,row.args,row.text);assert.equal(actual.length,1);const view=inspectMessage(actual[0]);
+  assert.deepEqual(view.commands.slice(-5),['/我','/属性面板','/查看主线','/我的活动','/商店']);
+  if(name==='giftRecords'){
+    const old=inspectMessage((await render('old_'+name,row,isPrivate))[0]);
+    for(const command of old.commands.filter(c=>c.startsWith('/赠礼记录')))assert.ok(view.commands.includes(command),command);
+    continue;
+  }
+  assert.ok(view.commands.includes(name==='info'?'/更多 社交':'/我的道侣'));
+  if(row.result.success && name==='info'){
+    const data=h.parseRobotCompanionInfo(row.result.data);
+    for(const text of [data.partnerName,'已结为道侣',`同心值：${data.tongxin}`,`灵契值：${data.intimacy}`])assert.ok(view.text.includes(text),view.text);
+    for(const command of ['/道侣任务','/道侣签到','/道侣月卡','/一键照料道侣灵田','/双修','/解除道侣'])assert.ok(view.commands.includes(command),command);
+  }else if(row.result.success){
+    const data=h.parseRobotCompanionTasks(row.result.data);
+    if(data.code==='AUTO_CLAIM_HINT')assert.ok(view.text.includes(data.data.message));
+    else for(const task of data.data.tasks)assert.ok(view.text.includes(`进度：${task.completedCount}/${task.dailyLimit}`));
+  }else{
+    const reply=row.result.middleware.replies.at(-1);
+    for(const button of reply.buttons)assert.ok(view.commands.includes(button.command),button.command);
+    assert.ok(view.text.includes(reply.text)||view.text.includes('加载失败'),view.text);
+  }
  }
 });
 test('companion queries delegate middleware to parent without business bubble or extra game HTTP',async()=>{

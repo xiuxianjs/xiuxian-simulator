@@ -30,8 +30,11 @@ export function parseCompanionTasks(data: unknown): CompanionTasksQueryData {
       !record(task) ||
       !taskType(task.taskType) ||
       !integer(task.limit) ||
+      task.limit <= 0 ||
       !integer(task.completedCount) ||
+      task.completedCount < 0 ||
       !integer(task.earnedTongxin) ||
+      task.earnedTongxin < 0 ||
       !Array.isArray(task.rewardAmounts) ||
       !task.rewardAmounts.every(integer)
     ) {
