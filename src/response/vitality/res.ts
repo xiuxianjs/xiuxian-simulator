@@ -5,6 +5,7 @@ import { selects } from '@src/response/config';
 import { sendMiddlewareReply } from '@src/response/middlewareReply';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { internalCommandText } from '@src/utils/commandPrefix';
+import { companionActivityView } from '@src/response/companion/activityView';
 
 const modes: Readonly<Record<string, string>> = {
   '': 'home',
@@ -51,7 +52,9 @@ export default onResponse(selects, async e => {
   }
   const tail = (match[1] ?? '').trim();
   const confirmation = /^(确认|残谱)\s+(r1_[a-z0-9]+_cv_[a-z0-9]+_[0-9a-f]{24})$/u.exec(tail);
-  const args = confirmation ? { mode: confirmation[1] === '确认' ? 'confirm' : 'verse', reference: confirmation[2] } : { mode: Object.hasOwn(modes, tail) ? modes[tail] : undefined };
+  const args = confirmation
+    ? { mode: confirmation[1] === '确认' ? 'confirm' : 'verse', reference: confirmation[2] }
+    : { mode: Object.hasOwn(modes, tail) ? modes[tail] : undefined };
 
   if (!args.mode) {
     await sendMiddlewareReply(e, { title: '怡红院', heading: '', text: '请选择调息、勾栏或听曲。', buttons: [back], advice: [] });
@@ -61,10 +64,25 @@ export default onResponse(selects, async e => {
   await showVitality(e, args, next);
 });
 
-export async function showVitality(e: GameEvent, args: Record<string, unknown>, next: Next) {
-  const result = await runRobotBusiness(e, 'vitality.command', args, parseReply, next);
+export async function showVitality(e: GameEvent, args: Record<string, unknown>, next: Next, dual = false) {
+  if (!dual) {
+    const result = await runRobotBusiness(e, 'vitality.command', args, parseReply, next);
 
-  if (!result.handled) {
-    await sendMiddlewareReply(e, result.data, 'footer');
+    if (!result.handled) {
+      await sendMiddlewareReply(e, result.data, 'footer');
+    }
+
+    return;
+  }
+  const view = companionActivityView(e, '道侣 · 双修', true);
+
+  try {
+    const result = await runRobotBusiness(e, 'vitality.command', args, parseReply, next, view.render, undefined, view.handleError);
+
+    if (!result.handled) {
+      await view.renderDual(result.data);
+    }
+  } catch {
+    await view.pending();
   }
 }
