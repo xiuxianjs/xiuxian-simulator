@@ -61,6 +61,6 @@ test('resignation retains original confirmation and committed message; errors en
 });
 test('role transport errors preserve error feedback without a retry API',async()=>{
  state.transportError=true;
- try{for(const name of ['appoint','resign'])assert.ok(textOf(await render(name,name==='appoint'?'/设置身份为 长老 4':'/卸任 1',{})).includes('网络超时'));}
+ try{for(const name of ['appoint','resign'])assert.ok(textOf(await render(name,name==='appoint'?'/设置身份为 长老 4':'/卸任 1',{})).includes('结果待核对'));}
  finally{state.transportError=false;}
 });

@@ -1,84 +1,55 @@
-import { commandText } from '@src/utils/commandPrefix';
-import { markdownButtonLabel } from '@src/utils/buttonLabel';
-import { useMessage } from '@src/utils/useMessage';
-/**
- * 宗门改职 —— 展示成员列表 + 可设置的职位按钮
- */
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseGuildRoleOptions } from '@src/api/bot/guild-role-options-queries';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { onResponse, useEvent } from 'alemonjs';
+import { guildMemberView, guildMembers, backToGuild } from '../memberView';
+
 export default onResponse(selects, async e => {
-  const [message] = useMessage();
-  const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
   const [, next] = useEvent();
+  const view = guildMemberView(e, 'guild.role-options', '宗门改职', false, [{ label: '刷新职位', command: '/宗门改职' }, guildMembers]);
 
   try {
-    const loaded = await runRobotBusiness(e, 'guild.role-options', {}, parseGuildRoleOptions, next, async reply => {
-      await message.send(FormatGui({ isPrivate, bid, title: '', content: Format.createMarkdown().addText(reply.text) }));
-    });
+    const loaded = await runRobotBusiness(e, 'guild.role-options', {}, parseGuildRoleOptions, next, view.render, undefined, view.handleError);
 
     if (loaded.handled) {
       return;
     }
-    const userId = e.uid;
-    const { guildName, roles: allRoles } = loaded.data;
-    const members = loaded.data.members.map(member => ({
-      ...member,
-      userName: member.userExists ? `${member.name}（${member.realmName ?? '未知'}）` : '未知',
-      roleName: member.roleName ?? '弟子'
-    }));
+    const d = loaded.data;
 
-    const md = Format.createMarkdown();
+    if (d.membershipStatus !== 'joined') {
+      await view.send([{ lines: [d.membershipStatus === 'not_joined' ? '状态：尚未加入宗门。' : '状态：成员职位加载失败。'] }]);
 
-    // 可用职位提示
-    md.addText(`职位：${allRoles.map(r => r.name).join('、')}`);
-    md.addNewline();
-    md.addText('点击对应职位按钮即可变更');
-    md.addNewline();
-    md.addNewline();
-
-    for (const member of members) {
-      // 跳过自己
-      if (member.userId === userId) {
-        continue;
-      }
-
-      // 标题行：当前职位 + 名字
-      let titleLine = '';
-
-      if (member.isDeputy) {
-        titleLine += `【代理宗主】${member.userName}`;
-      } else {
-        titleLine += `【${member.roleName}】${member.userName}`;
-      }
-
-      const quote = Format.createMarkdown().addText(titleLine);
-
-      // 可执行的任命选项由服务端按权限和席位裁决。
-      for (const role of member.appointableRoles) {
-        quote.addText(' ').addButton(markdownButtonLabel(`${role.name}`), { data: commandText(`设置身份为 ${role.name} ${member.userId}`) });
-      }
-      md.addBlockquote(quote);
+      return;
     }
+    const rows = d.members.filter(member => member.userId !== e.uid);
 
-    void message.send(
-      FormatGui({
-        isPrivate,
-        bid,
-        title: `【${guildName}】职位变更`,
-        content: md,
-        footer: [
-          { label: '返回', command: '/宗门成员列表' },
-          { label: '宗门', command: '/我的宗门' }
-        ]
-      })
+    await view.send(
+      [
+        {
+          plain: true,
+          lines: [
+            rows.length ? '状态：选择成员与可任命职位。' : '状态：暂无可管理成员。',
+            '宗门：' + d.guildName,
+            '职位：' + d.roles.map(role => role.name).join('、'),
+            '说明：任命权限及职位名额由宗门规则校验。'
+          ]
+        },
+        ...rows.map(member => ({
+          title: member.userExists ? (member.name ?? '未知') : '未知',
+          id: member.userId,
+          lines: [
+            '当前职位：' + (member.isDeputy ? '代理宗主' : (member.roleName ?? '弟子')),
+            '境界：' + (member.realmName ?? '未知'),
+            '状态：' + (member.appointableRoles.length ? '可调整职位' : '暂无可任命职位')
+          ],
+          actions: member.appointableRoles
+            .map(role => ({ label: role.name, command: '/设置身份为 ' + role.name + ' ' + member.userId }))
+            .filter(action => [...action.command].length <= 80)
+        }))
+      ],
+      [[{ label: '刷新职位', command: '/宗门改职' }, guildMembers], [backToGuild]]
     );
-  } catch (error) {
-    await message.send(
-      FormatGui({ isPrivate, bid, title: '', content: Format.createMarkdown().addText(error instanceof Error ? error.message : '获取数据失败') })
-    );
+  } catch {
+    await view.pending();
   }
 });

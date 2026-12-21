@@ -27,7 +27,7 @@ async function render(name, text, raw, failure=false) {
   state.raw = raw; state.sent = []; state.calls = 0;
   const event = { name: 'message.create', UserId: 'player', MessageText: text, isPrivate: true, uid:1 };
   await framework.run(handlers[name], event, async () => { throw new Error('unexpected next'); });
-  assert.equal(state.calls, 1); assert.equal(state.sent.length, raw.outcome === 'no_target' ? 0 : 1);
+  assert.equal(state.calls, 1); assert.equal(state.sent.length, 1);
   if (!state.sent.length) return [];
   return flatten(state.sent[0]);
 }
@@ -43,12 +43,12 @@ test('kick preserves grouped directory, missing user names, result, failures and
   if(!row.result.success)assert.ok(text.includes(raw.text));
   else if(raw.outcome==='directory'){
    if(!raw.data.kickableMembers.length)assert.ok(text.includes('当前没有可踢出的成员，或您没有踢人权限'));
-   else{assert.ok(text.includes('点击 [踢出] 可直接踢出对应成员'));assert.ok(commands(nodes).includes('/我的宗门'));for(const m of raw.data.kickableMembers){assert.ok(commands(nodes).includes('/踢出成员 '+m.userId));assert.ok(text.includes(m.userExists?m.name:'未知'));}}
+   else{assert.ok(text.includes('踢出后成员离开当前宗门'));assert.ok(commands(nodes).includes('/我的宗门'));for(const m of raw.data.kickableMembers){assert.ok(commands(nodes).includes('/踢出成员 '+m.userId));assert.ok(text.includes(m.userExists?m.name:'未知'));}}
   }else if(raw.outcome==='result')assert.ok(text.includes(raw.message));
  }
 });
 test('kick transport failure sends once without retry',async()=>{
  state.transportError=true;
- try{assert.ok(textOf(await render('kick','/踢出成员 2',{})).includes('网络超时'));}
+ try{assert.ok(textOf(await render('kick','/踢出成员 2',{})).includes('结果待核对'));}
  finally{state.transportError=false;}
 });

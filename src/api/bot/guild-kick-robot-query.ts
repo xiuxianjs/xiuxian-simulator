@@ -30,5 +30,5 @@ export function parseRobotGuildKick(value: unknown) {
     throw new Error('踢出成员响应不完整');
   }
 
-  return { outcome: 'result' as const, message: row.message };
+  return { outcome: 'result' as const, message: row.message, receipt: parseGuildMemberMutation(row.receipt) };
 }

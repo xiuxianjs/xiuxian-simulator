@@ -75,7 +75,9 @@ for (const entry of cases) for (const isPrivate of [false, true]) for (const mod
     assert.equal(result.messages.length, 1);
     const message = result.messages[0];
     const view = inspectMessage(message.nodes);
-    assert.ok(view.text.includes(entry.reason));
+    const expectedReason = entry.reason === '职位【宗师】不存在' ? '未找到匹配职位，请检查职位名称' : entry.reason;
+    assert.ok(view.text.includes(expectedReason));
+    if(entry.reason === '职位【宗师】不存在')assert.ok(!view.text.includes('宗师'));
     assert.ok(view.text.includes(entry.text), view.text);
     assert.ok(view.commands.includes(entry.expected));
     assert.ok(!view.commands.some(command => /^\/(?:宗门审核同意|宗门审核拒绝|设置身份为|退出宗门|解散宗门|踢出成员|加入宗门|创建宗门|取消宗门申请)(?:\s|$)/.test(command)));
