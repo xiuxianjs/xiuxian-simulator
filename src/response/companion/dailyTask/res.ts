@@ -1,96 +1,60 @@
-import { useMessage } from '@src/utils/useMessage';
-/**
- * 道侣日常任务 - 查看
- *
- * 指令：
- *   /道侣任务         → 查看任务列表
- *   /道侣任务 领取     → 提示已改为自动发放
- */
 import { parseRobotCompanionTasks } from '@src/api/bot/companion-robot-query';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { onResponse, useEvent } from 'alemonjs';
+import { companionQueryView, backToCompanion } from '../queryView';
 
 export default onResponse(selects, async e => {
-  const [message] = useMessage();
-  const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
-  const rawText = e.MessageText.trim();
-  const match = rawText.match(/^[!！/#＃]?道侣任务(?:\s+(.*))?\s*$/);
-  const args = match?.[1]?.trim() ?? '';
-
   const [, next] = useEvent();
+  const match = (e.MessageText ?? '').trim().match(/^[!！/#＃]?道侣任务(?:\s+(.*))?\s*$/);
 
   if (!match) {
     return next();
   }
-  let response;
+  const args = match[1]?.trim() ?? '';
+  const view = companionQueryView(e, true);
 
   try {
-    response = await runRobotBusiness(e, 'companion.tasks', { args }, parseRobotCompanionTasks, next, async reply => {
-      await message.send(
-        FormatGui({
-          isPrivate,
-          bid,
-          title: reply.title,
-          content: Format.createMarkdown().addText(reply.text),
-          footer: reply.buttons.length ? reply.buttons : undefined
-        })
-      );
-    });
-  } catch {
-    void message.send(FormatGui({ isPrivate, bid, title: '道侣任务', content: Format.createMarkdown().addText('查看道侣任务失败，请稍后再试') }));
+    const response = await runRobotBusiness(e, 'companion.tasks', { args }, parseRobotCompanionTasks, next, view.render, undefined, view.handleError);
 
-    return;
-  }
-  if (response.handled) {
-    return;
-  }
-  const result = response.data;
+    if (response.handled) {
+      return;
+    }
+    const result = response.data;
 
-  if (result.code === 'AUTO_CLAIM_HINT') {
-    const md = Format.createMarkdown();
+    if (result.code === 'AUTO_CLAIM_HINT') {
+      await view.send([{ lines: ['状态：任务奖励自动发放。', result.data.message], actions: [{ label: '查看任务', command: '/道侣任务' }] }]);
 
-    md.addText(result.data.message);
+      return;
+    }
+    const tasks = result.data.tasks;
 
-    void message.send(
-      FormatGui({
-        isPrivate,
-        bid,
-        title: '道侣任务',
-        content: md,
-        footer: [
-          { label: '道侣任务', command: '/道侣任务' },
-          { label: '我的道侣', command: '/我的道侣' }
-        ]
-      })
+    await view.send(
+      [
+        {
+          lines: [
+            !tasks.length
+              ? '状态：暂无道侣任务。'
+              : tasks.every(task => task.completedCount >= task.dailyLimit)
+                ? '状态：今日任务全部完成。'
+                : '状态：今日道侣任务。',
+            '说明：完成活动后同心值自动发放。'
+          ]
+        },
+        ...tasks.map(task => ({
+          title: task.name,
+          id: task.index,
+          lines: [
+            `状态：${task.completedCount >= task.dailyLimit ? '已完成' : task.completedCount > 0 ? '进行中' : '未开始'}`,
+            `进度：${task.completedCount}/${task.dailyLimit}`,
+            `同心值奖励：${task.rewardDesc}`,
+            `已获得：${task.earnedTongxin} 同心值`
+          ]
+        }))
+      ],
+      [[{ label: '双修', command: '/双修' }], [backToCompanion]]
     );
-
-    return;
+  } catch {
+    await view.failure();
   }
-
-  const md = Format.createMarkdown();
-
-  for (const task of result.data.tasks) {
-    const statusText = task.completedCount > 0 ? '已完成' : '未完成';
-    const progressText = `${task.completedCount}/${task.dailyLimit}`;
-    const earnedText = task.earnedTongxin > 0 ? `（已获得 ${task.earnedTongxin} 同心值）` : '';
-
-    md.addText(`【${task.index}】${task.name}`);
-    md.addBlockquote(createQuoteMarkdown([`同心值：${task.rewardDesc}`, `进度：${progressText}`, `状态：${statusText}${earnedText}`]));
-  }
-
-  void message.send(
-    FormatGui({
-      isPrivate,
-      bid,
-      title: '道侣日常任务',
-      content: md,
-      footer: [
-        { label: '信息', command: '/我的道侣' },
-        { label: '双修', command: '/双修' }
-      ]
-    })
-  );
 });

@@ -1,8 +1,8 @@
-import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
-import { Format, logger, onResponse, useEvent } from 'alemonjs';
+import { onResponse, useEvent } from 'alemonjs';
+import { companionActivityView } from './activityView';
+import { backToCompanion } from './queryView';
 
 export function companionRewardResponse(
   operation: 'companion.claim-daily' | 'companion.claim-month-card',
@@ -10,34 +10,29 @@ export function companionRewardResponse(
   decode: (value: unknown) => string[]
 ) {
   return onResponse(selects, async e => {
-    const [message] = useMessage();
     const [, next] = useEvent();
-    const render = async (lines: string[]) => {
-      await message.send(
-        FormatGui({
-          isPrivate: e.isPrivate ?? false,
-          bid: e.UserId,
-          title,
-          content: Format.createMarkdown().addBlockquote(
-            createQuoteMarkdown(lines, [
-              { label: '代签到', command: '/道侣签到' },
-              { label: '代领月卡', command: '/道侣月卡' }
-            ])
-          ),
-          footer: [{ label: '我的道侣', command: '/我的道侣' }]
-        })
-      );
-    };
+    const view = companionActivityView(e, title);
 
     try {
-      const response = await runRobotBusiness(e, operation, {}, decode, next, reply => render([reply.text]));
+      const response = await runRobotBusiness(e, operation, {}, decode, next, view.render, undefined, view.handleError);
 
-      if (!response.handled) {
-        await render(response.data);
+      if (response.handled) {
+        return;
       }
-    } catch (error) {
-      logger.error(`${title}失败`, error);
-      await render(['道侣代领结果暂时无法显示，请稍后重试；已结算的奖励不会重复发放。']);
+      const [recipient, ...remaining] = response.data;
+      const progress = operation === 'companion.claim-daily' ? remaining.shift() : undefined;
+      const ownership = remaining.pop();
+      const other = operation === 'companion.claim-daily' ? { label: '代领月卡', command: '/道侣月卡' } : { label: '代签到', command: '/道侣签到' };
+
+      await view.send(
+        [
+          { lines: ['状态：领取成功。', recipient, ...(progress ? [progress] : [])] },
+          { title: '本次奖励', lines: [...(remaining.length ? remaining : ['状态：本次无额外奖励明细。']), ...(ownership ? [ownership] : [])] }
+        ],
+        [[other], [backToCompanion]]
+      );
+    } catch {
+      await view.pending();
     }
   });
 }

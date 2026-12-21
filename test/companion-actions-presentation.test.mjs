@@ -43,12 +43,16 @@ function original(row){state.access={ok:true,realmName:'炼气'};
 }
 test('companion accept/reject/breakup retain original private/group list, confirmation, narrative and repeated feedback',async()=>{
  for(const row of rows.filter(r=>r.result.branch==='business'))for(const isPrivate of [true,false]){
-  const name=row.op.split('.').at(-1);state.result=row.result;state.app=original(row);const actual=await render(name,row,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.op,row.op);assert.deepEqual(state.args,row.args,row.text);assert.equal(actual.length,1);const expected=bubbleSemantics(await render('old_'+name,row,isPrivate));
-  const shown=bubbleSemantics(actual);
-  if(!row.result.success && row.result.middleware.replies.at(-1).text.includes('需达到炼气三层后开放道侣')){
-    assert.equal(shown.text,'玩法尚未开放 需达到炼气三层后开放道侣');
-    assert.ok(shown.commands.includes('/天书'));
-  }else assert.deepEqual(shown,expected,row.text);
+  const name=row.op.split('.').at(-1);state.result=row.result;state.app=original(row);const actual=await render(name,row,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.op,row.op);assert.deepEqual(state.args,row.args,row.text);assert.equal(actual.length,1);const view=bubbleSemantics(actual);
+  if(!row.result.success){const reply=row.result.middleware.replies.at(-1);assert.ok(view.text.includes(reply.text.replace(/\s+/g,' ')),view.text);for(const b of reply.buttons)assert.ok(view.commands.includes(b.command));}
+  else if(name==='breakup'){
+    const data=row.result.data;
+    assert.ok(view.commands.includes('/我的道侣'));
+    assert.ok(view.text.includes('灵契值、个人同心值及已有纪念物'));
+    if(data.mode==='preview'){assert.ok(view.text.includes(data.partnerName));assert.ok(view.commands.includes('/解除道侣 确认'));assert.ok(view.text.includes('待确认解除道侣'));}
+    else {assert.ok(view.text.includes(data.message.replace(/\s+/g,' ')));assert.ok(view.text.includes(data.narrativeText));assert.ok(!view.commands.includes('/解除道侣 确认'));}
+  }
+  else {const data=row.result.data;assert.ok(view.commands.includes('/我的道侣'));if(data.mode==='list'){for(const p of data.received){assert.ok(view.text.includes(p.fromName));assert.ok(view.text.includes(`申请编号：${p.proposalId}`));assert.ok(view.commands.includes(`/同意道侣 ${p.fromName}`));assert.ok(view.commands.includes(`/拒绝道侣 ${p.fromName}`));}}else assert.ok(view.text.includes(data.message.replace(/\s+/g,' ')));}
  }
 });
 test('companion relationship commands delegate only middleware to parent and never supplement requests',async()=>{

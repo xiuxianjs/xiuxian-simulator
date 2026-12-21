@@ -24,7 +24,8 @@ export function parseCompanionDailyReward(value: unknown): string[] {
     `已为道侣 ${row.partnerName}（${identifier}）完成日常签到`,
     `对方本月累计签到：${daily.accumulatedDays} 天`,
     ...daily.issued.map(reward => `${reward.name} ×${reward.amount}`),
-    '奖励已发放至道侣账户'
+    ...(daily.titleMessage ? [daily.titleMessage] : []),
+    daily.issued.length || daily.titleMessage ? '奖励已发放至道侣账户' : '奖励归属：道侣账户，本次无额外奖励。'
   ];
 }
 

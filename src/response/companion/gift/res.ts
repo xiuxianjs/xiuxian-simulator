@@ -1,4 +1,4 @@
-import { confirmBubble, errorBubble, resultBubble, listBubble, type BubbleSection } from '@src/response/presentation';
+import { buildBubble, errorBubble, resultBubble, listBubble, type BubbleSection } from '@src/response/presentation';
 import { giftProducts, presentGift } from '@src/response/recharge/gift';
 import { isPrivateEvent } from '@src/utils/privateEvent';
 import { useMessage } from '@src/utils/useMessage';
@@ -14,6 +14,11 @@ import { useMessage } from '@src/utils/useMessage';
  * /赠送 <uid|@目标> <礼物名称> → 直接赠送
  */
 import { runRobotBusiness } from '@src/response/robotBusiness';
+import { getCommandBusinessErrorMessage } from '@src/utils/commandError';
+import { adviceRenderer } from '@src/response/feedbackRenderer';
+import { appendMiddlewareAdvice, appendMiddlewareBlocks } from '@src/response/middlewareReply';
+import type { RobotMiddlewareReply } from '@src/api/bot/middleware-entry';
+import { backToCompanion } from '../queryView';
 import { assetGiftReference, parseCompanionGiftCommand } from '@src/api/bot/companion-gift-command';
 import { selects } from '@src/response/config';
 import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
@@ -21,6 +26,8 @@ import { Format, logger, onResponse, useEvent, useMention } from 'alemonjs';
 
 const assetCategories = ['装备', '功法', '本命物'];
 const giftBack = { label: '返回赠送', command: '/赠送' };
+const giftRecords = { label: '查看赠礼记录', command: '/赠礼记录 送出' };
+const giftShop = { label: '万宝楼', command: '/商店 万宝楼' };
 const directGiftCategories = ['丹药', '道具', '种子', '道侣道具'];
 
 export default onResponse(selects, async e => {
@@ -50,7 +57,7 @@ export default onResponse(selects, async e => {
   if (['丹方', '图纸', '锻造图纸'].includes(parts[0])) {
     const content = Format.createMarkdown().addText('丹方和锻造图纸不可赠送');
 
-    await message.send(FormatGui({ isPrivate, bid, title: '赠送礼物', content }));
+    await message.send(FormatGui({ isPrivate, bid, title: '赠送礼物', content, footer: [[giftBack, backToCompanion]] }));
 
     return;
   }
@@ -69,7 +76,7 @@ export default onResponse(selects, async e => {
 
   if (confirming) {
     if (parts.length !== 2 || !assetGiftReference.test(parts[1])) {
-      await message.send(errorBubble({ isPrivate, bid, title: '赠送', reason: '确认编号无效，请重新选择物品。', footer: [giftBack] }));
+      await message.send(errorBubble({ isPrivate, bid, title: '赠送', reason: '确认编号无效，请重新选择物品。', footer: [[giftBack, backToCompanion]] }));
 
       return;
     }
@@ -88,7 +95,13 @@ export default onResponse(selects, async e => {
     secondParam = args.pop();
     if (args.length || (!targetBid && !/^\d+$/.test(firstParam ?? ''))) {
       await message.send(
-        errorBubble({ isPrivate, bid, title: '赠送', reason: '用法：/赠送 类别 [名称或#编号] 玩家UID或@道友，每次一件。', footer: [giftBack] })
+        errorBubble({
+          isPrivate,
+          bid,
+          title: '赠送',
+          reason: '用法：/赠送 类别 [名称或#编号] 玩家UID或@道友，每次一件。',
+          footer: [[giftBack, backToCompanion]]
+        })
       );
 
       return;
@@ -112,7 +125,8 @@ export default onResponse(selects, async e => {
           isPrivate,
           bid,
           title: '赠送',
-          content: Format.createMarkdown().addText('数量须为正整数。用法：/赠送 类别 名字 UID或@道友 [数量]')
+          content: Format.createMarkdown().addText('数量须为正整数。用法：/赠送 类别 名字 UID或@道友 [数量]'),
+          footer: [[giftBack, backToCompanion]]
         })
       );
 
@@ -121,40 +135,89 @@ export default onResponse(selects, async e => {
     firstParam = hasTarget ? targetArg : giftName;
     secondParam = hasTarget ? giftName : undefined;
   }
-  const pageMatch = isPrivate && !category && !targetBid && /^\d+$/.test(parts[0]) && parts.length === 2 ? /^第([1-9]\d{0,5})页$/.exec(parts[1]) : null;
+  const pageMatch = !category && !targetBid && /^\d+$/.test(parts[0]) && parts.length === 2 ? /^第([1-9]\d{0,5})页$/.exec(parts[1]) : null;
 
   if (pageMatch) {
     secondParam = undefined;
   }
-  const response = await runRobotBusiness(
-    e,
-    'companion.gift',
-    confirming
-      ? { reference: parts[1] }
-      : {
-          page,
-          firstParam,
-          secondParam,
-          targetBid,
-          category: showTypes ? undefined : category,
-          view: showTypes ? 'types' : undefined,
-          quantity
-        },
-    parseCompanionGiftCommand,
-    next,
-    async reply => {
-      await message.send(
-        FormatGui({
-          isPrivate,
-          bid,
-          title: reply.title,
-          content: Format.createMarkdown().addText(reply.text),
-          footer: reply.buttons.length ? reply.buttons : undefined
-        })
-      );
-    }
-  );
+  const mutationIntent = confirming || (!asset && Boolean(firstParam && secondParam));
+  const pending = () => message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '赠送礼物',
+        sections: [{ lines: mutationIntent ? ['状态：结果待核对。', '说明：请查看赠礼记录及储物袋，核对后再决定是否赠送。'] : ['状态：礼物列表加载失败。'] }],
+        footer: mutationIntent ? [[giftRecords], [giftBack, backToCompanion]] : [[giftBack, backToCompanion]]
+      })
+    );
+  const renderFeedback = async (reply: RobotMiddlewareReply) => {
+    const status = /上限|次数已尽|两次为限/.test(reply.text)
+      ? '已达赠礼上限'
+      : /待核对|暂时不可用|赠送失败，请稍后再试|服务.*未初始化|内部错误/.test(reply.text)
+        ? mutationIntent
+          ? '结果待核对'
+          : '加载失败'
+        : '操作未完成';
+    const md = Format.createMarkdown()
+      .addText('状态：' + status + '。')
+      .addNewline()
+      .addText(reply.text);
 
+    if (reply.quote) {
+      md.addNewline().addBlockquote(Format.createMarkdown().addText(reply.quote));
+    }
+    appendMiddlewareBlocks(md, reply.blocks);
+    appendMiddlewareAdvice(md, reply.advice);
+    const actions = [...reply.buttons.filter(button => ![giftBack.command, backToCompanion.command].includes(button.command))];
+
+    if (status === '结果待核对') {
+      actions.push(giftRecords);
+    }
+    if (/数量不足|礼物不足|没有.*礼物|未持有|已锁定/.test(reply.text)) {
+      actions.push({ label: '查看储物袋', command: '/储物袋' });
+    }
+    if (/誓约道具/.test(reply.text)) {
+      actions.push({ label: '结为道侣', command: '/结为道侣' });
+    }
+    await message.send(
+      FormatGui({
+        isPrivate,
+        bid,
+        title: '赠送礼物',
+        content: md,
+        footer: [[...new Map(actions.map(button => [button.command, button])).values()], [giftBack, backToCompanion]]
+      })
+    );
+  };
+  let response;
+
+  try {
+    response = await runRobotBusiness(
+      e,
+      'companion.gift',
+      confirming
+        ? { reference: parts[1] }
+        : { page, firstParam, secondParam, targetBid, category: showTypes ? undefined : category, view: showTypes ? 'types' : undefined, quantity },
+      parseCompanionGiftCommand,
+      next,
+      adviceRenderer(renderFeedback),
+      undefined,
+      async error => {
+        const reason = getCommandBusinessErrorMessage(error);
+
+        if (reason === undefined) {
+          return false;
+        }
+        await renderFeedback({ title: '赠送礼物', heading: '', text: reason, buttons: [], advice: [] });
+
+        return true;
+      }
+    );
+  } catch {
+    await pending();
+
+    return;
+  }
   if (response.handled) {
     return;
   }
@@ -177,7 +240,7 @@ export default onResponse(selects, async e => {
     }
     md.addText('数量默认1，无需同宗门或好友关系。');
     md.addText('丹方和锻造图纸不可赠送。道侣道具转赠不自动触发使用效果。');
-    await message.send(FormatGui({ isPrivate, bid, title: '赠送 · 支持类别', content: md }));
+    await message.send(FormatGui({ isPrivate, bid, title: '赠送 · 支持类别', content: md, footer: [[giftBack, backToCompanion]] }));
 
     return;
   }
@@ -186,11 +249,16 @@ export default onResponse(selects, async e => {
 
   if (command.mode === 'ASSET') {
     const a = command.asset;
-    const common = { isPrivate, bid, bar: false as const };
+    const common = { isPrivate, bid };
 
     if (!a) {
       await message.send(
-        errorBubble({ ...common, title: '赠送', reason: command.mutationError ?? '赠送未完成', footer: [{ label: '储物袋', command: '/储物袋' }, giftBack] })
+        errorBubble({
+          ...common,
+          title: '赠送',
+          reason: command.mutationError ?? '赠送未完成',
+          footer: [[{ label: '储物袋', command: '/储物袋' }], [giftBack, backToCompanion]]
+        })
       );
 
       return;
@@ -201,18 +269,26 @@ export default onResponse(selects, async e => {
 
     if (a.done) {
       await message.send(
-        resultBubble({ ...common, title: '赠送成功', status: 'done', lines: [...lines, '结果：原件已转交并绑定给收礼人。'], footer: [giftBack] })
+        resultBubble({
+          ...common,
+          title: '赠送成功',
+          status: 'done',
+          lines: [...lines, '结果：原件已转交并绑定给收礼人。'],
+          footer: [[giftBack, backToCompanion]]
+        })
       );
     } else if (a.reference) {
       await message.send(
-        confirmBubble({
+        buildBubble({
           ...common,
           title: '确认赠送',
-          target: lines,
-          costs: ['时限：5分钟内有效'],
-          risks: ['赠送不可撤销。收礼后绑定，不能再赠送、上架或被打劫。'],
-          actions: [{ label: '确认赠送', command: `/赠送 确认转赠 ${a.reference}` }],
-          back: giftBack
+          sections: [
+            {
+              lines: ['状态：待确认赠送。', ...lines, '消耗：原件 ×1', '时限：5分钟内有效', '赠送不可撤销。收礼后绑定，不能再赠送、上架或被打劫。'],
+              actions: [{ label: '确认赠送', command: '/赠送 确认转赠 ' + a.reference }]
+            }
+          ],
+          footer: [[giftBack, backToCompanion]]
         })
       );
     } else {
@@ -232,7 +308,7 @@ export default onResponse(selects, async e => {
             }))
           ],
           nav: Number(a.pages) > 1 ? { current: a.page!, total: a.pages!, command: `/赠送 ${a.category} ${selector}${a.targetId} 第{page}页` } : undefined,
-          footer: [{ label: '储物袋', command: '/储物袋' }, giftBack]
+          footer: [[{ label: '储物袋', command: '/储物袋' }], [giftBack, backToCompanion]]
         })
       );
     }
@@ -252,42 +328,48 @@ export default onResponse(selects, async e => {
 
       errMd.addText('格式错误，请使用：/赠送 <UID|@目标> <礼物名称>');
 
-      void message.send(FormatGui({ isPrivate, bid, title: '赠送礼物', content: errMd }));
+      void message.send(FormatGui({ isPrivate, bid, title: '赠送礼物', content: errMd, footer: [[giftBack, backToCompanion]] }));
 
       return;
     }
 
-    const result =
-      command.mutationError || !command.mutation
-        ? { code: 'GIFT_FAIL' as const, data: { message: command.mutationError ?? '赠送失败，请稍后再试' } }
-        : { code: 'GIFT_OK' as const, data: command.mutation };
+    if (command.mutationError) {
+      await renderFeedback({ title: '赠送礼物', heading: '', text: command.mutationError, buttons: [], advice: [] });
 
-    if (result.code === 'GIFT_OK') {
-      const md = Format.createMarkdown();
-
-      md.addText(result.data.message);
-
-      if (result.data.tongxinGained && result.data.tongxinGained > 0) {
-        md.addNewline();
-        md.addText(`同心值 +${result.data.tongxinGained}`);
-      }
-
-      md.addNewline();
-      md.addBlockquote(createQuoteMarkdown([result.data.reply]));
-
-      void message.send(FormatGui({ isPrivate, bid, title: '赠送礼物', content: md }));
-    } else {
-      const errMd = Format.createMarkdown();
-      const repeatMsg = result.data.message;
-
-      errMd.addText(repeatMsg);
-
-      void message.send(FormatGui({ isPrivate, bid, title: '赠送礼物', content: errMd }));
+      return;
     }
+    const result = command.mutation;
+
+    if (!result) {
+      await pending();
+
+      return;
+    }
+    if (!result.success) {
+      await renderFeedback({ title: '赠送礼物', heading: '', text: result.message, buttons: [], advice: [] });
+
+      return;
+    }
+    const lines = [
+      '状态：赠送成功。',
+      '消耗：' + result.giftName + ' ×' + (quantity ?? 1),
+      '灵契：+' + result.intimacyGained,
+      '你的同心值：+' + result.tongxinGained,
+      '结果：' + result.message
+    ];
+
+    await message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '赠送礼物',
+        sections: [{ title: result.targetName, id: targetUid, suffix: '· 收礼人', lines }, ...(result.reply ? [{ lines: result.reply.split('\n') }] : [])],
+        footer: [[giftRecords], [giftBack, backToCompanion]]
+      })
+    );
 
     return;
   }
-
   // ── 场景2: 只有uid → 显示礼物列表 ──
   if (firstParam && isFirstParamUid) {
     const targetUid = firstParamUid;
@@ -298,7 +380,9 @@ export default onResponse(selects, async e => {
 
     try {
       if (command.queryError) {
-        throw new Error(command.queryError);
+        await pending();
+
+        return;
       }
       const giftListResult = command.options!;
 
@@ -307,111 +391,61 @@ export default onResponse(selects, async e => {
 
         errMd.addText('未找到该用户');
 
-        void message.send(FormatGui({ isPrivate, bid, title: '赠送礼物', content: errMd }));
+        void message.send(FormatGui({ isPrivate, bid, title: '赠送礼物', content: errMd, footer: [[giftBack, backToCompanion]] }));
 
         return;
       }
 
       const d = giftListResult;
 
-      if (isPrivate) {
-        const pageSize = 3;
-        const total = Math.max(1, Math.ceil(d.gifts.length / pageSize));
-        const current = Math.min(Number(pageMatch?.[1] ?? 1), total);
-        const groups: BubbleSection[] = [{ title: d.targetName ?? '道友', id: d.targetId, suffix: '· 接收人', lines: [], plain: true }];
-
-        for (const gift of d.gifts.slice((current - 1) * pageSize, current * pageSize)) {
-          const limit = gift.isPremium
-            ? `今日已送：${d.dailyPremiumGiftUsed}/${d.dailyPremiumGiftLimit}`
-            : `本周灵契：${d.weeklyIntimacyUsed}/${d.weeklyIntimacyLimit}`;
-
-          groups.push({
-            title: gift.name,
-            suffix: `×${gift.quantity}`,
-            lines: [`灵契：+${gift.intimacy} · ${limit}`],
-            lineActions: [[{ label: '赠送', command: `/赠送 礼物 ${gift.name} ${d.targetId}` }]]
-          });
+      const pageSize = 3;
+      const total = Math.max(1, Math.ceil(d.gifts.length / pageSize));
+      const current = Math.min(Number(pageMatch?.[1] ?? 1), total);
+      const groups: BubbleSection[] = [
+        {
+          title: d.targetName ?? '道友',
+          id: d.targetId,
+          suffix: '· 接收人',
+          lines: ['状态：选择要赠送的礼物。', '说明：每次消耗一件好友礼物，实际灵契及同心值以赠礼回执为准。']
         }
-        if (!d.gifts.length) {
-          groups.push({ lines: ['储物袋里暂无礼物，可前往万宝楼选购。'] });
-        }
+      ];
+
+      for (const gift of d.gifts.slice((current - 1) * pageSize, current * pageSize)) {
+        const limit = gift.isPremium
+          ? '珍礼今日已送：' + d.dailyPremiumGiftUsed + '/' + d.dailyPremiumGiftLimit
+          : '本周灵契：' + d.weeklyIntimacyUsed + '/' + d.weeklyIntimacyLimit;
+        const limitReached = gift.isPremium ? d.dailyPremiumGiftUsed >= d.dailyPremiumGiftLimit : d.weeklyIntimacyUsed >= d.weeklyIntimacyLimit;
+        const action = { label: '赠送', command: '/赠送 礼物 ' + gift.name + ' ' + d.targetId };
+
         groups.push({
-          plain: true,
-          lines: ['道晶购入：', '丹药：', '特权：'],
-          lineActions: [
-            assetCategories.map(label => ({ label, command: `/赠送 ${label} ${d.targetId}` })),
-            [{ label: '赠送筑基丹 ×1', command: `/赠送 丹药 筑基丹 ${d.targetId}` }],
-            giftProducts.map(label => ({ label, command: `/赠送 ${d.targetId} ${label}`, autoEnter: false }))
-          ]
+          title: gift.name,
+          lines: ['持有：' + gift.quantity + ' 件 · 消耗：1 件', '灵契：+' + gift.intimacy + '（受额度限制）', limit + (limitReached ? ' · 已达上限' : '')],
+          actions: [...action.command].length <= 80 ? [action] : []
         });
-        await message.send(
-          listBubble({
-            isPrivate,
-            bid,
-            bar: false,
-            title: '赠送礼物',
-            items: groups,
-            nav: total > 1 ? { current, total, count: d.gifts.length, command: `/赠送 ${d.targetId} 第{page}页`, autoEnter: false } : undefined,
-            footer: [
-              { label: '万宝楼', command: '/商店 万宝楼' },
-              { label: '赠礼记录', command: '/赠礼记录' },
-              { label: '返回赠送', command: '/赠送' }
-            ]
-          })
-        );
-
-        return;
       }
-
-      const contentMd = Format.createMarkdown();
-
-      contentMd.addBlockquote(Format.createMarkdown().addText(`赠送给：${d.targetName ?? d.targetId}`));
-      contentMd.addBlockquote(
-        createQuoteMarkdown(
-          ['道晶购入 · 收礼后绑定'],
-          assetCategories.map(label => ({ label, command: `/赠送 ${label} ${d.targetId}` }))
-        )
-      );
-      contentMd.addBlockquote(createQuoteMarkdown(['可向任意道友赠送筑基丹×1'], [{ label: '赠送筑基丹', command: `/赠送 丹药 筑基丹 ${d.targetId}` }]));
-
-      if (d.gifts.length === 0) {
-        contentMd.addText('── 可赠送的礼物 ──');
-        contentMd.addNewline();
-        contentMd.addText('储物袋中没有礼物');
-        contentMd.addNewline();
-        contentMd.addText('💡 可在万宝楼购买礼物');
-      } else {
-        for (const gift of d.gifts) {
-          let limitText: string;
-
-          if (gift.isPremium) {
-            const dailyRemaining = d.dailyPremiumGiftLimit - d.dailyPremiumGiftUsed;
-
-            limitText = dailyRemaining > 0 ? `今日:${dailyRemaining}/${d.dailyPremiumGiftLimit}` : '今日已达上限';
-          } else {
-            limitText = d.weeklyIntimacyUsed < d.weeklyIntimacyLimit ? `周灵契:${d.weeklyIntimacyUsed}/${d.weeklyIntimacyLimit}` : '周灵契已达上限';
-          }
-
-          contentMd.addBlockquote(
-            createQuoteMarkdown(
-              [gift.name, `${limitText} 数量:${gift.quantity}`, `灵契+${gift.intimacy}`],
-              [{ label: '赠送', command: `/赠送 礼物 ${gift.name} ${d.targetId}` }]
-            )
-          );
-        }
+      if (!d.gifts.length) {
+        groups.push({ lines: ['状态：储物袋里暂无礼物，可前往万宝楼选购。'] });
       }
-
-      void message.send(
-        FormatGui({
+      groups.push({
+        plain: true,
+        lines: ['道晶购入 · 收礼后绑定：', '丹药：', ...(isPrivate ? ['特权：'] : [])],
+        lineActions: [
+          assetCategories.map(label => ({ label, command: '/赠送 ' + label + ' ' + d.targetId })),
+          [{ label: '赠送筑基丹 ×1', command: '/赠送 丹药 筑基丹 ' + d.targetId }],
+          ...(isPrivate ? [giftProducts.map(label => ({ label, command: '/赠送 ' + d.targetId + ' ' + label, autoEnter: false }))] : [])
+        ]
+      });
+      await message.send(
+        listBubble({
           isPrivate,
           bid,
           title: '赠送礼物',
-          header: [
-            { label: '返回', command: '/赠送' },
-            { label: '万宝楼', command: '/商店 万宝楼' },
-            { label: '记录', command: '/赠礼记录' }
-          ],
-          content: contentMd
+          items: groups,
+          nav: total > 1 ? { current, total, count: d.gifts.length, command: '/赠送 ' + d.targetId + ' 第{page}页', autoEnter: false } : undefined,
+          footer: [
+            [giftShop, { label: '赠礼记录', command: '/赠礼记录' }],
+            [giftBack, backToCompanion]
+          ]
         })
       );
     } catch (_error) {
@@ -420,7 +454,7 @@ export default onResponse(selects, async e => {
 
       errMd.addText('❌ 加载失败，请稍后重试');
 
-      void message.send(FormatGui({ isPrivate, bid, title: '赠送礼物', content: errMd }));
+      void message.send(FormatGui({ isPrivate, bid, title: '赠送礼物', content: errMd, footer: [[giftBack, backToCompanion]] }));
     }
 
     return;
@@ -428,11 +462,13 @@ export default onResponse(selects, async e => {
 
   // ── 场景3: 只有礼物名 → 显示我的好友 ──
   if (firstParam && !isFirstParamUid) {
-    const giftName = firstParam;
-    const targetLabel = giftName === '筑基丹' ? '道友' : '好友';
+    const giftName = command.giftName;
+    const targetLabel = command.targets?.directCategory || giftName === '筑基丹' ? '道友' : '好友';
 
     if (command.queryError) {
-      throw new Error(command.queryError);
+      await pending();
+
+      return;
     }
     const friendResult = command.targets!;
     const directCategory = friendResult.directCategory;
@@ -442,7 +478,7 @@ export default onResponse(selects, async e => {
 
       errMd.addText('未找到匹配礼物');
 
-      void message.send(FormatGui({ isPrivate, bid, title: '赠送礼物', content: errMd }));
+      void message.send(FormatGui({ isPrivate, bid, title: '赠送礼物', content: errMd, footer: [[giftBack, backToCompanion]] }));
 
       return;
     }
@@ -466,41 +502,37 @@ export default onResponse(selects, async e => {
             isPrivate,
             bid,
             title: `赠送「${giftName}」`,
-            content: contentMd
+            content: contentMd,
+            footer: [[giftBack, backToCompanion]]
           })
         );
 
         return;
       }
 
-      const contentMd = Format.createMarkdown();
+      const entries: BubbleSection[] = friendResult.friends.map(friend => ({
+        title: friend.friendName,
+        id: friend.friendId,
+        suffix: friend.isCompanion ? '· 道侣' : '· 好友',
+        lines: ['消耗：' + giftName + ' ×1'],
+        actions: [{ label: '赠送', command: '/赠送 ' + (directCategory ?? (giftName === '筑基丹' ? '丹药' : '礼物')) + ' ' + giftName + ' ' + friend.friendId }]
+      }));
 
-      contentMd.addBlockquote(Format.createMarkdown().addText(`选择要赠送「${giftName}」的${targetLabel}`));
-      if (giftName === '筑基丹') {
-        contentMd.addText('默认赠送1枚；可用 /赠送 丹药 筑基丹 UID 数量，直接存入对方储物袋。');
-      }
-
-      for (const friend of friendResult.friends) {
-        const relationText = friend.isCompanion ? '【道侣】' : '';
-
-        contentMd.addBlockquote(
-          createQuoteMarkdown(
-            [`${relationText}${friend.friendName}`],
-            [{ label: '赠送', command: `/赠送 ${giftName === '筑基丹' ? '丹药' : '礼物'} ${giftName} ${friend.friendId}` }]
-          )
-        );
-      }
-
-      void message.send(
-        FormatGui({
+      await message.send(
+        listBubble({
           isPrivate,
           bid,
-          title: `赠送「${giftName}」`,
-          header: [
-            { label: '返回', command: '/赠送' },
-            { label: '记录', command: '/赠礼记录' }
+          title: '赠送「' + giftName + '」',
+          items: [
+            {
+              lines: [
+                '状态：选择收礼' + targetLabel + '。',
+                ...(giftName === '筑基丹' ? ['默认赠送1枚；可用 /赠送 丹药 筑基丹 UID 数量，直接存入对方储物袋。'] : [])
+              ]
+            },
+            ...entries
           ],
-          content: contentMd
+          footer: [[{ label: '赠礼记录', command: '/赠礼记录' }], [giftBack, backToCompanion]]
         })
       );
     } catch (_error) {
@@ -509,71 +541,39 @@ export default onResponse(selects, async e => {
 
       errMd.addText('❌ 加载失败，请稍后重试');
 
-      void message.send(FormatGui({ isPrivate, bid, title: '赠送礼物', content: errMd }));
+      void message.send(FormatGui({ isPrivate, bid, title: '赠送礼物', content: errMd, footer: [[giftBack, backToCompanion]] }));
     }
 
     return;
   }
 
   // ── 场景1: 无参数 → 显示我的好友 ──
-  try {
-    if (command.queryError) {
-      throw new Error(command.queryError);
-    }
-    const friendResult = command.targets!;
+  if (command.queryError || !command.targets) {
+    await pending();
 
-    if (friendResult.friends.length === 0) {
-      const contentMd = Format.createMarkdown();
-
-      contentMd.addBlockquote(Format.createMarkdown().addText('暂无好友可赠送礼物'));
-      contentMd.addText('💡 先添加好友后再来赠送吧');
-      contentMd.addBlockquote(createQuoteMarkdown(['支持向任意道友赠送筑基丹'], [{ label: '赠送筑基丹', command: '/赠送 丹药 筑基丹' }]));
-
-      void message.send(
-        FormatGui({
-          isPrivate,
-          bid,
-          title: '赠送礼物',
-          header: [
-            { label: '返回', command: '/我的好友' },
-            { label: '记录', command: '/赠礼记录' }
-          ],
-          content: contentMd
-        })
-      );
-
-      return;
-    }
-
-    const contentMd = Format.createMarkdown();
-
-    contentMd.addBlockquote(createQuoteMarkdown(['支持向任意道友赠送筑基丹'], [{ label: '赠送筑基丹', command: '/赠送 丹药 筑基丹' }]));
-    contentMd.addBlockquote(Format.createMarkdown().addText('选择要赠送的好友'));
-
-    for (const friend of friendResult.friends) {
-      const relationText = friend.isCompanion ? '【道侣】' : '';
-
-      contentMd.addBlockquote(createQuoteMarkdown([`${relationText}${friend.friendName}`], [{ label: '选择', command: `/赠送 ${friend.friendId}` }]));
-    }
-
-    void message.send(
-      FormatGui({
-        isPrivate,
-        bid,
-        title: '赠送礼物 - 选择好友',
-        header: [
-          { label: '返回', command: '/我的好友' },
-          { label: '记录', command: '/赠礼记录' }
-        ],
-        content: contentMd
-      })
-    );
-  } catch (_error) {
-    logger.error('我的好友加载失败:', _error);
-    const errMd = Format.createMarkdown();
-
-    errMd.addText('❌ 加载失败，请稍后重试');
-
-    void message.send(FormatGui({ isPrivate, bid, title: '赠送礼物', content: errMd }));
+    return;
   }
+  const friends = command.targets.friends;
+
+  await message.send(
+    listBubble({
+      isPrivate,
+      bid,
+      title: '赠送礼物 · 选择好友',
+      items: [
+        {
+          lines: [friends.length ? '状态：选择要赠送的好友。' : '状态：暂无好友可赠送礼物。', '支持向任意道友赠送筑基丹'],
+          actions: [{ label: '赠送筑基丹', command: '/赠送 丹药 筑基丹' }]
+        },
+        ...friends.map(friend => ({
+          title: friend.friendName,
+          id: friend.friendId,
+          suffix: friend.isCompanion ? '· 道侣' : '· 好友',
+          lines: [],
+          actions: [{ label: '选择', command: '/赠送 ' + friend.friendId }]
+        }))
+      ],
+      footer: [[{ label: '赠礼记录', command: '/赠礼记录' }], [{ label: '返回好友', command: '/我的好友' }, backToCompanion]]
+    })
+  );
 });

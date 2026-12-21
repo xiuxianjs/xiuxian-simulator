@@ -528,10 +528,6 @@
     "mode": "adapter"
   },
   {
-    "file": "set-password-presentation.test.mjs",
-    "mode": "adapter"
-  },
-  {
     "file": "signin-presentation.test.mjs",
     "mode": "adapter"
   },

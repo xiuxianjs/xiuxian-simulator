@@ -6,6 +6,7 @@ import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {build} from 'esbuild';
+import {bubbleSemantics} from './helpers/bubble-semantics.mjs';
 
 const state=globalThis.__companionCultivation={sent:[],calls:0};
 const framework = createPresentationHarness(state);
@@ -55,21 +56,6 @@ for (const [kind, label] of [['dualCultivation', 'dual cultivation'], ['upgradeO
    assert.deepEqual(state.args, row.args, row.text);
    assert.equal(actual.length, 1);
    const expected = await render('old_' + kind, row, isPrivate);
-   if (kind === 'upgradeOath' && row.result.data?.mode === 'preview') {
-    // Confirmation is now button-only. Keep all prices, risks, and the exact command.
-    const markdown = expected[0].find(node => node.type === 'Markdown');
-    const index = markdown.value.findIndex(node => node.value === '请发送：/升级誓约 确认');
-    assert.ok(index > 0);
-    markdown.value.splice(index, 1);
-    assert.match(JSON.stringify(actual), /升级誓约 确认/);
-   }
-   if (kind === 'upgradeOath' && row.result.data?.mode === 'result') {
-    const body = expected[0].find(node => node.type === 'Markdown').value;
-    const tip = body.pop();
-    assert.equal(tip.type, 'MD.blockquote');
-    assert.match(tip.value[0].value, /高级誓约已生效/);
-    assert.ok(JSON.stringify(actual).includes(row.result.data.message));
-   }
    if (kind === 'dualCultivation' && row.result.success) {
     const result = row.result.data;
     const markdown = expected[0].find(node => node.type === 'Markdown');
@@ -82,10 +68,17 @@ for (const [kind, label] of [['dualCultivation', 'dual cultivation'], ['upgradeO
      `同心值 +${result.tongxinGained}`
     ].join('\n');
    }
-   if(!row.result.success && row.result.middleware.replies.at(-1).text.includes('需达到炼气三层后开放道侣')){
-      assert.match(JSON.stringify(actual),/需达到炼气三层后开放道侣/);
-      assert.match(JSON.stringify(actual),/天书/);
-    }else assert.deepEqual(actual, expected, row.text);
+   const view=bubbleSemantics(actual);
+   if(!row.result.success){const reply=row.result.middleware.replies.at(-1);assert.ok(view.text.includes(reply.text.replace(/\s+/g,' ')),view.text);for(const b of reply.buttons)assert.ok(view.commands.includes(b.command));}
+   else if(kind==='dualCultivation'){
+      const data=row.result.data;
+      assert.ok(view.text.includes('双修成功'));
+      assert.ok(view.text.includes(`同心值：+${data.tongxinGained}`));
+      if(data.creditedExperience!==undefined)assert.ok(view.text.includes(`你的修为：+${data.creditedExperience}`));
+      if(data.partnerCreditedExperience!==undefined)assert.ok(view.text.includes(`道侣修为：+${data.partnerCreditedExperience}`));
+      assert.ok(view.commands.includes('/我的道侣'));assert.ok(view.commands.includes('/道侣任务'));
+   }
+   else {const data=row.result.data;assert.ok(view.commands.includes('/我的道侣'));assert.ok(view.text.includes('三生同心笺 ×1'));assert.ok(view.text.includes('仙途同心佩 ×1'));if(data.mode==='preview'){assert.ok(view.text.includes(data.partnerName));assert.ok(view.text.includes(`+${data.currentBlessingPercent}% → +${data.upgradedBlessingPercent}%`));assert.ok(view.commands.includes('/升级誓约 确认'));}else {assert.ok(view.text.includes(data.message.replace(/\s+/g,' ')));assert.ok(!view.commands.includes('/升级誓约 确认'));}}
   }
  });
 }
