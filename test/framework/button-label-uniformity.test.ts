@@ -43,7 +43,7 @@ test('所有源码 Markdown 按钮必须经统一标题函数，原生键盘单�
     };
     visit(source);
   }
-  const sites = readdirSync('src', { recursive: true })
+  const sites = readdirSync('src', { recursive: true, encoding: 'utf8' })
     .filter(file => /\.tsx?$/.test(file))
     .reduce((count, file) => count + (readFileSync(resolve('src', file), 'utf8').match(/\.addButton\s*\(/g)?.length ?? 0), 0);
   assert.equal(markdownCount + keyboardCount, sites, '源码按钮调用必须全部经过类型检查');
