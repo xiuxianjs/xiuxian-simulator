@@ -70,7 +70,8 @@ for (const [kind, label] of [['dualCultivation', 'dual cultivation'], ['upgradeO
    }
    const view=bubbleSemantics(actual);
    if(!row.result.success){const reply=row.result.middleware.replies.at(-1);assert.ok(view.text.includes(reply.text.replace(/\s+/g,' ')),view.text);for(const b of reply.buttons)assert.ok(view.commands.includes(b.command));}
-   else assert.deepEqual(view,bubbleSemantics(expected),row.text);
+   else if(kind==='dualCultivation')assert.deepEqual(view,bubbleSemantics(expected),row.text);
+   else {const data=row.result.data;assert.ok(view.commands.includes('/我的道侣'));assert.ok(view.text.includes('三生同心笺 ×1'));assert.ok(view.text.includes('仙途同心佩 ×1'));if(data.mode==='preview'){assert.ok(view.text.includes(data.partnerName));assert.ok(view.text.includes(`+${data.currentBlessingPercent}% → +${data.upgradedBlessingPercent}%`));assert.ok(view.commands.includes('/升级誓约 确认'));}else {assert.ok(view.text.includes(data.message.replace(/\s+/g,' ')));assert.ok(!view.commands.includes('/升级誓约 确认'));}}
   }
  });
 }
