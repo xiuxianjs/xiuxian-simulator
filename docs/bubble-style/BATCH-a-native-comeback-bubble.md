@@ -26,4 +26,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/comeback/native/res.ts`、`src/response/comeback/nativeClaim/res.ts`、本记录）。
+- main：`b870b959`（Optimize native comeback activity and claim bubbles，已推送；本行记录为后续文档补充提交）。

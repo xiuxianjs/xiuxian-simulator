@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：48
+- 已改造：50
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：85
+- 待复核 / 改造：83
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -44,6 +44,7 @@
 | A-29 | 妖塔重置成功 | BATCH-a-demon-tower-reset-bubble.md | `29ec8fc7` |
 | A-30 | 妖塔 Buff 选择与扫荡 | BATCH-a-demon-tower-buff-sweep-bubble.md | `55ff32f1` |
 | A-31 | 妖塔信息 | BATCH-a-demon-tower-info-bubble.md | `62701720` |
+| A-32 | 本服回归活动与回归签到 | BATCH-a-native-comeback-bubble.md | `b870b959` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -86,8 +87,8 @@
 | `src/response/cavePlot/plant/res.ts` | 待复核/改造 |
 | `src/response/cavePlot/social/res.ts` | 待复核/改造 |
 | `src/response/cavePlot/visit/res.ts` | 待复核/改造 |
-| `src/response/comeback/native/res.ts` | 待复核/改造 |
-| `src/response/comeback/nativeClaim/res.ts` | 待复核/改造 |
+| `src/response/comeback/native/res.ts` | 已改造（A-32） |
+| `src/response/comeback/nativeClaim/res.ts` | 已改造（A-32） |
 | `src/response/commandError/ignore/res.ts` | 复核合格（非展示入口）：空处理器有意忽略匹配，不产生玩家气泡或按钮 |
 | `src/response/companion/claimDaily/res.ts` | 复核合格：委托 companionRewardResponse → companionActivityView → buildBubble（已改造公共渲染器） |
 | `src/response/companion/claimMonthCard/res.ts` | 复核合格：委托 companionRewardResponse → companionActivityView → buildBubble（已改造公共渲染器） |
