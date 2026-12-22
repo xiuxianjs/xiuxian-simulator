@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：120
+- 已改造：121
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：10
-- 待复核 / 改造：12
+- 待复核 / 改造：11
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -107,6 +107,7 @@
 | A-92 | 挑战稻草人 | BATCH-a-scarecrow-bubble.md | `9f4183e6` |
 | A-93 | 元婴·神魂面板 | BATCH-a-soulpath-panel-bubble.md | `a061dc23` |
 | A-94 | 元婴道途 | BATCH-a-soulpath-path-bubble.md | `98b33e95` |
+| A-95 | 打劫 | BATCH-a-robbery-bubble.md | `07a68961` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -218,7 +219,7 @@
 | `src/response/ranking/viewFirstRewards/res.ts` | 已改造（A-54） |
 | `src/response/ranking/viewMonthlyRewards/res.ts` | 已改造（A-55） |
 | `src/response/realms/myRealm/res.ts` | 已改造（A-26） |
-| `src/response/robbery/res.ts` | 待复核/改造 |
+| `src/response/robbery/res.ts` | 已改造（A-95） |
 | `src/response/robbery/triple/res.ts` | 已改造（A-89） |
 | `src/response/scarecrow/res.ts` | 已改造（A-92） |
 | `src/response/shaQi/res.ts` | 已改造（A-5） |
