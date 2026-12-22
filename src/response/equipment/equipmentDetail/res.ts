@@ -2,7 +2,8 @@ import { appendMiddlewareAdvice, appendMiddlewareBlocks } from '@src/response/mi
 import { adviceRenderer } from '@src/response/feedbackRenderer';
 import { equipmentRecoveryTips } from '@src/response/equipmentRecovery';
 import { useMessage } from '@src/utils/useMessage';
-import { recoveryEffectsMarkdown } from '@src/utils/resourceRecoveryDisplay';
+import { recoveryEffectText } from '@src/api/schemas/resource-recovery';
+import { buildBubble } from '@src/response/presentation/bubble';
 import { parseRobotEquipmentDetail } from '@src/api/bot/equipment-detail-queries';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
@@ -53,55 +54,30 @@ export default onResponse(selects, async e => {
       return;
     }
     const { item: equippedItem, playerName } = result.data;
-
-    const md = Format.createMarkdown();
-
-    md.addText(`装备名称：${equippedItem.equipment.name}`);
-    md.addNewline();
-    md.addText(`品级：${equippedItem.equipment.grade?.name ?? '未知'}`);
-    md.addNewline();
-    md.addText(`装备ID：${equippedItem.id}`);
-    md.addNewline();
-
-    if (equippedItem.crafterName) {
-      md.addText(`打造者：${equippedItem.crafterName}`);
-      md.addNewline();
-    }
-
-    // 构建属性列表，只显示大于0的属性值
     const attrs = formatStatParts(equippedItem, 'full', '：').map(s => `   ${s}`);
-
-    if (attrs.length > 0) {
-      md.addNewline();
-      md.addText('【属性信息】');
-      md.addNewline();
-      attrs.forEach(attr => {
-        md.addText(attr);
-        md.addNewline();
-      });
-    } else {
-      md.addNewline();
-      md.addText('【属性信息】');
-      md.addNewline();
-      md.addText('暂无属性加成');
-      md.addNewline();
-    }
-
-    md.addNewline();
-    md.addText(`状态：${equippedItem.isLocked ? '已锁定' : '未锁定'}`);
-    md.addNewline();
-
-    md.addNewline();
+    const lines: string[] = [
+      `装备名称：${equippedItem.equipment.name}`,
+      `品级：${equippedItem.equipment.grade?.name ?? '未知'}`,
+      `装备ID：${equippedItem.id}`,
+      ...(equippedItem.crafterName ? [`打造者：${equippedItem.crafterName}`] : []),
+      '【属性信息】',
+      ...(attrs.length > 0 ? attrs : ['暂无属性加成']),
+      `状态：${equippedItem.isLocked ? '已锁定' : '未锁定'}`
+    ];
+    const sections: { lines: string[] }[] = [{ lines }];
 
     if (equippedItem.recoveryEffects?.length) {
-      md.addBlockquote(recoveryEffectsMarkdown(equippedItem.recoveryEffects));
+      sections.push({
+        lines: ['资源恢复固有效果', ...equippedItem.recoveryEffects.flatMap(effect => [recoveryEffectText(effect), effect.conditionText])]
+      });
     }
+
     void message.send(
-      FormatGui({
+      buildBubble({
         isPrivate,
         bid,
         title: `${playerName}的${equipmentTypeName}详情`,
-        content: md,
+        sections,
         footer: [
           { label: '升级', command: `/升级装备 ${equippedItem.id}` },
           { label: '精炼', command: `/精炼装备 ${equippedItem.id}` },
