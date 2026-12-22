@@ -30,4 +30,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：上述 2 个 res.ts、新增测试、本记录）。
+- main：`05376d1f`（Optimize sha qi and green bottle storage bubbles，已推送；本行记录为后续文档补充提交）。
