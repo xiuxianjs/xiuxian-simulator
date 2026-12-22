@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：105
+- 已改造：106
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：28
+- 待复核 / 改造：27
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -96,6 +96,7 @@
 | A-81 | 本命物详情 | BATCH-a-soulartifact-detail-bubble.md | `845c0b6b` |
 | A-82 | 本命物信息 | BATCH-a-soulartifact-info-bubble.md | `b3139159` |
 | A-83 | 我的装备 | BATCH-a-equipment-myequipments-bubble.md | `db0c8b03` |
+| A-84 | 查看战斗过程 | BATCH-a-battle-viewlog-bubble.md | `3869722d` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -126,7 +127,7 @@
 | `src/response/activity/res.ts` | 已改造（A-74） |
 | `src/response/admins/res.ts` | 已改造（A-19） |
 | `src/response/battle/memoryPage/res.ts` | 已改造（A-14） |
-| `src/response/battle/viewLog/res.ts` | 待复核/改造 |
+| `src/response/battle/viewLog/res.ts` | 已改造（A-84） |
 | `src/response/battleTemplate/res.ts` | 待复核/改造 |
 | `src/response/bounty/challenge/res.ts` | 已改造（A-72） |
 | `src/response/caveFormation/activate/res.ts` | 已改造（A-28） |
