@@ -8,9 +8,11 @@ import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotRealmOverview } from '@src/api/bot/realm-overview';
 import { selects } from '@src/response/config';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
+import { FormatGui } from '@src/utils/messageHelper';
 import type { GuiButton } from '@src/utils/messageHelper';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
+import type { BubbleSection } from '@src/response/presentation/sections';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -30,23 +32,11 @@ export default onResponse(selects, async e => {
       return;
     }
     const result = { data: response.data };
-
-    const md = Format.createMarkdown();
-
-    for (const section of result.data.sections) {
-      if (section.title) {
-        md.addBold(section.title);
-        md.addNewline();
-      }
-
-      md.addBlockquote(createQuoteMarkdown(section.lines));
-
-      md.addNewline();
-    }
-
+    const sections: BubbleSection[] = result.data.sections.map(section => ({
+      ...(section.title ? { title: section.title } : {}),
+      lines: section.lines
+    }));
     const footer: GuiButton[] = [];
-
-    md.addNewline();
 
     if (result.data.showBreakthrough) {
       footer.push({ label: '突破', command: '/突破' });
@@ -65,7 +55,20 @@ export default onResponse(selects, async e => {
     }
     footer.push({ label: '我的主页', command: '/我' });
 
-    await checkEncounterAfterPanel(e, 'realm', message, message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer })));
+    await checkEncounterAfterPanel(
+      e,
+      'realm',
+      message,
+      message.send(
+        buildBubble({
+          isPrivate,
+          bid,
+          title: '我的境界',
+          sections,
+          footer
+        })
+      )
+    );
   } catch (error) {
     logger.error('查看我的境界失败:', error);
     const md = Format.createMarkdown();
