@@ -1,5 +1,4 @@
-import { sendBattleResult } from '@src/utils/battleMemoryMessage';
-import { appendTreasureEffects } from '@src/response/treasureEffects';
+import { buildBattleBubble } from '@src/utils/battleMemoryMessage';
 import { useMessage } from '@src/utils/useMessage';
 /**
  * 一键挑战 — 通天塔自动挑战5次
@@ -12,8 +11,9 @@ import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotTowerBatch } from '@src/api/bot/ranking-robot-query';
 import { selects } from '@src/response/config';
-import { addOptions, FormatGui } from '@src/utils/messageHelper';
+import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -40,16 +40,14 @@ export default onResponse(selects, async e => {
 
     return;
   }
-  const md = Format.createMarkdown();
   const data = result.data;
   const experienceText =
     data.normalExperienceGained === undefined ? `${data.experienceGained}${data.experienceBonusText}` : String(data.normalExperienceGained);
+  const sections: { title?: string; lines: (string | { bold: string })[]; actions?: { label: string; command: string }[] }[] = [
+    { title: '通天塔 · 连续爬塔', lines: [] }
+  ];
 
-  md.addBold('通天塔 · 连续爬塔');
-  md.addNewline();
-  md.addNewline();
   for (const event of data.events) {
-    md.addText(event.displayText);
     const btns: { label: string; command: string }[] = [];
 
     if (event.logId) {
@@ -58,40 +56,40 @@ export default onResponse(selects, async e => {
     if (event.needPotion) {
       btns.push({ label: '服用元力丹', command: '/服用 元力丹 3' });
     }
-
-    addOptions(md, btns);
+    sections.push({ lines: [event.displayText], ...(btns.length ? { actions: btns } : {}) });
   }
-
-  md.addNewline();
-  md.addText('━━ 战斗汇总 ━━');
-  md.addNewline();
-  md.addBlockquote(Format.createMarkdown().addText(`战绩：${data.winCount}胜 ${data.lossCount}负`));
-
-  if (data.startRank !== data.finalRank) {
-    md.addBlockquote(Format.createMarkdown().addText(`排名：第${data.startRank}名 → 第${data.finalRank}名`));
-  } else {
-    md.addBlockquote(Format.createMarkdown().addText(`排名：第${data.finalRank}名（不变）`));
-  }
-
-  md.addNewline();
-  md.addBlockquote(Format.createMarkdown().addText(`获得修为：+${experienceText}  声望：+${data.reputationGained}`));
+  sections.push({
+    lines: [
+      '━━ 战斗汇总 ━━',
+      `战绩：${data.winCount}胜 ${data.lossCount}负`,
+      data.startRank !== data.finalRank ? `排名：第${data.startRank}名 → 第${data.finalRank}名` : `排名：第${data.finalRank}名（不变）`,
+      `获得修为：+${experienceText}  声望：+${data.reputationGained}`
+    ]
+  });
   if (data.talentExperienceBonus) {
-    md.addNewline().addText(`天赋：修为 +${data.talentExperienceBonus}（已计入）`);
+    sections[sections.length - 1].lines.push(`天赋：修为 +${data.talentExperienceBonus}（已计入）`);
   }
-  appendTreasureEffects(md, data.treasureEffects);
-  await sendBattleResult(
-    message,
-    {
-      isPrivate,
-      bid,
-      title: '',
-      content: md,
-      footer: [
-        { label: '连续爬', command: '/连续爬塔' },
-        { label: '通天塔', command: '/通天塔' },
-        { label: '首通奖', command: '/首通排名奖励' }
-      ]
-    },
-    data.events.filter(event => event.logId).map(event => ({ id: event.logId, label: `战斗${event.index}` }))
-  );
+  for (const notice of data.treasureEffects ?? []) {
+    sections.push({ lines: [notice.description, ...notice.benefits.map(benefit => ({ bold: benefit }))] });
+  }
+
+  const entries = data.events.filter(event => event.logId).map(event => ({ id: event.logId, label: `战斗${event.index}` }));
+  const main = {
+    isPrivate,
+    bid,
+    title: '',
+    sections,
+    footer: [
+      { label: '连续爬', command: '/连续爬塔' },
+      { label: '通天塔', command: '/通天塔' },
+      { label: '首通奖', command: '/首通排名奖励' }
+    ]
+  };
+
+  if (entries.length <= 1) {
+    await message.send(buildBattleBubble(main, entries));
+  } else {
+    await message.send(buildBubble(main));
+    await message.send(buildBattleBubble({ isPrivate, bid, title: '战斗回忆', bar: false, sections: [] }, entries));
+  }
 });
