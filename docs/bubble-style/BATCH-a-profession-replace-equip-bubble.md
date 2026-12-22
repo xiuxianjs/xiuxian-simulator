@@ -27,4 +27,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/profession/replaceEquip/res.ts` + 本记录）。
+- main：`4d19ac57`（Optimize profession replace tool bubble，已推送；本行记录为后续文档补充提交）。

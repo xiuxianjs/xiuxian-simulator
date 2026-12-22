@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：94
+- 已改造：95
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：39
+- 待复核 / 改造：38
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -85,6 +85,7 @@
 | A-70 | 挑战排名 | BATCH-a-ranking-challenge-bubble.md | `8fb88272` |
 | A-71 | 连续爬塔 | BATCH-a-ranking-batch-challenge-bubble.md | `9352ed20` |
 | A-72 | 继续接赏 | BATCH-a-bounty-challenge-bubble.md | `b972ec2a` |
+| A-73 | 切换天工（替换职业工具） | BATCH-a-profession-replace-equip-bubble.md | `4d19ac57` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -185,7 +186,7 @@
 | `src/response/pkReplay/res.ts` | 已改造（A-35） |
 | `src/response/pkReport/res.ts` | 已改造（A-36） |
 | `src/response/profession/joinLingzhi/res.ts` | 未注册不可达：router.ts 无导入/注册；仅 response-apps 实现与自身文件存在，按死入口记录 |
-| `src/response/profession/replaceEquip/res.ts` | 待复核/改造 |
+| `src/response/profession/replaceEquip/res.ts` | 已改造（A-73） |
 | `src/response/promotion/perform/res.ts` | 已改造（A-13） |
 | `src/response/ranking/batchChallenge/res.ts` | 已改造（A-71） |
 | `src/response/ranking/challengeRank/res.ts` | 已改造（A-70） |
