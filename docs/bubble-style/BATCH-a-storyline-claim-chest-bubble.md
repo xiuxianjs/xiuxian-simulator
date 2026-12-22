@@ -32,4 +32,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/storyline/claimChest/res.ts`、`test/storyline-chapter-chests-presentation.test.mjs`、本记录）。
+- main：`e89aad9e`（Optimize storyline chapter chest bubble，已推送；本行记录为后续文档补充提交）。
