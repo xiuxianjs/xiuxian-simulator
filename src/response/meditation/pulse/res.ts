@@ -13,8 +13,8 @@ import { useMessage } from '@src/utils/useMessage';
 import App from '@src/response-apps/meditation/pulse/app';
 import { createBackendRequestContext } from '@src/api';
 import { selects } from '@src/response/config';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation';
+import { onResponse } from 'alemonjs';
 
 export default onResponse(selects, async e => {
   const [, next] = useEvent();
@@ -23,11 +23,15 @@ export default onResponse(selects, async e => {
   const isPrivate = e.isPrivate ?? false;
 
   const sendText = (text: string) => {
-    const md = Format.createMarkdown();
-
-    md.addText(text);
-
-    void message.send(FormatGui({ isPrivate, bid, title: '冲脉', content: md }));
+    void message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '冲脉',
+        status: 'fail',
+        sections: [{ lines: [text] }]
+      })
+    );
   };
 
   const business = await loadFinalBusiness(e, next, 'meridians.pulse', {}, parseMeridianPulse);
@@ -48,40 +52,36 @@ export default onResponse(selects, async e => {
   const config = data.config;
 
   if (!data.success) {
-    const repeatMsg = data.message;
-
-    sendText(`❌ ${repeatMsg}`);
+    sendText(data.message);
 
     return;
   }
 
-  const md = Format.createMarkdown();
-  const status = data.jumped && data.completed ? '🌟 跳脉成功' : data.completed ? (data.phase === 2 ? '✨ 淬脉完成' : '✨ 经络贯通') : '冲脉';
-
-  md.addBlockquote(
-    createQuoteMarkdown(
-      [
-        `${data.meridianName} · ${status}`,
-        `进度：${data.progressBefore} → ${data.progressAfter}/${data.meridianRequiredProgress ?? config.QI_PER_MERIDIAN}`,
-        ...(data.completed && data.description ? [`获得加成：${data.description}`] : []),
-        `真气：-${config.PULSE_QI_COST} · 剩余 ${data.trueQiRemaining}`,
-        ...(data.talentTrueQiRefund ? [`天赋：返还真气 +${data.talentTrueQiRefund}（已计入）`] : []),
-        `今日剩余：${data.dailyPulseRemaining}次`,
-        `基础 ${data.basePulseRemaining}/${config.DAILY_PULSE_MAX} · 额外 ${data.extraPulseRemaining}/${config.DAILY_EXTRA_PULSE_MAX}`,
-        ...(data.extraPulseBalance === undefined ? [] : [`额外冲脉余额：${data.extraPulseBalance} 次`]),
-        ...(data.allCompleted ? ['✨ 已开放经脉全部圆满'] : data.phaseCompleted ? [`第${data.phase}期 ${data.phaseName}已圆满`] : []),
-        ...(!data.allCompleted && !data.canPulse && data.pulseBlockedReason ? [data.pulseBlockedReason] : [])
-      ],
-      data.canPulse ? [{ label: '继续冲脉', command: '/冲脉' }] : []
-    )
-  );
+  const status = data.jumped && data.completed ? '跳脉成功' : data.completed ? (data.phase === 2 ? '淬脉完成' : '经络贯通') : '冲脉';
+  const lines = [
+    `${data.meridianName} · ${status}`,
+    `进度：${data.progressBefore} → ${data.progressAfter}/${data.meridianRequiredProgress ?? config.QI_PER_MERIDIAN}`,
+    ...(data.completed && data.description ? [`获得加成：${data.description}`] : []),
+    `真气：-${config.PULSE_QI_COST} · 剩余 ${data.trueQiRemaining}`,
+    ...(data.talentTrueQiRefund ? [`天赋：返还真气 +${data.talentTrueQiRefund}（已计入）`] : []),
+    `今日剩余：${data.dailyPulseRemaining}次`,
+    `基础 ${data.basePulseRemaining}/${config.DAILY_PULSE_MAX} · 额外 ${data.extraPulseRemaining}/${config.DAILY_EXTRA_PULSE_MAX}`,
+    ...(data.extraPulseBalance === undefined ? [] : [`额外冲脉余额：${data.extraPulseBalance} 次`]),
+    ...(data.allCompleted ? ['已开放经脉全部圆满'] : data.phaseCompleted ? [`第${data.phase}期 ${data.phaseName}已圆满`] : []),
+    ...(!data.allCompleted && !data.canPulse && data.pulseBlockedReason ? [data.pulseBlockedReason] : [])
+  ];
 
   void message.send(
-    FormatGui({
+    buildBubble({
       isPrivate,
       bid,
       title: `冲脉 · 第${data.phase}期 ${data.phaseName}`,
-      content: md,
+      sections: [
+        {
+          lines,
+          actions: data.canPulse ? [{ label: '继续冲脉', command: '/冲脉' }] : undefined
+        }
+      ],
       footer: [
         { label: '经络', command: '/经络' },
         { label: '闭关', command: '/闭关' }
