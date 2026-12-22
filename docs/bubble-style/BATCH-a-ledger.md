@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：34
+- 已改造：35
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：7
-- 待复核 / 改造：101
+- 待复核 / 改造：100
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -32,6 +32,7 @@
 | A-17 | 改命 | BATCH-a-fate-bubble.md | `221643e3` |
 | A-18 | 天师宝录 | BATCH-a-baolu-bubble.md | `62d6d101` |
 | A-19 | QQ 群权限设置面板 | BATCH-a-admins-bubble.md | `e0e719b0` |
+| A-20 | 旧宗门/师门群订阅说明 | BATCH-a-guild-subscription-bubble.md | `f7545fa9` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -95,7 +96,7 @@
 | `src/response/equipment/myEquipments/res.ts` | 待复核/改造 |
 | `src/response/equipment/unequipItem/res.ts` | 待复核/改造 |
 | `src/response/fate/res.ts` | 已改造（A-17） |
-| `src/response/flyMail/guildSubscription/res.ts` | 待复核/改造 |
+| `src/response/flyMail/guildSubscription/res.ts` | 已改造（A-20） |
 | `src/response/friend/friendSettings/res.ts` | 已改造（A-4） |
 | `src/response/friend/randomFriend/res.ts` | 已改造（A-4） |
 | `src/response/greenBottle/store/res.ts` | 已改造（A-5） |

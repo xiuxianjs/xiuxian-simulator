@@ -22,4 +22,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/flyMail/guildSubscription/res.ts` + 本记录）。
+- main：`f7545fa9`（Optimize legacy guild subscription notice bubble，已推送；本行记录为后续文档补充提交）。
