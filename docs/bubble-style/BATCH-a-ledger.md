@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：97
+- 已改造：98
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：36
+- 待复核 / 改造：35
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -88,6 +88,7 @@
 | A-73 | 切换天工（替换职业工具） | BATCH-a-profession-replace-equip-bubble.md | `4d19ac57` |
 | A-74 | 我的活动 / 修仙界风云 | BATCH-a-activity-hub-bubble.md | `99b407ae` |
 | A-75 | 参悟功法 | BATCH-a-skillbook-proficiency-bubble.md | `4667e751` |
+| A-76 | 储物袋 · 本命物 | BATCH-a-storage-soulartifacts-bubble.md | `9fca88c0` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -233,7 +234,7 @@
 | `src/response/soulPath/supply/res.ts` | 已改造（A-47） |
 | `src/response/soulPath/switch/res.ts` | 已改造（A-49） |
 | `src/response/spar/res.ts` | 待复核/改造 |
-| `src/response/storage/newBag/soulArtifacts/res.ts` | 待复核/改造 |
+| `src/response/storage/newBag/soulArtifacts/res.ts` | 已改造（A-76） |
 | `src/response/story/res.ts` | 已改造（A-23） |
 | `src/response/storyline/claimAllChests/res.ts` | 已改造（A-66） |
 | `src/response/storyline/claimChest/res.ts` | 已改造（A-67） |
