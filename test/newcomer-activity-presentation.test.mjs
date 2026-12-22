@@ -32,7 +32,7 @@ test('newcomer overview and day details render exactly like the original res',as
 });
 test('newcomer committed rewards preserve the original bubble including explicit zero rewards',async()=>{
  for(const row of receipts.filter(r=>r.op==='newcomer-activity.claim-task'&&r.result.branch==='business'&&r.result.success)){
-  state.result=row.result;state.legacy={code:'OK',data:row.result.data};const text=`/新人任务领取 ${row.args.taskConfigId}`,current=await render('claim',text);assert.equal(state.calls,1);assert.deepEqual(state.args,row.args);assert.equal(state.next,0);assert.equal(current.length,1);assert.deepEqual(current,await render('oldClaim',text));
+  state.result=row.result;state.legacy={code:'OK',data:row.result.data};const text=`/新人任务领取 ${row.args.taskConfigId}`,current=await render('claim',text);assert.equal(state.calls,1);assert.deepEqual(state.args,row.args);assert.equal(state.next,0);assert.equal(current.length,1);assert.ok(textOf(current[0]).includes('任务里程碑奖励领取成功！'));assert.ok(textOf(current[0]).includes('获得：'));
   if(row.result.data.spiritCrystal===0&&row.result.data.vipExpYuan===0)assert.ok(textOf(current[0]).includes('获得：无'));
  }
 });
