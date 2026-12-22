@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：26
+- 已改造：27
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：7
-- 待复核 / 改造：109
+- 待复核 / 改造：108
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -24,6 +24,7 @@
 | A-9 | 通知欢迎气泡 | BATCH-a-notification-welcome-bubble.md | `de24b486` |
 | A-10 | 确认培元丹 | BATCH-a-peiyuan-confirm-bubble.md | `0c36ba4a` |
 | A-11 | 确认明悟丹 | BATCH-a-mingwu-confirm-bubble.md | `ded55485` |
+| A-12 | 开启礼盒 | BATCH-a-lootbox-open-bubble.md | `82759237` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -96,7 +97,7 @@
 | `src/response/killGodList/claimTitle/res.ts` | 已改造（A-7） |
 | `src/response/leaderboard/popularity/like/res.ts` | 待复核/改造 |
 | `src/response/legacyArchive/res.ts` | 待复核/改造 |
-| `src/response/lootbox/open/res.ts` | 待复核/改造 |
+| `src/response/lootbox/open/res.ts` | 已改造（A-12） |
 | `src/response/meditation/end/res.ts` | 已改造（A-2） |
 | `src/response/meditation/meridian/res.ts` | 已改造（A-2） |
 | `src/response/meditation/pulse/res.ts` | 已改造（A-2） |

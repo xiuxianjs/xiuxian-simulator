@@ -25,4 +25,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/lootbox/open/res.ts` + 本记录）。
+- main：`82759237`（Optimize lootbox open bubbles，已推送；本行记录为后续文档补充提交）。
