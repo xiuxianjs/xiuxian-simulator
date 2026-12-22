@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：116
+- 已改造：117
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：10
-- 待复核 / 改造：16
+- 待复核 / 改造：15
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -103,6 +103,7 @@
 | A-88 | 战斗模板 | BATCH-a-battle-template-bubble.md | `2e61791b` |
 | A-89 | 三连打劫 | BATCH-a-robbery-triple-bubble.md | `2ab1dcc9` |
 | A-90 | 前世旧版存档 | BATCH-a-legacy-archive-bubble.md | `896cf3e6` |
+| A-91 | 反击 | BATCH-a-counter-attack-bubble.md | `c02f5f3b` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -151,7 +152,7 @@
 | `src/response/commandError/ignore/res.ts` | 复核合格（非展示入口）：空处理器有意忽略匹配，不产生玩家气泡或按钮 |
 | `src/response/companion/claimDaily/res.ts` | 复核合格：委托 companionRewardResponse → companionActivityView → buildBubble（已改造公共渲染器） |
 | `src/response/companion/claimMonthCard/res.ts` | 复核合格：委托 companionRewardResponse → companionActivityView → buildBubble（已改造公共渲染器） |
-| `src/response/counterAttack/res.ts` | 待复核/改造 |
+| `src/response/counterAttack/res.ts` | 已改造（A-91） |
 | `src/response/customerSupport/res.ts` | 已改造（A-6） |
 | `src/response/dailyFortune/res.ts` | 已改造（A-8） |
 | `src/response/demonTower/buff/res.ts` | 已改造（A-30） |
