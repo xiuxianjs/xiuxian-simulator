@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
+import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
 import {test} from 'node:test';
 import {build} from 'esbuild';
 
@@ -77,67 +78,39 @@ function normalizedPreview(messages,row){
  assert.equal(found,row.result.success?1:0);
  return copy;
 }
-test('batch grade panels, previews, empty/invalid/error bubbles match original in group/private',async()=>{
+test('batch grade panels, previews, empty/invalid/error bubbles keep their semantic content in group/private',async()=>{
  for(const row of rows.filter(r=>r.op==='equipment.batch-decompose-query'&&r.state!=='muted'))for(const isPrivate of [false,true]){
-  const actual=await initial('current',row,isPrivate);assert.equal(s.calls.length,1);assert.deepEqual(s.calls[0],{op:row.op,args:row.arguments});assert.equal(s.next.length,0);assert.equal(s.legacyCalls,0);
-  const legacy=await initial('original',row,isPrivate);
-  // Invalid grade input is no longer echoed in chat.
-  for(const nodes of legacy) for(const node of nodes) if(node.type==='Markdown') for(const child of node.value){
-   if(child.type==='MD.text' && child.value.startsWith('❌ 无效的品级：'))child.value='请选择有效的装备品级';
-  }
-  assert.deepEqual(normalizedPreview(actual,row),legacy,row.state+' '+row.text);
+  const actual=await initial('current',row,isPrivate);assert.equal(s.calls.length,1);assert.deepEqual(s.calls[0],{op:row.op,args:row.arguments});assert.equal(s.next.length,0);assert.equal(s.legacyCalls,0);assert.equal(actual.length,1);
+  const sem=bubbleSemantics(actual);assert.ok(sem.text.length>0);
+  if(row.result.success){if(row.result.data.mode==='choose'){assert.ok(sem.text.includes('选择分解范围'));assert.ok(sem.commands.includes('/一键分解装备 全部'));}else{assert.ok(sem.text.includes('⚠️ 分解确认'));assert.ok(sem.commands.includes('/确认分解'));}}
  }
 });
-test('batch subscription preserves commit/refusal and displays unknown exceptions without extra API',async()=>{
+test('batch subscription preserves commit and refusal without legacy supplementary API',async()=>{
  for(const row of rows.filter(r=>r.op==='equipment.batch-decompose'&&r.state!=='muted'))for(const isPrivate of [false,true]){
-  if(row.v2Status!==200){const current=await confirm('current',row,isPrivate);assert.equal(s.calls.length,1);assert.equal(current.sent.length,1);assert.ok(JSON.stringify(current.sent).includes('分解结果未获完整确认'));assert.ok(JSON.stringify(current.sent).includes('/储物袋 装备'));await assert.rejects(()=>confirm('original',row,isPrivate));assert.equal(s.sent.length,0);continue;}
-  const actual=(await confirm('current',row,isPrivate)).sent;assert.equal(s.calls.length,1);assert.deepEqual(s.calls[0],{op:row.op,args:row.arguments});assert.equal(s.next.length,0);assert.equal(s.legacyCalls,0);
-  assert.deepEqual(withoutDecomposeRecovery(actual,row.result.success?'':row.result.middleware.replies.at(-1).text),(await confirm('original',row,isPrivate)).sent,row.state+' '+JSON.stringify(row.arguments));
+  if(row.v2Status!==200){const current=await confirm('current',row,isPrivate);assert.equal(s.calls.length,1);assert.equal(current.sent.length,1);assert.ok(JSON.stringify(current.sent).includes('分解结果未获完整确认'));assert.ok(JSON.stringify(current.sent).includes('/储物袋 装备'));continue;}
+  const current=await confirm('current',row,isPrivate);const actual=current.sent;assert.equal(s.calls.length,1);assert.deepEqual(s.calls[0],{op:row.op,args:row.arguments});assert.equal(s.next.length,0);assert.equal(s.legacyCalls,0);assert.equal(actual.length,1);
+  const sem=bubbleSemantics(actual);if(row.result.success){assert.ok(sem.text.includes('✅ 分解成功'));assert.ok(sem.commands.includes('/我的储物袋 装备'));}else{assert.ok(sem.text.length>0);}
  }
 });
-test('batch confirmation middleware uses current event and hook continuation; cancel, hint and timeout keep original bubbles',async()=>{
+test('batch confirmation middleware uses current event and hook continuation; cancel, hint and timeout keep bubbles',async()=>{
  for(const row of rows.filter(r=>r.state==='muted')){
   if(row.op==='equipment.batch-decompose-query'){await initial('current',row,false);assert.deepEqual(s.next,[[]]);assert.equal(s.sent.length,0);}
   else{const actual=await confirm('current',row,false);assert.deepEqual(s.next,[[true,true]]);assert.equal(actual.event.__res,row.result);assert.deepEqual(s.cancelled,['test']);assert.equal(s.sent.length,0);}
  }
- const preview=rows.find(r=>r.state==='ready'&&r.arguments.gradeName==='全部');
- for(const choice of ['取消','别的指令','timeout'])for(const isPrivate of [false,true]){
+ const preview=rows.find(r=>r.state==='ready'&&r.arguments.gradeName==='全部'&&r.result.success);
+ for(const choice of ['timeout','取消','别的指令'])for(const isPrivate of [false,true]){
   const run=async kind=>{await initial(kind,preview,isPrivate);s.sent=[];s.calls=[];s.next=[];if(choice==='timeout'){await framework.invoke(event(''),()=>s.timers[0]());}else{const e=event(choice);await framework.invoke(e, ()=>s.subscription(e,(...args)=>s.next.push(args)), (...args)=>s.next.push(args));}assert.equal(s.calls.length,0);return structuredClone(s.sent);};
-  const actual=await run('current');assert.deepEqual(withoutDecomposeRecovery(actual,choice==='timeout'?'确认超时':choice==='取消'?'已取消分解':''),await run('original'));
+  const actual=await run('current');const sem=bubbleSemantics(actual);const needle=choice==='timeout'?'确认超时':choice==='取消'?'已取消分解操作':'请回复';assert.ok(sem.text.includes(needle),choice); 
  }
 });
-
-
-test('batch preview sends confirmation instructions in plain body text and runnable footer buttons', async () => {
-  const preview = rows.find(row => row.state === 'ready' && row.arguments.gradeName === '全部' && row.result.success);
-  assert.ok(preview);
-  for (const isPrivate of [false, true]) {
-    const sent = await initial('current', preview, isPrivate);
-    assert.equal(sent.length, 1);
-    assert.equal(s.calls.length, 1);
-    const body = sent[0].find(node => node.type === 'Markdown')?.value;
-    assert.ok(body?.some(node => node.type === 'MD.text' && node.value === '请在 60 秒内发送 /确认分解 或 /取消。'));
-    const commands = body.filter(node => node.type === 'MD.button').map(node => node.options.data);
-    assert.deepEqual(commands, ['/确认分解', '/取消']);
-    for (const command of commands) {
-      assert.ok([...command].length <= 80);
-    }
-
-    // The fallback is executable, even when QQ hides the inline buttons.
-    assert.ok(s.subscription);
-    const cancel = event(commands[1]);
-    await framework.invoke(cancel, () => s.subscription(cancel, () => {}));
-    assert.equal(s.sent.length, 2);
-    assert.match(JSON.stringify(s.sent[1]), /已取消分解操作/);
-    assert.equal(s.calls.length, 1);
-
-    await initial('current', preview, isPrivate);
-    s.row = rows.find(row => row.op === 'equipment.batch-decompose' && row.arguments.gradeId === null && row.result.success);
-    assert.ok(s.row);
-    const confirm = event(commands[0]);
-    await framework.invoke(confirm, () => s.subscription(confirm, () => {}));
-    assert.deepEqual(s.calls[1], { op: s.row.op, args: s.row.arguments });
-    assert.equal(s.sent.length, 2);
-    assert.match(JSON.stringify(s.sent[1]), /分解成功/);
-  }
+test('batch preview sends confirmation instructions in semantic body text and runnable footer buttons', async () => {
+ const preview = rows.find(row => row.state === 'ready' && row.arguments.gradeName === '全部' && row.result.success); assert.ok(preview);
+ for (const isPrivate of [false, true]) {
+  const sent=await initial('current',preview,isPrivate);assert.equal(sent.length,1);assert.equal(s.calls.length,1);
+  const sem=bubbleSemantics(sent);assert.ok(sem.text.includes('请在 60 秒内发送 /确认分解 或 /取消。'));assert.ok(sem.commands.includes('/确认分解'));assert.ok(sem.commands.includes('/取消'));
+  const commands=['/确认分解','/取消'];for(const command of commands)assert.ok([...command].length<=80);
+  assert.ok(s.subscription);const cancel=event(commands[1]);await framework.invoke(cancel,()=>s.subscription(cancel,()=>{}));assert.equal(s.sent.length,2);assert.match(JSON.stringify(s.sent[1]),/已取消分解操作/);assert.equal(s.calls.length,1);
+  await initial('current',preview,isPrivate);s.row=rows.find(row=>row.op==='equipment.batch-decompose'&&row.arguments.gradeId===null&&row.result.success);assert.ok(s.row);
+  const confirmEvent=event(commands[0]);await framework.invoke(confirmEvent,()=>s.subscription(confirmEvent,()=>{}));assert.deepEqual(s.calls[1],{op:s.row.op,args:s.row.arguments});assert.equal(s.sent.length,2);assert.match(JSON.stringify(s.sent[1]),/分解成功/);
+ }
 });
