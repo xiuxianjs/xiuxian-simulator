@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：129
+- 已改造：132
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：10
-- 待复核 / 改造：3
+- 待复核 / 改造：0
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -115,6 +115,7 @@
 | A-100 | 一键分解功法 | BATCH-a-skillbatch-decompose-bubble.md | `ba0b48a3` |
 | A-101 | 一键分解装备 | BATCH-a-equipment-batchdecompose-bubble.md | `301eb006` |
 | A-102 | 灵田互动 / 查看灵田（共享已访问灵田页） | BATCH-a-cave-visited-bubble.md | `f7b16105` |
+| A-103 | 洞府灵田 / 开垦灵田 / 播种灵种（共享灵田页） | BATCH-a-cave-self-bubble.md | `5b4821d8` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -152,10 +153,10 @@
 | `src/response/caveFormation/activate/res.ts` | 已改造（A-28） |
 | `src/response/caveFormation/info/res.ts` | 已改造（A-60） |
 | `src/response/caveFormation/remove/res.ts` | 已改造（A-28） |
-| `src/response/cavePlot/cultivate/res.ts` | 待复核/改造 |
-| `src/response/cavePlot/info/res.ts` | 待复核/改造 |
+| `src/response/cavePlot/cultivate/res.ts` | 已改造（A-103） |
+| `src/response/cavePlot/info/res.ts` | 已改造（A-103） |
 | `src/response/cavePlot/logs/res.ts` | 已改造（A-61） |
-| `src/response/cavePlot/plant/res.ts` | 待复核/改造 |
+| `src/response/cavePlot/plant/res.ts` | 已改造（A-103） |
 | `src/response/cavePlot/social/res.ts` | 已改造（A-102） |
 | `src/response/cavePlot/visit/res.ts` | 已改造（A-102） |
 | `src/response/comeback/native/res.ts` | 已改造（A-32） |

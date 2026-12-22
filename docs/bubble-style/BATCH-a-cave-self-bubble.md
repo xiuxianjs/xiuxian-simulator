@@ -40,4 +40,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/cavePlot/render.ts` + 本记录；覆盖 `cavePlot/info`、`cavePlot/cultivate`、`cavePlot/plant`）。
+- main：`5b4821d8`（Optimize self cave plot pages and seed prompts，已推送；覆盖 cavePlot/info、cavePlot/cultivate、cavePlot/plant；本行记录为后续文档补充提交）。
