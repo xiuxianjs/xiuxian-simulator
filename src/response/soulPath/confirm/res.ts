@@ -6,21 +6,22 @@ import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseSoulConfirm } from '@src/api/bot/soul-confirm-business';
 import { selects } from '@src/response/config';
-import { addSoulQuote, getCommandArgument, isSoulConfirmationToken, sendSoulGui } from '@src/response/soulPath/shared';
-import { Format, onResponse, useEvent, logger } from 'alemonjs';
+import { getCommandArgument, isSoulConfirmationToken } from '@src/response/soulPath/shared';
+import { buildBubble } from '@src/response/presentation/bubble';
+import { onResponse, useEvent, logger } from 'alemonjs';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
-  const md = Format.createMarkdown();
   const token = getCommandArgument(e.MessageText, '确认神魂');
 
   const [, parentNext] = useEvent();
-  const sendFailure = adviceRenderer(reply => sendMiddlewareReply(
+  const sendFailure = adviceRenderer(reply => {
+    return sendMiddlewareReply(
       e,
       withBusinessRecovery('soul-path.confirm', withoutSoulConfirmationActions({ ...reply, title: reply.title || '神魂操作结果' })),
       'footer'
-    )
-  );
+    );
+  });
   const choose = token.startsWith('choose:');
 
   if (!isSoulConfirmationToken(choose ? token.slice('choose:'.length) : token)) {
@@ -55,51 +56,52 @@ export default onResponse(selects, async e => {
   if (response.handled) {
     return;
   }
+  const sections: { lines: string[] }[] = [];
+
   if (response.data.mode === 'choose') {
-    const result = { data: response.data.result };
+    const data = response.data.result;
+    const [headline, ...details] = data.message.split('。').filter(Boolean);
 
-    const [headline, ...details] = result.data.message.split('。').filter(Boolean);
-
-    md.addBold(headline);
+    sections.push({ lines: [headline] });
     if (details.length) {
-      md.addNewline();
-      addSoulQuote(md, details.join('。'));
+      sections.push({ lines: [details.join('。')] });
     }
-    md.addNewline();
-    addSoulQuote(md, `已领悟【${result.data.nodeName}】。`);
+    sections.push({ lines: [`已领悟【${data.nodeName}】。`] });
   } else {
-    const result = { data: response.data.result };
+    const data = response.data.result;
 
-    if (result.data.path) {
-      const [headline, ...details] = result.data.path.message.split('。').filter(Boolean);
+    if (data.path) {
+      const [headline, ...details] = data.path.message.split('。').filter(Boolean);
 
-      md.addBold(headline);
+      sections.push({ lines: [headline] });
       if (details.length) {
-        md.addNewline();
-        addSoulQuote(md, details.join('。'));
+        sections.push({ lines: [details.join('。')] });
       }
-      md.addNewline();
-      addSoulQuote(md, `已领悟【${result.data.path.nodeName}】。`);
-    } else if (result.data.nurture) {
-      const data = result.data.nurture;
+      sections.push({ lines: [`已领悟【${data.path.nodeName}】。`] });
+    } else if (data.nurture) {
+      const nurture = data.nurture;
 
-      md.addBold(`重选 · ${data.directionName} · ${data.tierName}`);
-      md.addNewline();
-      md.addText(
-        `稳定 ${data.stabilityBefore} → ${data.stabilityAfter} · 感悟 ${data.insightGained >= 0 ? '+' : ''}${data.insightGained} · 熟练 ${data.proficiencyGained >= 0 ? '+' : ''}${data.proficiencyGained}`
-      );
-      md.addNewline();
-
-      md.addText(`新额外材料：${data.extraItems.length ? data.extraItems.map(item => `${item.name}×${item.quantity}`).join('、') : '无'}`);
+      sections.push({
+        lines: [
+          `重选 · ${nurture.directionName} · ${nurture.tierName}`,
+          `稳定 ${nurture.stabilityBefore} → ${nurture.stabilityAfter} · 感悟 ${nurture.insightGained >= 0 ? '+' : ''}${nurture.insightGained} · 熟练 ${nurture.proficiencyGained >= 0 ? '+' : ''}${nurture.proficiencyGained}`,
+          `新额外材料：${nurture.extraItems.length ? nurture.extraItems.map(item => `${item.name}×${item.quantity}`).join('、') : '无'}`
+        ]
+      });
     }
   }
-  md.addNewline();
 
   await message.send(
-    sendSoulGui(e, '神魂操作结果', md, [
-      { label: '道途印证', command: '/道途印证' },
-      { label: '道途', command: '/元婴道途' },
-      { label: '温养', command: '/元婴神魂' }
-    ])
+    buildBubble({
+      isPrivate: e.isPrivate ?? e.name?.startsWith('private.') ?? false,
+      bid: e.UserId,
+      title: '神魂操作结果',
+      sections,
+      footer: [
+        { label: '道途印证', command: '/道途印证' },
+        { label: '道途', command: '/元婴道途' },
+        { label: '温养', command: '/元婴神魂' }
+      ]
+    })
   );
 });
