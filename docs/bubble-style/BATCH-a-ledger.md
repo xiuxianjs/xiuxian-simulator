@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：126
+- 已改造：127
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：10
-- 待复核 / 改造：6
+- 待复核 / 改造：5
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -113,6 +113,7 @@
 | A-98 | 连续升级功法 | BATCH-a-skillbatch-upgrade-bubble.md | `b8f54f74` |
 | A-99 | 物品详情 | BATCH-a-itemdetail-bubble.md | `9dfb218c` |
 | A-100 | 一键分解功法 | BATCH-a-skillbatch-decompose-bubble.md | `ba0b48a3` |
+| A-101 | 一键分解装备 | BATCH-a-equipment-batchdecompose-bubble.md | `301eb006` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -172,7 +173,7 @@
 | `src/response/encyclopedia/res.ts` | 复核合格：EncyclopediaFormatGui 主内容使用 presentation.section + FormatGui |
 | `src/response/enemy/res.ts` | 已改造（A-37） |
 | `src/response/equipment/autoEquip/res.ts` | 已改造（A-44） |
-| `src/response/equipment/batchDecompose/res.ts` | 待复核/改造 |
+| `src/response/equipment/batchDecompose/res.ts` | 已改造（A-101） |
 | `src/response/equipment/decompose/res.ts` | 已改造（A-46） |
 | `src/response/equipment/equipItem/res.ts` | 已改造（A-45） |
 | `src/response/equipment/equipmentDetail/res.ts` | 已改造（A-80） |
