@@ -10,6 +10,7 @@ import { selects } from '@src/response/config';
 import type { GuiButton } from '@src/utils/messageHelper';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -40,7 +41,6 @@ export default onResponse(selects, async e => {
   const lines: string[] = [];
 
   lines.push(`一键扫荡完成！跳过前 ${d.layersSwept} 层`);
-  lines.push('');
   lines.push(`获得灵石：+${d.totalSpiritStone}`);
   if (d.talentSpiritStoneBonus) {
     lines.push(`天赋：灵石 +${d.talentSpiritStoneBonus}（已计入）`);
@@ -54,33 +54,25 @@ export default onResponse(selects, async e => {
     lines.push(`里程碑达成：${msText}`);
   }
 
-  lines.push('');
-
   if (d.nextLayer <= 60) {
     lines.push(`需要为 ${d.buffsToSelect} 层选择 Buff`);
     lines.push('需选择 ' + d.buffsToSelect + ' 次：');
 
     for (const buff of d.availableBuffs) {
-      lines.push(`  · ${buff.label} → /妖塔选buff ${buff.cnKey}`);
+      lines.push(`· ${buff.label} → /妖塔选buff ${buff.cnKey}`);
     }
 
-    lines.push('');
     lines.push(`选完 Buff 后从第 ${d.nextLayer} 层开始手动挑战`);
   } else {
     lines.push('全塔已扫荡完毕！');
   }
 
-  const md = Format.createMarkdown();
-
-  md.addBold('【妖塔扫荡】');
-  md.addNewline();
-  md.addText(lines.join('\n'));
+  let footer: GuiButton[] | GuiButton[][] | undefined;
 
   if (d.availableBuffs.length > 0) {
     const singleFooter: GuiButton[] = [];
     const footerRows: GuiButton[][] = [];
 
-    md.addNewline();
     for (const buff of d.availableBuffs) {
       singleFooter.push({ label: `${buff.cnKey}`, command: `/妖塔选buff ${buff.cnKey} 1` });
     }
@@ -94,9 +86,17 @@ export default onResponse(selects, async e => {
       }
       footerRows.push(batchFooter);
     }
-
-    void message.send(FormatGui({ isPrivate, bid, content: md, footer: footerRows }));
-  } else {
-    void message.send(FormatGui({ isPrivate, bid, content: md }));
+    footer = footerRows;
   }
+
+  void message.send(
+    buildBubble({
+      isPrivate,
+      bid,
+      title: '妖塔扫荡',
+      status: 'done',
+      sections: [{ lines }],
+      footer
+    })
+  );
 });
