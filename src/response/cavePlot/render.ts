@@ -1,3 +1,4 @@
+import { buildBubble } from '@src/response/presentation/bubble';
 import { section } from '@src/response/presentation';
 import { commandText } from '@src/utils/commandPrefix';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
@@ -361,35 +362,41 @@ type SendCavePlotLogPageOptions = {
 
 export function sendCavePlotLogPage(options: SendCavePlotLogPageOptions) {
   const { title, bid, isPrivate, message, logs, page, totalPages, total } = options;
-  const md = Format.createMarkdown();
   const targetBid = typeof bid === 'string' ? bid : bid === undefined ? undefined : String(bid);
+  const nav = totalPages > 1 ? { current: page, total: totalPages, count: total, command: '/灵田记录 {page}' } : undefined;
 
   if (logs.length === 0) {
+    const md = Format.createMarkdown();
+
     md.addText('暂无灵田记录。');
     appendCaveQueryAdvice(md, 'cave.logs', '当前页没有灵田记录');
-  } else {
-    logs.forEach((log, index) => {
-      md.addBlockquote(Format.createMarkdown().addText(`${log}`));
-      if (index < logs.length - 1) {
-        md.addNewline();
-        md.addNewline();
-      }
-    });
+    void message.send(
+      FormatGui({
+        isPrivate,
+        bid: targetBid,
+        title,
+        header: herbalGardenTabs('records'),
+        footer: [[MANAGEMENT_BUTTON], [{ label: '我的灵田', command: '/灵田' }]],
+        content: md,
+        nav
+      })
+    );
+
+    return;
   }
 
   void message.send(
-    FormatGui({
+    buildBubble({
       isPrivate,
       bid: targetBid,
       title,
       header: herbalGardenTabs('records'),
+      sections: logs.map(log => ({ lines: [String(log)] })),
       footer: [[MANAGEMENT_BUTTON], [{ label: '我的灵田', command: '/灵田' }]],
-      content: md,
-      nav: totalPages > 1 ? { current: page, total: totalPages, count: total, command: '/灵田记录 {page}' } : undefined
+      nav
     })
   );
 }
-
 export function sendPlantSeedPromptPage(options: SendPlantSeedPromptPageOptions) {
   const { title, bid, isPrivate, message, plots, leadText, targetLabel, remainingPlots, commandPrefix, options: seedOptions } = options;
   const md = Format.createMarkdown();
