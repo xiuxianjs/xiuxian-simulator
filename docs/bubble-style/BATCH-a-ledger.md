@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：57
+- 已改造：58
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：76
+- 待复核 / 改造：75
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -51,6 +51,7 @@
 | A-36 | 争夺战报 | BATCH-a-pkreport-bubble.md | `f37f926f` |
 | A-37 | 仇人列表 | BATCH-a-enemy-list-bubble.md | `9f48aeca` |
 | A-38 | 显示/隐藏功法成功 | BATCH-a-skill-visibility-bubble.md | `d0b4b3a5` |
+| A-39 | 学习功法成功 | BATCH-a-skill-learn-bubble.md | `c758dec3` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -172,7 +173,7 @@
 | `src/response/skillBook/detail/res.ts` | 待复核/改造 |
 | `src/response/skillBook/hidden/res.ts` | 待复核/改造 |
 | `src/response/skillBook/hide/res.ts` | 已改造（A-38） |
-| `src/response/skillBook/learn/res.ts` | 待复核/改造 |
+| `src/response/skillBook/learn/res.ts` | 已改造（A-39） |
 | `src/response/skillBook/proficiency/res.ts` | 待复核/改造 |
 | `src/response/skillBook/reroll/res.ts` | 待复核/改造 |
 | `src/response/skillBook/show/res.ts` | 已改造（A-38） |
