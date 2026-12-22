@@ -1,4 +1,3 @@
-import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
 import { titleRecoveryTips } from '@src/response/titleRecovery';
 import { useMessage } from '@src/utils/useMessage';
 /**
@@ -8,8 +7,17 @@ import { useMessage } from '@src/utils/useMessage';
 import { validateBackendDeactivatedTitle } from '@src/api/bot/title-actions';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, logger, onResponse, useEvent } from 'alemonjs';
+import { buildBubble, type BubbleSection } from '@src/response/presentation';
+import { logger, onResponse, useEvent } from 'alemonjs';
+
+const back = { label: '我的称号', command: '/我的称号' };
+
+function adviceSections(tips: ReturnType<typeof titleRecoveryTips>): BubbleSection[] {
+  return tips.map(tip => ({
+    lines: [tip.description],
+    actions: [{ label: tip.label, command: tip.command }]
+  }));
+}
 
 const response = onResponse(selects, async e => {
   const [message] = useMessage();
@@ -17,7 +25,8 @@ const response = onResponse(selects, async e => {
   const isPrivate = e.isPrivate ?? false;
   const [, next] = useEvent();
 
-  const md = Format.createMarkdown();
+  let sections: BubbleSection[] = [];
+  let status: 'done' | 'fail' = 'done';
 
   try {
     const result = await runRobotBusiness(e, 'titles.deactivate', {}, validateBackendDeactivatedTitle, next);
@@ -25,29 +34,22 @@ const response = onResponse(selects, async e => {
     if (result.handled) {
       return;
     }
-    md.addText(result.data.removed ? '已卸下称号' : '当前没有佩戴称号');
-    if (!result.data.removed) {
-      appendMiddlewareAdvice(md, titleRecoveryTips('titles.deactivate', '当前没有佩戴称号'));
+    if (result.data.removed) {
+      sections = [{ lines: ['已卸下称号'] }];
+    } else {
+      const reason = '当前没有佩戴称号';
+
+      sections = [{ lines: [reason] }, ...adviceSections(titleRecoveryTips('titles.deactivate', reason))];
     }
   } catch (error) {
     logger.error('卸下称号失败:', error);
-    md.addText('卸下称号失败，请稍后重试');
-    appendMiddlewareAdvice(md, titleRecoveryTips('titles.deactivate', '卸下称号失败'));
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
+    const reason = '卸下称号失败，请稍后重试';
 
-    return;
+    status = 'fail';
+    sections = [{ lines: [reason] }, ...adviceSections(titleRecoveryTips('titles.deactivate', reason))];
   }
-  md.addNewline();
 
-  void message.send(
-    FormatGui({
-      isPrivate,
-      bid,
-      title: '',
-      content: md,
-      footer: [{ label: '我的称号', command: '/我的称号' }]
-    })
-  );
+  void message.send(buildBubble({ isPrivate, bid, title: '卸下称号', status, sections, footer: [back] }));
 });
 
 export default response;

@@ -1,5 +1,4 @@
 import { formatGameDate } from '@src/utils/gameTime';
-import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
 import { titleRecoveryTips } from '@src/response/titleRecovery';
 import { useMessage } from '@src/utils/useMessage';
 /**
@@ -10,8 +9,15 @@ import { useMessage } from '@src/utils/useMessage';
 import { validateBackendTitleOverview, type BackendTitleOverview } from '@src/api/bot/title-overview-query';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
-import { Format, logger, onResponse, useEvent } from 'alemonjs';
+import { buildBubble, type BubbleSection } from '@src/response/presentation';
+import { logger, onResponse, useEvent } from 'alemonjs';
+
+function adviceSections(tips: ReturnType<typeof titleRecoveryTips>): BubbleSection[] {
+  return tips.map(tip => ({
+    lines: [tip.description],
+    actions: [{ label: tip.label, command: tip.command }]
+  }));
+}
 
 const response = onResponse(selects, async e => {
   const [message] = useMessage();
@@ -19,7 +25,6 @@ const response = onResponse(selects, async e => {
   const isPrivate = e.isPrivate ?? false;
   const [, next] = useEvent();
 
-  const md = Format.createMarkdown();
   let data: BackendTitleOverview;
 
   try {
@@ -31,44 +36,54 @@ const response = onResponse(selects, async e => {
     data = result.data;
   } catch (error) {
     logger.error('查询我的称号失败:', error);
-    md.addText('查询称号失败，请稍后重试');
-    appendMiddlewareAdvice(md, titleRecoveryTips('titles.overview', '查询称号失败，请稍后重试'));
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
+    const reason = '查询称号失败，请稍后重试';
+
+    void message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '我的称号',
+        status: 'fail',
+        sections: [{ lines: [reason] }, ...adviceSections(titleRecoveryTips('titles.overview', reason))]
+      })
+    );
 
     return;
   }
   const { titles, moodText } = data;
 
   if (titles.length === 0) {
-    md.addBlockquote(Format.createMarkdown().addText(moodText));
-    md.addText('当前没有可用的有效称号');
-    appendMiddlewareAdvice(md, titleRecoveryTips('titles.overview', '当前没有可用的有效称号'));
+    const reason = '当前没有可用的有效称号';
 
-    void message.send(FormatGui({ isPrivate, bid, title: '我的称号', content: md }));
+    void message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '我的称号',
+        sections: [{ lines: [moodText] }, { lines: [`状态：${reason}`] }, ...adviceSections(titleRecoveryTips('titles.overview', reason))]
+      })
+    );
 
     return;
   }
 
-  md.addBlockquote(Format.createMarkdown().addText(moodText));
+  const sections: BubbleSection[] = [{ lines: [moodText] }];
 
-  titles.forEach((row, index) => {
-    const num = index + 1;
-
-    md.addBlockquote(
-      createQuoteMarkdown(
-        [
-          `【${num}】${row.title}${row.isActive ? ' [佩戴中]' : ''}`,
-          ...(row.description ? [row.description] : []),
-          ...(row.bonusSummary ? [row.bonusSummary] : []),
-          ...(row.expireDate ? [`到期：${formatGameDate(row.expireDate)}`] : [])
-        ],
-        [{ label: row.actionLabel, command: row.actionCommand }]
-      )
-    );
-    md.addNewline();
+  titles.forEach(row => {
+    sections.push({
+      title: row.title,
+      id: row.id,
+      lines: [
+        `状态：${row.isActive ? '佩戴中' : '未佩戴'}`,
+        ...(row.description ? [`说明：${row.description}`] : []),
+        ...(row.bonusSummary ? [`加成：${row.bonusSummary}`] : []),
+        ...(row.expireDate ? [`到期：${formatGameDate(row.expireDate)}`] : [])
+      ],
+      actions: [{ label: row.actionLabel, command: row.actionCommand }]
+    });
   });
 
-  void message.send(FormatGui({ isPrivate, bid, title: '我的称号', content: md }));
+  void message.send(buildBubble({ isPrivate, bid, title: '我的称号', sections }));
 });
 
 export default response;
