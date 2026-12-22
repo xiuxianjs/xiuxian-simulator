@@ -2,12 +2,13 @@ import { appendMiddlewareAdvice, appendMiddlewareBlocks } from '@src/response/mi
 import { adviceRenderer } from '@src/response/feedbackRenderer';
 import { equipmentRecoveryTips } from '@src/response/equipmentRecovery';
 import { useMessage } from '@src/utils/useMessage';
-import { recoveryEffectsMarkdown } from '@src/utils/resourceRecoveryDisplay';
+import { recoveryEffectText } from '@src/api/schemas/resource-recovery';
 import { parseBackendEquipped } from '@src/api/bot/equipped-queries';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
 import { formatSetEffectLine } from '@src/response/equipment/setEffectFormat';
-import { addOptions, FormatGui } from '@src/utils/messageHelper';
+import { FormatGui } from '@src/utils/messageHelper';
+import { buildBubble } from '@src/response/presentation/bubble';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
 /**
  * 我的装备指令
@@ -49,54 +50,55 @@ export default onResponse(selects, async e => {
     const equippedSlots = data.slots;
     const playerName = data.playerName === '' ? '未知玩家' : (data.playerName ?? '未知玩家');
 
-    const md = Format.createMarkdown();
+    const sections: { title?: string; lines: (string | { bold: string })[]; actions?: { label: string; command: string }[]; plain?: boolean }[] = [];
+    const tipSections = (tips: ReturnType<typeof equipmentRecoveryTips>) => {
+      return tips.map(tip => ({
+        lines: [tip.description],
+        actions: [{ label: tip.command.replace(/^\//, ''), command: tip.command }]
+      }));
+    };
 
     if (equippedSlots.length === 0) {
-      md.addText('暂无装备类型数据');
-      appendMiddlewareAdvice(md, equipmentRecoveryTips('equipment.equipped', '暂无装备类型数据'));
-      md.addNewline();
+      sections.push({ plain: true, lines: ['暂无装备类型数据'] });
+      sections.push(...tipSections(equipmentRecoveryTips('equipment.equipped', '暂无装备类型数据')));
     } else {
       equippedSlots.forEach(slot => {
         const { type, item: equippedItem } = slot;
         const lineText = equippedItem ? `${type.name}：${equippedItem.equipment.name}` : `${type.name}：未装备`;
 
-        md.addText(lineText);
-        if (equippedItem) {
-          addOptions(md, [
-            { label: '详情', command: `/我的${type.name}` },
-            { label: '卸下', command: `/卸下 ${type.name}` }
-          ]);
-        } else {
-          md.addNewline();
-        }
+        sections.push({
+          lines: [lineText],
+          ...(equippedItem
+            ? {
+                actions: [
+                  { label: '详情', command: `/我的${type.name}` },
+                  { label: '卸下', command: `/卸下 ${type.name}` }
+                ]
+              }
+            : {})
+        });
       });
     }
 
-    /**
-     * 套装展示：件数与每项激活状态均由 Go 投影提供。
-     */
     if (data.sets.length > 0) {
-      md.addBold('套装效果');
-      md.addNewline();
+      sections.push({ title: '套装效果', lines: [] });
       for (const setInfo of data.sets) {
         const effText = setInfo.effects.map(e => formatSetEffectLine(e.effect, e.active)).join('\n');
+        const lines: string[] = [`${setInfo.name ?? '未知套装'}（${setInfo.count}件）：`, ...effText.split('\n')];
 
-        md.addText(`${setInfo.name ?? '未知套装'}（${setInfo.count}件）：`);
-        md.addNewline();
-        md.addBlockquote(Format.createMarkdown().addText(`${effText}`));
         if (setInfo.recoveryEffects?.length) {
-          md.addBlockquote(recoveryEffectsMarkdown(setInfo.recoveryEffects));
+          lines.push('资源恢复固有效果', ...setInfo.recoveryEffects.flatMap(effect => [recoveryEffectText(effect), effect.conditionText]));
         }
+        sections.push({ lines });
       }
     }
 
-    md.addNewline();
     void message.send(
-      FormatGui({
+      buildBubble({
         isPrivate,
         bid,
         title: `${playerName}的装备`,
-        content: md,
+        sections,
         footer: [
           { label: '属性面板', command: '/属性面板' },
           { label: '一键装备', command: '/一键装备' },
