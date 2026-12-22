@@ -1,14 +1,13 @@
-import { commandText } from '@src/utils/commandPrefix';
-import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { withBusinessRecovery } from '@src/response/businessRecovery';
 import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotSoulArtifactUpgrade } from '@src/api/bot/soul-artifact-upgrade';
 import { selects } from '@src/response/config';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { onResponse, useEvent } from 'alemonjs';
 import { sendMiddlewareReply } from '@src/response/middlewareReply';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
+import { buildBubble } from '@src/response/presentation/bubble';
+import type { BubbleSection } from '@src/response/presentation/sections';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -17,29 +16,42 @@ export default onResponse(selects, async e => {
   const [, parentNext] = useEvent();
   const match = (e.MessageText?.trim() ?? '').match(/^[!！/#＃]?本命物升级\s*(\d+)?$/);
   const render = async (text: string, compareLines: string[], canContinue: boolean) => {
-    const md = Format.createMarkdown();
+    const sections: BubbleSection[] = [];
 
-    md.addText(text);
     if (compareLines.length > 0) {
-      md.addNewline();
-      md.addNewline();
-      md.addText('升级前后');
-      md.addNewline();
-      md.addBlockquote(createQuoteMarkdown(compareLines.map(line => ` ${line}`)));
+      sections.push({ lines: [text, '升级前后', ...compareLines] });
+    } else {
+      sections.push({ lines: [text] });
     }
-    const actionMd = Format.createMarkdown();
 
     if (canContinue) {
-      actionMd.addText('继续升级： ').addButton(markdownButtonLabel('再升×1'), { data: commandText('本命物升级') });
-      actionMd.addText(' ').addButton(markdownButtonLabel('再升×5'), { data: commandText('本命物升级 5') });
-      actionMd.addText(' ').addButton(markdownButtonLabel('再升×36'), { data: commandText('本命物升级 36') });
+      sections.push({
+        lines: [],
+        actions: [
+          { label: '再升×1', command: '本命物升级' },
+          { label: '再升×5', command: '本命物升级 5' },
+          { label: '再升×36', command: '本命物升级 36' },
+          { label: '我的本命物', command: '本命物信息' }
+        ]
+      });
     } else {
-      actionMd.addText('本次未完成全部请求等级，请先核对本命物等级与筑灵石。').addNewline();
-      actionMd.addButton(markdownButtonLabel('查看材料'), { data: commandText('储物袋 材料 本命物材料') });
+      sections.push({
+        lines: ['本次未完成全部请求等级，请先核对本命物等级与筑灵石。'],
+        actions: [
+          { label: '查看材料', command: '储物袋 材料 本命物材料' },
+          { label: '我的本命物', command: '本命物信息' }
+        ]
+      });
     }
-    actionMd.addText(' ').addButton(markdownButtonLabel('我的本命物'), { data: commandText('本命物信息') });
-    md.addBlockquote(actionMd);
-    await message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
+    await message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '本命物升级',
+        status: 'done',
+        sections
+      })
+    );
   };
   const renderFailure = adviceRenderer(async reply => {
     const recovered = withBusinessRecovery('soul-artifacts.upgrade', reply);
