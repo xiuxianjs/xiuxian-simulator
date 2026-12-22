@@ -10,8 +10,11 @@ import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseBackendEnemies } from '@src/api/bot/queries';
 import { selects } from '@src/response/config';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
+import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
+import type { BubbleSection } from '@src/response/presentation/sections';
+
 export default onResponse(selects, async e => {
   const [message] = useMessage();
   const bid = e?.UserId;
@@ -45,17 +48,13 @@ export default onResponse(selects, async e => {
   }
   const enemies = result.data;
 
-  const md = Format.createMarkdown();
-
   if (enemies.length === 0) {
-    md.addText('最近7天无人打劫你，天下太平。');
-
     void message.send(
-      FormatGui({
+      buildBubble({
         isPrivate,
         bid,
         title: '仇人',
-        content: md,
+        sections: [{ lines: ['最近7天无人打劫你，天下太平。'] }],
         footer: [{ label: '打劫记录', command: '/打劫记录' }]
       })
     );
@@ -63,16 +62,18 @@ export default onResponse(selects, async e => {
     return;
   }
 
+  const sections: BubbleSection[] = [];
+
   for (let i = 0; i < enemies.length; i++) {
     const enemy = enemies[i];
     const timeAgo = formatGameTime(enemy.lastAttackTime);
 
-    const lines = [`【${i + 1}】${enemy.name}`, `${enemy.reports ? '普通被打' : '打劫'}${enemy.totalAttacks}次 最近${timeAgo}`];
+    const lines = [`${enemy.reports ? '普通被打' : '打劫'}${enemy.totalAttacks}次 最近${timeAgo}`];
     const actions = [{ label: '打劫', command: `/打劫 ${enemy.uid}` }];
 
     if (enemy.reports) {
       for (const report of enemy.reports) {
-        lines.push(`#${report.id} ${report.counterStatusText ?? ''}`);
+        lines.push(`#${report.id} ${report.counterStatusText ?? ''}`.trim());
         if (report.counterDeadline && report.canCounterAttack) {
           lines.push(`截止：${formatGameTime(report.counterDeadline)}`);
         }
@@ -83,15 +84,15 @@ export default onResponse(selects, async e => {
     } else {
       actions.unshift({ label: '回击', command: `/回击 ${enemy.lastLogId}` });
     }
-    md.addBlockquote(createQuoteMarkdown(lines, actions));
+    sections.push({ title: enemy.name, lines, actions });
   }
 
   void message.send(
-    FormatGui({
+    buildBubble({
       isPrivate,
       bid,
       title: `近7日共 ${enemies.length} 位仇人`,
-      content: md,
+      sections,
       footer: [{ label: '打劫记录', command: '/打劫记录' }]
     })
   );
