@@ -29,4 +29,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/storyline/claimAllChests/res.ts`、`test/storyline-all-chests-presentation.test.mjs`、本记录）。
+- main：`a0927f77`（Optimize storyline claim-all chests bubble，已推送；本行记录为后续文档补充提交）。
