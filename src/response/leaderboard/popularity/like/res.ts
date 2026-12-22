@@ -7,6 +7,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotPopularityLike } from '@src/api/bot/popularity-like';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
+import { buildBubble } from '@src/response/presentation/bubble';
 import { resolveRobotTargetFromArg } from '@src/utils/targetUid';
 import { Format, onResponse, useMention, useEvent } from 'alemonjs';
 export default onResponse(selects, async e => {
@@ -79,19 +80,18 @@ export default onResponse(selects, async e => {
     return;
   }
   const result = { data: { ...response.data, success: true } };
-  const md = Format.createMarkdown();
-  const displayMsg = result.data.message;
+  const sections: { lines: string[]; actions?: { label: string; command: string }[] }[] = [
+    {
+      lines: [result.data.message, `当前人气：${result.data.currentPopularity ?? 0}`, `今日剩余点赞：${result.data.remainingLikes ?? 0}次`]
+    }
+  ];
 
-  md.addText(displayMsg);
-
-  if (result.data.success) {
-    md.addNewline();
-    md.addText(`当前人气：${result.data.currentPopularity ?? 0}`).addNewline();
-
-    md.addText(`今日剩余点赞：${result.data.remainingLikes ?? 0}次`);
+  for (const tip of popularitySuccessTips(result.data.remainingLikes)) {
+    sections.push({
+      lines: [tip.description],
+      actions: [{ label: tip.command.replace(/^\//, ''), command: tip.command }]
+    });
   }
-
-  appendMiddlewareAdvice(md, popularitySuccessTips(result.data.remainingLikes));
 
   const header = [{ label: '人气榜', command: '/人气排行榜' }];
   const boardLabel = result.data.boardLabel;
@@ -100,5 +100,5 @@ export default onResponse(selects, async e => {
     header.push({ label: `${boardLabel} `, command: `/${boardLabel}` });
   }
 
-  void message.send(FormatGui({ isPrivate, bid, title: '人气点赞', content: md, header }));
+  void message.send(buildBubble({ isPrivate, bid, title: '人气点赞', sections, header }));
 });
