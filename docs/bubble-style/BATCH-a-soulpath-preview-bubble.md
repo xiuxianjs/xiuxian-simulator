@@ -24,4 +24,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/soulPath/preview.ts`、本记录；覆盖 advance/choose/reroll/switch 四个入口）。
+- main：`f2811888`（Optimize soul path preview confirmation bubbles，已推送；覆盖 advance/choose/reroll/switch 四个入口；本行记录为后续文档补充提交）。
