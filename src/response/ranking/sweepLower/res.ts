@@ -1,5 +1,4 @@
 import { formatNumber } from '@src/utils/formatHelper';
-import { appendTreasureEffects } from '@src/response/treasureEffects';
 import { useMessage } from '@src/utils/useMessage';
 /**
  * 扫荡排名 — 选择比自己排名低的对手进行扫荡
@@ -12,8 +11,9 @@ import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotTowerSweep, rankingSweepArguments } from '@src/api/bot/ranking-robot-query';
 import { selects } from '@src/response/config';
-import { addOptions, FormatGui } from '@src/utils/messageHelper';
+import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -50,14 +50,11 @@ export default onResponse(selects, async e => {
   }
 
   if (result.code === 'LIST') {
-    const md = Format.createMarkdown();
-
-    md.addBold('扫荡列表');
-    md.addNewline();
-    md.addBlockquote(Format.createMarkdown().addText(`当前排名：第${result.data.myRank}名`));
+    const sections: { title?: string; lines: (string | { bold: string })[]; actions?: { label: string; command: string }[] }[] = [
+      { title: '扫荡列表', lines: [`当前排名：第${result.data.myRank}名`] }
+    ];
 
     for (const entry of result.data.entries) {
-      md.addText(`【${entry.rank}】${entry.name} ✊${formatNumber(entry.power)} `);
       const btns: { label: string; command: string }[] = [];
 
       if (!entry.isFake) {
@@ -65,12 +62,11 @@ export default onResponse(selects, async e => {
       }
       btns.push({ label: '扫荡', command: `/扫荡排名 ${entry.rank} 1` });
       btns.push({ label: 'X10', command: `/扫荡排名 ${entry.rank} 10` });
-
-      addOptions(md, btns);
+      sections.push({ lines: [`【${entry.rank}】${entry.name} ✊${formatNumber(entry.power)}`], actions: btns });
     }
 
     void message.send(
-      FormatGui({
+      buildBubble({
         isPrivate,
         bid,
         title: '',
@@ -79,9 +75,8 @@ export default onResponse(selects, async e => {
           { label: '妖塔', command: '/妖塔' },
           { label: '珍宝楼', command: '/珍宝楼' },
           { label: '灵脉攻防战', command: '/灵脉攻防战' }
-          // { label: '宗门大比', command: '/宗门大比' } // 宗门大比下架
         ],
-        content: md,
+        sections,
         footer: [
           { label: '连续爬', command: '/连续爬塔' },
           { label: '首通奖', command: '/首通排名奖励' },
@@ -95,29 +90,29 @@ export default onResponse(selects, async e => {
   }
 
   {
-    const md = Format.createMarkdown();
     const experienceText =
       result.data.normalExperienceGained === undefined
         ? `${result.data.experienceGained}${result.data.experienceBonusText}`
         : String(result.data.normalExperienceGained);
+    const sections: { title?: string; lines: (string | { bold: string })[] }[] = [
+      {
+        title: '通天塔 · 扫荡',
+        lines: [`扫荡次数：${result.data.sweepCount}次`, `获得修为：+${experienceText}  声望：+${result.data.reputationGained}`]
+      }
+    ];
 
-    md.addBold('通天塔 · 扫荡').addNewline().addNewline();
-    md.addBlockquote(
-      Format.createMarkdown()
-        .addText(`扫荡次数：${result.data.sweepCount}次`)
-        .addNewline()
-        .addText(`获得修为：+${experienceText}  声望：+${result.data.reputationGained}`)
-    );
     if (result.data.talentExperienceBonus) {
-      md.addNewline().addText(`天赋：修为 +${result.data.talentExperienceBonus}（已计入）`);
+      sections[0].lines.push(`天赋：修为 +${result.data.talentExperienceBonus}（已计入）`);
     }
-    appendTreasureEffects(md, result.data.treasureEffects);
+    for (const notice of result.data.treasureEffects ?? []) {
+      sections.push({ lines: [notice.description, ...notice.benefits.map(benefit => ({ bold: benefit }))] });
+    }
     void message.send(
-      FormatGui({
+      buildBubble({
         isPrivate,
         bid,
         title: '',
-        content: md,
+        sections,
         footer: [
           { label: '继续扫', command: `/扫荡排名 ${args.rankArg} ${args.countArg}` },
           { label: '扫荡', command: '/扫荡排名' }
