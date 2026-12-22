@@ -99,20 +99,6 @@ type SendPlantSeedPromptPageOptions = {
   page?: number;
 };
 
-function appendPlotBlock(md: ReturnType<typeof Format.createMarkdown>, plot: CavePlotOverviewItem, action?: ActionButton | ActionButton[]) {
-  const quote = Format.createMarkdown().addText(`【${plot.plotIndex}】${plot.title}`);
-
-  for (const button of Array.isArray(action) ? action : action ? [action] : []) {
-    quote.addText(' ').addButton(markdownButtonLabel(`${button.label}`), { data: commandText(button.command) });
-  }
-
-  if (plot.detail) {
-    quote.addNewline();
-    quote.addText(`  ${plot.detail}`);
-  }
-  md.addBlockquote(quote);
-}
-
 function pickVisiblePlots(plots: CavePlotOverviewItem[] | undefined) {
   return (plots ?? []).filter(plot => plot.plotState === 'cultivated');
 }
@@ -493,54 +479,56 @@ export function sendProfessionAndCaveLockedPage(options: SendLingzhiGuidePromptP
 
 export function sendVisitedCavePlotPage(options: SendVisitedCavePlotPageOptions) {
   const { title, bid, isPrivate, message, overview, leadText, footer } = options;
-  const md = Format.createMarkdown();
+  const sections: import('@src/response/presentation/sections').BubbleSection[] = [];
   const visiblePlots = overview.canViewPlots ? pickVisiblePlots(overview.plots) : [];
   const pagination = paginateCaveItems(visiblePlots, options.page, `/查看灵田 ${overview.ownerUid} 页 {page}`);
   const targetBid = typeof bid === 'string' ? bid : bid === undefined ? undefined : String(bid);
   const footerButtons = footer?.slice(0, 3) ?? [];
+  const tipSections = (operation: string, text: string) => {
+    return caveRecoveryTips(operation, text).map(tip => ({
+      lines: [`${tip.label}：${tip.description}`],
+      actions: [{ label: tip.command.replace(/^\//, ''), command: tip.command }]
+    }));
+  };
 
   if (leadText) {
     if (leadText.includes('\n')) {
-      md.addBlockquote(section({ lines: leadText.split('\n') }));
+      sections.push({ lines: leadText.split('\n') });
     } else {
-      md.addText(leadText);
+      sections.push({ plain: true, lines: [leadText] });
     }
-    appendTreasureEffects(md, options.treasureEffects);
-    md.addNewline();
-    md.addNewline();
+    for (const notice of options.treasureEffects ?? []) {
+      sections.push({ lines: [notice.description, ...notice.benefits.map(benefit => ({ bold: benefit }))] });
+    }
   }
 
-  md.addText(`${overview.ownerName} · ${overview.relationLabel}`);
-  md.addNewline();
-  md.addText(`洞府灵气：${overview.auraText}`);
-  md.addNewline();
-  md.addText(overview.stolenStatusText);
+  sections.push({
+    plain: true,
+    lines: [`${overview.ownerName} · ${overview.relationLabel}`, `洞府灵气：${overview.auraText}`, overview.stolenStatusText]
+  });
   if (!overview.canViewPlots) {
-    md.addNewline();
-    md.addText(overview.summary);
-    appendCaveQueryAdvice(md, 'cave.visit', '当前只显示访问概览');
-    md.addNewline();
-  }
-
-  if (!overview.canViewPlots) {
-    md.addNewline();
+    sections.push({ plain: true, lines: [overview.summary] });
+    sections.push(...tipSections('cave.visit', '当前只显示访问概览'));
   } else if (visiblePlots.length > 0) {
-    md.addNewline();
-    md.addNewline();
-    pagination.items.forEach((plot, index) => {
-      appendPlotBlock(md, plot, plot.actions);
-      if (index < pagination.items.length - 1 || overview.recentLogs.length > 0) {
-        md.addNewline();
-      }
-    });
+    for (const plot of pagination.items) {
+      const actions = (plot.actions ?? []).map(action => ({
+        label: markdownButtonLabel(`${action.label}`),
+        command: commandText(action.command)
+      }));
 
+      sections.push({
+        lines: [`【${plot.plotIndex}】${plot.title}`, ...(plot.detail ? [`  ${plot.detail}`] : [])],
+        ...(actions.length ? { lineActions: [actions] } : {}),
+        ...(plot.actions?.length ? {} : {})
+      });
+    }
     if (overview.recentLogs.length > 0) {
-      md.addBlockquote(Format.createMarkdown().addText(`  ${overview.recentLogs[0]}`));
+      sections.push({ lines: [`  ${overview.recentLogs[0]}`] });
     }
   } else {
-    md.addNewline().addText('当前没有返回可查看的已开垦地块。');
-    appendCaveQueryAdvice(md, 'cave.visit', '可见地块列表为空');
+    sections.push({ plain: true, lines: ['当前没有返回可查看的已开垦地块。'] });
+    sections.push(...tipSections('cave.visit', '可见地块列表为空'));
   }
 
-  void message.send(FormatGui({ isPrivate, bid: targetBid, title, content: md, nav: pagination.nav, footer: footerButtons }));
+  void message.send(buildBubble({ isPrivate, bid: targetBid, title, sections, nav: pagination.nav, footer: footerButtons }));
 }
