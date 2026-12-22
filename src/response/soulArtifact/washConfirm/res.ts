@@ -1,12 +1,10 @@
-import { commandText } from '@src/utils/commandPrefix';
-import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { soulWashFeedback } from '@src/response/soulArtifact/washFeedback';
 import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseSoulArtifactWashConfirm } from '@src/api/bot/soul-artifact-wash';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -41,20 +39,14 @@ export default onResponse(selects, async e => {
     return;
   }
   const result = response.data;
-  const md = Format.createMarkdown();
 
-  md.addBold('【本命物洗涤已保留】');
-  md.addNewline();
-  md.addText(result.message);
-  if (result.pending.results.length) {
-    md.addNewline();
-  }
-
-  md.addBlockquote(
-    Format.createMarkdown()
-      .addText('查看面板： ')
-      .addButton(markdownButtonLabel('本命物信息'), { data: commandText('本命物信息') })
+  void message.send(
+    buildBubble({
+      isPrivate,
+      bid,
+      title: '本命物洗涤已保留',
+      status: 'done',
+      sections: [{ lines: [result.message] }, { lines: ['查看面板：'], actions: [{ label: '本命物信息', command: '本命物信息' }] }]
+    })
   );
-
-  void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
 });
