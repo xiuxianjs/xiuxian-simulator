@@ -25,4 +25,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/utils/battleMemoryMessage.ts`、`src/response/battle/memoryPage/res.ts` + 本记录）。
+- main：`72fcd6f1`（Optimize battle memory page bubble，已推送；本行记录为后续文档补充提交）。
