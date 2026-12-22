@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：75
+- 已改造：76
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：58
+- 待复核 / 改造：57
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -66,6 +66,7 @@
 | A-51 | 神魂操作结果（确认） | BATCH-a-soulpath-confirm-bubble.md | `dff4a769` |
 | A-52 | 领取首通排名奖励 | BATCH-a-ranking-first-claim-bubble.md | `de6a04dc` |
 | A-53 | 领取月度排名奖励 | BATCH-a-ranking-monthly-claim-bubble.md | `90568afa` |
+| A-54 | 首通排名奖励列表 | BATCH-a-ranking-first-rewards-bubble.md | `40202f80` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -173,7 +174,7 @@
 | `src/response/ranking/claimFirst/res.ts` | 已改造（A-52） |
 | `src/response/ranking/claimMonthly/res.ts` | 已改造（A-53） |
 | `src/response/ranking/sweepLower/res.ts` | 待复核/改造 |
-| `src/response/ranking/viewFirstRewards/res.ts` | 待复核/改造 |
+| `src/response/ranking/viewFirstRewards/res.ts` | 已改造（A-54） |
 | `src/response/ranking/viewMonthlyRewards/res.ts` | 待复核/改造 |
 | `src/response/realms/myRealm/res.ts` | 已改造（A-26） |
 | `src/response/robbery/res.ts` | 待复核/改造 |
