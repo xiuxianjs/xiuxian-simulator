@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：35
+- 已改造：37
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：98
+- 待复核 / 改造：96
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -33,6 +33,9 @@
 | A-18 | 天师宝录 | BATCH-a-baolu-bubble.md | `62d6d101` |
 | A-19 | QQ 群权限设置面板 | BATCH-a-admins-bubble.md | `e0e719b0` |
 | A-20 | 旧宗门/师门群订阅说明 | BATCH-a-guild-subscription-bubble.md | `f7545fa9` |
+| A-21 | 成就路由入口复核 | BATCH-a-achievements-router-review.md | `d1dddafe` |
+| A-22 | 新手引导入口复核 | BATCH-a-onboarding-review.md | `20b32b5a` |
+| A-23 | 我的回忆与我的故事 | BATCH-a-personal-history-bubble.md | `f2c25c13` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -112,7 +115,7 @@
 | `src/response/meditation/meridian/res.ts` | 已改造（A-2） |
 | `src/response/meditation/pulse/res.ts` | 已改造（A-2） |
 | `src/response/meditation/start/res.ts` | 已改造（A-2） |
-| `src/response/memory/res.ts` | 待复核/改造 |
+| `src/response/memory/res.ts` | 已改造（A-23） |
 | `src/response/message/config/autoAcceptInvite/res.ts` | 已改造（A-3） |
 | `src/response/message/config/confirmThreshold/res.ts` | 已改造（A-3） |
 | `src/response/message/config/energy/res.ts` | 已改造（A-3） |
@@ -179,7 +182,7 @@
 | `src/response/soulPath/switch/res.ts` | 待复核/改造 |
 | `src/response/spar/res.ts` | 待复核/改造 |
 | `src/response/storage/newBag/soulArtifacts/res.ts` | 待复核/改造 |
-| `src/response/story/res.ts` | 待复核/改造 |
+| `src/response/story/res.ts` | 已改造（A-23） |
 | `src/response/storyline/claimAllChests/res.ts` | 待复核/改造 |
 | `src/response/storyline/claimChest/res.ts` | 待复核/改造 |
 | `src/response/task/alias/res.ts` | 待复核/改造 |

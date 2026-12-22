@@ -31,4 +31,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/memory/res.ts`、`src/response/story/res.ts`、`test/personal-history-presentation.test.mjs`、本记录）。
+- main：`f2c25c13`（Optimize personal history bubbles，已推送；本行记录为后续文档补充提交）。
