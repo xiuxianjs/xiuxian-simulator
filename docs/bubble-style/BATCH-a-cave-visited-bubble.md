@@ -29,4 +29,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/cavePlot/render.ts` + 本记录；覆盖 `cavePlot/social`、`cavePlot/visit`）。
+- main：`f7b16105`（Optimize visited cave plot bubbles，已推送；覆盖 cavePlot/social、cavePlot/visit；本行记录为后续文档补充提交）。
