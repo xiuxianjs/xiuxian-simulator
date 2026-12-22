@@ -1,4 +1,3 @@
-import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
 import { friendRecoveryTips } from '@src/response/friendRecovery';
 import { useMessage } from '@src/utils/useMessage';
 /**
@@ -8,8 +7,15 @@ import { parseBackendFriendSettings } from '@src/api/bot/friend-settings';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { sendFifthLayerLockedPage } from '@src/response/access/fifthLayerView';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { buildBubble, type BubbleSection } from '@src/response/presentation';
+import { onResponse, useEvent } from 'alemonjs';
+
+function adviceSections(tips: ReturnType<typeof friendRecoveryTips>): BubbleSection[] {
+  return tips.map(tip => ({
+    lines: [tip.description],
+    actions: [{ label: tip.label, command: tip.command }]
+  }));
+}
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -43,10 +49,16 @@ export default onResponse(selects, async e => {
     );
   } catch (error) {
     const text = error instanceof Error ? error.message : '好友设置查询失败';
-    const md = Format.createMarkdown().addText(text);
 
-    appendMiddlewareAdvice(md, friendRecoveryTips(action === 'view' ? 'friends.settings' : 'friends.settings-update', text));
-    await message.send(FormatGui({ isPrivate, bid, title: '好友设置', content: md }));
+    await message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '好友设置',
+        status: 'fail',
+        sections: [{ lines: [text] }, ...adviceSections(friendRecoveryTips(action === 'view' ? 'friends.settings' : 'friends.settings-update', text))]
+      })
+    );
 
     return;
   }
@@ -62,17 +74,21 @@ export default onResponse(selects, async e => {
     return;
   }
   const isEnabled = settings.isEnabled;
-
   const statusText = isEnabled ? '接受好友申请 ✓' : '已关闭好友申请';
   const buttonText = isEnabled ? '关闭申请' : '开启申请';
   const buttonAction = isEnabled ? '好友设置 关闭' : '好友设置 开启';
 
-  const md = Format.createMarkdown();
-
-  md.addText(`当前状态：${statusText}`);
-  md.addNewline().addText('此设置仅控制本人是否接收结交申请，不会改变对方设置、清除已有好友或拉黑记录');
-  md.addNewline();
-  md.addNewline();
-
-  void message.send(FormatGui({ isPrivate, bid, title: '【好友设置】', content: md, footer: [{ label: buttonText, command: buttonAction }] }));
+  void message.send(
+    buildBubble({
+      isPrivate,
+      bid,
+      title: '好友设置',
+      sections: [
+        {
+          lines: [`状态：${statusText}`, '说明：此设置仅控制本人是否接收结交申请，不会改变对方设置、清除已有好友或拉黑记录']
+        }
+      ],
+      footer: [{ label: buttonText, command: buttonAction }]
+    })
+  );
 });
