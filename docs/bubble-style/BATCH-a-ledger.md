@@ -1,0 +1,186 @@
+# A 组 147 入口复核台账
+
+更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
+
+- 已改造：17
+- 已停用 / 未注册：5（只做状态核验，未改代码）
+- 复核合格（委托统一展示组件）：4
+- 待复核 / 改造：121
+
+> 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
+
+## 已改造批次
+
+| 批次 | 范围 | 交付记录 | main 提交 |
+| --- | --- | --- | --- |
+| A-1 | 称号列表与佩戴/卸下 | BATCH-a-title-bubble.md | `b7c71c03` |
+| A-2 | 闭关、经络与冲脉 | BATCH-a-meditation-bubble.md | `3b0ea5e5` |
+| A-3 | 个人设置快捷指令回执 | BATCH-a-message-config-bubble.md | `002b0b9a` |
+| A-4 | 好友设置与随机推荐 | BATCH-a-friend-query-bubble.md | `1a94f4c9` |
+
+## 已停用 / 未注册入口（状态核验）
+
+- `src/response/theme/myThemes/res.ts`：已停用：router.ts:286 注释「主题切换下架」；retiredFeatures.ts 列入「我的主题」
+- `src/response/theme/activateTheme/res.ts`：已停用：router.ts:287 注释；retiredFeatures.ts 列入「切换主题」
+- `src/response/theme/deactivateTheme/res.ts`：已停用：router.ts:288 注释；retiredFeatures.ts 列入「关闭主题」
+- `src/response/theme/switchInkMode/res.ts`：已停用：router.ts:289 注释；retiredFeatures.ts 列入「切换墨色模式」
+- `src/response/profession/joinLingzhi/res.ts`：未注册不可达：router.ts 无导入/注册；仅 response-apps 实现与自身文件存在，按死入口记录
+
+## 复核合格入口
+
+- `src/response/companion/claimDaily/res.ts`：复核合格：委托 companionRewardResponse → companionActivityView → buildBubble（已改造公共渲染器）
+- `src/response/companion/claimMonthCard/res.ts`：复核合格：委托 companionRewardResponse → companionActivityView → buildBubble（已改造公共渲染器）
+- `src/response/encyclopedia/res.ts`：复核合格：EncyclopediaFormatGui 主内容使用 presentation.section + FormatGui
+- `src/response/encyclopedia/detail/res.ts`：复核合格：EncyclopediaFormatGui 主内容使用 presentation.section + FormatGui
+
+## 逐入口状态（147）
+
+| 入口 | 状态 |
+| --- | --- |
+| `src/response/achievements/route/res.ts` | 待复核/改造 |
+| `src/response/activity/newcomerTaskClaim/res.ts` | 待复核/改造 |
+| `src/response/activity/res.ts` | 待复核/改造 |
+| `src/response/admins/res.ts` | 待复核/改造 |
+| `src/response/battle/memoryPage/res.ts` | 待复核/改造 |
+| `src/response/battle/viewLog/res.ts` | 待复核/改造 |
+| `src/response/battleTemplate/res.ts` | 待复核/改造 |
+| `src/response/bounty/challenge/res.ts` | 待复核/改造 |
+| `src/response/caveFormation/activate/res.ts` | 待复核/改造 |
+| `src/response/caveFormation/info/res.ts` | 待复核/改造 |
+| `src/response/caveFormation/remove/res.ts` | 待复核/改造 |
+| `src/response/cavePlot/cultivate/res.ts` | 待复核/改造 |
+| `src/response/cavePlot/info/res.ts` | 待复核/改造 |
+| `src/response/cavePlot/logs/res.ts` | 待复核/改造 |
+| `src/response/cavePlot/plant/res.ts` | 待复核/改造 |
+| `src/response/cavePlot/social/res.ts` | 待复核/改造 |
+| `src/response/cavePlot/visit/res.ts` | 待复核/改造 |
+| `src/response/comeback/native/res.ts` | 待复核/改造 |
+| `src/response/comeback/nativeClaim/res.ts` | 待复核/改造 |
+| `src/response/commandError/ignore/res.ts` | 待复核/改造 |
+| `src/response/companion/claimDaily/res.ts` | 复核合格：委托 companionRewardResponse → companionActivityView → buildBubble（已改造公共渲染器） |
+| `src/response/companion/claimMonthCard/res.ts` | 复核合格：委托 companionRewardResponse → companionActivityView → buildBubble（已改造公共渲染器） |
+| `src/response/counterAttack/res.ts` | 待复核/改造 |
+| `src/response/customerSupport/res.ts` | 待复核/改造 |
+| `src/response/dailyFortune/res.ts` | 待复核/改造 |
+| `src/response/demonTower/buff/res.ts` | 待复核/改造 |
+| `src/response/demonTower/info/res.ts` | 待复核/改造 |
+| `src/response/demonTower/reset/res.ts` | 待复核/改造 |
+| `src/response/demonTower/sweep/res.ts` | 待复核/改造 |
+| `src/response/encyclopedia/detail/res.ts` | 复核合格：EncyclopediaFormatGui 主内容使用 presentation.section + FormatGui |
+| `src/response/encyclopedia/res.ts` | 复核合格：EncyclopediaFormatGui 主内容使用 presentation.section + FormatGui |
+| `src/response/enemy/res.ts` | 待复核/改造 |
+| `src/response/equipment/autoEquip/res.ts` | 待复核/改造 |
+| `src/response/equipment/batchDecompose/res.ts` | 待复核/改造 |
+| `src/response/equipment/decompose/res.ts` | 待复核/改造 |
+| `src/response/equipment/equipItem/res.ts` | 待复核/改造 |
+| `src/response/equipment/equipmentDetail/res.ts` | 待复核/改造 |
+| `src/response/equipment/myEquipments/res.ts` | 待复核/改造 |
+| `src/response/equipment/unequipItem/res.ts` | 待复核/改造 |
+| `src/response/fate/res.ts` | 待复核/改造 |
+| `src/response/flyMail/guildSubscription/res.ts` | 待复核/改造 |
+| `src/response/friend/friendSettings/res.ts` | 已改造（A-4） |
+| `src/response/friend/randomFriend/res.ts` | 已改造（A-4） |
+| `src/response/greenBottle/store/res.ts` | 待复核/改造 |
+| `src/response/guide/action/res.ts` | 待复核/改造 |
+| `src/response/itemDetail/res.ts` | 待复核/改造 |
+| `src/response/killGodList/claimTitle/res.ts` | 待复核/改造 |
+| `src/response/leaderboard/popularity/like/res.ts` | 待复核/改造 |
+| `src/response/legacyArchive/res.ts` | 待复核/改造 |
+| `src/response/lootbox/open/res.ts` | 待复核/改造 |
+| `src/response/meditation/end/res.ts` | 已改造（A-2） |
+| `src/response/meditation/meridian/res.ts` | 已改造（A-2） |
+| `src/response/meditation/pulse/res.ts` | 已改造（A-2） |
+| `src/response/meditation/start/res.ts` | 已改造（A-2） |
+| `src/response/memory/res.ts` | 待复核/改造 |
+| `src/response/message/config/autoAcceptInvite/res.ts` | 已改造（A-3） |
+| `src/response/message/config/confirmThreshold/res.ts` | 已改造（A-3） |
+| `src/response/message/config/energy/res.ts` | 已改造（A-3） |
+| `src/response/message/config/friendAutoApprove/res.ts` | 已改造（A-3） |
+| `src/response/message/config/hideProfile/res.ts` | 已改造（A-3） |
+| `src/response/message/config/meditationAutoBoost/res.ts` | 已改造（A-3） |
+| `src/response/message/config/mode/res.ts` | 已改造（A-3） |
+| `src/response/message/config/teamInviteEnabled/res.ts` | 已改造（A-3） |
+| `src/response/mingwudan/confirm/res.ts` | 待复核/改造 |
+| `src/response/notification/community/res.ts` | 待复核/改造 |
+| `src/response/notification/lifecycle/res.ts` | 待复核/改造 |
+| `src/response/notification/member/res.ts` | 待复核/改造 |
+| `src/response/notification/permission/res.ts` | 待复核/改造 |
+| `src/response/notification/welcome/res.ts` | 待复核/改造 |
+| `src/response/onboarding/res.ts` | 待复核/改造 |
+| `src/response/peiyuanDan/cancel/res.ts` | 待复核/改造 |
+| `src/response/peiyuanDan/confirm/res.ts` | 待复核/改造 |
+| `src/response/pkReplay/res.ts` | 待复核/改造 |
+| `src/response/pkReport/res.ts` | 待复核/改造 |
+| `src/response/profession/joinLingzhi/res.ts` | 未注册不可达：router.ts 无导入/注册；仅 response-apps 实现与自身文件存在，按死入口记录 |
+| `src/response/profession/replaceEquip/res.ts` | 待复核/改造 |
+| `src/response/promotion/perform/res.ts` | 待复核/改造 |
+| `src/response/ranking/batchChallenge/res.ts` | 待复核/改造 |
+| `src/response/ranking/challengeRank/res.ts` | 待复核/改造 |
+| `src/response/ranking/claimFirst/res.ts` | 待复核/改造 |
+| `src/response/ranking/claimMonthly/res.ts` | 待复核/改造 |
+| `src/response/ranking/sweepLower/res.ts` | 待复核/改造 |
+| `src/response/ranking/viewFirstRewards/res.ts` | 待复核/改造 |
+| `src/response/ranking/viewMonthlyRewards/res.ts` | 待复核/改造 |
+| `src/response/realms/myRealm/res.ts` | 待复核/改造 |
+| `src/response/robbery/res.ts` | 待复核/改造 |
+| `src/response/robbery/triple/res.ts` | 待复核/改造 |
+| `src/response/scarecrow/res.ts` | 待复核/改造 |
+| `src/response/shaQi/res.ts` | 待复核/改造 |
+| `src/response/skillBook/batchDecompose/res.ts` | 待复核/改造 |
+| `src/response/skillBook/batchLearn/res.ts` | 待复核/改造 |
+| `src/response/skillBook/batchUpgrade/res.ts` | 待复核/改造 |
+| `src/response/skillBook/decompose/res.ts` | 待复核/改造 |
+| `src/response/skillBook/detail/res.ts` | 待复核/改造 |
+| `src/response/skillBook/hidden/res.ts` | 待复核/改造 |
+| `src/response/skillBook/hide/res.ts` | 待复核/改造 |
+| `src/response/skillBook/learn/res.ts` | 待复核/改造 |
+| `src/response/skillBook/proficiency/res.ts` | 待复核/改造 |
+| `src/response/skillBook/reroll/res.ts` | 待复核/改造 |
+| `src/response/skillBook/show/res.ts` | 待复核/改造 |
+| `src/response/skillBook/switch/res.ts` | 待复核/改造 |
+| `src/response/skillBook/unequip/res.ts` | 待复核/改造 |
+| `src/response/skillBook/wudao/res.ts` | 待复核/改造 |
+| `src/response/soulArtifact/detail/res.ts` | 待复核/改造 |
+| `src/response/soulArtifact/gradeUp/res.ts` | 待复核/改造 |
+| `src/response/soulArtifact/info/res.ts` | 待复核/改造 |
+| `src/response/soulArtifact/upgrade/res.ts` | 待复核/改造 |
+| `src/response/soulArtifact/washCancel/res.ts` | 待复核/改造 |
+| `src/response/soulArtifact/washConfirm/res.ts` | 待复核/改造 |
+| `src/response/soulPath/advance/res.ts` | 待复核/改造 |
+| `src/response/soulPath/choose/res.ts` | 待复核/改造 |
+| `src/response/soulPath/confirm/res.ts` | 待复核/改造 |
+| `src/response/soulPath/nurture/res.ts` | 待复核/改造 |
+| `src/response/soulPath/panel/res.ts` | 待复核/改造 |
+| `src/response/soulPath/path/res.ts` | 待复核/改造 |
+| `src/response/soulPath/reroll/res.ts` | 待复核/改造 |
+| `src/response/soulPath/source/res.ts` | 待复核/改造 |
+| `src/response/soulPath/supply/res.ts` | 待复核/改造 |
+| `src/response/soulPath/switch/res.ts` | 待复核/改造 |
+| `src/response/spar/res.ts` | 待复核/改造 |
+| `src/response/storage/newBag/soulArtifacts/res.ts` | 待复核/改造 |
+| `src/response/story/res.ts` | 待复核/改造 |
+| `src/response/storyline/claimAllChests/res.ts` | 待复核/改造 |
+| `src/response/storyline/claimChest/res.ts` | 待复核/改造 |
+| `src/response/task/alias/res.ts` | 待复核/改造 |
+| `src/response/task/cancel/res.ts` | 待复核/改造 |
+| `src/response/task/clear/res.ts` | 待复核/改造 |
+| `src/response/task/continue/res.ts` | 待复核/改造 |
+| `src/response/task/execute/res.ts` | 待复核/改造 |
+| `src/response/task/overview/res.ts` | 待复核/改造 |
+| `src/response/task/settings/res.ts` | 待复核/改造 |
+| `src/response/task/skip/res.ts` | 待复核/改造 |
+| `src/response/theme/activateTheme/res.ts` | 已停用：router.ts:287 注释；retiredFeatures.ts 列入「切换主题」 |
+| `src/response/theme/deactivateTheme/res.ts` | 已停用：router.ts:288 注释；retiredFeatures.ts 列入「关闭主题」 |
+| `src/response/theme/myThemes/res.ts` | 已停用：router.ts:286 注释「主题切换下架」；retiredFeatures.ts 列入「我的主题」 |
+| `src/response/theme/switchInkMode/res.ts` | 已停用：router.ts:289 注释；retiredFeatures.ts 列入「切换墨色模式」 |
+| `src/response/tianjiao/challenge/res.ts` | 待复核/改造 |
+| `src/response/tianjiao/rewards/res.ts` | 待复核/改造 |
+| `src/response/tianshiBaolu/res.ts` | 待复核/改造 |
+| `src/response/title/activateTitle/res.ts` | 已改造（A-1） |
+| `src/response/title/deactivateTitle/res.ts` | 已改造（A-1） |
+| `src/response/title/myTitles/res.ts` | 已改造（A-1） |
+| `src/response/tribulation/res.ts` | 待复核/改造 |
+| `src/response/worldBoss/challenge/res.ts` | 待复核/改造 |
+| `src/response/worldBoss/claim/res.ts` | 待复核/改造 |
+| `src/response/worldBoss/info/res.ts` | 待复核/改造 |
+| `src/response/worldBoss/rewards/res.ts` | 待复核/改造 |
