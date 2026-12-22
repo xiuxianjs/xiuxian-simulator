@@ -1,4 +1,3 @@
-import { appendRecoveryChanges } from '@src/utils/resourceRecoveryDisplay';
 import { withBusinessRecovery } from '@src/response/businessRecovery';
 import { skillSwitchRecoveryTips } from '@src/response/skillSwitchRecovery';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
@@ -11,6 +10,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
 import type { SkillBookSwitchOption } from '@src/api/schemas/skill-book-switch-options';
 import { addOptions, FormatGui } from '@src/utils/messageHelper';
+import { buildBubble } from '@src/response/presentation/bubble';
 import { Format, onResponse, useEvent } from 'alemonjs';
 /**
  * 展示已学习的对应类型技能列表，供玩家点击选择切换（纯渲染）
@@ -194,14 +194,17 @@ const createSwitchHandler = (skillTypeName: string) => {
           successMessage += `\n\n已将【${switchResult.oldSkillBook.name}】切换为已学习状态`;
         }
 
-        const md = Format.createMarkdown();
+        const sections = [{ lines: successMessage.split('\n') }, ...(switchResult.recoveryChanges?.length ? [{ lines: switchResult.recoveryChanges }] : [])];
 
-        md.addText(successMessage);
-        appendRecoveryChanges(md, switchResult.recoveryChanges);
-
-        md.addNewline();
-
-        void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer: [{ label: '查看我的功法', command: '/我的功法' }] }));
+        void message.send(
+          buildBubble({
+            isPrivate,
+            bid,
+            title: '',
+            sections,
+            footer: [{ label: '查看我的功法', command: '/我的功法' }]
+          })
+        );
       }
     }
   });
