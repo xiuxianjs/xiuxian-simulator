@@ -31,4 +31,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/soulArtifact/washCancel/res.ts`、`src/response/soulArtifact/washConfirm/res.ts`、`test/soul-wash-decision-presentation.test.mjs`、本记录）。
+- main：`2ca0681d`（Optimize soul artifact wash result bubbles，已推送；本行记录为后续文档补充提交）。
