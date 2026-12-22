@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：24
+- 已改造：25
 - 已停用 / 未注册：5（只做状态核验，未改代码）
-- 复核合格（委托统一展示组件）：6
-- 待复核 / 改造：112
+- 复核合格（委托统一展示组件）：7
+- 待复核 / 改造：110
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -22,6 +22,7 @@
 | A-7 | 领取杀神称号 | BATCH-a-killgod-title-bubble.md | `d58e4960` |
 | A-8 | 每日机缘 | BATCH-a-daily-fortune-bubble.md | `51d98914` |
 | A-9 | 通知欢迎气泡 | BATCH-a-notification-welcome-bubble.md | `de24b486` |
+| A-10 | 确认培元丹 | BATCH-a-peiyuan-confirm-bubble.md | `0c36ba4a` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -39,6 +40,7 @@
 - `src/response/encyclopedia/detail/res.ts`：复核合格：EncyclopediaFormatGui 主内容使用 presentation.section + FormatGui
 - `src/response/notification/lifecycle/res.ts`：复核合格（非展示入口）：只调用 handleNotificationLifecycle 记录 platformObservationOutbox/通知目标，不发送玩家气泡
 - `src/response/notification/member/res.ts`：复核合格（非展示入口）：只调用 handleNotificationLifecycle(member.add, true) 记录成员欢迎观察队列，不发送玩家气泡
+- `src/response/commandError/ignore/res.ts`：复核合格（非展示入口）：空处理器有意忽略匹配，不产生玩家气泡或按钮
 
 ## 逐入口状态（147）
 
@@ -63,7 +65,7 @@
 | `src/response/cavePlot/visit/res.ts` | 待复核/改造 |
 | `src/response/comeback/native/res.ts` | 待复核/改造 |
 | `src/response/comeback/nativeClaim/res.ts` | 待复核/改造 |
-| `src/response/commandError/ignore/res.ts` | 待复核/改造 |
+| `src/response/commandError/ignore/res.ts` | 复核合格（非展示入口）：空处理器有意忽略匹配，不产生玩家气泡或按钮 |
 | `src/response/companion/claimDaily/res.ts` | 复核合格：委托 companionRewardResponse → companionActivityView → buildBubble（已改造公共渲染器） |
 | `src/response/companion/claimMonthCard/res.ts` | 复核合格：委托 companionRewardResponse → companionActivityView → buildBubble（已改造公共渲染器） |
 | `src/response/counterAttack/res.ts` | 待复核/改造 |
@@ -115,7 +117,7 @@
 | `src/response/notification/welcome/res.ts` | 已改造（A-9） |
 | `src/response/onboarding/res.ts` | 待复核/改造 |
 | `src/response/peiyuanDan/cancel/res.ts` | 待复核/改造 |
-| `src/response/peiyuanDan/confirm/res.ts` | 待复核/改造 |
+| `src/response/peiyuanDan/confirm/res.ts` | 已改造（A-10） |
 | `src/response/pkReplay/res.ts` | 待复核/改造 |
 | `src/response/pkReport/res.ts` | 待复核/改造 |
 | `src/response/profession/joinLingzhi/res.ts` | 未注册不可达：router.ts 无导入/注册；仅 response-apps 实现与自身文件存在，按死入口记录 |
