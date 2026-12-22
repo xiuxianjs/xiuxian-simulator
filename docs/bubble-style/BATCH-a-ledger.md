@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：90
+- 已改造：91
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：43
+- 待复核 / 改造：42
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -81,6 +81,7 @@
 | A-66 | 副本 · 一键领取宝箱 | BATCH-a-storyline-all-chests-bubble.md | `a0927f77` |
 | A-67 | 章节宝箱 | BATCH-a-storyline-claim-chest-bubble.md | `e89aad9e` |
 | A-68 | 扫荡排名 | BATCH-a-ranking-sweep-bubble.md | `d0e12647` |
+| A-69 | 登天挑战 | BATCH-a-tianjiao-challenge-bubble.md | `87986c9c` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -242,7 +243,7 @@
 | `src/response/theme/deactivateTheme/res.ts` | 已停用：router.ts:288 注释；retiredFeatures.ts 列入「关闭主题」 |
 | `src/response/theme/myThemes/res.ts` | 已停用：router.ts:286 注释「主题切换下架」；retiredFeatures.ts 列入「我的主题」 |
 | `src/response/theme/switchInkMode/res.ts` | 已停用：router.ts:289 注释；retiredFeatures.ts 列入「切换墨色模式」 |
-| `src/response/tianjiao/challenge/res.ts` | 待复核/改造 |
+| `src/response/tianjiao/challenge/res.ts` | 已改造（A-69） |
 | `src/response/tianjiao/rewards/res.ts` | 已改造（A-59） |
 | `src/response/tianshiBaolu/res.ts` | 已改造（A-18） |
 | `src/response/title/activateTitle/res.ts` | 已改造（A-1） |
