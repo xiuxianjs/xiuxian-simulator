@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：59
+- 已改造：60
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：74
+- 待复核 / 改造：73
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -53,6 +53,7 @@
 | A-38 | 显示/隐藏功法成功 | BATCH-a-skill-visibility-bubble.md | `d0b4b3a5` |
 | A-39 | 学习功法成功 | BATCH-a-skill-learn-bubble.md | `c758dec3` |
 | A-40 | 换下功法成功 | BATCH-a-skill-unequip-bubble.md | `bdb09ed3` |
+| A-41 | 切换功法成功 | BATCH-a-skill-switch-bubble.md | `cb1d5706` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -178,7 +179,7 @@
 | `src/response/skillBook/proficiency/res.ts` | 待复核/改造 |
 | `src/response/skillBook/reroll/res.ts` | 待复核/改造 |
 | `src/response/skillBook/show/res.ts` | 已改造（A-38） |
-| `src/response/skillBook/switch/res.ts` | 待复核/改造 |
+| `src/response/skillBook/switch/res.ts` | 已改造（A-41） |
 | `src/response/skillBook/unequip/res.ts` | 已改造（A-40） |
 | `src/response/skillBook/wudao/res.ts` | 待复核/改造 |
 | `src/response/soulArtifact/detail/res.ts` | 待复核/改造 |
