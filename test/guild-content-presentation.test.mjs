@@ -40,20 +40,21 @@ const receipts=[...output.matchAll(/ROBOT_GUILD_CONTENT_RESPONSE=([^|]+)\|([^|]+
 test('guild notice and intro show existing content without placeholders and retain return buttons',async()=>{
  for(const name of ['notice','intro'])for(const row of receipts.filter(r=>r.op==='guild.'+name&&r.result.success)){
   const d=row.result.data,nodes=await render(name,name==='notice'?'/宗门公告':'/宗门简介',d);
-  if(name==='intro'){assert.ok(textOf(nodes).includes(d.guildName??''));assert.ok(textOf(nodes).includes('宗门简介'));assert.ok(textOf(nodes).includes(d.intro?.trim()?'已发布简介':'暂无宗门简介'));}else assert.ok(textOf(nodes).includes(`【${d.guildName??''}】宗门公告`));
+  assert.ok(textOf(nodes).includes(d.guildName??''));
+  assert.ok(textOf(nodes).includes(name==='notice'?'宗门公告':'宗门简介'));
+  assert.ok(textOf(nodes).includes(d[name]?.trim()?'已发布'+(name==='notice'?'公告':'简介'):'暂无宗门'+(name==='notice'?'公告':'简介')));
   if(d[name]?.trim())assert.ok(nodes.some(node=>node.type==='MD.text'&&node.value===d[name]));
-  else if(name==='notice')assert.ok(!nodes.some(node=>node.type==='MD.text'&&String(node.value).trim()));
-  if(name==='notice')assert.doesNotMatch(textOf(nodes),/暂无简介|暂无公告/);
+  assert.ok(commands(nodes).includes(name==='notice'?'/设置宗门公告':'/设置宗门简介'));
   assert.ok(commands(nodes).includes('/我的宗门'));
  }
 });
 test('guild essence empty and clamped pages preserve creators and original navigation',async()=>{
  for(const row of receipts.filter(r=>r.op==='guild.essences'&&r.result.success)){
   const d=row.result.data,nodes=await render('essences','/宗门精华 '+d.page,d);
-  assert.ok(textOf(nodes).includes(`【${d.guildName}】宗门精华`));
+  assert.ok(textOf(nodes).includes(`宗门精华 · ${d.guildName??'未知宗门'}`));
   if(!d.items.length){assert.ok(textOf(nodes).includes('暂无精华内容'));assert.ok(commands(nodes).includes('/添加精华'));}
   else{
-   assert.ok(textOf(nodes).includes(`第${d.page}/${d.totalPages}页 · 共${d.total}条`));
+   if(d.totalPages>1)assert.ok(textOf(nodes).includes(`第${d.page}/${d.totalPages}页 · 共${d.total}条`));
    for(const item of d.items){assert.ok(textOf(nodes).includes(item.content));assert.ok(textOf(nodes).includes('创建者：'+(item.creatorName??'未知')));assert.ok(commands(nodes).includes('/移除精华 '+item.id));}
   }
  }

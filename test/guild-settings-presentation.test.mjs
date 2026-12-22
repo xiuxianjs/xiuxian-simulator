@@ -45,7 +45,7 @@ test('guild settings preserve usage, success and refusal bubbles',async()=>{
   const nodes=await render(name,text,data,!row.result.success);
   if(row.result.success&&data.outcome==='usage'){
    assert.ok(textOf(nodes).includes(name==='rename'?'请输入新的宗门名称':'例如：设置申请宗门最低境界 金丹期'));
-   if(name==='rename')assert.ok(commands(nodes).includes('/宗门改名'));
+   if(name==='rename')assert.ok(commands(nodes).includes('/宗门改名 '));
   }else assert.ok(textOf(nodes).includes(row.result.success?data.message:data.text));
   if(name==='rename')assert.ok(textOf(nodes).includes('宗门改名'));
  }
