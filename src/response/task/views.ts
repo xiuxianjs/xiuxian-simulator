@@ -134,25 +134,26 @@ export function renderSlot(e: GameEvent, slot: number, steps: string[], maxSteps
     })
   );
 }
-export function sendShortcut(_e: GameEvent, command: string, leadText = '请点击以继续你的任务内容') {
+export function sendShortcut(e: GameEvent, command: string, leadText = '请点击以继续你的任务内容') {
   const [message] = useMessage();
-  const md = Format.createMarkdown();
   const taskCommand = `/任务 ${command}`;
   const skipCommand = '/任务跳过';
 
-  md.addText(leadText);
-
-  {
-    const format = Format.create();
-    const buttonGroup = Format.createButtonGroup();
-
-    md.addNewline();
-    buttonGroup.addRow();
-    buttonGroup.addButton('取消', commandText('任务取消'));
-    buttonGroup.addButton('跳过', commandText(skipCommand));
-    buttonGroup.addButton(command, commandText(taskCommand));
-    format.addMarkdown(md);
-    format.addButtonGroup(buttonGroup);
-    void message.send({ format });
-  }
+  void message.send(
+    buildBubble({
+      isPrivate: e.isPrivate ?? false,
+      bid: e?.UserId,
+      mention: false,
+      title: '',
+      sections: [{ plain: true, lines: [leadText] }],
+      keyboard: [
+        [
+          { label: '取消', command: commandText('任务取消') },
+          { label: '跳过', command: commandText(skipCommand) },
+          { label: command, command: commandText(taskCommand) }
+        ]
+      ],
+      bar: false
+    })
+  );
 }
