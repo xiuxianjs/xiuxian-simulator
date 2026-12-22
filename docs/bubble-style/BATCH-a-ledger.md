@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：96
+- 已改造：97
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：37
+- 待复核 / 改造：36
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -87,6 +87,7 @@
 | A-72 | 继续接赏 | BATCH-a-bounty-challenge-bubble.md | `b972ec2a` |
 | A-73 | 切换天工（替换职业工具） | BATCH-a-profession-replace-equip-bubble.md | `4d19ac57` |
 | A-74 | 我的活动 / 修仙界风云 | BATCH-a-activity-hub-bubble.md | `99b407ae` |
+| A-75 | 参悟功法 | BATCH-a-skillbook-proficiency-bubble.md | `4667e751` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -209,7 +210,7 @@
 | `src/response/skillBook/hidden/res.ts` | 已改造（A-65） |
 | `src/response/skillBook/hide/res.ts` | 已改造（A-38） |
 | `src/response/skillBook/learn/res.ts` | 已改造（A-39） |
-| `src/response/skillBook/proficiency/res.ts` | 待复核/改造 |
+| `src/response/skillBook/proficiency/res.ts` | 已改造（A-75） |
 | `src/response/skillBook/reroll/res.ts` | 待复核/改造 |
 | `src/response/skillBook/show/res.ts` | 已改造（A-38） |
 | `src/response/skillBook/switch/res.ts` | 已改造（A-41） |
