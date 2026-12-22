@@ -23,4 +23,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/admins/res.ts` + 本记录）。
+- main：`e0e719b0`（Optimize QQ admin permission panel bubble，已推送；本行记录为后续文档补充提交）。
