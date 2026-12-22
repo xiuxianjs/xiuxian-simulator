@@ -30,4 +30,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/caveFormation/info/res.ts`、`test/framework/cave-formation-recovery.test.ts` 布局断言、本记录）。
+- main：`de563a19`（Optimize cave formation info bubble，已推送；本行记录为后续文档补充提交）。
