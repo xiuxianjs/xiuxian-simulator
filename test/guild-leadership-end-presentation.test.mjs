@@ -40,9 +40,9 @@ const receipts=[...output.matchAll(/ROBOT_GUILD_LEADERSHIP_END_RESPONSE=([^|]+)\
 test('dissolve keeps original confirmation, refunds, failure heading and branch navigation',async()=>{
  for(const row of receipts.filter(r=>r.op==='guild.dissolve')){
   const raw=row.result.success?row.result.data:row.result.middleware.replies.at(-1),nodes=await render('dissolve','/解散宗门',raw,!row.result.success),text=textOf(nodes);
-  if(!row.result.success){assert.ok(text.includes('解散失败'));assert.ok(text.includes(raw.text));if(raw.buttons.length){for(const button of raw.buttons)assert.ok(commands(nodes).includes(button.command));}else assert.ok(!commands(nodes).includes('/我的宗门'));}
-  else if(raw.outcome==='confirmation_required'){assert.ok(text.includes('⚠️ 解散宗门确认'));assert.ok(text.includes(`您确定要解散宗门【${raw.guildName}】吗？`));assert.ok(text.includes('宗门灵石将平分给所有成员'));assert.ok(commands(nodes).includes('/解散宗门'));assert.ok(commands(nodes).includes('/我的宗门'));}
-  else{assert.ok(text.includes('解散成功'));assert.ok(text.includes(raw.message));assert.ok(text.includes('感谢您对宗门的付出！'));assert.ok(commands(nodes).includes('/我的宗门'));assert.ok(commands(nodes).includes('/我'));}
+  if(!row.result.success){assert.ok(text.includes('解散失败'));assert.ok(text.includes(raw.text));if(raw.buttons.length){for(const button of raw.buttons)assert.ok(commands(nodes).includes(button.command));}else assert.ok(commands(nodes).includes('/我的宗门'));}
+  else if(raw.outcome==='confirmation_required'){assert.ok(text.includes('待确认解散'));assert.ok(text.includes(raw.guildName+' #'+raw.guildId));assert.ok(text.includes('宗门灵石将平分给所有成员'));assert.ok(commands(nodes).includes('/解散宗门'));assert.ok(commands(nodes).includes('/我的宗门'));}
+  else{assert.ok(text.includes('解散成功'));assert.ok(text.includes(raw.message));assert.ok(text.includes('每位成员 '+raw.refundPerMember+' 灵石'));assert.ok(commands(nodes).includes('/我的宗门'));assert.ok(commands(nodes).includes('/我'));}
  }
 });
 test('impeachment keeps original plain message and same-request repeat suffix',async()=>{
@@ -53,6 +53,6 @@ test('impeachment keeps original plain message and same-request repeat suffix',a
 });
 test('leadership transport errors keep original feedback without another game request',async()=>{
  state.transportError=true;
- try{for(const name of ['dissolve','impeach']){const nodes=await render(name,name==='dissolve'?'/解散宗门':'/弹劾宗主',{});assert.ok(textOf(nodes).includes('网络超时'));if(name==='dissolve')assert.ok(commands(nodes).includes('/我的宗门'));}}
+ try{for(const name of ['dissolve','impeach']){const nodes=await render(name,name==='dissolve'?'/解散宗门':'/弹劾宗主',{});assert.ok(textOf(nodes).includes(name==='dissolve'?'结果待核对':'网络超时'));if(name==='dissolve')assert.ok(commands(nodes).includes('/我的宗门'));}}
  finally{state.transportError=false;}
 });

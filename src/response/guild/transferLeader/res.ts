@@ -1,83 +1,90 @@
-import { useMessage } from '@src/utils/useMessage';
-/**
- * 宗主转让指令
- * 指令：/宗主转让 [编号]
- * 无参数时展示近7天活跃度前三的成员列表
- * 带编号时由服务端创建并核验60秒确认，再执行转让
- */
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseGuildLeadershipTransfer } from '@src/api/bot/guild-member-lifecycle';
 import { selects } from '@src/response/config';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
-export default onResponse(selects, async e => {
-  const [message] = useMessage();
-  const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
-  const [, next] = useEvent();
+import { onResponse, useEvent } from 'alemonjs';
+import { guildMemberView, backToGuild, guildMembers } from '../memberView';
 
-  // 解析编号参数
-  const text = (e.MessageText ?? '').trim();
-  const match = text.match(/宗主转让\s+(\d+)/);
-  const idx = match ? parseInt(match[1], 10) : 0;
+export default onResponse(selects, async e => {
+  const [, next] = useEvent();
+  const match = (e.MessageText ?? '').trim().match(/宗主转让\s+(\d+)/);
+  const index = match ? parseInt(match[1], 10) : 0;
+  const view = guildMemberView(e, 'guild.leadership-transfer', '宗主转让', index > 0, [guildMembers]);
 
   try {
-    const loaded = await runRobotBusiness(e, 'guild.leadership-transfer', { index: idx }, parseGuildLeadershipTransfer, next, async reply => {
-      await message.send(FormatGui({ isPrivate, bid, title: '', content: Format.createMarkdown().addText(reply.text) }));
-    });
+    const loaded = await runRobotBusiness(
+      e,
+      'guild.leadership-transfer',
+      { index },
+      parseGuildLeadershipTransfer,
+      next,
+      view.render,
+      undefined,
+      view.handleError
+    );
 
     if (loaded.handled) {
       return;
     }
-    const result = loaded.data;
+    const d = loaded.data;
+    const target = { title: d.guildName, id: d.guildId };
 
-    if (result.outcome === 'transferred') {
-      const resultMd = Format.createMarkdown();
-
-      resultMd.addText('✅ ' + result.message);
-
-      void message.send(FormatGui({ isPrivate, bid, title: '', content: resultMd }));
-
-      return;
-    }
-
-    if (result.outcome === 'confirmation_required') {
-      const md = Format.createMarkdown();
-
-      md.addText(`⚠️ ${result.message}`);
-      md.addNewline();
-      md.addText(`确认有效期：${result.confirmationExpiresInSeconds ?? 60}秒`);
-      void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer: [{ label: '确认转让', command: `/宗主转让 ${idx}` }] }));
+    if (d.outcome === 'transferred') {
+      await view.send([
+        {
+          ...target,
+          lines: [
+            '状态：转让成功。',
+            '新宗主：' + (d.targetName ?? '未知') + (d.targetUserId ? ' #' + d.targetUserId : ''),
+            '你的职位：弟子',
+            '冷却：宗门转让后7天。',
+            d.message
+          ]
+        }
+      ]);
 
       return;
     }
+    if (d.outcome === 'confirmation_required') {
+      if (!Number.isSafeInteger(index) || index < 1) {
+        await view.pending();
 
-    // result.outcome === 'candidates' - 展示服务端排序的候选成员
-    const topMembers = result.candidates;
-    const md = Format.createMarkdown();
+        return;
+      }
+      const seconds = d.confirmationExpiresInSeconds ?? 60;
 
-    md.addText('📋 宗主转让 - 近7天活跃度排行');
-    md.addNewline();
-    md.addNewline();
-    md.addText('请选择要转让宗主职位的成员：');
-    md.addNewline();
-
-    for (let i = 0; i < topMembers.length; i++) {
-      const m = topMembers[i];
-
-      md.addBlockquote(
-        createQuoteMarkdown(
-          [`【${m.index}】${m.name}（${m.roleName}）`, `本周活跃：${m.weeklyActivity}  |  累计贡献：${m.contributionTotal}`],
-          [{ label: '转让', command: `/宗主转让 ${m.index}` }]
-        )
+      await view.send(
+        [
+          {
+            ...target,
+            lines: [
+              '状态：待确认转让。',
+              '目标：' + (d.targetName ?? '以服务端确认信息为准'),
+              '权限：仅现任宗主。',
+              '职位：目标成为宗主，自己降为弟子。',
+              '冷却：转让后7天。',
+              '确认有效期：' + seconds + '秒',
+              d.message
+            ]
+          }
+        ],
+        [[{ label: '确认转让', command: '/宗主转让 ' + index }], [{ ...backToGuild, label: '返回宗门，等待确认失效' }]]
       );
+
+      return;
     }
-
-    md.addText('⚠️ 转让后您将变为弟子，请谨慎操作');
-    md.addNewline();
-
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
-  } catch (error) {
-    await message.send(FormatGui({ isPrivate, bid, title: '', content: Format.createMarkdown().addText(error instanceof Error ? error.message : '转让失败') }));
+    await view.send([
+      {
+        ...target,
+        lines: ['状态：请选择要转让宗主职位的成员。', '排序：本周活跃度（含职位加成），最多3人。', '权限：仅宗主，转让后自己降为弟子，宗门冷却7天。']
+      },
+      ...d.candidates.map(candidate => ({
+        title: candidate.name,
+        suffix: '· 候选序号 ' + candidate.index,
+        lines: ['当前职位：' + candidate.roleName, '本周活跃：' + candidate.weeklyActivity, '累计贡献：' + candidate.contributionTotal],
+        actions: [{ label: '预览转让', command: '/宗主转让 ' + candidate.index }]
+      }))
+    ]);
+  } catch {
+    await view.pending();
   }
 });

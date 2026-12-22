@@ -25,9 +25,17 @@ export function guildMemberView(event: GameEvent, operation: RobotBusinessOperat
   const pending = () => send([{ lines: mutation ? ['状态：结果待核对。', '说明：请核对当前成员及职位后再决定下一步。'] : ['状态：列表加载失败。', '说明：可重试查询。'] }]);
   const render = adviceRenderer(async (reply: RobotMiddlewareReply) => {
     const noGuild = /未加入.*宗门|不在宗门中|没有宗门/.test(reply.text);
-    const unknown = /暂时不可用|暂不可用|响应不完整|服务.*未初始化|内部错误|待核对|操作失败，请稍后/.test(reply.text);
-    const permission = /权限不足|没有执行该操作的权限|只能任命比自己|不能任命.*职位/.test(reply.text);
-    const status = noGuild ? '尚未加入宗门' : permission ? '操作受限' : unknown && mutation ? '结果待核对' : mutation ? '操作未完成' : '列表加载失败';
+    const unknown = /暂时不可用|暂不可用|响应不完整|服务.*(?:未初始化|未配置)|内部错误|待核对|操作失败，请稍后/.test(reply.text);
+    const permission = /权限不足|没有执行该操作的权限|只能任命比自己|不能任命.*职位|只有宗主/.test(reply.text);
+    const status = noGuild
+      ? '尚未加入宗门'
+      : permission
+        ? '操作受限'
+        : unknown && mutation
+          ? '结果待核对'
+          : unknown || !mutation
+            ? '列表加载失败'
+            : '操作未完成';
     const md = Format.createMarkdown().addBlockquote(section({ lines: ['状态：' + status + '。', reply.text] }));
 
     if (reply.heading) {
@@ -38,10 +46,16 @@ export function guildMemberView(event: GameEvent, operation: RobotBusinessOperat
     }
     appendMiddlewareBlocks(md, reply.blocks);
     appendMiddlewareAdvice(md, reply.advice);
+    if (unknown && mutation) {
+      md.addNewline().addText('说明：请核对当前宗门状态和原回执，再决定下一步。');
+    }
     const recovery = [...reply.buttons, ...(noGuild ? [{ label: '查看宗门列表', command: '/宗门列表' }] : permission ? [] : actions)].filter(
       button => button.command !== backToGuild.command
     );
 
+    if (/未回收的宗门红包/.test(reply.text)) {
+      recovery.push({ label: '查看发出的红包', command: '/我发的红包' });
+    }
     await message.send(FormatGui({ ...frame, content: md, footer: [[...new Map(recovery.map(button => [button.command, button])).values()], [backToGuild]] }));
   });
 

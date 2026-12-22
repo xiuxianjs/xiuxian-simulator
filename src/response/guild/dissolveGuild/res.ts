@@ -1,112 +1,59 @@
-import { useMessage } from '@src/utils/useMessage';
-/**
- * 解散宗门指令响应处理
- * 指令格式: /解散宗门
- * 需要二次确认
- */
-
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotGuildDissolve } from '@src/api/bot/guild-leadership-end-robot-query';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, logger, onResponse, useEvent } from 'alemonjs';
+import { onResponse, useEvent } from 'alemonjs';
+import { guildMemberView, backToGuild } from '../memberView';
+
+const directory = { label: '查看宗门列表', command: '/宗门列表' };
+const profile = { label: '查看个人资料', command: '/我' };
 
 export default onResponse(selects, async e => {
-  const [message] = useMessage();
-  const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
   const [, next] = useEvent();
+  const view = guildMemberView(e, 'guild.dissolve', '解散宗门', true, [directory, profile]);
 
   try {
-    const sendFailure = async (text: string, buttons: Array<{ label: string; command: string }>) => {
-      const md = Format.createMarkdown().addBold('解散失败').addText(text);
-
-      await message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer: buttons }));
-    };
-    const loaded = await runRobotBusiness(e, 'guild.dissolve', {}, parseRobotGuildDissolve, next, async reply => {
-      await sendFailure(reply.text, reply.buttons);
-    }).catch(async error => {
-      await sendFailure(error instanceof Error ? error.message : '解散宗门失败', [
-        { label: '宗门信息', command: '/我的宗门' },
-        { label: '我', command: '/我' }
-      ]);
-
-      return { handled: true as const };
-    });
+    const loaded = await runRobotBusiness(e, 'guild.dissolve', {}, parseRobotGuildDissolve, next, view.render, undefined, view.handleError);
 
     if (loaded.handled) {
       return;
     }
-    const result = loaded.data;
+    const d = loaded.data;
 
-    if (result.outcome === 'confirmation_required') {
-      const md = Format.createMarkdown();
-
-      md.addBold('⚠️ 解散宗门确认');
-      md.addText(`您确定要解散宗门【${result.guildName}】吗？`);
-      md.addNewline();
-      md.addText('');
-      md.addNewline();
-      md.addText('**注意事项：**');
-      md.addNewline();
-      md.addText('• 解散宗门后无法恢复');
-      md.addText('• 所有成员将被移除');
-      md.addNewline();
-      md.addText('• 宗门灵石将平分给所有成员');
-      md.addNewline();
-      md.addText('• 宗门所有数据将被清除');
-      md.addNewline();
-      md.addText('');
-      md.addNewline();
-      md.addText('请在60秒内再次输入 /解散宗门 确认操作');
-
-      void message.send(
-        FormatGui({
-          isPrivate,
-          bid,
-          title: '',
-          content: md,
-          footer: [
-            { label: '确认解散', command: '/解散宗门' },
-            { label: '取消操作', command: '/我的宗门' }
-          ]
-        })
+    if (d.outcome === 'confirmation_required') {
+      await view.send(
+        [
+          {
+            title: d.guildName,
+            id: d.guildId,
+            lines: [
+              '状态：待确认解散。',
+              '权限：仅宗主。',
+              '影响：解散不可恢复，所有成员将失去宗门身份，待审核申请取消。',
+              '返还：宗门灵石将平分给所有成员（整数份额），实际金额以结算为准。',
+              '条件：宗门未结算红包需领完或过期回收。',
+              '确认有效期：' + (d.confirmationExpiresInSeconds ?? 60) + '秒。'
+            ]
+          }
+        ],
+        [[{ label: '确认解散', command: '/解散宗门' }], [{ ...backToGuild, label: '返回宗门，等待确认失效' }]]
       );
 
       return;
     }
-
-    if (result.outcome === 'dissolved') {
-      const md = Format.createMarkdown();
-
-      md.addBold('解散成功');
-      md.addNewline();
-      md.addText(result.message);
-      md.addNewline();
-      md.addText('');
-      md.addNewline();
-      md.addText('感谢您对宗门的付出！');
-
-      void message.send(
-        FormatGui({
-          isPrivate,
-          bid,
-          title: '',
-          content: md,
-          footer: [
-            { label: '宗门信息', command: '/我的宗门' },
-            { label: '我', command: '/我' }
-          ]
-        })
-      );
-    }
-  } catch (error) {
-    logger.error('解散宗门指令处理失败:', error);
-    const md = Format.createMarkdown();
-
-    md.addBold('宗门错误');
-    md.addText('解散宗门失败，请稍后再试或联系运营。');
-
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
+    await view.send([
+      {
+        title: d.guildName,
+        id: d.guildId,
+        lines: [
+          '状态：解散成功。',
+          '成员去向：' + d.memberCount + ' 位成员已离开原宗门。',
+          '返还：每位成员 ' + d.refundPerMember + ' 灵石。',
+          '申请：原待审核申请已取消。',
+          d.message
+        ]
+      }
+    ]);
+  } catch {
+    await view.pending();
   }
 });

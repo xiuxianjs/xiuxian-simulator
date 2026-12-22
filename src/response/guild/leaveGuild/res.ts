@@ -1,85 +1,62 @@
-import { useMessage } from '@src/utils/useMessage';
-/**
- * 退出宗门指令响应处理
- * 指令格式: /退出宗门
- * 退出当前宗门，需二次确认
- */
-
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotGuildLeave } from '@src/api/bot/guild-leave-robot-query';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, logger, onResponse, useEvent } from 'alemonjs';
+import { formatGameTime } from '@src/utils/gameTime';
+import { onResponse, useEvent } from 'alemonjs';
+import { guildMemberView, backToGuild } from '../memberView';
+
+const directory = { label: '查看宗门列表', command: '/宗门列表' };
+const cancel = { label: '取消退出', command: '/取消退出宗门' };
 
 export default onResponse(selects, async e => {
-  const [message] = useMessage();
-  const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
   const [, next] = useEvent();
+  const view = guildMemberView(e, 'guild.leave', '退出宗门', true, [directory]);
 
   try {
-    const loaded = await runRobotBusiness(e, 'guild.leave', {}, parseRobotGuildLeave, next, async reply => {
-      await message.send(FormatGui({ isPrivate, bid, title: '', content: Format.createMarkdown().addText(reply.text) }));
-    }).catch(async error => {
-      await message.send(
-        FormatGui({ isPrivate, bid, title: '', content: Format.createMarkdown().addText(error instanceof Error ? error.message : '退出宗门失败') })
-      );
-
-      return { handled: true as const };
-    });
+    const loaded = await runRobotBusiness(e, 'guild.leave', {}, parseRobotGuildLeave, next, view.render, undefined, view.handleError);
 
     if (loaded.handled) {
       return;
     }
-    const result = loaded.data;
+    const d = loaded.data;
 
-    if (result.outcome === 'confirmation_required') {
-      const md = Format.createMarkdown();
-
-      md.addBold('⚠️ 退出宗门确认');
-      md.addNewline();
-      md.addText(`您确定要退出【${result.guildName}】吗？`);
-      md.addNewline();
-      md.addText('');
-      md.addNewline();
-      md.addText('退宗后，重新入宗需等到北京时间次日零点');
-      md.addNewline();
-      md.addText('所有待审核的申请将自动撤回');
-      md.addNewline();
-      md.addText('');
-      md.addNewline();
-      md.addText('请在60秒内再次发送 /退出宗门 以确认');
-
-      void message.send(
-        FormatGui({
-          isPrivate,
-          bid,
-          title: '',
-          content: md,
-          footer: [
-            { label: '确认退出', command: '/退出宗门' },
-            { label: '取消', command: '/取消退出宗门' }
-          ]
-        })
+    if (d.outcome === 'confirmation_required') {
+      await view.send(
+        [
+          {
+            title: d.guildName,
+            id: d.guildId,
+            lines: [
+              '状态：待确认退出。',
+              '影响：退出后失去当前宗门成员身份。',
+              '退宗后，重新入宗需等到北京时间次日零点',
+              '所有待审核的申请将自动撤回。',
+              '继任：宗主退宗时由服务端按副宗主、长老、其他成员及累计贡献选继任者；无继任者不能退宗。',
+              '条件：本人发出的未结算红包需领完或过期回收。',
+              '确认有效期：60秒。'
+            ]
+          }
+        ],
+        [[{ label: '确认退出', command: '/退出宗门' }], [cancel, backToGuild]]
       );
 
       return;
     }
-
-    const md = Format.createMarkdown();
-
-    md.addBold('✅ 退出成功');
-    md.addNewline();
-    md.addText(result.message);
-
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer: [{ label: '查看宗门列表', command: '/宗门列表' }] }));
-  } catch (error) {
-    logger.error('退出宗门指令处理失败:', error);
-    const md = Format.createMarkdown();
-
-    md.addBold('宗门错误');
-    md.addText('退出宗门失败，请稍后再试或联系运营。');
-
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
+    await view.send([
+      {
+        title: d.guildName,
+        id: d.guildId,
+        lines: [
+          '状态：退出成功。',
+          '成员身份：已离开原宗门。',
+          '申请：原待审核申请已撤回。',
+          ...(d.targetName ? ['继任宗主：' + d.targetName + (d.targetUserId ? ' #' + d.targetUserId : '')] : []),
+          ...(d.cooldownUntil ? ['冷却至：' + formatGameTime(d.cooldownUntil) + '（北京时间）'] : []),
+          d.message
+        ]
+      }
+    ]);
+  } catch {
+    await view.pending();
   }
 });
