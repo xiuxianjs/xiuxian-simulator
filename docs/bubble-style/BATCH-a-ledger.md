@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：124
+- 已改造：125
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：10
-- 待复核 / 改造：8
+- 待复核 / 改造：7
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -111,6 +111,7 @@
 | A-96 | 比试 | BATCH-a-spar-bubble.md | `decf9a13` |
 | A-97 | 一键学习功法 | BATCH-a-skillbatch-learn-bubble.md | `85d145ab` |
 | A-98 | 连续升级功法 | BATCH-a-skillbatch-upgrade-bubble.md | `b8f54f74` |
+| A-99 | 物品详情 | BATCH-a-itemdetail-bubble.md | `9dfb218c` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -182,7 +183,7 @@
 | `src/response/friend/randomFriend/res.ts` | 已改造（A-4） |
 | `src/response/greenBottle/store/res.ts` | 已改造（A-5） |
 | `src/response/guide/action/res.ts` | 已改造（A-16） |
-| `src/response/itemDetail/res.ts` | 待复核/改造 |
+| `src/response/itemDetail/res.ts` | 已改造（A-99） |
 | `src/response/killGodList/claimTitle/res.ts` | 已改造（A-7） |
 | `src/response/leaderboard/popularity/like/res.ts` | 已改造（A-64） |
 | `src/response/legacyArchive/res.ts` | 已改造（A-90） |
