@@ -5,8 +5,8 @@ import { useMessage } from '@src/utils/useMessage';
 import { parseBackendSkillBookDecompose } from '@src/api/bot/skill-book-decompose';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
 
 /**
  * 分解功法指令处理器
@@ -61,13 +61,15 @@ const response = onResponse(selects, async e => {
     });
   }
 
-  const md = Format.createMarkdown();
-
-  md.addText(successMessage);
-
-  md.addNewline();
-
-  void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer: [{ label: '查看储物袋', command: '/我的储物袋 功法' }] }));
+  void message.send(
+    buildBubble({
+      isPrivate,
+      bid,
+      title: '',
+      sections: [{ lines: successMessage.split('\n') }],
+      footer: [{ label: '查看储物袋', command: '/我的储物袋 功法' }]
+    })
+  );
 });
 
 export default response;
