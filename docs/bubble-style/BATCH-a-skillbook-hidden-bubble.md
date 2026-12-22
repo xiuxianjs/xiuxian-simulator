@@ -28,4 +28,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/skillBook/hidden/res.ts` + 本记录）。
+- main：`405f0c94`（Optimize skill book hidden list bubble，已推送；本行记录为后续文档补充提交）。

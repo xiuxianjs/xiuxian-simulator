@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：86
+- 已改造：87
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：47
+- 待复核 / 改造：46
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -77,6 +77,7 @@
 | A-62 | 挑战凶兽（单轮） | BATCH-a-worldboss-challenge-single-bubble.md | `faff5c6e` |
 | A-63 | 我的渡劫面板（通用渲染器） | BATCH-a-tribulation-panel-bubble.md | `3e70cc95` |
 | A-64 | 人气点赞（成功） | BATCH-a-popularity-like-bubble.md | `73172c55` |
+| A-65 | 我的隐藏功法 | BATCH-a-skillbook-hidden-bubble.md | `405f0c94` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -196,7 +197,7 @@
 | `src/response/skillBook/batchUpgrade/res.ts` | 待复核/改造 |
 | `src/response/skillBook/decompose/res.ts` | 已改造（A-42） |
 | `src/response/skillBook/detail/res.ts` | 待复核/改造 |
-| `src/response/skillBook/hidden/res.ts` | 待复核/改造 |
+| `src/response/skillBook/hidden/res.ts` | 已改造（A-65） |
 | `src/response/skillBook/hide/res.ts` | 已改造（A-38） |
 | `src/response/skillBook/learn/res.ts` | 已改造（A-39） |
 | `src/response/skillBook/proficiency/res.ts` | 待复核/改造 |
