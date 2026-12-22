@@ -1,8 +1,7 @@
-import { commandText } from '@src/utils/commandPrefix';
 import { acquirePlatformDeliveryLease, readPlatformAvailability } from '@src/api/bot/notification-cache';
-import { markdownButtonLabel } from '@src/utils/buttonLabel';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, type Events } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation';
+import type { FormatGui } from '@src/utils/messageHelper';
+import type { Events } from 'alemonjs';
 import { createHash, randomUUID } from 'crypto';
 import { assertNotificationReceipt, readNotificationChannel, withNotificationTimeout } from './channel';
 import { notificationDeliveryReceipt } from './deliveryReceipt';
@@ -59,47 +58,45 @@ export function buildNotificationWelcome(event: WelcomeEvent): ReturnType<typeof
   const friend = event.name === 'private.friend.add';
   const joined = event.name === 'guild.join';
   const target = event.Target;
-  const quote = Format.createMarkdown();
+  let lines: string[];
+  let actions: { label: string; command: string }[];
 
   if (friend) {
-    quote.addText('欢迎来到修仙世界。').addNewline();
-    quote.addText('初来乍到可踏入仙途。').addNewline();
-    quote
-      .addButton(markdownButtonLabel('踏入仙途'), { data: commandText('踏入仙途') })
-      .addText(' ')
-      .addButton(markdownButtonLabel('帮助'), { data: commandText('修仙帮助') })
-      .addButton(markdownButtonLabel('登录'), { data: commandText('登录') });
+    lines = ['欢迎来到修仙世界。', '初来乍到可踏入仙途。'];
+    actions = [
+      { label: '踏入仙途', command: '踏入仙途' },
+      { label: '帮助', command: '修仙帮助' },
+      { label: '登录', command: '登录' }
+    ];
   } else if (joined) {
-    quote.addText('道友们好，接下来由我来陪大家一起修行、闯秘境、争夺机缘！').addNewline().addNewline();
-    quote.addText('请群主点击机器人头像，在设置中开启：').addNewline();
-    quote.addText('① 接收群内全部消息').addNewline();
-    quote.addText('② 允许群内主动发言').addNewline();
-    quote.addText('虾仁夺宝（打劫）是游戏主要的修为获取方式之一！推荐开启接收全部消息，获得完整体验。').addNewline();
-    quote
-      .addButton(markdownButtonLabel('帮助'), { data: commandText('修仙帮助') })
-      .addText(' ')
-      .addButton(markdownButtonLabel('踏入仙途'), { data: commandText('踏入仙途') })
-      .addText(' ')
-      .addButton(markdownButtonLabel('我的设置'), { data: commandText('我的设置') })
-      .addText(' ')
-      .addButton(markdownButtonLabel('登录'), { data: commandText('登录') });
+    lines = [
+      '道友们好，接下来由我来陪大家一起修行、闯秘境、争夺机缘！',
+      '请群主点击机器人头像，在设置中开启：',
+      '① 接收群内全部消息',
+      '② 允许群内主动发言',
+      '虾仁夺宝（打劫）是游戏主要的修为获取方式之一！推荐开启接收全部消息，获得完整体验。'
+    ];
+    actions = [
+      { label: '帮助', command: '修仙帮助' },
+      { label: '踏入仙途', command: '踏入仙途' },
+      { label: '我的设置', command: '我的设置' },
+      { label: '登录', command: '登录' }
+    ];
   } else {
-    quote.addText(target?.scope === 'group' ? '本群已允许接收机器人主动消息。' : '本次私聊已允许接收机器人主动消息。').addNewline();
-    quote.addText('后续通知将按现有设置投递。').addNewline();
-    quote
-      .addButton(markdownButtonLabel('我的设置'), { data: commandText('我的设置') })
-      .addText(' ')
-      .addButton(markdownButtonLabel('我的通知'), { data: commandText('我的通知') })
-      .addButton(markdownButtonLabel('登录'), { data: commandText('登录') });
+    lines = [target?.scope === 'group' ? '本群已允许接收机器人主动消息。' : '本次私聊已允许接收机器人主动消息。', '后续通知将按现有设置投递。'];
+    actions = [
+      { label: '我的设置', command: '我的设置' },
+      { label: '我的通知', command: '我的通知' },
+      { label: '登录', command: '登录' }
+    ];
   }
-  const content = Format.createMarkdown().addBlockquote(quote);
 
-  return FormatGui({
+  return buildBubble({
     isPrivate: target?.scope === 'c2c',
     bid: event.UserId,
     mention: false,
     bar: false,
     title: friend ? '修仙 · 欢迎道友' : joined ? '修仙 · 入群指引' : '修仙 · 通知通道',
-    content
+    sections: [{ lines, actions }]
   });
 }
