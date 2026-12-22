@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：37
+- 已改造：38
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：96
+- 待复核 / 改造：95
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -36,6 +36,7 @@
 | A-21 | 成就路由入口复核 | BATCH-a-achievements-router-review.md | `d1dddafe` |
 | A-22 | 新手引导入口复核 | BATCH-a-onboarding-review.md | `20b32b5a` |
 | A-23 | 我的回忆与我的故事 | BATCH-a-personal-history-bubble.md | `f2c25c13` |
+| A-24 | 新人任务里程碑领奖 | BATCH-a-newcomer-task-claim-bubble.md | `0ac5a8c2` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -62,7 +63,7 @@
 | 入口 | 状态 |
 | --- | --- |
 | `src/response/achievements/route/res.ts` | 复核合格（纯路由分发，无独立气泡）：仅按代币分发到 achievements/{category,combatPower,overview,claimCombatPower}/res，自身不调用 message.send 或 FormatGui |
-| `src/response/activity/newcomerTaskClaim/res.ts` | 待复核/改造 |
+| `src/response/activity/newcomerTaskClaim/res.ts` | 已改造（A-24） |
 | `src/response/activity/res.ts` | 待复核/改造 |
 | `src/response/admins/res.ts` | 已改造（A-19） |
 | `src/response/battle/memoryPage/res.ts` | 已改造（A-14） |
