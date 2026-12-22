@@ -24,4 +24,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/realms/myRealm/res.ts`、`test/realm-overview-presentation.test.mjs`、本记录）。
+- main：`ebd67ca2`（Optimize realm overview bubble，已推送；本行记录为后续文档补充提交）。
