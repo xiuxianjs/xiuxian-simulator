@@ -10,17 +10,21 @@ import { parseSoulPathState } from '@src/api/bot/soul-path';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseSoulPathInput } from '@src/response-apps/soulPath/app';
 import { selects } from '@src/response/config';
-import { addSoulQuote, getCommandArgument, sendSoulGui } from '@src/response/soulPath/shared';
+import { getCommandArgument } from '@src/response/soulPath/shared';
+import { buildBubble } from '@src/response/presentation/bubble';
 import type { GuiButton, GuiFooter } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent, logger } from 'alemonjs';
+import { onResponse, useEvent, logger } from 'alemonjs';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
-  const md = Format.createMarkdown();
-
   const [, parentNext] = useEvent();
-  const sendFailure = adviceRenderer(reply => sendMiddlewareReply(e, withBusinessRecovery('soul-path.state', withoutSoulConfirmationActions({ ...reply, title: reply.title || '元婴道途' })), 'footer')
-  );
+  const sendFailure = adviceRenderer(reply => {
+    return sendMiddlewareReply(
+      e,
+      withBusinessRecovery('soul-path.state', withoutSoulConfirmationActions({ ...reply, title: reply.title || '元婴道途' })),
+      'footer'
+    );
+  });
   const input = getCommandArgument(e.MessageText, '元婴道途') || getCommandArgument(e.MessageText, '道途详情');
   const requested = parseSoulPathInput(input);
 
@@ -45,6 +49,13 @@ export default onResponse(selects, async e => {
   if (result.handled) {
     return;
   }
+  const sections: {
+    title?: string;
+    lines: (string | { bold: string })[];
+    lineActions?: { label: string; command: string }[][];
+    actions?: { label: string; command: string }[];
+    plain?: boolean;
+  }[] = [];
   const state = result.data;
   const selected = requested ?? state.pathKey;
   const selectedPath = selected ? state.paths.find(entry => entry.key === selected) : null;
@@ -60,62 +71,54 @@ export default onResponse(selects, async e => {
     command: state.pathKey ? `/元婴道途 ${path.name.replace('道', '')}` : `/选择道途 ${path.name.replace('道', '')}`
   }));
 
-  for (const tab of pathTabs) {
-    md.addButton(markdownButtonLabel(tab.label, tab.selected), { data: commandText(tab.command ?? '') });
-    md.addText(' ');
-  }
-  md.addNewline();
+  sections.push({
+    plain: true,
+    lines: [],
+    actions: pathTabs.map(tab => ({ label: markdownButtonLabel(tab.label, tab.selected), command: commandText(tab.command ?? '') }))
+  });
   if (state.panel.allComplete) {
-    md.addBold('三道圆融');
-    md.addNewline();
+    sections.push({ plain: true, lines: [{ bold: '三道圆融' }] });
   }
   if (state.effectsMaintenance) {
-    addSoulQuote(md, '维护中：战斗加成暂停，养成进度保留。');
+    sections.push({ lines: ['维护中：战斗加成暂停，养成进度保留。'] });
   }
   if (!selected) {
-    addSoulQuote(md, '首次立道免费 · 切换冷却7天');
+    sections.push({ lines: ['首次立道免费 · 切换冷却7天'] });
     for (const path of state.paths) {
-      md.addNewline();
-      md.addBold(path.name);
-      md.addNewline();
-      addSoulQuote(md, path.nodes[0].description);
-      addSoulQuote(md, `圆融：${path.nodes[2].description}`);
+      sections.push({ lines: [{ bold: path.name }, path.nodes[0].description, `圆融：${path.nodes[2].description}`] });
     }
   } else {
     const path = selectedPath!;
     const next = path.nodes.find(node => !node.unlocked);
 
-    md.addBold(`${path.name} · ${path.stage}${path.active ? '（当前）' : ''}`);
-    if (!path.active) {
-      md.addText(' ');
-      md.addButton(markdownButtonLabel('转修'), { data: commandText(`切换道途 ${path.name.replace('道', '')}`) });
-    }
-    md.addNewline();
-    md.addText(`熟练 ${path.proficiency}`);
-    md.addNewline();
+    sections.push({
+      lines: [{ bold: `${path.name} · ${path.stage}${path.active ? '（当前）' : ''}` }],
+      ...(!path.active ? { lineActions: [[{ label: markdownButtonLabel('转修'), command: commandText(`切换道途 ${path.name.replace('道', '')}`) }]] } : {})
+    });
+    sections.push({ plain: true, lines: [`熟练 ${path.proficiency}`] });
     for (const node of path.nodes) {
-      md.addNewline();
-      md.addBold(`${node.unlocked ? '✓' : '○'} ${node.name}`);
-      if (node.canAdvance && node.key === next?.key) {
-        md.addText(' ');
-        md.addButton(markdownButtonLabel('道途突破'), { data: commandText('道途突破') });
-      }
-      md.addNewline();
-      addSoulQuote(md, node.description);
-      if (!node.unlocked) {
-        addSoulQuote(md, node.requirementText);
-      }
+      sections.push({
+        lines: [{ bold: `${node.unlocked ? '✓' : '○'} ${node.name}` }, node.description, ...(!node.unlocked ? [node.requirementText] : [])],
+        ...(node.canAdvance && node.key === next?.key ? { lineActions: [[{ label: markdownButtonLabel('道途突破'), command: commandText('道途突破') }]] } : {})
+      });
     }
-    md.addNewline();
     if (state.panel.switchCooldownActive && state.pathSwitchAvailableAt) {
-      addSoulQuote(md, `转修冷却至 ${formatGameTime(state.pathSwitchAvailableAt)}`);
+      sections.push({ lines: [`转修冷却至 ${formatGameTime(state.pathSwitchAvailableAt)}`] });
     }
-    addSoulQuote(md, '感悟、熟练不扣除；仅当前道途生效。');
+    sections.push({ lines: ['感悟、熟练不扣除；仅当前道途生效。'] });
   }
   const footer: GuiFooter = [
     { label: '元婴神魂', command: '/元婴神魂' },
     { label: '道途印证', command: '/道途印证' }
   ];
 
-  await message.send(sendSoulGui(e, '元婴道途', md, footer));
+  await message.send(
+    buildBubble({
+      isPrivate: e.isPrivate ?? e.name?.startsWith('private.') ?? false,
+      bid: e.UserId,
+      title: '元婴道途',
+      sections,
+      footer
+    })
+  );
 });
