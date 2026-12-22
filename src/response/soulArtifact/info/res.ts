@@ -2,7 +2,7 @@ import { commandText } from '@src/utils/commandPrefix';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { withBusinessRecovery } from '@src/response/businessRecovery';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
-import { appendMiddlewareAdvice, sendMiddlewareReply } from '@src/response/middlewareReply';
+import { sendMiddlewareReply } from '@src/response/middlewareReply';
 import { useMessage } from '@src/utils/useMessage';
 /**
  * 本命物信息指令
@@ -11,17 +11,18 @@ import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotSoulInfo } from '@src/api/bot/soul-artifact-overview-queries';
 import { selects } from '@src/response/config';
-import { appendSoulArtifactOverview } from '@src/response/soulArtifact/attributes';
+import { soulArtifactOverviewSections } from '@src/response/soulArtifact/attributes';
 import { soulArtifactActions, soulArtifactPageActions, soulArtifactBlockedAdvice } from '@src/response/soulArtifact/capabilities';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent, logger } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
+import { onResponse, useEvent, logger } from 'alemonjs';
 export default onResponse(selects, async e => {
   const [message] = useMessage();
   const bid = e?.UserId;
 
   const [, parentNext] = useEvent();
-  const renderFailure = adviceRenderer(reply => sendMiddlewareReply(e, withBusinessRecovery('soul-artifacts.info', { ...reply, title: reply.title || '本命物信息' }), 'footer')
-  );
+  const renderFailure = adviceRenderer(reply => {
+    return sendMiddlewareReply(e, withBusinessRecovery('soul-artifacts.info', { ...reply, title: reply.title || '本命物信息' }), 'footer');
+  });
   const response = await runRobotBusiness(
     e,
     'soul-artifacts.info',
@@ -55,51 +56,56 @@ export default onResponse(selects, async e => {
   const result = response.data;
 
   if (result.code === 'EMPTY') {
-    const md = Format.createMarkdown();
-
-    md.addText(result.data.message);
-    md.addNewline();
-    md.addButton(markdownButtonLabel('积分商店'), { data: commandText('商店 积分') });
-    md.addText(' ');
-    md.addButton(markdownButtonLabel('珍宝楼'), { data: commandText('珍宝楼') });
-
     await message.send(
-      FormatGui({
+      buildBubble({
         isPrivate: e.isPrivate ?? e.name.startsWith('private.'),
         bid,
         title: '本命物信息',
-        content: md
+        sections: [
+          {
+            lines: [result.data.message],
+            actions: [
+              { label: markdownButtonLabel('积分商店'), command: commandText('商店 积分') },
+              { label: markdownButtonLabel('珍宝楼'), command: commandText('珍宝楼') }
+            ]
+          }
+        ]
       })
     );
 
     return;
   }
 
-  const contentMd = Format.createMarkdown();
-
   const artifact = result.code === 'EQUIPPED' ? result.data.artifact : undefined;
+  let sections: import('@src/response/presentation/sections').BubbleSection[];
+  const tipSections = (tips: ReturnType<typeof soulArtifactBlockedAdvice>): import('@src/response/presentation/sections').BubbleSection[] => {
+    return tips.map(tip => ({
+      lines: [tip.description],
+      actions: [{ label: tip.command.replace(/^\//, ''), command: tip.command }]
+    }));
+  };
 
-  if (result.code === 'EQUIPPED') {
-    appendSoulArtifactOverview(contentMd, result.data.artifact);
+  if (result.code === 'EQUIPPED' && artifact) {
+    sections = soulArtifactOverviewSections(artifact);
   } else {
-    contentMd.addText(result.data.message);
-    contentMd.addNewline();
-    contentMd.addBlockquote(
-      Format.createMarkdown()
-        .addText('可在储物袋中选择本命物进行炼化 ')
-        .addButton(markdownButtonLabel('储物袋 · 本命'), { data: commandText('储物袋 本命') })
-    );
+    sections = [
+      { lines: [result.data.message ?? ''] },
+      {
+        lines: ['可在储物袋中选择本命物进行炼化 '],
+        actions: [{ label: markdownButtonLabel('储物袋 · 本命'), command: commandText('储物袋 本命') }]
+      }
+    ];
   }
+  sections.push(...tipSections(soulArtifactBlockedAdvice([...(artifact?.capabilities ?? []), ...result.capabilities])));
 
-  appendMiddlewareAdvice(contentMd, soulArtifactBlockedAdvice([...(artifact?.capabilities ?? []), ...result.capabilities]));
   await message.send(
-    FormatGui({
+    buildBubble({
       isPrivate: e.isPrivate ?? e.name.startsWith('private.'),
       bid,
       title: artifact ? `${artifact.name}（${artifact.gradeName}）` : '本命物信息',
       header: artifact ? [] : [{ label: '储物袋 · 本命', command: '/储物袋 本命' }],
       bar: artifact ? false : undefined,
-      content: contentMd,
+      sections,
       footer: [...soulArtifactPageActions(result.capabilities), ...(artifact ? [] : [{ label: '我的主页', command: '/我' }])]
     })
   );
