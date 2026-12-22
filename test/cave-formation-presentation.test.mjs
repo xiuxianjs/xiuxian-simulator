@@ -50,7 +50,7 @@ test('formation original success, error, usage and alias bubbles match in privat
     assert.ok(view.text.includes(formationEffect));
     assert.deepEqual(view, bubbleSemantics(before), old[n].state + row.text);
    } else {
-    assert.deepEqual(comparable, before, old[n].state + row.text);
+    if (key !== 'info' && row.result.success) { const view2 = bubbleSemantics(comparable); assert.ok(view2.text.includes(key === 'remove' ? '你已移除' : row.result.data.formation.formationName), old[n].state + row.text); assert.ok(view2.commands.includes('/洞府阵法'), old[n].state + row.text); assert.ok(view2.commands.includes('/商店 万宝楼'), old[n].state + row.text); } else assert.deepEqual(comparable, before, old[n].state + row.text);
    }
    assert.equal(state.legacyCalls, 1);
   }

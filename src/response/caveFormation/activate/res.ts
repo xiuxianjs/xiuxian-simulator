@@ -5,8 +5,8 @@ import { useMessage } from '@src/utils/useMessage';
 import { parseBackendCaveFormationActivation, caveFormationKeyword } from '@src/api/bot/cave-formation-actions';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent, logger } from 'alemonjs';
+import { onResponse, useEvent, logger } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -14,15 +14,14 @@ export default onResponse(selects, async e => {
   const isPrivate = e.isPrivate ?? e.name.startsWith('private.');
   const keyword = caveFormationKeyword(e.MessageText ?? '', 'activate');
 
-  const md = Format.createMarkdown();
-
   const footer = [
     { label: '洞府阵法', command: '/洞府阵法' },
     { label: '万宝楼', command: '/商店 万宝楼' }
   ];
 
-  const renderFailure = adviceRenderer(reply => sendMiddlewareReply(e, withBusinessRecovery('cave-formations.activate', { ...reply, title: reply.title || '激活阵盘' }), 'footer')
-  );
+  const renderFailure = adviceRenderer(reply => {
+    return sendMiddlewareReply(e, withBusinessRecovery('cave-formations.activate', { ...reply, title: reply.title || '激活阵盘' }), 'footer');
+  });
 
   try {
     const [, next] = useEvent();
@@ -39,8 +38,16 @@ export default onResponse(selects, async e => {
           ? `你以【${result.formation.formationName}】替换了同类阵法【${result.replacedFormationName}】，新阵持续 ${result.durationHours} 小时。`
           : `你成功布下【${result.formation.formationName}】，持续 ${result.durationHours} 小时。`;
 
-    md.addText(messageText);
-    await message.send(FormatGui({ isPrivate, bid, title: '激活成功', content: md, footer }));
+    await message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '激活成功',
+        status: 'done',
+        sections: [{ lines: [messageText] }],
+        footer
+      })
+    );
   } catch (error) {
     logger.error('[激活阵盘] 结果未获完整确认', error);
     await renderFailure({ title: '', heading: '', text: '激活阵盘结果未获完整确认，请先核对当前阵法、库存与原回执。', buttons: [], advice: [] });
