@@ -5,34 +5,42 @@ import { archiveItems, archivePage, archiveText, legacyProfileLines, parseLegacy
 import { FormatGui, type GuiButton } from '@src/utils/messageHelper';
 import { useMessage } from '@src/utils/useMessage';
 import { selects } from '@src/response/config';
+import { buildBubble } from '@src/response/presentation/bubble';
+import type { BubbleSection } from '@src/response/presentation/sections';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
-  const md = Format.createMarkdown();
-  const sendError = (text: string) => message.send(
+  const sendError = (text: string) => {
+    return message.send(
       FormatGui({ isPrivate: e.isPrivate ?? false, bid: e.UserId, title: '前世 · 旧版存档', content: Format.createMarkdown().addText(text), bar: false })
     );
+  };
 
   try {
     const { uid, section, page } = parseLegacyCommand(e.MessageText, e.UserId);
     const data = await getLegacyArchive(uid, section, page);
+    const sections: BubbleSection[] = [];
+    let lines: string[] = [];
+    const flush = () => {
+      if (lines.length) {
+        sections.push({ plain: true, lines: [...lines] });
+        lines = [];
+      }
+    };
     const line = (text: string) => {
-      md.addText(text);
-      md.addNewline();
+      lines.push(text);
+    };
+    const quote = (quoteLines: string[]) => {
+      flush();
+      sections.push({ lines: quoteLines });
     };
     const itemBlock = (row: ArchiveRow, extra: string[] = []) => {
-      const child = Format.createMarkdown();
+      const childLines = [archiveText(row.name), ...extra];
 
-      child.addText(archiveText(row.name));
-      extra.forEach(text => {
-        child.addNewline();
-        child.addText(text);
-      });
       if (Object.hasOwn(row, 'goods') && row.goods === null) {
-        child.addNewline();
-        child.addText('物品定义未留存');
+        childLines.push('物品定义未留存');
       }
-      md.addBlockquote(child);
+      quote(childLines);
     };
     let nav: ReturnType<typeof archivePage> | undefined;
 
@@ -42,7 +50,7 @@ export default onResponse(selects, async e => {
 
       legacyProfileLines(data, levels).forEach(line);
       if (typeof data.autograph === 'string' && data.autograph.length) {
-        md.addBlockquote(Format.createMarkdown().addText(data.autograph));
+        quote([data.autograph]);
       }
       line('当前生命：未留存（旧版临时血量不在存档中）');
     } else if (section === '境界') {
@@ -72,11 +80,12 @@ export default onResponse(selects, async e => {
 
         items.forEach(row => line(`${currencies[String(row.grade)] ?? `品级${archiveText(row.grade)}`}：${archiveText(row.count)}`));
       } else {
-        items.forEach(row => itemBlock(
+        items.forEach(row => {
+          itemBlock(
             row,
             section === '本命' ? [`强化等级：${archiveText(row.grade)}`] : ['储物袋', '纳戒'].includes(section) ? [`数量：${archiveText(row.count)}`] : []
-          )
-        );
+          );
+        });
       }
       if (!items.length) {
         line('该分类没有留存记录。');
@@ -88,15 +97,15 @@ export default onResponse(selects, async e => {
         line(`容量等级：${archiveRow(data.capacity) ? archiveText(data.capacity.grade) : '未留存'}`);
       }
     }
-    md.addBlockquote(Format.createMarkdown().addText('停服时的旧版资料，仅供回顾；不重算属性，不转移物品或发放奖励。'));
+    quote(['停服时的旧版资料，仅供回顾；不重算属性，不转移物品或发放奖励。']);
     const buttons: GuiButton[] = Object.keys(legacySections).map(label => ({ label, command: `/前世 ${uid} ${label}` }));
 
     await message.send(
-      FormatGui({
+      buildBubble({
         isPrivate: e.isPrivate ?? false,
         bid: e.UserId,
         title: `前世 · ${section}`,
-        content: md,
+        sections,
         footer: [buttons.slice(0, 4), buttons.slice(4)],
         ...(nav ? { nav: { ...nav, command: `/前世 ${uid} ${section} {page}` } } : {}),
         bar: false
