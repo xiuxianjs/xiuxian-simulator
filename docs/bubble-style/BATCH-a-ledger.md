@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：119
+- 已改造：120
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：10
-- 待复核 / 改造：13
+- 待复核 / 改造：12
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -106,6 +106,7 @@
 | A-91 | 反击 | BATCH-a-counter-attack-bubble.md | `c02f5f3b` |
 | A-92 | 挑战稻草人 | BATCH-a-scarecrow-bubble.md | `9f4183e6` |
 | A-93 | 元婴·神魂面板 | BATCH-a-soulpath-panel-bubble.md | `a061dc23` |
+| A-94 | 元婴道途 | BATCH-a-soulpath-path-bubble.md | `98b33e95` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -246,7 +247,7 @@
 | `src/response/soulPath/confirm/res.ts` | 已改造（A-51） |
 | `src/response/soulPath/nurture/res.ts` | 已改造（A-50） |
 | `src/response/soulPath/panel/res.ts` | 已改造（A-93） |
-| `src/response/soulPath/path/res.ts` | 待复核/改造 |
+| `src/response/soulPath/path/res.ts` | 已改造（A-94） |
 | `src/response/soulPath/reroll/res.ts` | 已改造（A-49） |
 | `src/response/soulPath/source/res.ts` | 已改造（A-48） |
 | `src/response/soulPath/supply/res.ts` | 已改造（A-47） |
