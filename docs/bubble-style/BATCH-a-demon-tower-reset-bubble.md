@@ -22,4 +22,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/demonTower/reset/res.ts` + 本记录）。
+- main：`29ec8fc7`（Optimize demon tower reset bubble，已推送；本行记录为后续文档补充提交）。
