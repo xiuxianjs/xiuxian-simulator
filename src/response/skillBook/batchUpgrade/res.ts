@@ -10,10 +10,9 @@ import { EMPTY_STRING, FIRST_ARG_INDEX } from '@src/constants';
 import { parseSkillBookBatchUpgrade } from '@src/api/bot/skill-book-batch-upgrade';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { onResponse, useEvent } from 'alemonjs';
 import { withBusinessRecovery } from '@src/response/businessRecovery';
-import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
+import { buildBubble } from '@src/response/presentation/bubble';
 
 const response = onResponse(selects, async e => {
   const [message] = useMessage();
@@ -80,22 +79,21 @@ const response = onResponse(selects, async e => {
           ...(requested > 0 && uses.length > 0 ? [{ label: '不使用惜灵符', command: `/升级功法 ${bookId} 节费 0` }] : []),
           ...(requested === 0 && available > 0 ? [{ label: '使用惜灵符', command: `/升级功法 ${bookId} 节费 1` }] : [])
         ];
-    const content = Format.createMarkdown().addText(String(quote.bookName));
+    const lines: string[] = [String(quote.bookName)];
 
     if (data.outcome === 'requote') {
-      content.addNewline().addText('原报价已变化，本次未升级、未扣费。请确认当前报价。');
+      lines.push('原报价已变化，本次未升级、未扣费。请确认当前报价。');
     }
-    content.addNewline().addText(`原价 ${String(quote.baseCost)} 灵石 · 实付 ${String(quote.paidCost)} 灵石`);
-    content.addNewline().addText(`功法经验 ${String(quote.requiredExp)}`);
+    lines.push(`原价 ${String(quote.baseCost)} 灵石 · 实付 ${String(quote.paidCost)} 灵石`, `功法经验 ${String(quote.requiredExp)}`);
     if (uses.length > 0) {
-      content.addNewline().addText(`${applied ? '已用' : '将用'} ${uses.length} 张惜灵符，各抵 ${uses.join('／')} 灵石`);
+      lines.push(`${applied ? '已用' : '将用'} ${uses.length} 张惜灵符，各抵 ${uses.join('／')} 灵石`);
     }
     if (!applied) {
-      content.addNewline().addText('每次升级最多用一张，升级成功后才耗符。');
+      lines.push('每次升级最多用一张，升级成功后才耗符。');
     } else {
-      content.addNewline().addText(`已升级次数 ${String(data.upgradeCount)} · ${String(data.attribute)} +${String(data.growth)}`);
+      lines.push(`已升级次数 ${String(data.upgradeCount)} · ${String(data.attribute)} +${String(data.growth)}`);
     }
-    await message.send(FormatGui({ isPrivate, bid, title: applied ? '功法升级成功' : '功法升级报价', content, footer }));
+    await message.send(buildBubble({ isPrivate, bid, title: applied ? '功法升级成功' : '功法升级报价', sections: [{ lines }], footer }));
 
     return;
   }
@@ -161,17 +159,16 @@ const response = onResponse(selects, async e => {
     return;
   }
   if (response.data.mode === 'choose') {
-    const md = Format.createMarkdown();
-
-    md.addText(`选择功法【${response.data.bookId}】的连续升级次数。`);
-    md.addNewline();
-    md.addText('升级消耗经验道具与灵石；材料不足或属性全满时停止。');
     void message.send(
-      FormatGui({
+      buildBubble({
         isPrivate,
         bid,
         title: '连续升级功法',
-        content: md,
+        sections: [
+          {
+            lines: [`选择功法【${response.data.bookId}】的连续升级次数。`, '升级消耗经验道具与灵石；材料不足或属性全满时停止。']
+          }
+        ],
         footer: [
           ...[1, 5, 10].map(count => ({ label: `升级${count}次`, command: `/升级功法 ${response.data.bookId} ${count}` })),
           { label: '返回功法', command: '/我的功法' }
@@ -198,34 +195,22 @@ const response = onResponse(selects, async e => {
       } = result.data;
 
       // 构建结果消息
-      const md = Format.createMarkdown();
+      const lines: (string | { bold: string })[] = [];
 
       if (successCount > 0) {
-        md.addBold(`✅ 【${target.name}+${lastUpgradeCount}】连续升级 ${successCount} 次`);
-        md.addNewline();
-        md.addText(`消耗经验: ${totalConsumedExp}`);
-        md.addNewline();
-        md.addText(`消耗灵石: ${totalConsumedSpiritStone}`);
-        md.addNewline();
-
+        lines.push(
+          { bold: `✅ 【${target.name}+${lastUpgradeCount}】连续升级 ${successCount} 次` },
+          `消耗经验: ${totalConsumedExp}`,
+          `消耗灵石: ${totalConsumedSpiritStone}`
+        );
         if (attributeLines.length > 0) {
-          md.addNewline();
-          md.addText('📈 属性变化：');
-          md.addNewline();
-
-          for (const line of attributeLines) {
-            md.addText(line);
-            md.addNewline();
-          }
+          lines.push('📈 属性变化：', ...attributeLines);
         }
       } else {
-        md.addBold(`❌ 【${target.name}】无法升级`);
-        md.addNewline();
+        lines.push({ bold: `❌ 【${target.name}】无法升级` });
       }
-
       if (stopReason) {
-        md.addNewline();
-        md.addText(`停止原因：${stopReason}`);
+        lines.push(`停止原因：${stopReason}`);
       }
 
       const stopped = successCount < actualUpgradeCount;
@@ -236,19 +221,20 @@ const response = onResponse(selects, async e => {
         buttons: [],
         advice: []
       });
+      const sections: import('@src/response/presentation/sections').BubbleSection[] = [{ lines }];
 
       if (stopped) {
-        appendMiddlewareAdvice(md, recovery.advice);
+        for (const tip of recovery.advice) {
+          sections.push({ lines: [tip.description], actions: [{ label: tip.command.replace(/^\//, ''), command: tip.command }] });
+        }
       }
 
-      md.addNewline();
-
       void message.send(
-        FormatGui({
+        buildBubble({
           isPrivate,
           bid,
           title: '升级功法',
-          content: md,
+          sections,
           footer: [
             ...(!stopped ? [{ label: '继续升级', command: `/升级功法 ${resultSkillBookId} ${actualUpgradeCount}` }] : recovery.buttons),
             { label: '我的功法', command: '/我的功法' }
