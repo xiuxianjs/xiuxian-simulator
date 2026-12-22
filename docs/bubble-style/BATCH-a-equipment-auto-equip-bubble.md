@@ -29,4 +29,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/equipment/autoEquip/res.ts`、`test/equipment-loadout-presentation.test.mjs`、本记录）。
+- main：`21959cc0`（Optimize equipment auto-equip result bubble，已推送；本行记录为后续文档补充提交）。
