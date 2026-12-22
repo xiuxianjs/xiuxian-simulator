@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：71
+- 已改造：72
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：62
+- 待复核 / 改造：61
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -62,6 +62,7 @@
 | A-47 | 神魂补给 | BATCH-a-soulpath-supply-bubble.md | `00fd4b12` |
 | A-48 | 神魂材料来源 | BATCH-a-soulpath-source-bubble.md | `a8a80cdd` |
 | A-49 | 神魂预览确认（advance/choose/reroll/switch） | BATCH-a-soulpath-preview-bubble.md | `f2811888` |
+| A-50 | 神魂温养 | BATCH-a-soulpath-nurture-bubble.md | `9d72890c` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -199,7 +200,7 @@
 | `src/response/soulPath/advance/res.ts` | 已改造（A-49） |
 | `src/response/soulPath/choose/res.ts` | 已改造（A-49） |
 | `src/response/soulPath/confirm/res.ts` | 待复核/改造 |
-| `src/response/soulPath/nurture/res.ts` | 待复核/改造 |
+| `src/response/soulPath/nurture/res.ts` | 已改造（A-50） |
 | `src/response/soulPath/panel/res.ts` | 待复核/改造 |
 | `src/response/soulPath/path/res.ts` | 待复核/改造 |
 | `src/response/soulPath/reroll/res.ts` | 已改造（A-49） |
