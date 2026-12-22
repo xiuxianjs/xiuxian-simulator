@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：101
+- 已改造：102
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：32
+- 待复核 / 改造：31
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -92,6 +92,7 @@
 | A-77 | 悟道 | BATCH-a-skillbook-wudao-bubble.md | `0129cccc` |
 | A-78 | 功法换词 | BATCH-a-skillbook-reroll-bubble.md | `49b93f37` |
 | A-79 | 查看功法详情 | BATCH-a-skillbook-detail-bubble.md | `92ba57be` |
+| A-80 | 装备详情 | BATCH-a-equipment-detail-bubble.md | `53eb5c9f` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -153,7 +154,7 @@
 | `src/response/equipment/batchDecompose/res.ts` | 待复核/改造 |
 | `src/response/equipment/decompose/res.ts` | 已改造（A-46） |
 | `src/response/equipment/equipItem/res.ts` | 已改造（A-45） |
-| `src/response/equipment/equipmentDetail/res.ts` | 待复核/改造 |
+| `src/response/equipment/equipmentDetail/res.ts` | 已改造（A-80） |
 | `src/response/equipment/myEquipments/res.ts` | 待复核/改造 |
 | `src/response/equipment/unequipItem/res.ts` | 已改造（A-43） |
 | `src/response/fate/res.ts` | 已改造（A-17） |
