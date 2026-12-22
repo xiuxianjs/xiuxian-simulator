@@ -5,14 +5,14 @@ import { parsePKReceipt } from '@src/api/bot/pk-receipt';
 import { parseBackendRobbery } from '@src/api/bot/robbery';
 import { selects } from '@src/response/config';
 import { runRobotBusiness } from '@src/response/robotBusiness';
-import { appendTreasureEffects } from '@src/response/treasureEffects';
-import { sendBattleResult } from '@src/utils/battleMemoryMessage';
+import { buildBattleBubble } from '@src/utils/battleMemoryMessage';
+import { buildBubble } from '@src/response/presentation/bubble';
 import { formatGameTime } from '@src/utils/gameTime';
-import { createQuoteMarkdown, type GuiButton } from '@src/utils/messageHelper';
+import { type GuiButton } from '@src/utils/messageHelper';
 import { isPrivateEvent } from '@src/utils/privateEvent';
 import { resolveRobotTarget } from '@src/utils/targetUid';
 import { useMessage } from '@src/utils/useMessage';
-import { Format, onResponse, useEvent, useMention } from 'alemonjs';
+import { onResponse, useEvent, useMention } from 'alemonjs';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -70,7 +70,9 @@ export default onResponse(selects, async e => {
     }
   }
 
-  const md = Format.createMarkdown().addText(`已确认完成 ${receipts.length}/3 次`);
+  const sections: { title?: string; lines: (string | { bold: string })[]; actions?: { label: string; command: string }[]; plain?: boolean }[] = [
+    { plain: true, lines: [`已确认完成 ${receipts.length}/3 次`] }
+  ];
 
   for (const [index, result] of receipts.entries()) {
     const pk = parsePKReceipt(result);
@@ -122,26 +124,39 @@ export default onResponse(selects, async e => {
           ]
         : [{ label: '文字记录', command: `/查看战斗过程 ${result.battleLogId}` }];
 
-    md.addNewline().addBlockquote(createQuoteMarkdown(lines, buttons));
-    appendTreasureEffects(md, result.treasureEffects);
+    sections.push({ lines, actions: buttons });
+
+    for (const notice of result.treasureEffects ?? []) {
+      sections.push({ lines: [notice.description, ...notice.benefits.map(benefit => ({ bold: benefit }))] });
+    }
   }
+  const tailLines: string[] = [];
+
   if (receipts.length) {
     const last = receipts[receipts.length - 1];
 
-    md.addNewline().addText(`已确认消耗元力 ${receipts.reduce((sum, result) => sum + result.qiCost, 0)} · 今日剩余${last.remaining}/${last.dailyMax}次`);
+    tailLines.push(`已确认消耗元力 ${receipts.reduce((sum, result) => sum + result.qiCost, 0)} · 今日剩余${last.remaining}/${last.dailyMax}次`);
   }
   if (stopped) {
-    md.addNewline().addText(stopped);
+    tailLines.push(stopped);
   }
-  await sendBattleResult(
-    message,
-    {
-      isPrivate,
-      bid: e.UserId,
-      title: '三连打劫',
-      content: md,
-      footer: [...stopButtons, { label: '打劫记录', command: '/打劫记录' }, { label: '可打劫道友', command: '/可打劫道友' }]
-    },
-    receipts.map((result, index) => ({ id: result.battleLogId, label: `战斗${index + 1}` }))
-  );
+  if (tailLines.length) {
+    sections.push({ plain: true, lines: tailLines });
+  }
+
+  const entries = receipts.map((result, index) => ({ id: result.battleLogId, label: `战斗${index + 1}` }));
+  const main = {
+    isPrivate,
+    bid: e.UserId,
+    title: '三连打劫',
+    sections,
+    footer: [...stopButtons, { label: '打劫记录', command: '/打劫记录' }, { label: '可打劫道友', command: '/可打劫道友' }]
+  };
+
+  if (entries.length <= 1) {
+    await message.send(buildBattleBubble(main, entries));
+  } else {
+    await message.send(buildBubble(main));
+    await message.send(buildBattleBubble({ isPrivate, bid: e.UserId, title: '战斗回忆', bar: false, sections: [] }, entries));
+  }
 });
