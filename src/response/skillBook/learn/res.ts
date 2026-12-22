@@ -9,6 +9,7 @@ import { skillBookLearnConfirmation } from '@src/api/bot/skill-book-learn-presen
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -105,11 +106,13 @@ export default onResponse(selects, async e => {
     }
   }
 
-  const md = Format.createMarkdown();
-
-  md.addText(successMessage);
-
-  md.addNewline();
-
-  void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer: [{ label: '我的功法', command: '/我的功法' }] }));
+  void message.send(
+    buildBubble({
+      isPrivate,
+      bid,
+      title: '',
+      sections: [{ lines: successMessage.split('\n') }],
+      footer: [{ label: '我的功法', command: '/我的功法' }]
+    })
+  );
 });
