@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：42
+- 已改造：44
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：91
+- 待复核 / 改造：89
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -40,6 +40,7 @@
 | A-25 | 取消培元丹 | BATCH-a-peiyuan-cancel-bubble.md | `ab190ac3` |
 | A-26 | 我的境界 | BATCH-a-realm-overview-bubble.md | `ebd67ca2` |
 | A-27 | 本命物洗涤确认/取消结果 | BATCH-a-soul-wash-result-bubble.md | `2ca0681d` |
+| A-28 | 洞府阵法激活与移除结果 | BATCH-a-caveformation-action-bubble.md | `b10a175b` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -73,9 +74,9 @@
 | `src/response/battle/viewLog/res.ts` | 待复核/改造 |
 | `src/response/battleTemplate/res.ts` | 待复核/改造 |
 | `src/response/bounty/challenge/res.ts` | 待复核/改造 |
-| `src/response/caveFormation/activate/res.ts` | 待复核/改造 |
+| `src/response/caveFormation/activate/res.ts` | 已改造（A-28） |
 | `src/response/caveFormation/info/res.ts` | 待复核/改造 |
-| `src/response/caveFormation/remove/res.ts` | 待复核/改造 |
+| `src/response/caveFormation/remove/res.ts` | 已改造（A-28） |
 | `src/response/cavePlot/cultivate/res.ts` | 待复核/改造 |
 | `src/response/cavePlot/info/res.ts` | 待复核/改造 |
 | `src/response/cavePlot/logs/res.ts` | 待复核/改造 |

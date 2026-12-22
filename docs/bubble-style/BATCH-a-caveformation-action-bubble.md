@@ -27,4 +27,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/caveFormation/activate/res.ts`、`src/response/caveFormation/remove/res.ts`、`test/cave-formation-presentation.test.mjs`、本记录）。
+- main：`b10a175b`（Optimize cave formation action result bubbles，已推送；本行记录为后续文档补充提交）。
