@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：85
+- 已改造：86
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：48
+- 待复核 / 改造：47
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -76,6 +76,7 @@
 | A-61 | 我的洞府 · 灵药园记录 | BATCH-a-caveplot-logs-bubble.md | `4ad0b114` |
 | A-62 | 挑战凶兽（单轮） | BATCH-a-worldboss-challenge-single-bubble.md | `faff5c6e` |
 | A-63 | 我的渡劫面板（通用渲染器） | BATCH-a-tribulation-panel-bubble.md | `3e70cc95` |
+| A-64 | 人气点赞（成功） | BATCH-a-popularity-like-bubble.md | `73172c55` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -148,7 +149,7 @@
 | `src/response/guide/action/res.ts` | 已改造（A-16） |
 | `src/response/itemDetail/res.ts` | 待复核/改造 |
 | `src/response/killGodList/claimTitle/res.ts` | 已改造（A-7） |
-| `src/response/leaderboard/popularity/like/res.ts` | 待复核/改造 |
+| `src/response/leaderboard/popularity/like/res.ts` | 已改造（A-64） |
 | `src/response/legacyArchive/res.ts` | 待复核/改造 |
 | `src/response/lootbox/open/res.ts` | 已改造（A-12） |
 | `src/response/meditation/end/res.ts` | 已改造（A-2） |
