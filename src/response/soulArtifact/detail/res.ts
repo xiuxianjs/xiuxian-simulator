@@ -11,9 +11,10 @@ import type { RobotMiddlewareReply } from '@src/api/bot/middleware-entry';
 import { parseRobotSoulDetail } from '@src/api/bot/soul-artifact-overview-queries';
 import { selects } from '@src/response/config';
 import { runRobotBusiness } from '@src/response/robotBusiness';
-import { appendSoulArtifactOverview } from '@src/response/soulArtifact/attributes';
+import { soulArtifactOverviewSections } from '@src/response/soulArtifact/attributes';
 import { soulArtifactActions, soulArtifactBlockedAdvice } from '@src/response/soulArtifact/capabilities';
 import { FormatGui } from '@src/utils/messageHelper';
+import { buildBubble } from '@src/response/presentation/bubble';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
 
 const COMMAND_REGEX = /^(!|！|\/|#|＃)?本命物详情\s+(\d+)$/;
@@ -90,19 +91,22 @@ export default onResponse(selects, async e => {
     return;
   }
   const artifact = response.data;
-  const contentMd = Format.createMarkdown();
+  const sections = soulArtifactOverviewSections(artifact);
 
-  appendSoulArtifactOverview(contentMd, artifact);
-
-  appendMiddlewareAdvice(contentMd, soulArtifactBlockedAdvice(artifact.capabilities));
+  for (const tip of soulArtifactBlockedAdvice(artifact.capabilities)) {
+    sections.push({
+      lines: [tip.description],
+      actions: [{ label: tip.command.replace(/^\//, ''), command: tip.command }]
+    });
+  }
   await message.send(
-    FormatGui({
+    buildBubble({
       isPrivate,
       bid,
       title: `${artifact.name}（${artifact.gradeName}）`,
       ...(artifact.canRecycle ? { header: [{ label: '回收', command: `/回收 本命物 ${artifact.instanceId}` }] } : {}),
       bar: false,
-      content: contentMd
+      sections
     })
   );
 });
