@@ -4,8 +4,8 @@
 
 - 已改造：35
 - 已停用 / 未注册：5（只做状态核验，未改代码）
-- 复核合格（委托统一展示组件）：7
-- 待复核 / 改造：100
+- 复核合格（委托统一展示组件）：8
+- 待复核 / 改造：99
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -51,12 +51,13 @@
 - `src/response/notification/lifecycle/res.ts`：复核合格（非展示入口）：只调用 handleNotificationLifecycle 记录 platformObservationOutbox/通知目标，不发送玩家气泡
 - `src/response/notification/member/res.ts`：复核合格（非展示入口）：只调用 handleNotificationLifecycle(member.add, true) 记录成员欢迎观察队列，不发送玩家气泡
 - `src/response/commandError/ignore/res.ts`：复核合格（非展示入口）：空处理器有意忽略匹配，不产生玩家气泡或按钮
+- `src/response/achievements/route/res.ts`：复核合格（纯路由分发，无独立气泡）：仅按代币分发到 achievements/{category,combatPower,overview,claimCombatPower}/res，自身不调用 message.send 或 FormatGui
 
 ## 逐入口状态（147）
 
 | 入口 | 状态 |
 | --- | --- |
-| `src/response/achievements/route/res.ts` | 待复核/改造 |
+| `src/response/achievements/route/res.ts` | 复核合格（纯路由分发，无独立气泡）：仅按代币分发到 achievements/{category,combatPower,overview,claimCombatPower}/res，自身不调用 message.send 或 FormatGui |
 | `src/response/activity/newcomerTaskClaim/res.ts` | 待复核/改造 |
 | `src/response/activity/res.ts` | 待复核/改造 |
 | `src/response/admins/res.ts` | 已改造（A-19） |
