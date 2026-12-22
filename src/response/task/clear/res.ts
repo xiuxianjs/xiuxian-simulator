@@ -1,14 +1,14 @@
 import { taskRouteNumberText } from '@src/response/task/common';
 import type { GameEvent } from '@src/types/event';
 import { runRobotBusiness } from '@src/response/robotBusiness';
-import { sendPage } from '@src/response/task/views';
+import { sendTextBubble } from '@src/response/task/views';
 
-import { Format, useEvent } from 'alemonjs';
+import { useEvent } from 'alemonjs';
 
 export default async (e: GameEvent) => {
   const [, parentNext] = useEvent();
   const feedback = (text: string): Promise<void> => {
-    sendPage(e, '任务清空', Format.createMarkdown().addText(text));
+    sendTextBubble(e, '任务清空', text);
 
     return Promise.resolve();
   };

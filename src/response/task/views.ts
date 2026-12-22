@@ -4,6 +4,7 @@ import { useMessage } from '@src/utils/useMessage';
 import type { GameEvent } from '@src/types/event';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
 
 function normalizeTaskAlias(input: string) {
   return String(input ?? '')
@@ -19,6 +20,13 @@ export function sendPage(e: GameEvent, title: string, content: ReturnType<typeof
   void message.send(FormatGui({ isPrivate, bid, title, content }));
 }
 
+export function sendTextBubble(e: GameEvent, title: string, text: string) {
+  const [message] = useMessage();
+  const bid = e?.UserId;
+  const isPrivate = e.isPrivate ?? false;
+
+  void message.send(buildBubble({ isPrivate, bid, title, sections: [{ plain: true, lines: [text] }] }));
+}
 export function renderOverview(
   e: GameEvent,
   slots: {

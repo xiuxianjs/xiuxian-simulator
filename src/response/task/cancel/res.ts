@@ -1,13 +1,13 @@
 import type { GameEvent } from '@src/types/event';
 import { parseBackendTaskRuntimeCancel } from '@src/api/bot/task-runtime-cancel';
 import { runRobotBusiness } from '@src/response/robotBusiness';
-import { sendPage } from '@src/response/task/views';
-import { Format, useEvent } from 'alemonjs';
+import { sendTextBubble } from '@src/response/task/views';
+import { useEvent } from 'alemonjs';
 
 export default async (e: GameEvent) => {
   const [, parentNext] = useEvent();
   const feedback = (text: string): Promise<void> => {
-    sendPage(e, '任务取消', Format.createMarkdown().addText(text));
+    sendTextBubble(e, '任务取消', text);
 
     return Promise.resolve();
   };
