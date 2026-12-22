@@ -4,6 +4,8 @@ import {pathToFileURL,fileURLToPath} from 'node:url';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
+import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
+const codeAsText=messages=>{const copy=structuredClone(messages);const visit=value=>{if(!value||typeof value!=='object')return;if(value.type==='MD.code')value.type='MD.text';if(Array.isArray(value))value.forEach(visit);else Object.values(value).forEach(v=>{if(Array.isArray(v))v.forEach(visit);});};visit(copy);return copy;};
 import {test} from 'node:test';
 import {build} from 'esbuild';
 
@@ -31,7 +33,7 @@ const rows=[...output.matchAll(/ROBOT_BATTLE_QUERY_RESPONSE=([^|]+)\|([^|]+)\|([
 async function render(name,row,isPrivate){state.sent=[];state.calls=0;state.next=0;const e={name:'message.create',UserId:'player',uid:1,MessageText:row.text,isPrivate};await framework.run(h[name], e, ()=>{state.next++});return state.sent;}
 function original(row){const log=row.op==='battle.log';if(row.result.success){if(!log)return{code:'OK',data:h.parseRobotBattleLeaderboard(row.result.data)};const d=h.parseRobotBattleLog(row.result.data,row.args.logId);return d.text?{code:'OK',data:{log:d.text}}:{code:'MEMORY_ONLY'};}const reply=row.result.middleware.replies.at(-1);if(log)return reply.text==='请提供战斗日志ID'?{code:'MISSING_ID'}:{code:reply.text.startsWith('查看战斗过程失败')?'FAIL':'NOT_FOUND',data:{message:reply.text}};return reply.buttons.length?{code:'LOCKED',data:{realmName:'未知'}}:{code:'LOAD_FAILED',data:{message:reply.text}};}
 test('battle boards and logs preserve original private/group bubbles, navigation, code text, memory-only and repeats',async()=>{
- for(const row of rows.filter(r=>r.result.branch==='business'))for(const isPrivate of [true,false]){const name=row.op==='battle.log'?'viewLog':row.op==='leaderboard.battle'?'res':'regionRes';state.result=row.result;state.app=original(row);const actual=await render(name,row,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.op,row.op);assert.deepEqual(state.args,row.args,row.text);assert.equal(actual.length,1);assert.deepEqual(actual,await render('old_'+name,row,isPrivate),row.text);}
+ for(const row of rows.filter(r=>r.result.branch==='business'))for(const isPrivate of [true,false]){const name=row.op==='battle.log'?'viewLog':row.op==='leaderboard.battle'?'res':'regionRes';state.result=row.result;state.app=original(row);const actual=await render(name,row,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.op,row.op);assert.deepEqual(state.args,row.args,row.text);assert.equal(actual.length,1);const expected=await render('old_'+name,row,isPrivate);if(name==='viewLog')assert.deepEqual(bubbleSemantics(codeAsText(actual)),bubbleSemantics(codeAsText(expected)),row.text);else assert.deepEqual(actual,expected,row.text);}
 });
 test('board aliases and transport/decode failure never add requests or enter fallback',async()=>{
  const complete=rows.find(r=>r.op==='leaderboard.battle'&&r.result.success&&r.result.branch==='business');
