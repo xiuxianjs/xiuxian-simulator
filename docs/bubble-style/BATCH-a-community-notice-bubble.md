@@ -25,4 +25,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/notification/community/res.ts` + 本记录）。
+- main：`c508952e`（Optimize community notification management bubble，已提交；本行记录为后续文档补充提交）。
