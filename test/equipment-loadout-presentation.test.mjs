@@ -38,7 +38,7 @@ test('loadout original business, failure, usage, repeat, ordering and power bubb
  for(const row of rows.filter(r=>r.result.branch==='business'))for(const isPrivate of [false,true]){
   const name=kind(row),actual=await run(name,row,isPrivate);
   assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.legacyCalls,0);assert.deepEqual(state.args,row.arguments);assert.equal(actual.length,1);
-  if(name==='unequip'&&row.result.success)assert.deepEqual(bubbleSemantics(actual),bubbleSemantics(await run('old_'+name,row,isPrivate)),row.text+' '+row.state);else assert.deepEqual(withoutEquipmentRecovery(actual,row),await run('old_'+name,row,isPrivate),row.text+' '+row.state);
+  if(row.result.success)assert.deepEqual(bubbleSemantics(actual),bubbleSemantics(await run('old_'+name,row,isPrivate)),row.text+' '+row.state);else assert.deepEqual(withoutEquipmentRecovery(actual,row),await run('old_'+name,row,isPrivate),row.text+' '+row.state);
  }
  for(const op of ['equipment.auto-equip','equipment.unequip-one'])assert.ok(rows.some(r=>r.op===op&&r.v1?.presentation?.repeat?.suffix));
 });

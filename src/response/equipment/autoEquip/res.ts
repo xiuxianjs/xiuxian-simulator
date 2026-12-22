@@ -1,6 +1,6 @@
-import { appendRecoveryChanges } from '@src/utils/resourceRecoveryDisplay';
 import { appendMiddlewareAdvice, appendMiddlewareBlocks } from '@src/response/middlewareReply';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
+import { buildBubble } from '@src/response/presentation/bubble';
 import { equipmentRecoveryTips } from '@src/response/equipmentRecovery';
 import { useMessage } from '@src/utils/useMessage';
 import { parseRobotEquipmentAutoEquip } from '@src/api/bot/equipment-auto-equip';
@@ -47,25 +47,21 @@ export default onResponse(selects, async e => {
     }
 
     const { results, message: msg, power } = result.data;
-    const md = Format.createMarkdown();
-
-    md.addNewline();
+    const mainLines: string[] = [];
 
     results.forEach(item => {
       if (item.equipped) {
-        md.addText(`✅ ${item.typeName}：装备了 ${item.equipmentName}`);
+        mainLines.push(`✅ ${item.typeName}：装备了 ${item.equipmentName}`);
       } else if (item.reason === '已是最佳') {
-        md.addText(`✔️ ${item.typeName}：${item.equipmentName ?? '未装备'}（已是最佳）`);
+        mainLines.push(`✔️ ${item.typeName}：${item.equipmentName ?? '未装备'}（已是最佳）`);
       } else if (item.reason === '无可用装备') {
-        md.addText(`➖ ${item.typeName}：无可用装备`);
+        mainLines.push(`➖ ${item.typeName}：无可用装备`);
       } else {
-        md.addText(`❌ ${item.typeName}：${item.reason ?? '装备失败'}`);
+        mainLines.push(`❌ ${item.typeName}：${item.reason ?? '装备失败'}`);
       }
-      md.addNewline();
     });
 
-    md.addNewline();
-    md.addText(msg);
+    mainLines.push(msg);
     const interruption = !result.data.success
       ? '一键结果未完整确认'
       : results.some(item => !item.equipped && item.reason === '无可用装备')
@@ -73,18 +69,29 @@ export default onResponse(selects, async e => {
         : results.length > 0 && results.every(item => !item.equipped && item.reason === '已是最佳')
           ? '已是最佳'
           : '';
+    const sections: { lines: string[]; actions?: { label: string; command: string }[] }[] = [{ lines: mainLines }];
 
     if (interruption) {
-      appendMiddlewareAdvice(md, equipmentRecoveryTips('equipment.auto-equip', interruption));
+      for (const tip of equipmentRecoveryTips('equipment.auto-equip', interruption)) {
+        sections.push({ lines: [tip.description], actions: [{ label: tip.command.replace(/^\//, ''), command: tip.command }] });
+      }
     }
 
     if (power !== undefined) {
-      md.addNewline();
-      md.addText(`⚔️ 当前战力✊${power}`);
+      sections.push({ lines: [`⚔️ 当前战力✊${power}`] });
+    }
+    if (result.data.recoveryChanges?.length) {
+      sections.push({ lines: result.data.recoveryChanges });
     }
 
-    appendRecoveryChanges(md, result.data.recoveryChanges);
-    void message.send(FormatGui({ isPrivate, bid, title: '一键装备结果', content: md }));
+    void message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '一键装备结果',
+        sections
+      })
+    );
   } catch (_error) {
     logger.error('一键装备失败:', _error);
     const md = Format.createMarkdown();
