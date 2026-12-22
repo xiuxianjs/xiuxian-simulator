@@ -1,8 +1,8 @@
 import { trackFeatureWithIdentity } from '@src/response/mwFeatureTrack';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { onResponse, useEvent } from 'alemonjs';
 import { selects } from '@src/response/config';
 import { battleMemoryPage } from '@src/utils/battleMemoryMessage';
-import { FormatGui } from '@src/utils/messageHelper';
+import { buildBubble } from '@src/response/presentation';
 import { useMessage } from '@src/utils/useMessage';
 
 export default onResponse(selects, async e => {
@@ -20,11 +20,12 @@ export default onResponse(selects, async e => {
 
   await message.send(
     page ??
-      FormatGui({
+      buildBubble({
         isPrivate: e.isPrivate,
         bid: e.UserId,
         title: '战斗回忆',
-        content: Format.createMarkdown().addText('此分页已失效或不可访问，请从原战报的回忆链接查看。'),
+        status: 'fail',
+        sections: [{ lines: ['此分页已失效或不可访问，请从原战报的回忆链接查看。'] }],
         bar: false
       })
   );

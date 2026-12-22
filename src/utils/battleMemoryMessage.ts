@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { Format } from 'alemonjs';
 import { FormatGui, normalizeFooterRows, type GuiButton } from './messageHelper';
+import { buildBubble } from '@src/response/presentation';
 import type { useMessage } from './useMessage';
 import { createOnlineUrl } from './onlineUrl';
 
@@ -22,7 +22,7 @@ function memoryPage(entries: MemoryEntry[], token?: string, page = 1): GuiButton
   for (let index = 0; index < visible.length; index += 3) {
     rows.push(
       visible.slice(index, index + 3).map((battle, column) => ({
-        label: entries.length === 1 ? '战斗回忆' : battle.label ?? `战斗${(page - 1) * size + index + column + 1}`,
+        label: entries.length === 1 ? '战斗回忆' : (battle.label ?? `战斗${(page - 1) * size + index + column + 1}`),
         command: battleMemoryUrl(battle.id),
         type: 'link'
       }))
@@ -55,10 +55,10 @@ export function battleMemoryPage(token: string, page: number, bid?: string) {
     return undefined;
   }
 
-  return FormatGui({
+  return buildBubble({
     bid,
     title: '战斗回忆',
-    content: Format.createMarkdown().addText(`第${page}/${Math.ceil(batch.entries.length / 12)}页 · 共${batch.entries.length}场`),
+    sections: [{ lines: [`第${page}/${Math.ceil(batch.entries.length / 12)}页 · 共${batch.entries.length}场`] }],
     keyboard: memoryPage(batch.entries, token, page),
     bar: false
   });
