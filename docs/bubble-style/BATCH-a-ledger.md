@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：95
+- 已改造：96
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：38
+- 待复核 / 改造：37
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -86,6 +86,7 @@
 | A-71 | 连续爬塔 | BATCH-a-ranking-batch-challenge-bubble.md | `9352ed20` |
 | A-72 | 继续接赏 | BATCH-a-bounty-challenge-bubble.md | `b972ec2a` |
 | A-73 | 切换天工（替换职业工具） | BATCH-a-profession-replace-equip-bubble.md | `4d19ac57` |
+| A-74 | 我的活动 / 修仙界风云 | BATCH-a-activity-hub-bubble.md | `99b407ae` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -113,7 +114,7 @@
 | --- | --- |
 | `src/response/achievements/route/res.ts` | 复核合格（纯路由分发，无独立气泡）：仅按代币分发到 achievements/{category,combatPower,overview,claimCombatPower}/res，自身不调用 message.send 或 FormatGui |
 | `src/response/activity/newcomerTaskClaim/res.ts` | 已改造（A-24） |
-| `src/response/activity/res.ts` | 待复核/改造 |
+| `src/response/activity/res.ts` | 已改造（A-74） |
 | `src/response/admins/res.ts` | 已改造（A-19） |
 | `src/response/battle/memoryPage/res.ts` | 已改造（A-14） |
 | `src/response/battle/viewLog/res.ts` | 待复核/改造 |
