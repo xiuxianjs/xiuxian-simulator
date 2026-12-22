@@ -31,4 +31,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/cavePlot/render.ts`、`test/cave-logs-presentation.test.mjs` 断言、本记录）。
+- main：`4ad0b114`（Optimize cave plot logs bubble，已推送；本行记录为后续文档补充提交）。
