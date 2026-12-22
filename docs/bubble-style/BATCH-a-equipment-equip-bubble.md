@@ -26,4 +26,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/equipment/equipItem/res.ts`、`test/equipment-equip-presentation.test.mjs`、本记录）。
+- main：`e1092be6`（Optimize equipment equip success bubble，已推送；本行记录为后续文档补充提交）。
