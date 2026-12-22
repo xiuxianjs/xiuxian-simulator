@@ -1,7 +1,7 @@
-import { commandText } from '@src/utils/commandPrefix';
-import { prefixCommandFormat } from '@src/utils/commandPrefix';
 import { platform } from '@alemonjs/qq-bot';
-import { Format, getAppConfigValue, useEvent, useMe, useMessage } from 'alemonjs';
+import { getAppConfigValue, useEvent, useMe, useMessage } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation';
+import type { GuiButton } from '@src/utils/messageHelper';
 
 export default async () => {
   const [ref, next] = useEvent();
@@ -16,26 +16,15 @@ export default async () => {
       groupQQ = match[1];
     }
     const [message] = useMessage();
-
-    // 提示仅限群主可以操作，设置机器人在群里的权限
-    const md = Format.createMarkdown();
-    const bt = Format.createButtonGroup();
-
-    bt.addRow();
+    const isPrivate = (event as { isPrivate?: boolean }).isPrivate ?? false;
+    const bid = event.UserId;
+    let lines: string[];
+    let keyboard: GuiButton[][] | undefined;
 
     if (groupQQ) {
-      md.addBold('「修仙模拟器」权限设置');
-      md.addNewline();
-      md.addText('> ⚠️ 仅限群主可操作');
-      md.addNewline();
-      md.addNewline();
-      md.addText('权限一、群内消息（单选）');
-      md.addNewline();
-      md.addText('权限二、群内主动发言（开关）');
-      md.addNewline();
+      lines = ['⚠️ 仅限群主可操作', '权限一、群内消息（单选）', '权限二、群内主动发言（开关）'];
 
       const [me] = useMe();
-
       const share = await me.share();
       const url = share?.data?.url;
 
@@ -44,10 +33,8 @@ export default async () => {
         const botUin = obj.searchParams.get('robot_uin');
         const baseURL = 'https://club.vip.qq.com/transfer';
         const key = 'open_kuikly_info';
-
         const value = getAppConfigValue();
         const botUid = value?.botUid ?? 'u_mJL2pN6Q7SuYuDZ60wyi6w';
-
         const openKuiklyInfo = {
           page_name: 'ai_group_service_agreement_pop_page',
           groupCode: groupQQ,
@@ -56,36 +43,30 @@ export default async () => {
           screen: 1
         };
 
-        bt.addButton('打开设置', `${baseURL}?${key}=${encodeURIComponent(JSON.stringify(openKuiklyInfo))}`, {
-          type: 'link'
-        });
+        keyboard = [[{ label: '打开设置', command: `${baseURL}?${key}=${encodeURIComponent(JSON.stringify(openKuiklyInfo))}`, type: 'link' }]];
       }
     } else {
-      md.addBold('「修仙模拟器」权限设置');
-      md.addNewline();
-      md.addText('权限一、群内消息（单选）');
-      md.addNewline();
-      md.addText('- 全部消息(推荐,完整版)');
-      md.addNewline();
-      md.addText('- 仅@机器人(默认,单机版)');
-      md.addNewline();
-      md.addNewline();
-      md.addText('权限二、群内主动发言（开关）');
-      md.addNewline();
-      md.addText('> 请输入群号,获得当前群权限设置');
-      md.addNewline();
-      md.addNewline();
-      md.addText('💡 @修仙模拟器 /设置 「群号」');
-      md.addNewline();
-      bt.addButton('点击输入群号', commandText('设置 「群号」'));
+      lines = [
+        '权限一、群内消息（单选）',
+        '- 全部消息(推荐,完整版)',
+        '- 仅@机器人(默认,单机版)',
+        '权限二、群内主动发言（开关）',
+        '> 请输入群号,获得当前群权限设置',
+        '💡 @修仙模拟器 /设置 「群号」'
+      ];
+      keyboard = [[{ label: '点击输入群号', command: '设置 「群号」' }]];
     }
 
-    const format = Format.create();
-
-    format.addMarkdown(md);
-    format.addButtonGroup(bt);
-
-    void message.send({ format: prefixCommandFormat(format) });
+    void message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '「修仙模拟器」权限设置',
+        sections: [{ lines }],
+        keyboard,
+        bar: false
+      })
+    );
   } else {
     next();
   }
