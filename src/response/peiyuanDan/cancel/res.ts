@@ -9,8 +9,8 @@ import { useMessage } from '@src/utils/useMessage';
 import { parseBackendPeiyuanCancel } from '@src/api/bot/peiyuan-cancel';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, logger, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation';
+import { logger, onResponse, useEvent } from 'alemonjs';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -38,19 +38,13 @@ export default onResponse(selects, async e => {
     }
     const result = { data: response.data };
 
-    const md = Format.createMarkdown();
-
-    md.addText('⚠️ 培元丹效果已取消');
-    md.addNewline();
-    md.addNewline();
-    md.addText(result.data.message);
-
     void message.send(
-      FormatGui({
+      buildBubble({
         isPrivate,
         bid,
-        title: '',
-        content: md,
+        title: '取消培元丹',
+        status: 'done',
+        sections: [{ lines: ['培元丹效果已取消', result.data.message] }],
         footer: [
           { label: '查看属性', command: '/属性面板' },
           { label: '继续服用', command: '/服用 培元丹 1' }
