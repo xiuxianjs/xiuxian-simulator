@@ -28,4 +28,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/customerSupport/res.ts`、`test/customer-support-entry.test.mjs`、本记录）。
+- main：`2cde2405`（Optimize customer support receipt bubbles，已推送；本行记录为后续文档补充提交）。
