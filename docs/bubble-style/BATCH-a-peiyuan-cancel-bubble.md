@@ -27,4 +27,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/peiyuanDan/cancel/res.ts`、`test/peiyuan-cancel-presentation.test.mjs`、本记录）。
+- main：`ab190ac3`（Optimize peiyuan cancel success bubble，已推送；本行记录为后续文档补充提交）。

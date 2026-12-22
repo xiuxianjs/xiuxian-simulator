@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：38
+- 已改造：39
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：95
+- 待复核 / 改造：94
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -37,6 +37,7 @@
 | A-22 | 新手引导入口复核 | BATCH-a-onboarding-review.md | `20b32b5a` |
 | A-23 | 我的回忆与我的故事 | BATCH-a-personal-history-bubble.md | `f2c25c13` |
 | A-24 | 新人任务里程碑领奖 | BATCH-a-newcomer-task-claim-bubble.md | `0ac5a8c2` |
+| A-25 | 取消培元丹 | BATCH-a-peiyuan-cancel-bubble.md | `ab190ac3` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -132,7 +133,7 @@
 | `src/response/notification/permission/res.ts` | 已改造（A-9） |
 | `src/response/notification/welcome/res.ts` | 已改造（A-9） |
 | `src/response/onboarding/res.ts` | 复核合格（委托统一 onboarding 渲染器）：入口仅做分流/引导版本与业务调用，不直接拼版；showOnboarding 的主事实行与动作使用 presentation.section（onboarding/context.ts:245） |
-| `src/response/peiyuanDan/cancel/res.ts` | 待复核/改造 |
+| `src/response/peiyuanDan/cancel/res.ts` | 已改造（A-25） |
 | `src/response/peiyuanDan/confirm/res.ts` | 已改造（A-10） |
 | `src/response/pkReplay/res.ts` | 待复核/改造 |
 | `src/response/pkReport/res.ts` | 待复核/改造 |
