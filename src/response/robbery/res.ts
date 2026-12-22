@@ -2,10 +2,9 @@ import { parsePKStatusTransfer } from '@src/api/bot/pk-history';
 import { parseTargetSuggestions, targetSuggestionsBubble } from '@src/response/targetSuggestions';
 import { fishingBlessingNote } from '@src/response/fishing/blessingNote';
 import { isPrivateEvent } from '@src/utils/privateEvent';
-import { appendTreasureEffects } from '@src/response/treasureEffects';
 import { parsePKReceipt } from '@src/api/bot/pk-receipt';
 import { formatGameTime } from '@src/utils/gameTime';
-import { BattleFormatGui } from '@src/utils/battleMemoryMessage';
+import { buildBattleBubble } from '@src/utils/battleMemoryMessage';
 import { useMessage } from '@src/utils/useMessage';
 /**
  * 打劫
@@ -20,7 +19,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import type { RobotMiddlewareReply } from '@src/api/bot/middleware-entry';
 import { parseBackendRobbery } from '@src/api/bot/robbery';
 import { selects } from '@src/response/config';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
+import { FormatGui } from '@src/utils/messageHelper';
 import { resolveRobotTarget } from '@src/utils/targetUid';
 import { Format, onResponse, useMention, useEvent } from 'alemonjs';
 
@@ -74,18 +73,18 @@ export default onResponse(selects, async e => {
     const pk = parsePKReceipt(result);
     const won = pk?.won ?? result.winner === 'A';
     // 战斗完成，展示结果
-    const md = Format.createMarkdown();
     const br = result.battleView;
     const sideACount = br.finalState.sideA.length;
     const sideBCount = br.finalState.sideB.length;
-
-    md.addBlockquote(
-      createQuoteMarkdown([
-        `${result.targetName} · ${won ? '打劫成功' : '打劫失败'}`,
-        `${sideACount}v${sideBCount} · ${br.totalRounds}回合`,
-        `元力 -${result.qiCost} · 今日剩余${result.remaining}/${result.dailyMax}次`
-      ])
-    );
+    const sections: { lines: (string | { bold: string })[]; actions?: { label: string; command: string }[] }[] = [
+      {
+        lines: [
+          `${result.targetName} · ${won ? '打劫成功' : '打劫失败'}`,
+          `${sideACount}v${sideBCount} · ${br.totalRounds}回合`,
+          `元力 -${result.qiCost} · 今日剩余${result.remaining}/${result.dailyMax}次`
+        ]
+      }
+    ];
     const rewards: string[] = [];
     const possessions: string[] = [];
 
@@ -122,7 +121,7 @@ export default onResponse(selects, async e => {
       rewards.push(`修为 +${experience}`);
     }
     if (rewards.length) {
-      md.addNewline().addBlockquote(createQuoteMarkdown(rewards));
+      sections.push({ lines: rewards });
     }
     const statusTransfer = parsePKStatusTransfer(result.statusTransfer);
 
@@ -135,23 +134,23 @@ export default onResponse(selects, async e => {
       possessions.push(`对方反击截止：${formatGameTime(pk.counterDeadline)}`);
     }
     if (possessions.length) {
-      md.addNewline().addBlockquote(createQuoteMarkdown(possessions));
+      sections.push({ lines: possessions });
     }
     if (result.losingStreakText) {
-      md.addNewline().addText(result.losingStreakText);
+      sections.push({ lines: [result.losingStreakText] });
     }
 
-    appendTreasureEffects(md, result.treasureEffects);
-    // 底部按钮
-    md.addNewline();
+    for (const notice of result.treasureEffects ?? []) {
+      sections.push({ lines: [notice.description, ...notice.benefits.map(benefit => ({ bold: benefit }))] });
+    }
 
     await message.send(
-      await BattleFormatGui(
+      buildBattleBubble(
         {
           isPrivate,
           bid,
           title: '打劫',
-          content: md,
+          sections,
           footer: [
             {
               label: '文字记录',
@@ -165,7 +164,6 @@ export default onResponse(selects, async e => {
         [{ id: result.battleLogId }]
       )
     );
-
     // ── 群播报（纯MD，不@用户，不带按钮）──
     if (!isPrivate && won) {
       const broadcastMd = Format.createMarkdown();
