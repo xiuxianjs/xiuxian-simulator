@@ -67,10 +67,10 @@ test('seclusion transport errors retain view/select/start error bubbles with one
  for(const [text,expected] of [['/探索秘境','查看探索状态失败'],['/探索秘境 桃花镇','查看失败'],['/探索秘境 桃花镇 48','探索失败']]){await run('seclusion/info',text,'transport');assert.equal(state.calls.length,1);assert.equal(state.legacy,0);assert.equal(state.next,0);assert.equal(state.sent.length,1);assert.match(JSON.stringify(state.sent),new RegExp(expected))}
 });
 
-test('item details use the UID resolved by the combined API for bubble construction',async()=>{
+test('item details build bubbles from the combined API response',async()=>{
  state.itemUid=undefined;
  await run('itemDetail','/物品详情 灵石','success',{memorial:null,entries:[{category:'item',record:{id:1,name:'灵石'},view:[],sources:{stages:[],dungeons:[],recipes:[],shops:[],guildShop:[],materials:[]},setEffects:[],grade:null,lore:null,equipmentSet:null}]});
- assert.equal(state.itemUid,1);assert.equal(state.calls.length,1);assert.equal(state.legacy,0);assert.equal(state.sent.length,1);
+ assert.equal(state.calls.length,1);assert.equal(state.legacy,0);assert.equal(state.sent.length,1);
 });
 
 

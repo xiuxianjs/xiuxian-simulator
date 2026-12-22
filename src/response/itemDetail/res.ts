@@ -1,6 +1,5 @@
 import { commandText } from '@src/utils/commandPrefix';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
-import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
 import { detailRecoveryTips } from '@src/response/detailRecovery';
 import { parseItemDetail } from '@src/api/bot/item-detail-queries';
 import { loadFinalBusiness } from '@src/response/finalBusiness';
@@ -8,9 +7,10 @@ import { useEvent } from 'alemonjs';
 import { useMessage } from '@src/utils/useMessage';
 import App from '@src/response-apps/itemDetail/app';
 import { selects } from '@src/response/config';
-import { buildEquipmentDetail, buildItemDetail, buildProfessionToolDetail, buildSkillBookDetail } from '@src/response/itemDetail/builders';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse } from 'alemonjs';
+import type { EncyclopediaDetailFacts } from '@src/api/schemas/encyclopedia';
+import type { BubbleSection } from '@src/response/presentation/sections';
+import { buildBubble } from '@src/response/presentation/bubble';
+import { onResponse } from 'alemonjs';
 
 /** 物品详情指令：通过名称查看物品/装备模板/功法模板信息 */
 
@@ -20,6 +20,37 @@ const COMMAND_PREFIX = /^(!|！|\/|#|＃)?物品详情\s*/;
 
 // ==================== 主指令 ====================
 
+function detailViewSections(facts: EncyclopediaDetailFacts): BubbleSection[] {
+  const sections: BubbleSection[] = [];
+  let plainLines: string[] = [];
+  const flush = () => {
+    if (plainLines.length) {
+      sections.push({ plain: true, lines: [...plainLines] });
+      plainLines = [];
+    }
+  };
+
+  for (const block of facts.view) {
+    switch (block.kind) {
+      case 'text':
+        plainLines.push(block.text ?? '');
+        break;
+      case 'newline':
+        break;
+      case 'quote':
+        flush();
+        sections.push({ lines: (block.text ?? '').split('\n') });
+        break;
+      case 'source':
+        flush();
+        sections.push({ lines: [block.text ?? ''], ...(block.command ? { actions: [{ label: '前往', command: block.command }] } : {}) });
+        break;
+    }
+  }
+  flush();
+
+  return sections;
+}
 export default onResponse(selects, async e => {
   const [, next] = useEvent();
   const [message] = useMessage();
@@ -46,87 +77,56 @@ export default onResponse(selects, async e => {
   const uid = e.uid as number;
   const result = await App({ load: business.load, bid, uid, rawInput: raw });
 
+  const tipSections = (tips: ReturnType<typeof detailRecoveryTips>) => {
+    return tips.map(tip => ({ lines: [tip.description], actions: [{ label: tip.command.replace(/^\//, ''), command: tip.command }] }));
+  };
+
   if (result.code === 'NO_INPUT') {
-    const md = Format.createMarkdown();
+    const sections = [
+      { plain: true, lines: ['请输入物品名称'], actions: [{ label: markdownButtonLabel('储物袋'), command: commandText('储物袋') }] },
+      ...tipSections(detailRecoveryTips('items.detail', '缺少参数'))
+    ];
 
-    md.addText('请输入物品名称');
-    md.addNewline();
-    md.addButton(markdownButtonLabel('储物袋'), { data: commandText('储物袋') });
-    appendMiddlewareAdvice(md, detailRecoveryTips('items.detail', '缺少参数'));
-
-    void message.send(
-      FormatGui({
-        isPrivate,
-        bid,
-        title: '物品详情',
-        content: md
-      })
-    );
+    void message.send(buildBubble({ isPrivate, bid, title: '物品详情', sections }));
 
     return;
   }
-
   if (result.code === 'LOAD_FAILED') {
-    const md = Format.createMarkdown();
+    const sections = [{ plain: true, lines: [result.data.message] }, ...tipSections(detailRecoveryTips('items.detail', '查询失败'))];
 
-    md.addText(result.data.message);
-    appendMiddlewareAdvice(md, detailRecoveryTips('items.detail', '查询失败'));
-
-    void message.send(FormatGui({ isPrivate, bid, title: '物品详情', content: md }));
+    void message.send(buildBubble({ isPrivate, bid, title: '物品详情', sections }));
 
     return;
   }
-
   const { itemRow, equipRow, professionToolRow, sbRow, facts } = result.data;
-
-  const contentMd = Format.createMarkdown();
+  let sections: import('@src/response/presentation/sections').BubbleSection[];
 
   if (itemRow) {
-    const item = itemRow;
-    const grade = item.grade ?? null;
-
-    buildItemDetail(item, grade, contentMd, uid, facts.item);
+    sections = detailViewSections(facts.item);
   } else if (equipRow) {
-    const equip = equipRow;
-    const grade = equip.grade ?? null;
-
-    buildEquipmentDetail(equip, grade, contentMd, facts.equipment);
+    sections = detailViewSections(facts.equipment);
   } else if (professionToolRow) {
-    const tool = professionToolRow;
-    const grade = tool.grade ?? null;
-
-    buildProfessionToolDetail(tool, grade, contentMd, facts.profession_tool);
+    sections = detailViewSections(facts.profession_tool);
   } else if (sbRow) {
-    const sb = sbRow;
-    const grade = sb.grade ?? null;
-
-    buildSkillBookDetail(sb, grade, contentMd, facts.skill_book);
+    sections = detailViewSections(facts.skill_book);
   } else {
-    contentMd.addText(match ? `未找到${match[1]}模板（编号 ${match[2]}）` : '未找到匹配结果');
-    contentMd.addNewline();
-    contentMd.addText('请检查名称是否正确');
-    appendMiddlewareAdvice(contentMd, detailRecoveryTips('items.detail', '未找到模板'));
+    sections = [
+      { plain: true, lines: [match ? `未找到${match[1]}模板（编号 ${match[2]}）` : '未找到匹配结果', '请检查名称是否正确'] },
+      ...tipSections(detailRecoveryTips('items.detail', '未找到模板'))
+    ];
   }
 
   if (result.data.matches.length > 1) {
     const labels = { item: '物品', equipment: '装备', profession_tool: '天工', skill_book: '功法' } as const;
 
-    contentMd.addNewline().addText('存在跨分类同名模板，可按分类查看：');
-    appendMiddlewareAdvice(
-      contentMd,
-      result.data.matches.map(entry => ({
-        command: `/物品详情 ${labels[entry.category]} ${entry.id}`,
-        description: `${labels[entry.category]}：${entry.name}（模板编号 ${entry.id}），此处查询模板信息，不代表本人持有该实例`
-      }))
-    );
+    sections.push({ plain: true, lines: ['存在跨分类同名模板，可按分类查看：'] });
+    for (const entry of result.data.matches) {
+      sections.push({
+        lines: [`${labels[entry.category]}：${entry.name}（模板编号 ${entry.id}），此处查询模板信息，不代表本人持有该实例`],
+        actions: [{ label: `/物品详情 ${labels[entry.category]} ${entry.id}`.slice(1), command: `/物品详情 ${labels[entry.category]} ${entry.id}` }]
+      });
+    }
   }
 
-  void message.send(
-    FormatGui({
-      isPrivate,
-      bid,
-      title: '物品详情',
-      content: contentMd
-    })
-  );
+  void message.send(buildBubble({ isPrivate, bid, title: '物品详情', sections }));
 });
