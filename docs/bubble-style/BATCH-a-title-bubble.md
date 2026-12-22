@@ -37,4 +37,4 @@
 
 ## 提交
 
-- main：见下方记录提交（本记录随功能提交推送）。
+- main：`b7c71c03`（Optimize title list and equip bubbles，已随该提交推送；本行记录为后续文档补充提交）。
