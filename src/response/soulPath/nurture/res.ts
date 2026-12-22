@@ -1,13 +1,14 @@
 import { withBusinessRecovery } from '@src/response/businessRecovery';
 import { soulPathRecoveryTips } from '@src/response/soulPathRecovery';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
-import { appendMiddlewareAdvice, sendMiddlewareReply } from '@src/response/middlewareReply';
+import { sendMiddlewareReply } from '@src/response/middlewareReply';
 import { useMessage } from '@src/utils/useMessage';
 import { parseSoulNurture } from '@src/api/bot/soul-path';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
-import { getCommandArgument, sendSoulGui } from '@src/response/soulPath/shared';
-import { Format, onResponse, useEvent, logger } from 'alemonjs';
+import { getCommandArgument } from '@src/response/soulPath/shared';
+import { buildBubble } from '@src/response/presentation/bubble';
+import { onResponse, useEvent, logger } from 'alemonjs';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -19,8 +20,9 @@ export default onResponse(selects, async e => {
     { label: '悟道', command: '/神魂温养 悟道' },
     { label: '出窍', command: '/神魂温养 出窍' }
   ];
-  const sendFailure = adviceRenderer(reply => sendMiddlewareReply(e, withBusinessRecovery('soul-path.nurture', { ...reply, title: reply.title || '神魂温养' }), 'footer')
-  );
+  const sendFailure = adviceRenderer(reply => {
+    return sendMiddlewareReply(e, withBusinessRecovery('soul-path.nurture', { ...reply, title: reply.title || '神魂温养' }), 'footer');
+  });
   const result = await runRobotBusiness(
     e,
     'soul-path.nurture',
@@ -51,38 +53,38 @@ export default onResponse(selects, async e => {
   if (result.handled) {
     return;
   }
-  const md = Format.createMarkdown();
+  const { data } = result;
+  const mainLines = [
+    `${data.directionName} · ${data.tierName}`,
+    `稳定 ${data.stabilityBefore} → ${data.stabilityAfter}`,
+    `感悟 +${data.insightGained} · 熟练 +${data.proficiencyGained}`,
+    ...(data.extraItems.length > 0 ? [`额外收获：${data.extraItems.map(item => `${item.name}×${item.quantity}`).join('、')}`] : [])
+  ];
+  const sections: { lines: string[]; actions?: { label: string; command: string }[] }[] = [{ lines: mainLines }, { lines: [data.dailyNurtureProgressText] }];
 
-  {
-    const { data } = result;
-
-    md.addBold(`${data.directionName} · ${data.tierName}`);
-    md.addNewline();
-    md.addText(`稳定 ${data.stabilityBefore} → ${data.stabilityAfter}`);
-    md.addNewline();
-    md.addText(`感悟 +${data.insightGained} · 熟练 +${data.proficiencyGained}`);
-    md.addNewline();
-    if (data.extraItems.length > 0) {
-      md.addText(`额外收获：${data.extraItems.map(item => `${item.name}×${item.quantity}`).join('、')}`);
-      md.addNewline();
-    }
-    md.addBlockquote(Format.createMarkdown().addText(data.dailyNurtureProgressText));
-    if (data.rerollable) {
-      md.addBlockquote(Format.createMarkdown().addText('可免费重选；请保留本次额外材料。'));
-    }
+  if (data.rerollable) {
+    sections.push({ lines: ['可免费重选；请保留本次额外材料。'] });
   }
 
   const reachedBaseLimit = result.data.dailyNurtureCount >= result.data.dailyNurtureLimit;
 
   if (reachedBaseLimit) {
-    appendMiddlewareAdvice(md, soulPathRecoveryTips('soul-path.nurture', '基础次数已用尽'));
+    for (const tip of soulPathRecoveryTips('soul-path.nurture', '基础次数已用尽')) {
+      sections.push({ lines: [tip.description], actions: [{ label: tip.command.replace(/^\//, ''), command: tip.command }] });
+    }
   }
 
   void message.send(
-    sendSoulGui(e, '神魂温养', md, [
-      { label: '神魂面板', command: '/元婴神魂' },
-      ...(result.data.rerollable ? [{ label: '重选', command: '/神魂重选' }] : []),
-      ...(reachedBaseLimit ? [{ label: '材料与次数规则', command: '/神魂材料来源' }] : navigation.slice(1))
-    ])
+    buildBubble({
+      isPrivate: e.isPrivate ?? e.name?.startsWith('private.') ?? false,
+      bid: e.UserId,
+      title: '神魂温养',
+      sections,
+      footer: [
+        { label: '神魂面板', command: '/元婴神魂' },
+        ...(result.data.rerollable ? [{ label: '重选', command: '/神魂重选' }] : []),
+        ...(reachedBaseLimit ? [{ label: '材料与次数规则', command: '/神魂材料来源' }] : navigation.slice(1))
+      ]
+    })
   );
 });
