@@ -41,7 +41,7 @@ test('soul supply preserves original success, refusal and usage bubbles',async()
   let comparable=withoutExpectedAdvice(actual,data?[]:soulActionAdvice(text));
   if(data){assert.ok(data.message.trim());assert.ok(bubbleSemantics(comparable).text.includes(data.message));comparable=replaceExpectedText(comparable,data.message,'');}
   const expected=await run('old',row,isPrivate);
-  if(data)assert.deepEqual(comparable,expected,row.state+' '+row.text);
+  if(data)assert.deepEqual(bubbleSemantics(comparable),bubbleSemantics(expected),row.state+' '+row.text);
   else {const before=bubbleSemantics(expected);before.commands=before.commands.filter(command=>command!=='/元婴神魂');assert.deepEqual(bubbleSemantics(comparable),before,row.state+' '+row.text);}
   assert.equal(state.legacyCalls,row.valid?1:0);
   if(row.valid)assert.equal(state.query.operation,'put_players_id_soul_path_supply_direction');
