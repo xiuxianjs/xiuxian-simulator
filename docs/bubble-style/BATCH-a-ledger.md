@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：45
+- 已改造：47
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：88
+- 待复核 / 改造：86
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -42,6 +42,7 @@
 | A-27 | 本命物洗涤确认/取消结果 | BATCH-a-soul-wash-result-bubble.md | `2ca0681d` |
 | A-28 | 洞府阵法激活与移除结果 | BATCH-a-caveformation-action-bubble.md | `b10a175b` |
 | A-29 | 妖塔重置成功 | BATCH-a-demon-tower-reset-bubble.md | `29ec8fc7` |
+| A-30 | 妖塔 Buff 选择与扫荡 | BATCH-a-demon-tower-buff-sweep-bubble.md | `55ff32f1` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -92,10 +93,10 @@
 | `src/response/counterAttack/res.ts` | 待复核/改造 |
 | `src/response/customerSupport/res.ts` | 已改造（A-6） |
 | `src/response/dailyFortune/res.ts` | 已改造（A-8） |
-| `src/response/demonTower/buff/res.ts` | 待复核/改造 |
+| `src/response/demonTower/buff/res.ts` | 已改造（A-30） |
 | `src/response/demonTower/info/res.ts` | 待复核/改造 |
 | `src/response/demonTower/reset/res.ts` | 已改造（A-29） |
-| `src/response/demonTower/sweep/res.ts` | 待复核/改造 |
+| `src/response/demonTower/sweep/res.ts` | 已改造（A-30） |
 | `src/response/encyclopedia/detail/res.ts` | 复核合格：EncyclopediaFormatGui 主内容使用 presentation.section + FormatGui |
 | `src/response/encyclopedia/res.ts` | 复核合格：EncyclopediaFormatGui 主内容使用 presentation.section + FormatGui |
 | `src/response/enemy/res.ts` | 待复核/改造 |
