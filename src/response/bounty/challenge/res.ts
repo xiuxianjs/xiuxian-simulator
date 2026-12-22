@@ -1,6 +1,5 @@
 import { commandText } from '@src/utils/commandPrefix';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
-import { appendTreasureEffects } from '@src/response/treasureEffects';
 import { Format, onResponse, useEvent } from 'alemonjs';
 import { useMessage } from '@src/utils/useMessage';
 import { selects } from '@src/response/config';
@@ -9,7 +8,7 @@ import { parseRobotBountyChallenge } from '@src/api/bot/bounty-actions';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
 import { appendMiddlewareAdvice, appendMiddlewareBlocks } from '@src/response/middlewareReply';
 import { bountyRecoveryTips } from '@src/response/bountyRecovery';
-import { BattleFormatGui } from '@src/utils/battleMemoryMessage';
+import { buildBattleBubble } from '@src/utils/battleMemoryMessage';
 import { FormatGui } from '@src/utils/messageHelper';
 import type { RobotMiddlewareReply } from '@src/api/bot/middleware-entry';
 
@@ -54,41 +53,50 @@ export default onResponse(selects, async e => {
     return;
   }
   const data = response.data;
-  const md = Format.createMarkdown().addText(`悬赏编号：#${bountyId}`);
-
-  md.addNewline().addText(data.won ? '胜负：✅ 续战成功' : '胜负：❌ 续战失败');
-  md.addNewline().addBlockquote(
-    Format.createMarkdown()
-      .addText(`战斗类型：${data.battle.sideA.length}v${data.battle.sideB.length}，回合数：${data.battle.rounds}`)
-      .addNewline()
-      .addText(`消耗元力：${data.qiCost}，今日剩余：${data.remainingCount}/${data.dailyAcceptLimit}`)
-  );
   const experience = data.normalExperienceGained ?? data.experienceGained;
+  const sections: { title?: string; lines: (string | { bold: string })[]; actions?: { label: string; command: string }[] }[] = [
+    {
+      lines: [
+        `悬赏编号：#${bountyId}`,
+        data.won ? '胜负：✅ 续战成功' : '胜负：❌ 续战失败',
+        `战斗类型：${data.battle.sideA.length}v${data.battle.sideB.length}，回合数：${data.battle.rounds}`,
+        `消耗元力：${data.qiCost}，今日剩余：${data.remainingCount}/${data.dailyAcceptLimit}`
+      ]
+    }
+  ];
+  const tipSections = (tips: ReturnType<typeof bountyRecoveryTips>) => {
+    return tips.map(tip => ({
+      lines: [tip.description],
+      actions: [{ label: tip.command.replace(/^\//, ''), command: tip.command }]
+    }));
+  };
 
   if (data.normalExperienceGained !== undefined || experience > 0) {
-    md.addNewline().addText(`📖 获得修为：+${experience}`);
+    sections[0].lines.push(`📖 获得修为：+${experience}`);
   }
   if (data.won && data.rewardAmount > 0) {
-    md.addNewline().addBlockquote(
-      Format.createMarkdown()
-        .addText(`赏金待领取：${data.rewardAmount} 灵晶 `)
-        .addButton(markdownButtonLabel('领赏'), { data: commandText(`领赏 ${bountyId}`) })
-    );
+    sections.push({
+      lines: [`赏金待领取：${data.rewardAmount} 灵晶`],
+      actions: [{ label: markdownButtonLabel('领赏'), command: commandText(`领赏 ${bountyId}`) }]
+    });
   } else if (data.won) {
-    md.addNewline().addText('本次未返回有效赏金金额，请先核对待领记录与原战斗回执。');
-    appendMiddlewareAdvice(md, bountyRecoveryTips('bounty.claim', '赏金金额异常'));
+    sections.push({ lines: ['本次未返回有效赏金金额，请先核对待领记录与原战斗回执。'] });
+    sections.push(...tipSections(bountyRecoveryTips('bounty.claim', '赏金金额异常')));
   } else {
-    appendMiddlewareAdvice(md, bountyRecoveryTips('bounty.accept', '接赏战败'));
+    sections.push(...tipSections(bountyRecoveryTips('bounty.accept', '接赏战败')));
   }
-  appendTreasureEffects(md, data.treasureEffects);
+  for (const notice of data.treasureEffects ?? []) {
+    sections.push({ lines: [notice.description, ...notice.benefits.map(benefit => ({ bold: benefit }))] });
+  }
+
   await message.send(
-    await BattleFormatGui(
+    buildBattleBubble(
       {
         bid,
         isPrivate,
         title: '继续接赏',
         header,
-        content: md,
+        sections,
         footer: [{ label: '打劫记录', command: '/打劫记录' }, ...(data.logId ? [{ label: '文字记录', command: `/查看战斗过程 ${data.logId}` }] : [])]
       },
       [{ id: data.logId }]
