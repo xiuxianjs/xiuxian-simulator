@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：115
+- 已改造：116
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：10
-- 待复核 / 改造：17
+- 待复核 / 改造：16
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -102,6 +102,7 @@
 | A-87 | 任务执行快捷键（共享 sendShortcut） | BATCH-a-task-shortcut-bubble.md | `2f1c4a44` |
 | A-88 | 战斗模板 | BATCH-a-battle-template-bubble.md | `2e61791b` |
 | A-89 | 三连打劫 | BATCH-a-robbery-triple-bubble.md | `2ab1dcc9` |
+| A-90 | 前世旧版存档 | BATCH-a-legacy-archive-bubble.md | `896cf3e6` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -176,7 +177,7 @@
 | `src/response/itemDetail/res.ts` | 待复核/改造 |
 | `src/response/killGodList/claimTitle/res.ts` | 已改造（A-7） |
 | `src/response/leaderboard/popularity/like/res.ts` | 已改造（A-64） |
-| `src/response/legacyArchive/res.ts` | 待复核/改造 |
+| `src/response/legacyArchive/res.ts` | 已改造（A-90） |
 | `src/response/lootbox/open/res.ts` | 已改造（A-12） |
 | `src/response/meditation/end/res.ts` | 已改造（A-2） |
 | `src/response/meditation/meridian/res.ts` | 已改造（A-2） |
