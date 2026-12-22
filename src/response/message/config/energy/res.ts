@@ -1,8 +1,8 @@
 import { useMessage } from '@src/utils/useMessage';
 import App from '@src/response-apps/message/config/teamPreferences/app';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation';
+import { onResponse, useEvent } from 'alemonjs';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -25,26 +25,28 @@ export default onResponse(selects, async e => {
     if (!result) {
       return;
     }
-    const md = Format.createMarkdown();
-
-    if (result.code !== 'OK') {
-      md.addText('设置配置失败');
-
-      void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
-
-      return;
-    }
-
-    if (result.data.type !== 'TEAM_DUNGEON_NO_MENTAL') {
-      md.addText('设置配置失败');
-
-      void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
+    if (result.code !== 'OK' || result.data.type !== 'TEAM_DUNGEON_NO_MENTAL') {
+      void message.send(
+        buildBubble({
+          isPrivate,
+          bid,
+          title: '组队精力',
+          status: 'fail',
+          sections: [{ lines: ['设置配置失败'] }]
+        })
+      );
 
       return;
     }
 
-    md.addText(`组队精力已设置为：${result.data.enabled ? '不消耗' : '消耗'}`);
-
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
+    void message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '组队精力',
+        status: 'done',
+        sections: [{ lines: [`组队精力已设置为：${result.data.enabled ? '不消耗' : '消耗'}`] }]
+      })
+    );
   }
 });

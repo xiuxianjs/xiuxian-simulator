@@ -1,8 +1,8 @@
 import { useMessage } from '@src/utils/useMessage';
 import App from '@src/response-apps/message/config/enumPreferences/app';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation';
+import { onResponse, useEvent } from 'alemonjs';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -28,26 +28,28 @@ export default onResponse(selects, async e => {
     if (!result) {
       return;
     }
-    const md = Format.createMarkdown();
-
-    if (result.code !== 'OK') {
-      md.addText('设置配置失败');
-
-      void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
-
-      return;
-    }
-
-    if (result.data.type !== 'DUNGEON_BATTLE_MODE') {
-      md.addText('设置配置失败');
-
-      void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
+    if (result.code !== 'OK' || result.data.type !== 'DUNGEON_BATTLE_MODE') {
+      void message.send(
+        buildBubble({
+          isPrivate,
+          bid,
+          title: '秘境战法',
+          status: 'fail',
+          sections: [{ lines: ['设置配置失败'] }]
+        })
+      );
 
       return;
     }
 
-    md.addText(`秘境战斗模式已设置为：${result.data.mode === 'auto' ? '自动' : '手动'}`);
-
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
+    void message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '秘境战法',
+        status: 'done',
+        sections: [{ lines: [`秘境战斗模式已设置为：${result.data.mode === 'auto' ? '自动' : '手动'}`] }]
+      })
+    );
   }
 });

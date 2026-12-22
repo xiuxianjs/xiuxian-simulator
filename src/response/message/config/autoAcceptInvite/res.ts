@@ -6,8 +6,8 @@ import { useMessage } from '@src/utils/useMessage';
 
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation';
+import { onResponse, useEvent } from 'alemonjs';
 
 const RULE_MAP: Record<string, string> = {
   所有人: 'all',
@@ -31,53 +31,36 @@ export default onResponse(selects, async e => {
   const messageText = e.MessageText ?? '';
 
   const match = messageText.match(/^(!|！|\/|#|＃)?配置自动同意队伍邀请\s+(所有人|仅好友|仅道侣|关闭)$/);
+  const ruleKey = match?.[2] ?? '';
+  const ruleValue = RULE_MAP[ruleKey] ?? 'none';
 
-  {
-    const ruleKey = match?.[2] ?? '';
-    const ruleValue = RULE_MAP[ruleKey] ?? 'none';
+  const loaded = await runRobotBusiness(
+    e,
+    'settings.team-auto-accept-invite',
+    { value: ruleValue },
+    value => {
+      if (!value || typeof value !== 'object' || !('teamAutoAcceptInvite' in value) || typeof value.teamAutoAcceptInvite !== 'string') {
+        throw new Error('设置响应不完整');
+      }
 
-    const loaded = await runRobotBusiness(
-      e,
-      'settings.team-auto-accept-invite',
-      { value: ruleValue },
-      value => {
-        if (!value || typeof value !== 'object' || !('teamAutoAcceptInvite' in value) || typeof value.teamAutoAcceptInvite !== 'string') {
-          throw new Error('设置响应不完整');
-        }
+      return value;
+    },
+    next
+  );
 
-        return value;
-      },
-      next
-    );
-
-    if (loaded.handled) {
-      return;
-    }
-    const result = { code: 'OK' as const, data: { type: 'TEAM_AUTO_ACCEPT_INVITE' as const, rule: loaded.data.teamAutoAcceptInvite } };
-    const md = Format.createMarkdown();
-
-    if (result.code !== 'OK') {
-      md.addText('设置配置失败');
-
-      void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
-
-      return;
-    }
-
-    if (result.data.type !== 'TEAM_AUTO_ACCEPT_INVITE') {
-      md.addText('设置配置失败');
-
-      void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
-
-      return;
-    }
-
-    const ruleLabel = ruleKey === '关闭' ? '关闭' : ruleKey;
-
-    md.addText(`自动同意队伍邀请已设置为「${ruleLabel}」`);
-    md.addNewline();
-    md.addText(RULE_DESC[ruleValue]);
-
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
+  if (loaded.handled) {
+    return;
   }
+
+  const ruleLabel = ruleKey === '关闭' ? '关闭' : ruleKey;
+
+  void message.send(
+    buildBubble({
+      isPrivate,
+      bid,
+      title: '自动同意队伍邀请',
+      status: 'done',
+      sections: [{ lines: [`自动同意队伍邀请已设置为「${ruleLabel}」`, RULE_DESC[ruleValue]] }]
+    })
+  );
 });
