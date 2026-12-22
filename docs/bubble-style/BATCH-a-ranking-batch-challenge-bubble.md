@@ -31,4 +31,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/ranking/batchChallenge/res.ts` + 本记录）。
+- main：`9352ed20`（Optimize ranking batch challenge bubble，已推送；本行记录为后续文档补充提交）。
