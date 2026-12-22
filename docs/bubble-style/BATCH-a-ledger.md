@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：89
+- 已改造：90
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：44
+- 待复核 / 改造：43
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -80,6 +80,7 @@
 | A-65 | 我的隐藏功法 | BATCH-a-skillbook-hidden-bubble.md | `405f0c94` |
 | A-66 | 副本 · 一键领取宝箱 | BATCH-a-storyline-all-chests-bubble.md | `a0927f77` |
 | A-67 | 章节宝箱 | BATCH-a-storyline-claim-chest-bubble.md | `e89aad9e` |
+| A-68 | 扫荡排名 | BATCH-a-ranking-sweep-bubble.md | `d0e12647` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -186,7 +187,7 @@
 | `src/response/ranking/challengeRank/res.ts` | 待复核/改造 |
 | `src/response/ranking/claimFirst/res.ts` | 已改造（A-52） |
 | `src/response/ranking/claimMonthly/res.ts` | 已改造（A-53） |
-| `src/response/ranking/sweepLower/res.ts` | 待复核/改造 |
+| `src/response/ranking/sweepLower/res.ts` | 已改造（A-68） |
 | `src/response/ranking/viewFirstRewards/res.ts` | 已改造（A-54） |
 | `src/response/ranking/viewMonthlyRewards/res.ts` | 已改造（A-55） |
 | `src/response/realms/myRealm/res.ts` | 已改造（A-26） |
