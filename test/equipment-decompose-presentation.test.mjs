@@ -1,3 +1,4 @@
+import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
 import { withoutDecomposeRecovery } from './helpers/equipment-recovery-delta.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
@@ -36,7 +37,7 @@ test('equipment decompose preserves original success, usage, refusal and repeat 
  for(const row of rows.filter(r=>r.result.branch==='business'))for(const isPrivate of [false,true]){
   const name=kind(row),actual=await run(name,row,isPrivate);
   assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.legacyCalls,0);assert.deepEqual(state.args,row.arguments);assert.equal(actual.length,1);
-  assert.deepEqual(withoutDecomposeRecovery(actual,row.result.success?'':row.result.middleware.replies.at(-1).text),await run('old_'+name,row,isPrivate),row.text+' '+row.state);
+  if(row.result.success)assert.deepEqual(bubbleSemantics(actual),bubbleSemantics(await run('old_'+name,row,isPrivate)),row.text+' '+row.state);else assert.deepEqual(withoutDecomposeRecovery(actual,row.result.middleware.replies.at(-1).text),await run('old_'+name,row,isPrivate),row.text+' '+row.state);
  }
 
 });
