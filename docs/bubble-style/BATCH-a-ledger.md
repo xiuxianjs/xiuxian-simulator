@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：52
+- 已改造：53
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：81
+- 待复核 / 改造：80
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -47,6 +47,7 @@
 | A-32 | 本服回归活动与回归签到 | BATCH-a-native-comeback-bubble.md | `b870b959` |
 | A-33 | 本命物升级 | BATCH-a-soul-artifact-upgrade-bubble.md | `973ec77e` |
 | A-34 | 本命物升品 | BATCH-a-soul-artifact-gradeup-bubble.md | `a9ac0a1e` |
+| A-35 | 争夺回放 | BATCH-a-pkreplay-bubble.md | `eed907cb` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -144,7 +145,7 @@
 | `src/response/onboarding/res.ts` | 复核合格（委托统一 onboarding 渲染器）：入口仅做分流/引导版本与业务调用，不直接拼版；showOnboarding 的主事实行与动作使用 presentation.section（onboarding/context.ts:245） |
 | `src/response/peiyuanDan/cancel/res.ts` | 已改造（A-25） |
 | `src/response/peiyuanDan/confirm/res.ts` | 已改造（A-10） |
-| `src/response/pkReplay/res.ts` | 待复核/改造 |
+| `src/response/pkReplay/res.ts` | 已改造（A-35） |
 | `src/response/pkReport/res.ts` | 待复核/改造 |
 | `src/response/profession/joinLingzhi/res.ts` | 未注册不可达：router.ts 无导入/注册；仅 response-apps 实现与自身文件存在，按死入口记录 |
 | `src/response/profession/replaceEquip/res.ts` | 待复核/改造 |
