@@ -28,4 +28,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/soulArtifact/gradeUp/res.ts`、`test/soul-grade-presentation.test.mjs`、本记录）。
+- main：`a9ac0a1e`（Optimize soul artifact grade-up bubble，已推送；本行记录为后续文档补充提交）。
