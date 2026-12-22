@@ -1,7 +1,7 @@
 import { withBusinessRecovery } from '@src/response/businessRecovery';
 import { skillInventoryRecoveryTips } from '@src/response/skillInventoryRecovery';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
-import { appendMiddlewareAdvice, sendMiddlewareReply } from '@src/response/middlewareReply';
+import { sendMiddlewareReply } from '@src/response/middlewareReply';
 import { useMessage } from '@src/utils/useMessage';
 /**
  * 一键学习功法指令处理器
@@ -15,8 +15,8 @@ import { CONFIRM_KEYWORD, EMPTY_STRING, FIRST_ARG_INDEX } from '@src/constants';
 import { parseRobotSkillBookBatchLearn } from '@src/api/bot/skill-book-batch-learn';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
+import { onResponse, useEvent } from 'alemonjs';
 
 const response = onResponse(selects, async e => {
   const [message] = useMessage();
@@ -94,129 +94,89 @@ const response = onResponse(selects, async e => {
       ? { code: 'PREVIEW' as const, data: { learnList, skippedConflicts } }
       : { code: 'OK' as const, data: { successList, failList, skippedConflicts } };
 
-  switch (result.code) {
-    case 'PREVIEW': {
-      const { learnList, skippedConflicts } = result.data;
-      const md = Format.createMarkdown();
-
-      md.addBold('⚠️ 一键学习确认');
-      md.addNewline();
-      md.addNewline();
-      md.addText(`预计学习 ${learnList.length} 本功法：`);
-      md.addNewline();
-
-      for (const item of learnList) {
-        md.addText(`• 【${item.name}】${item.skillType}`);
-        md.addNewline();
-      }
-
-      if (skippedConflicts.length > 0) {
-        md.addNewline();
-        md.addText(`⏭ 将跳过 ${skippedConflicts.length} 本同技能功法`);
-        md.addNewline();
-      }
-
-      md.addNewline();
-      md.addText('确认后学习所选范围内的功法');
-      md.addNewline().addText('确认时重新筛选 · 跳过已有同技能功法 · 取消不撤销已学结果');
-
-      void message.send(
-        FormatGui({
-          isPrivate,
-          bid,
-          title: '一键学习功法',
-          content: md,
-          footer: [
-            { label: '确认学习', command: '/一键学习功法 确认' },
-            { label: '取消', command: '/取消一键学习功法' },
-            { label: '核对已学功法', command: '/我的功法' }
-          ]
-        })
-      );
-
-      return;
-    }
-
-    case 'OK': {
-      const { successList, failList, skippedConflicts } = result.data;
-
-      // 构建结果消息
-      const md = Format.createMarkdown();
-
-      if (successList.length > 0) {
-        md.addBold(`✅ 成功学习 ${successList.length} 本功法`);
-        md.addNewline();
-
-        for (const item of successList) {
-          md.addText(`• 【${item.name}】${item.skillType}`);
-          md.addNewline();
-        }
-      } else {
-        md.addBold(failList.length ? '本次未成功学习功法' : '没有新功法可学习');
-        md.addNewline();
-      }
-
-      if (skippedConflicts.length > 0) {
-        md.addNewline();
-        md.addText(`⏭ 跳过 ${skippedConflicts.length} 本（已有同技能功法）：`);
-        md.addNewline();
-
-        // 合并同名同类型的跳过项，显示为 ×N
-        const skippedMap = new Map<string, number>();
-        const skippedOrder: string[] = [];
-
-        for (const item of skippedConflicts) {
-          const key = `${item.name}|${item.skillType}`;
-          const prev = skippedMap.get(key) ?? 0;
-
-          if (prev === 0) {
-            skippedOrder.push(key);
+  if (result.code === 'PREVIEW') {
+    void message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '一键学习功法',
+        sections: [
+          {
+            lines: [
+              { bold: '⚠️ 一键学习确认' },
+              `预计学习 ${learnList.length} 本功法：`,
+              ...learnList.map(item => `• 【${item.name}】${item.skillType}`),
+              ...(skippedConflicts.length > 0 ? [`⏭ 将跳过 ${skippedConflicts.length} 本同技能功法`] : []),
+              '确认后学习所选范围内的功法',
+              '确认时重新筛选 · 跳过已有同技能功法 · 取消不撤销已学结果'
+            ]
           }
-          skippedMap.set(key, prev + 1);
-        }
+        ],
+        footer: [
+          { label: '确认学习', command: '/一键学习功法 确认' },
+          { label: '取消', command: '/取消一键学习功法' },
+          { label: '核对已学功法', command: '/我的功法' }
+        ]
+      })
+    );
 
-        for (const key of skippedOrder) {
-          const [name, skillType] = key.split('|');
-          const count = skippedMap.get(key)!;
+    return;
+  }
 
-          md.addText(`• 【${name}】${skillType}${count > 1 ? ` ×${count}` : ''}`);
-          md.addNewline();
-        }
+  const lines: (string | { bold: string })[] = [];
+
+  if (successList.length > 0) {
+    lines.push({ bold: `✅ 成功学习 ${successList.length} 本功法` }, ...successList.map(item => `• 【${item.name}】${item.skillType}`));
+  } else {
+    lines.push({ bold: failList.length ? '本次未成功学习功法' : '没有新功法可学习' });
+  }
+  if (skippedConflicts.length > 0) {
+    lines.push(`⏭ 跳过 ${skippedConflicts.length} 本（已有同技能功法）：`);
+    const skippedMap = new Map<string, number>();
+    const skippedOrder: string[] = [];
+
+    for (const item of skippedConflicts) {
+      const key = `${item.name}|${item.skillType}`;
+      const prev = skippedMap.get(key) ?? 0;
+
+      if (prev === 0) {
+        skippedOrder.push(key);
       }
+      skippedMap.set(key, prev + 1);
+    }
+    for (const key of skippedOrder) {
+      const [name, skillType] = key.split('|');
+      const count = skippedMap.get(key)!;
 
-      if (failList.length > 0) {
-        md.addNewline();
-        md.addText(`❌ 失败 ${failList.length} 本：`);
-        md.addNewline();
-
-        for (const item of failList) {
-          md.addText(`• 【${item.name}】${item.reason}`);
-          md.addNewline();
-        }
-      }
-
-      if (failList.length || skippedConflicts.length) {
-        appendMiddlewareAdvice(
-          md,
-          skillInventoryRecoveryTips('skill-books.batch-learn', skippedConflicts.length ? '已有同技能功法，批量学习部分完成' : '批量学习存在失败结果')
-        );
-      }
-      md.addNewline();
-
-      void message.send(
-        FormatGui({
-          isPrivate,
-          bid,
-          title: '一键学习功法',
-          content: md,
-          footer: [
-            { label: '查看我的功法', command: '/我的功法' },
-            { label: '储物袋', command: '/我的储物袋 功法' }
-          ]
-        })
-      );
+      lines.push(`• 【${name}】${skillType}${count > 1 ? ` ×${count}` : ''}`);
     }
   }
+  if (failList.length > 0) {
+    lines.push(`❌ 失败 ${failList.length} 本：`, ...failList.map(item => `• 【${item.name}】${item.reason}`));
+  }
+
+  const sections: import('@src/response/presentation/sections').BubbleSection[] = [{ lines }];
+
+  if (failList.length || skippedConflicts.length) {
+    const tips = skillInventoryRecoveryTips('skill-books.batch-learn', skippedConflicts.length ? '已有同技能功法，批量学习部分完成' : '批量学习存在失败结果');
+
+    for (const tip of tips) {
+      sections.push({ lines: [tip.description], actions: [{ label: tip.command.replace(/^\//, ''), command: tip.command }] });
+    }
+  }
+
+  void message.send(
+    buildBubble({
+      isPrivate,
+      bid,
+      title: '一键学习功法',
+      sections,
+      footer: [
+        { label: '查看我的功法', command: '/我的功法' },
+        { label: '储物袋', command: '/我的储物袋 功法' }
+      ]
+    })
+  );
 });
 
 export default response;
