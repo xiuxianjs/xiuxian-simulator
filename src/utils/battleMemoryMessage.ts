@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { FormatGui, normalizeFooterRows, type GuiButton } from './messageHelper';
-import { buildBubble } from '@src/response/presentation';
+import { buildBubble, type BubbleInput } from '@src/response/presentation';
 import type { useMessage } from './useMessage';
 import { createOnlineUrl } from './onlineUrl';
 
@@ -98,4 +98,28 @@ export function BattleFormatGui(params: GuiParams, battles: BattleEntry[]) {
   rows.push(...memoryPage(entries, token));
 
   return Promise.resolve(FormatGui({ ...params, keyboard: rows, ...(entries.length > 1 ? { bar: false } : {}) }));
+}
+
+/** 战斗结果气泡：沿用战斗回忆键盘与批次生命周期，正文由 buildBubble 构建。 */
+export function buildBattleBubble(params: BubbleInput, battles: BattleEntry[]) {
+  const entries = battles.filter((battle): battle is MemoryEntry => Boolean(battle.id));
+  let token: string | undefined;
+
+  if (entries.length > 15) {
+    for (const [key, batch] of batches) {
+      if (batch.expiresAt <= Date.now()) {
+        batches.delete(key);
+      }
+    }
+    while (batches.size >= 1024) {
+      batches.delete(batches.keys().next().value!);
+    }
+    token = randomUUID();
+    batches.set(token, { entries, bid: params.bid, expiresAt: Date.now() + batchLifetime });
+  }
+  const rows: GuiButton[][] = params.keyboard ? [...normalizeFooterRows(params.keyboard)] : [];
+
+  rows.push(...memoryPage(entries, token));
+
+  return buildBubble({ ...params, keyboard: rows, ...(entries.length > 1 ? { bar: false } : {}) });
 }

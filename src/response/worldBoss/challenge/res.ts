@@ -1,4 +1,4 @@
-import { sendBattleResult } from '@src/utils/battleMemoryMessage';
+import { buildBattleBubble, sendBattleResult } from '@src/utils/battleMemoryMessage';
 import { useMessage } from '@src/utils/useMessage';
 /**
  * 挑战凶兽指令
@@ -76,6 +76,44 @@ export default onResponse(selects, async e => {
     lines.push(`当前排名：第 ${data.rank} 名`);
   }
 
+  if (!(data.batchMode && data.rounds)) {
+    const summary = data.battleSummary;
+    const isTeamBattle = summary.sideACount > 1 || summary.sideBCount > 1;
+    const footer: GuiButton[] = [{ label: '文字记录', command: `/查看战斗过程 ${data.logId}` }];
+
+    if (data.remainingAttempts > 0) {
+      footer.push({ label: '继续挑战', command: '/挑战凶兽' });
+      footer.push({ label: '打完剩余', command: '/挑战凶兽 全部' });
+    }
+    footer.push({ label: '凶兽信息', command: '/凶兽' });
+    footer.push({ label: '凶兽排行', command: '/凶兽排行' });
+
+    await message.send(
+      buildBattleBubble(
+        {
+          isPrivate,
+          bid,
+          title: `挑战凶兽 · ${data.stageName}`,
+          header: [{ label: '返回', command: '/凶兽' }],
+          sections: [
+            {
+              lines: [
+                ...lines,
+                '战斗结果',
+                `战斗类型：${summary.sideACount}v${summary.sideBCount}${isTeamBattle ? ' （队伍战）' : ''}`,
+                `胜利方：${data.battle.winner === 'A' ? '你方' : data.battle.winner === 'B' ? '对方' : '平局'}`,
+                `总回合数：${data.battle.totalRounds}`
+              ]
+            }
+          ],
+          footer
+        },
+        [{ id: data.logId }]
+      )
+    );
+
+    return;
+  }
   const md = Format.createMarkdown();
 
   md.addText(lines.join('\n'));
