@@ -24,4 +24,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/mingwudan/confirm/res.ts` + 本记录）。
+- main：`ded55485`（Optimize mingwu pill confirmation bubble，已推送；本行记录为后续文档补充提交）。

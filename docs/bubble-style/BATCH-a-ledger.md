@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：25
+- 已改造：26
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：7
-- 待复核 / 改造：110
+- 待复核 / 改造：109
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -23,6 +23,7 @@
 | A-8 | 每日机缘 | BATCH-a-daily-fortune-bubble.md | `51d98914` |
 | A-9 | 通知欢迎气泡 | BATCH-a-notification-welcome-bubble.md | `de24b486` |
 | A-10 | 确认培元丹 | BATCH-a-peiyuan-confirm-bubble.md | `0c36ba4a` |
+| A-11 | 确认明悟丹 | BATCH-a-mingwu-confirm-bubble.md | `ded55485` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -109,7 +110,7 @@
 | `src/response/message/config/meditationAutoBoost/res.ts` | 已改造（A-3） |
 | `src/response/message/config/mode/res.ts` | 已改造（A-3） |
 | `src/response/message/config/teamInviteEnabled/res.ts` | 已改造（A-3） |
-| `src/response/mingwudan/confirm/res.ts` | 待复核/改造 |
+| `src/response/mingwudan/confirm/res.ts` | 已改造（A-11） |
 | `src/response/notification/community/res.ts` | 待复核/改造 |
 | `src/response/notification/lifecycle/res.ts` | 复核合格（非展示入口）：只调用 handleNotificationLifecycle 记录 platformObservationOutbox/通知目标，不发送玩家气泡 |
 | `src/response/notification/member/res.ts` | 复核合格（非展示入口）：只调用 handleNotificationLifecycle(member.add, true) 记录成员欢迎观察队列，不发送玩家气泡 |
