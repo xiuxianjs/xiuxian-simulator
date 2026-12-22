@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：32
+- 已改造：33
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：7
-- 待复核 / 改造：103
+- 待复核 / 改造：102
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -30,6 +30,7 @@
 | A-15 | 群通知管理 | BATCH-a-community-notice-bubble.md | `c508952e` |
 | A-16 | 引气引导回执 | BATCH-a-guide-action-bubble.md | `c7d500dd` |
 | A-17 | 改命 | BATCH-a-fate-bubble.md | `221643e3` |
+| A-18 | 天师宝录 | BATCH-a-baolu-bubble.md | `62d6d101` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -191,7 +192,7 @@
 | `src/response/theme/switchInkMode/res.ts` | 已停用：router.ts:289 注释；retiredFeatures.ts 列入「切换墨色模式」 |
 | `src/response/tianjiao/challenge/res.ts` | 待复核/改造 |
 | `src/response/tianjiao/rewards/res.ts` | 待复核/改造 |
-| `src/response/tianshiBaolu/res.ts` | 待复核/改造 |
+| `src/response/tianshiBaolu/res.ts` | 已改造（A-18） |
 | `src/response/title/activateTitle/res.ts` | 已改造（A-1） |
 | `src/response/title/deactivateTitle/res.ts` | 已改造（A-1） |
 | `src/response/title/myTitles/res.ts` | 已改造（A-1） |
