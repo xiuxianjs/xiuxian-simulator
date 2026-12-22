@@ -4,8 +4,8 @@
 
 - 已改造：35
 - 已停用 / 未注册：5（只做状态核验，未改代码）
-- 复核合格（委托统一展示组件）：8
-- 待复核 / 改造：99
+- 复核合格（委托统一展示组件）：9
+- 待复核 / 改造：98
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -52,6 +52,7 @@
 - `src/response/notification/member/res.ts`：复核合格（非展示入口）：只调用 handleNotificationLifecycle(member.add, true) 记录成员欢迎观察队列，不发送玩家气泡
 - `src/response/commandError/ignore/res.ts`：复核合格（非展示入口）：空处理器有意忽略匹配，不产生玩家气泡或按钮
 - `src/response/achievements/route/res.ts`：复核合格（纯路由分发，无独立气泡）：仅按代币分发到 achievements/{category,combatPower,overview,claimCombatPower}/res，自身不调用 message.send 或 FormatGui
+- `src/response/onboarding/res.ts`：复核合格（委托统一 onboarding 渲染器）：入口仅做分流/引导版本与业务调用，不直接拼版；showOnboarding 的主事实行与动作使用 presentation.section（onboarding/context.ts:245）
 
 ## 逐入口状态（147）
 
@@ -126,7 +127,7 @@
 | `src/response/notification/member/res.ts` | 复核合格（非展示入口）：只调用 handleNotificationLifecycle(member.add, true) 记录成员欢迎观察队列，不发送玩家气泡 |
 | `src/response/notification/permission/res.ts` | 已改造（A-9） |
 | `src/response/notification/welcome/res.ts` | 已改造（A-9） |
-| `src/response/onboarding/res.ts` | 待复核/改造 |
+| `src/response/onboarding/res.ts` | 复核合格（委托统一 onboarding 渲染器）：入口仅做分流/引导版本与业务调用，不直接拼版；showOnboarding 的主事实行与动作使用 presentation.section（onboarding/context.ts:245） |
 | `src/response/peiyuanDan/cancel/res.ts` | 待复核/改造 |
 | `src/response/peiyuanDan/confirm/res.ts` | 已改造（A-10） |
 | `src/response/pkReplay/res.ts` | 待复核/改造 |
