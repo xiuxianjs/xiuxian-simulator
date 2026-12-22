@@ -5,6 +5,7 @@ import { useMessage } from '@src/utils/useMessage';
 import { Format, type FormatMarkDown } from 'alemonjs';
 import { activeFeatureText, mentionsRetiredFeature } from './retiredFeatures';
 import { appendTreasureEffects } from './treasureEffects';
+import { confirmBubble } from './presentation';
 
 export function presentMiddlewareReply(reply: RobotMiddlewareReply, preserveReason = false): RobotMiddlewareReply {
   // Failure reasons are authoritative facts, not suggestions to open retired features.
@@ -25,9 +26,7 @@ export function presentMiddlewareReply(reply: RobotMiddlewareReply, preserveReas
             .map(block => ({
               ...block,
               text: presentText(block.text),
-              ...(block.inlineButtons === undefined
-                ? {}
-                : { inlineButtons: block.inlineButtons.filter(keepButton) }),
+              ...(block.inlineButtons === undefined ? {} : { inlineButtons: block.inlineButtons.filter(keepButton) }),
               ...(block.rows === undefined
                 ? {}
                 : { rows: block.rows.map(row => ({ ...row, text: presentText(row.text), inlineButtons: row.inlineButtons?.filter(keepButton) })) })
@@ -89,6 +88,25 @@ export async function sendMiddlewareReply(
 ): Promise<void> {
   reply = presentMiddlewareReply(reply, preserveReason);
   const [message] = useMessage(event);
+
+  if (reply.experienceOverflow) {
+    const overflow = reply.experienceOverflow;
+
+    await message.send(
+      confirmBubble({
+        isPrivate: event.isPrivate ?? event.name.startsWith('private.'),
+        bid: event.UserId,
+        title: overflow.title,
+        target: overflow.targetLines,
+        costs: overflow.costLines ?? [],
+        risks: overflow.riskLines,
+        actions: overflow.actions,
+        back: { label: overflow.backLabel ?? '返回', command: overflow.backCommand ?? '/我' }
+      })
+    );
+
+    return;
+  }
   const md = Format.createMarkdown();
 
   if (reply.rawLines) {

@@ -266,8 +266,14 @@ export function createGameRouter() {
     );
 
     // 个人信息链
-    xiuxian.use('全部资产', withAccessFacts(['resourceSettlement', 'homeOverview'], () => import('@src/response/message/me/assets')));
-    xiuxian.use('个人中心', withAccessFacts(['resourceSettlement', 'homeOverview'], () => import('@src/response/message/me/center')));
+    xiuxian.use(
+      '全部资产',
+      withAccessFacts(['resourceSettlement', 'homeOverview'], () => import('@src/response/message/me/assets'))
+    );
+    xiuxian.use(
+      '个人中心',
+      withAccessFacts(['resourceSettlement', 'homeOverview'], () => import('@src/response/message/me/center'))
+    );
     xiuxian.use(
       ['我', '我的信息', '我的资料', '我的编号', '我的控制台', '个人信息', '个人资料', '个人编号', '个人控制台'],
       withAccessFacts(['resourceSettlement', 'homeOverview'], () => measureTransportStage('home.route.import', () => import('@src/response/message/me/res')))
@@ -1379,6 +1385,7 @@ export function createGameRouter() {
             meditation.use(['一键挑战', '连续爬塔'], () => import('@src/response/ranking/batchChallenge/res'));
             meditation.use(['扫荡秘境', '扫荡免费秘境'], () => import('@src/response/dungeon/sweep/res'));
             meditation.use('扫荡排名', () => import('@src/response/ranking/sweepLower/res'));
+            meditation.use('确认修为溢出', () => import('@src/response/experienceOverflow/confirm/res'));
 
             meditation.use(
               [

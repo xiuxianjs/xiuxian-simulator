@@ -20,6 +20,15 @@ export type RobotMiddlewareInput = {
 };
 export type RobotMiddlewareNav = { current: number; total: number; count: number; command: string };
 export type RobotMiddlewareBlockRow = { text: string; bold?: boolean; inlineButtons?: Array<{ label: string; command: string }> };
+export type RobotExperienceOverflowPreview = {
+  title: string;
+  targetLines: string[];
+  costLines?: string[];
+  riskLines: string[];
+  actions: Array<{ label: string; command: string }>;
+  backLabel?: string;
+  backCommand?: string;
+};
 export type RobotMiddlewareReply = {
   treasureEffects?: TreasureEffectNotice[];
   nav?: RobotMiddlewareNav;
@@ -33,6 +42,7 @@ export type RobotMiddlewareReply = {
   advice: Array<{ command: string; description: string }>;
   /** Exact item gaps the server already read; the bot only lays them out. */
   shortages?: Array<{ itemId: number; name: string; required: number; available: number; missing: number }>;
+  experienceOverflow?: RobotExperienceOverflowPreview;
 };
 export type RobotTaskContinuation = {
   outcome: 'started' | 'expected' | 'next' | 'completed' | 'not_running' | 'invalid_runtime';
@@ -201,10 +211,24 @@ export function parseRobotMiddlewareResult(value: unknown, bid: string, requireR
               (shortage.missing as number) > 0
           ));
       const hasShortages = Array.isArray(reply.shortages) && reply.shortages.length > 0;
+      const overlap =
+        reply.experienceOverflow === undefined ||
+        (record(reply.experienceOverflow) &&
+          textFields(reply.experienceOverflow, ['title']) &&
+          Array.isArray(reply.experienceOverflow.targetLines) &&
+          reply.experienceOverflow.targetLines.every(line => typeof line === 'string') &&
+          (reply.experienceOverflow.costLines === undefined ||
+            (Array.isArray(reply.experienceOverflow.costLines) && reply.experienceOverflow.costLines.every(line => typeof line === 'string'))) &&
+          Array.isArray(reply.experienceOverflow.riskLines) &&
+          reply.experienceOverflow.riskLines.every(line => typeof line === 'string') &&
+          Array.isArray(reply.experienceOverflow.actions) &&
+          reply.experienceOverflow.actions.every(button => textFields(button, ['label', 'command'])) &&
+          optionalTextFields(reply.experienceOverflow, ['backLabel', 'backCommand']));
 
       return (
         (reply.nav === undefined || validMiddlewareNav(reply.nav)) &&
         shortageEntries &&
+        overlap &&
         (reply.rawLines === undefined ||
           (Array.isArray(reply.rawLines) &&
             reply.rawLines.length > 0 &&
