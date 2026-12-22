@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：114
+- 已改造：115
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：10
-- 待复核 / 改造：18
+- 待复核 / 改造：17
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -101,6 +101,7 @@
 | A-86 | 任务总览 / 别名 / 设置 / 跳过（共享视图） | BATCH-a-task-views-bubble.md | `465d9d6c` |
 | A-87 | 任务执行快捷键（共享 sendShortcut） | BATCH-a-task-shortcut-bubble.md | `2f1c4a44` |
 | A-88 | 战斗模板 | BATCH-a-battle-template-bubble.md | `2e61791b` |
+| A-89 | 三连打劫 | BATCH-a-robbery-triple-bubble.md | `2ab1dcc9` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -213,7 +214,7 @@
 | `src/response/ranking/viewMonthlyRewards/res.ts` | 已改造（A-55） |
 | `src/response/realms/myRealm/res.ts` | 已改造（A-26） |
 | `src/response/robbery/res.ts` | 待复核/改造 |
-| `src/response/robbery/triple/res.ts` | 待复核/改造 |
+| `src/response/robbery/triple/res.ts` | 已改造（A-89） |
 | `src/response/scarecrow/res.ts` | 待复核/改造 |
 | `src/response/shaQi/res.ts` | 已改造（A-5） |
 | `src/response/skillBook/batchDecompose/res.ts` | 待复核/改造 |
