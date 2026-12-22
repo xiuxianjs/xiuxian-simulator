@@ -6,8 +6,8 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotSkillVisibility } from '@src/api/bot/skill-visibility';
 import { EMPTY_STRING, FIRST_ARG_INDEX } from '@src/constants';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, logger, onResponse, useEvent } from 'alemonjs';
+import { logger, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
 
 const response = onResponse(selects, async e => {
   const [message] = useMessage();
@@ -25,7 +25,7 @@ const response = onResponse(selects, async e => {
     return;
   }
   const skillBookId = Number(args[FIRST_ARG_INDEX] ?? EMPTY_STRING);
-  const md = Format.createMarkdown();
+  let successMessage = '';
 
   try {
     const result = await runRobotBusiness(
@@ -40,7 +40,7 @@ const response = onResponse(selects, async e => {
     if (result.handled) {
       return;
     }
-    md.addText(`✅ ${result.data.message}`);
+    successMessage = result.data.message;
   } catch (error) {
     logger.error('显示功法失败:', error);
     await failure({ title: '', heading: '', text: '功法显示结果未获完整确认，请先核对已学和隐藏列表。', buttons: [], advice: [] });
@@ -49,11 +49,12 @@ const response = onResponse(selects, async e => {
   }
 
   void message.send(
-    FormatGui({
+    buildBubble({
       isPrivate,
       bid,
-      title: '',
-      content: md,
+      title: '显示功法',
+      status: 'done',
+      sections: [{ lines: [successMessage] }],
       footer: [
         { label: '我的隐藏功法', command: '/我的隐藏功法' },
         { label: '我的功法', command: '/我的功法' }
