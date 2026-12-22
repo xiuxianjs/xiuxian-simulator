@@ -7,19 +7,22 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseSoulChoosePreview } from '@src/api/bot/soul-path-choose';
 import { parseSoulActionPreview } from '@src/api/bot/soul-path-action';
 import { selects } from '@src/response/config';
-import { Format, onResponse, useEvent, logger } from 'alemonjs';
-import { addSoulQuote, getCommandArgument, isSoulConfirmationToken, sendSoulGui } from './shared';
+import { onResponse, useEvent, logger } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
+import { getCommandArgument, isSoulConfirmationToken } from './shared';
 
-export const createSoulPreviewHandler = (action: 'choose' | 'switch' | 'advance' | 'reroll', command: string) => onResponse(selects, async e => {
+export const createSoulPreviewHandler = (action: 'choose' | 'switch' | 'advance' | 'reroll', command: string) => {
+  return onResponse(selects, async e => {
     const [message] = useMessage();
     const [, parentNext] = useEvent();
     const input = getCommandArgument(e.MessageText, command);
-    const failure = adviceRenderer(reply => sendMiddlewareReply(
+    const failure = adviceRenderer(reply => {
+      return sendMiddlewareReply(
         e,
         withBusinessRecovery(`soul-path.${action}-preview`, withoutSoulConfirmationActions({ ...reply, title: reply.title || `${command}·确认` })),
         'footer'
-      )
-    );
+      );
+    });
     const normalized = (e.MessageText ?? '')
       .trim()
       .replace(/^[!！/#＃]/, '')
@@ -31,26 +34,23 @@ export const createSoulPreviewHandler = (action: 'choose' | 'switch' | 'advance'
       return;
     }
     const sendPreview = async (result: { token: string; message: string }) => {
-      const md = Format.createMarkdown();
+      const lines = result.message.split('\n');
+      const sections = [{ title: lines[0], lines: lines.slice(1) }, { lines: ['尚未执行 · 确认后生效'] }];
 
-      for (const [index, line] of result.message.split('\n').entries()) {
-        if (index === 0) {
-          md.addBold(line);
-          md.addNewline();
-        } else {
-          addSoulQuote(md, line);
-        }
-      }
-      md.addNewline();
-      addSoulQuote(md, '尚未执行 · 确认后生效');
       await message.send(
-        sendSoulGui(e, `${command}·确认`, md, [
-          [{ label: '确认执行', command: `/确认神魂 ${action === 'choose' ? `choose:${result.token}` : result.token}` }],
-          [
-            { label: '材料来源', command: '/神魂材料来源' },
-            { label: '返回道途', command: '/元婴道途' }
+        buildBubble({
+          isPrivate: e.isPrivate ?? e.name?.startsWith('private.') ?? false,
+          bid: e.UserId,
+          title: `${command}·确认`,
+          sections,
+          footer: [
+            [{ label: '确认执行', command: `/确认神魂 ${action === 'choose' ? `choose:${result.token}` : result.token}` }],
+            [
+              { label: '材料来源', command: '/神魂材料来源' },
+              { label: '返回道途', command: '/元婴道途' }
+            ]
           ]
-        ])
+        })
       );
     };
     const response = await runRobotBusiness(
@@ -80,3 +80,4 @@ export const createSoulPreviewHandler = (action: 'choose' | 'switch' | 'advance'
     }
     await sendPreview(response.data);
   });
+};
