@@ -23,4 +23,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/tianjiao/rewards/res.ts` + 本记录）。
+- main：`1d149953`（Optimize tianjiao reward bubble，已推送；本行记录为后续文档补充提交）。

@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：80
+- 已改造：81
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：53
+- 待复核 / 改造：52
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -71,6 +71,7 @@
 | A-56 | 领取凶兽奖励 | BATCH-a-worldboss-claim-bubble.md | `06f5e715` |
 | A-57 | 凶兽奖励档位 | BATCH-a-worldboss-rewards-bubble.md | `7c062beb` |
 | A-58 | 凶兽信息 | BATCH-a-worldboss-info-bubble.md | `4444087d` |
+| A-59 | 登天奖励 | BATCH-a-tianjiao-rewards-bubble.md | `1d149953` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -233,7 +234,7 @@
 | `src/response/theme/myThemes/res.ts` | 已停用：router.ts:286 注释「主题切换下架」；retiredFeatures.ts 列入「我的主题」 |
 | `src/response/theme/switchInkMode/res.ts` | 已停用：router.ts:289 注释；retiredFeatures.ts 列入「切换墨色模式」 |
 | `src/response/tianjiao/challenge/res.ts` | 待复核/改造 |
-| `src/response/tianjiao/rewards/res.ts` | 待复核/改造 |
+| `src/response/tianjiao/rewards/res.ts` | 已改造（A-59） |
 | `src/response/tianshiBaolu/res.ts` | 已改造（A-18） |
 | `src/response/title/activateTitle/res.ts` | 已改造（A-1） |
 | `src/response/title/deactivateTitle/res.ts` | 已改造（A-1） |
