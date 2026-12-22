@@ -1,10 +1,10 @@
 import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
-import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
 import { parseProfessionRobotTools, professionToolSwitchInput } from '@src/api/bot/profession-robot-tools';
 import { selects } from '@src/response/config';
-import { addOptions, FormatGui } from '@src/utils/messageHelper';
+import { FormatGui } from '@src/utils/messageHelper';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
 
 const switchFooter = (typeName?: string | null) => {
   const forge = /炼器|锻造/.test(typeName ?? '');
@@ -40,7 +40,7 @@ export default onResponse(selects, async e => {
     const result = response.data;
 
     if (result.code === 'LIST') {
-      const md = Format.createMarkdown();
+      const sections: { title?: string; lines: (string | { bold: string })[]; actions?: { label: string; command: string }[] }[] = [];
       const { activeType, page, totalPages, types } = result.data;
       const groups = new Map<string, Array<(typeof result.data.tools)[number]>>();
 
@@ -52,68 +52,74 @@ export default onResponse(selects, async e => {
       }
 
       if (result.data.tools.length === 0) {
-        md.addText('当前没有可切换的天工工具');
-        appendMiddlewareAdvice(md, [
+        sections.push({ lines: ['当前没有可切换的天工工具'] });
+        const advice = [
           {
             command: '/储物袋 天工',
             description: '核对已装备、锁定状态、工具分类和装备条件，再选择当前可用工具'
           }
-        ]);
+        ];
+
+        for (const tip of advice) {
+          sections.push({
+            lines: [tip.description],
+            actions: [{ label: tip.command.replace(/^\//, ''), command: tip.command }]
+          });
+        }
       } else {
-        md.addText(result.data.tools.some(tool => !tool.canReplace) ? '持有天工' : '可切换天工');
-        md.addNewline();
+        sections.push({ lines: [result.data.tools.some(tool => !tool.canReplace) ? '持有天工' : '可切换天工'] });
 
         for (const [typeName, tools] of groups) {
-          md.addText(`【${typeName}】`);
-          md.addNewline();
+          sections.push({ lines: [`【${typeName}】`] });
+
           for (const tool of tools) {
-            md.addText(`【${tool.id}】${tool.name}-${tool.grade}`);
+            const lines: string[] = [`【${tool.id}】${tool.name}-${tool.grade}`];
 
-            addOptions(md, [
-              ...(tool.canReplace ? [{ label: '切换', command: `/替换 ${tool.id}` }] : []),
-              { label: '详情', command: `/物品详情 ${tool.name}` }
-            ]);
-
-            md.addNewline();
             if (tool.forgeRequirement) {
               const { realm, level } = tool.forgeRequirement;
 
-              md.addText(realm && level !== null ? `装备条件：${realm}、锻造 ${level} 级` : '装备条件：暂不可用');
-              md.addNewline();
+              lines.push(realm && level !== null ? `装备条件：${realm}、锻造 ${level} 级` : '装备条件：暂不可用');
             }
+            sections.push({
+              lines,
+              actions: [...(tool.canReplace ? [{ label: '切换', command: `/替换 ${tool.id}` }] : []), { label: '详情', command: `/物品详情 ${tool.name}` }]
+            });
           }
         }
       }
 
-      const header = types.map(typeName => ({ label: typeName, selected: typeName === activeType, command: `/替换 列表 1 ${typeName}`, autoEnter: false }));
+      const header: { label: string; command: string; selected?: boolean; autoEnter?: boolean }[] = types.map(typeName => ({
+        label: typeName,
+        selected: typeName === activeType,
+        command: `/替换 列表 1 ${typeName}`,
+        autoEnter: false
+      }));
       const nav =
         page > 1 || totalPages > 1
           ? { current: page, total: totalPages, command: `/替换 列表 {page}${activeType ? ` ${activeType}` : ''}`, autoEnter: false }
           : undefined;
 
-      void message.send(FormatGui({ isPrivate, bid, title: '切换天工', header, content: md, nav, footer: switchFooter(activeType) }));
+      void message.send(buildBubble({ isPrivate, bid, title: '切换天工', header, sections, nav, footer: switchFooter(activeType) }));
 
       return;
     }
 
     if (result.code === 'OK') {
-      const md = Format.createMarkdown();
-
-      md.addText(`✅ ${result.data.message}`);
-      md.addNewline();
+      const lines = [`✅ ${result.data.message}`];
 
       if (result.data.equipment) {
-        md.addText(`装备名称：${result.data.equipment.name}`);
-        md.addNewline();
-        md.addText(`品级：${result.data.equipment.gradeName}`);
-        md.addNewline();
-        md.addText(`类型：${result.data.equipment.typeName}`);
-        md.addNewline();
+        lines.push(`装备名称：${result.data.equipment.name}`, `品级：${result.data.equipment.gradeName}`, `类型：${result.data.equipment.typeName}`);
       }
 
-      md.addNewline();
-
-      void message.send(FormatGui({ isPrivate, bid, title: '切换天工', content: md, footer: switchFooter(result.data.equipment?.typeName) }));
+      void message.send(
+        buildBubble({
+          isPrivate,
+          bid,
+          title: '切换天工',
+          sections: [{ lines }],
+          footer: switchFooter(result.data.equipment?.typeName)
+        })
+      );
     } else {
       const md = Format.createMarkdown();
 
