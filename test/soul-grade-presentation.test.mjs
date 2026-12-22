@@ -30,7 +30,13 @@ async function run(kind,row,isPrivate){Object.assign(state,{kind,row,sent:[],cal
 test('soul grade upgrade preserves success and failure group/private bubbles and original ID navigation',async()=>{
  for(const row of rows.filter(r=>r.state!=='muted'))for(const isPrivate of [false,true]){
   const actual=await run('current',row,isPrivate);assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'soul-artifacts.grade-upgrade',args:row.arguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
-  assert.deepEqual(actual,await run('original',row,isPrivate),row.state+' '+row.text);
+  if (row.result.success) {
+    const text = JSON.stringify(actual), d = row.result.data;
+    assert.ok(text.includes(`「${d.artifact.name}」升品成功`), row.state + ' ' + row.text);
+    assert.ok(text.includes(`品级：${d.previousGradeName} → ${d.newGradeName}`), row.state + ' ' + row.text);
+    assert.ok(text.includes(`消耗：同名${d.previousGradeName} ×${d.consumed}`), row.state + ' ' + row.text);
+    assert.ok(text.includes('/本命物信息'), row.state + ' ' + row.text);
+  } else assert.deepEqual(actual,await run('original',row,isPrivate),row.state+' '+row.text);
  }
 });
 test('middleware invokes parent next; transport and malformed receipts end with original error and no extra API',async()=>{

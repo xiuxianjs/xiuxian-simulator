@@ -7,6 +7,7 @@ import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
 import { appendMiddlewareAdvice, sendMiddlewareReply } from '@src/response/middlewareReply';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
+import { buildBubble } from '@src/response/presentation/bubble';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -86,10 +87,17 @@ export default onResponse(selects, async e => {
   }
   const result = response.data;
 
-  const md = Format.createMarkdown().addText(`「${result.artifact.name}」升品成功`).addNewline();
-
-  md.addBlockquote(
-    createQuoteMarkdown([`品级：${result.previousGradeName} → ${result.newGradeName}`, `消耗：同名${result.previousGradeName} ×${result.consumed}`])
+  await message.send(
+    buildBubble({
+      isPrivate,
+      bid,
+      title: '本命物 · 升品',
+      status: 'done',
+      sections: [
+        { lines: [`「${result.artifact.name}」升品成功`] },
+        { lines: [`品级：${result.previousGradeName} → ${result.newGradeName}`, `消耗：同名${result.previousGradeName} ×${result.consumed}`] }
+      ],
+      footer
+    })
   );
-  await message.send(FormatGui({ isPrivate, bid, title: '本命物 · 升品', content: md, footer }));
 });
