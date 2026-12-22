@@ -3,8 +3,8 @@ import { parseTargetSuggestions, targetSuggestionsBubble } from '@src/response/t
 import { fishingBlessingSuffix } from '@src/response/fishing/blessingNote';
 import { commandText } from '@src/utils/commandPrefix';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
-import { appendTreasureEffects } from '@src/response/treasureEffects';
-import { BattleFormatGui } from '@src/utils/battleMemoryMessage';
+import { buildBattleBubble } from '@src/utils/battleMemoryMessage';
+import { buildBubble } from '@src/response/presentation/bubble';
 import { useMessage } from '@src/utils/useMessage';
 /**
  * 比试
@@ -106,64 +106,61 @@ export default onResponse(selects, async e => {
     settledCount: data.settledCount
   });
   UID = data.targetUid;
-  const mdStart = Format.createMarkdown();
+  await message.send(
+    buildBubble({
+      isPrivate,
+      bid,
+      title: '',
+      sections: [{ plain: true, lines: [`${command}开始...`] }]
+    })
+  );
 
-  mdStart.addText(`${command}开始...`);
-  await message.send(FormatGui({ isPrivate, bid, title: '', content: mdStart }));
-
-  // 将旧式组件转为 md 内容（内联构建）
-  const md = Format.createMarkdown();
+  const sections: {
+    title?: string;
+    lines: (string | { bold: string })[];
+    lineActions?: { label: string; command: string }[][];
+    actions?: { label: string; command: string }[];
+    plain?: boolean;
+  }[] = [];
   const sideACount = data.battleResult.finalState.sideA.length;
   const sideBCount = data.battleResult.finalState.sideB.length;
   const showWave = data.battleResult.totalWaves > 1;
 
-  md.addText(`${command}结果`);
-  if (batch) {
-    md.addNewline();
-    md.addText(`实际结算：${data.settledCount}次（共用一场战斗结果）`);
-  }
-  md.addNewline();
-  md.addNewline();
-  md.addBlockquote(
-    Format.createMarkdown()
-      .addText(`战斗类型：${sideACount}v${sideBCount}${team ? ' （队伍战）' : ''}`)
-      .addNewline()
-      .addText(`胜利方：${data.battleResult.winner === 'A' ? '你方' : data.battleResult.winner === 'B' ? '对方' : '平局'}`)
-      .addNewline()
-      .addText(`总回合数：${data.battleResult.totalRounds}`)
-  );
+  sections.push({ plain: true, lines: [`${command}结果`, ...(batch ? [`实际结算：${data.settledCount}次（共用一场战斗结果）`] : [])] });
+  sections.push({
+    lines: [
+      `战斗类型：${sideACount}v${sideBCount}${team ? ' （队伍战）' : ''}`,
+      `胜利方：${data.battleResult.winner === 'A' ? '你方' : data.battleResult.winner === 'B' ? '对方' : '平局'}`,
+      `总回合数：${data.battleResult.totalRounds}`
+    ]
+  });
   if (showWave) {
-    md.addBlockquote(Format.createMarkdown().addText(`总波次：${data.battleResult.totalWaves}`));
+    sections.push({ lines: [`总波次：${data.battleResult.totalWaves}`] });
   }
-  md.addBlockquote(Format.createMarkdown().addText(`消耗元力：${data.hpCost}`).addNewline().addText(`今日次数：${data.newCount}/${data.dailyMax}`));
+  sections.push({ lines: [`消耗元力：${data.hpCost}`, `今日次数：${data.newCount}/${data.dailyMax}`] });
 
   const ordinaryExperience = data.normalExperienceGained ?? (batch ? data.experience : data.expGain);
   const bonusText = data.normalExperienceGained !== undefined || batch ? fishingBlessingSuffix(data.expBonusText) : data.expBonusText;
   const experienceText = `${ordinaryExperience}${bonusText}`;
 
-  md.addBlockquote(Format.createMarkdown().addText(`修为获得：+${experienceText}`));
-
-  appendTreasureEffects(md, data.treasureEffects);
-  // 添加查看战斗过程按钮
-  md.addNewline();
-  // 比试后获取熟练点
+  sections.push({ lines: [`修为获得：+${experienceText}`] });
+  for (const notice of data.treasureEffects ?? []) {
+    sections.push({ lines: [notice.description, ...notice.benefits.map(benefit => ({ bold: benefit }))] });
+  }
   if (data.proficiencyResult?.gained) {
-    md.addNewline();
-    md.addText(`📖 比试参悟，获得 ${data.proficiencyResult.points} 点熟练点`);
-
-    md.addText(' ');
-    md.addButton(markdownButtonLabel('功法'), { data: commandText('我的功法') });
-
-    md.addNewline();
+    sections.push({
+      lines: [`📖 比试参悟，获得 ${data.proficiencyResult.points} 点熟练点`],
+      lineActions: [[{ label: markdownButtonLabel('功法'), command: commandText('我的功法') }]]
+    });
   }
 
   await message.send(
-    await BattleFormatGui(
+    buildBattleBubble(
       {
         isPrivate,
         bid,
         title: '',
-        content: md,
+        sections,
         footer: [
           { label: '文字记录', command: `/查看战斗过程 ${data.logId}` },
           { label: team ? '继续队伍比试' : batch ? '继续十连' : '继续比试', command: `/${command} ${UID}` }
