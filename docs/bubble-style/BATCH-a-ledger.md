@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：121
+- 已改造：122
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：10
-- 待复核 / 改造：11
+- 待复核 / 改造：10
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -108,6 +108,7 @@
 | A-93 | 元婴·神魂面板 | BATCH-a-soulpath-panel-bubble.md | `a061dc23` |
 | A-94 | 元婴道途 | BATCH-a-soulpath-path-bubble.md | `98b33e95` |
 | A-95 | 打劫 | BATCH-a-robbery-bubble.md | `07a68961` |
+| A-96 | 比试 | BATCH-a-spar-bubble.md | `decf9a13` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -253,7 +254,7 @@
 | `src/response/soulPath/source/res.ts` | 已改造（A-48） |
 | `src/response/soulPath/supply/res.ts` | 已改造（A-47） |
 | `src/response/soulPath/switch/res.ts` | 已改造（A-49） |
-| `src/response/spar/res.ts` | 待复核/改造 |
+| `src/response/spar/res.ts` | 已改造（A-96） |
 | `src/response/storage/newBag/soulArtifacts/res.ts` | 已改造（A-76） |
 | `src/response/story/res.ts` | 已改造（A-23） |
 | `src/response/storyline/claimAllChests/res.ts` | 已改造（A-66） |
