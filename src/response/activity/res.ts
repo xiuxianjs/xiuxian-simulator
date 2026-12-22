@@ -12,6 +12,7 @@ import { FormatGui } from '@src/utils/messageHelper';
 import { isPrivateEvent } from '@src/utils/privateEvent';
 import { useMessage } from '@src/utils/useMessage';
 import { Format, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
 /**
  * 产品定位：/我的活动 是机器人的「玩法大厅」，同时承载常驻玩法与运营活动。
  * 下列入口按服务端当前境界规则展示；未开放玩法在天书中预告。
@@ -85,9 +86,7 @@ export default onResponse(selects, async e => {
   if (loaded.handled) {
     return;
   }
-  const md = Format.createMarkdown();
   const isGuild = /^[!！/#＃]?宗门活动$/.test((e.MessageText ?? '').trim());
-
   const allowed = await presentationCommandFilter(e);
   const fishingBoss = isGuild ? undefined : fishingBossNoticeCommand(loaded.data.fishingBossEventId);
   const entries = (
@@ -104,43 +103,45 @@ export default onResponse(selects, async e => {
 
     return wanhuafangVisible && pursuitVisible && allowed(entry.command);
   });
-
-  for (const entry of entries) {
-    const row = Format.createMarkdown()
-      .addButton(markdownButtonLabel(entry.label), { data: commandText(entry.command), autoEnter: false })
-      .addText(` — ${entry.introduction}`);
+  const sections: { lines: string[]; actions?: { label: string; command: string; autoEnter?: boolean }[]; plain?: boolean }[] = entries.map(entry => {
+    const lines = [`— ${entry.introduction}`];
 
     if (entry.command === '/灵脉攻防战') {
       const { activeStartAt, activeEndAt } = loaded.data.guildSecretRealmWar;
       const start = parseGameTime(activeStartAt);
       const end = parseGameTime(activeEndAt);
 
-      // No placeholder dates, guessed schedules or participation-state text.
       if (start && end && start.year() > 1 && end.isAfter(start)) {
-        row.addNewline().addText(`开放：${formatGameTime(activeStartAt)} ~ ${formatGameTime(activeEndAt)}`);
+        lines.push(`开放：${formatGameTime(activeStartAt)} ~ ${formatGameTime(activeEndAt)}`);
       }
     }
-    md.addBlockquote(row);
-  }
+
+    return {
+      lines,
+      actions: [{ label: markdownButtonLabel(entry.label), command: commandText(entry.command), autoEnter: false }]
+    };
+  });
+
   if (!entries.length) {
-    md.addText('当前暂无已开放入口，可查阅天书了解解锁条件。');
+    sections.push({ plain: true, lines: ['当前暂无已开放入口，可查阅天书了解解锁条件。'] });
   }
+
+  const header: { label: string; command: string; selected?: boolean }[] = [
+    { label: '个人', selected: !isGuild, command: '/个人活动' },
+    ...(GUILD_ROWS.some(entry => allowed(entry.command)) ? [{ label: '宗门', selected: isGuild, command: '/宗门活动' }] : [])
+  ];
 
   await checkEncounterAfterPanel(
     e,
     'activity',
     message,
     message.send(
-      FormatGui({
+      buildBubble({
         isPrivate,
         bid,
         title: '修仙界风云',
-        header: [
-          { label: '个人', selected: !isGuild, command: '/个人活动' },
-          ...(GUILD_ROWS.some(entry => allowed(entry.command)) ? [{ label: '宗门', selected: isGuild, command: '/宗门活动' }] : [])
-        ],
-        // 活动中心只承载玩法与活动；礼包码、福利导航不混入此气泡。
-        content: md
+        header,
+        sections
       })
     )
   );
