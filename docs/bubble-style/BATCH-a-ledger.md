@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：22
+- 已改造：24
 - 已停用 / 未注册：5（只做状态核验，未改代码）
-- 复核合格（委托统一展示组件）：4
-- 待复核 / 改造：116
+- 复核合格（委托统一展示组件）：6
+- 待复核 / 改造：112
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -21,6 +21,7 @@
 | A-6 | 客服会话回执 | BATCH-a-customer-support-bubble.md | `2cde2405` |
 | A-7 | 领取杀神称号 | BATCH-a-killgod-title-bubble.md | `d58e4960` |
 | A-8 | 每日机缘 | BATCH-a-daily-fortune-bubble.md | `51d98914` |
+| A-9 | 通知欢迎气泡 | BATCH-a-notification-welcome-bubble.md | `de24b486` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -36,6 +37,8 @@
 - `src/response/companion/claimMonthCard/res.ts`：复核合格：委托 companionRewardResponse → companionActivityView → buildBubble（已改造公共渲染器）
 - `src/response/encyclopedia/res.ts`：复核合格：EncyclopediaFormatGui 主内容使用 presentation.section + FormatGui
 - `src/response/encyclopedia/detail/res.ts`：复核合格：EncyclopediaFormatGui 主内容使用 presentation.section + FormatGui
+- `src/response/notification/lifecycle/res.ts`：复核合格（非展示入口）：只调用 handleNotificationLifecycle 记录 platformObservationOutbox/通知目标，不发送玩家气泡
+- `src/response/notification/member/res.ts`：复核合格（非展示入口）：只调用 handleNotificationLifecycle(member.add, true) 记录成员欢迎观察队列，不发送玩家气泡
 
 ## 逐入口状态（147）
 
@@ -106,10 +109,10 @@
 | `src/response/message/config/teamInviteEnabled/res.ts` | 已改造（A-3） |
 | `src/response/mingwudan/confirm/res.ts` | 待复核/改造 |
 | `src/response/notification/community/res.ts` | 待复核/改造 |
-| `src/response/notification/lifecycle/res.ts` | 待复核/改造 |
-| `src/response/notification/member/res.ts` | 待复核/改造 |
-| `src/response/notification/permission/res.ts` | 待复核/改造 |
-| `src/response/notification/welcome/res.ts` | 待复核/改造 |
+| `src/response/notification/lifecycle/res.ts` | 复核合格（非展示入口）：只调用 handleNotificationLifecycle 记录 platformObservationOutbox/通知目标，不发送玩家气泡 |
+| `src/response/notification/member/res.ts` | 复核合格（非展示入口）：只调用 handleNotificationLifecycle(member.add, true) 记录成员欢迎观察队列，不发送玩家气泡 |
+| `src/response/notification/permission/res.ts` | 已改造（A-9） |
+| `src/response/notification/welcome/res.ts` | 已改造（A-9） |
 | `src/response/onboarding/res.ts` | 待复核/改造 |
 | `src/response/peiyuanDan/cancel/res.ts` | 待复核/改造 |
 | `src/response/peiyuanDan/confirm/res.ts` | 待复核/改造 |
