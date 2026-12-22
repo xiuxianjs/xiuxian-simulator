@@ -23,4 +23,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/task/views.ts` + 本记录；覆盖 task/overview、task/alias、task/settings、task/skip）。
+- main：`465d9d6c`（Optimize task overview, alias and slot views，已推送；覆盖 task/overview、task/alias、task/settings、task/skip；本行记录为后续文档补充提交）。

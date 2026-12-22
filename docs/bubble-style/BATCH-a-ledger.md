@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：108
+- 已改造：112
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：25
+- 待复核 / 改造：21
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -98,6 +98,7 @@
 | A-83 | 我的装备 | BATCH-a-equipment-myequipments-bubble.md | `db0c8b03` |
 | A-84 | 查看战斗过程 | BATCH-a-battle-viewlog-bubble.md | `3869722d` |
 | A-85 | 任务取消 / 任务清空 | BATCH-a-task-cancel-clear-bubble.md | `b08f30e2` |
+| A-86 | 任务总览 / 别名 / 设置 / 跳过（共享视图） | BATCH-a-task-views-bubble.md | `465d9d6c` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -247,14 +248,14 @@
 | `src/response/story/res.ts` | 已改造（A-23） |
 | `src/response/storyline/claimAllChests/res.ts` | 已改造（A-66） |
 | `src/response/storyline/claimChest/res.ts` | 已改造（A-67） |
-| `src/response/task/alias/res.ts` | 待复核/改造 |
+| `src/response/task/alias/res.ts` | 已改造（A-86） |
 | `src/response/task/cancel/res.ts` | 已改造（A-85） |
 | `src/response/task/clear/res.ts` | 已改造（A-85） |
 | `src/response/task/continue/res.ts` | 待复核/改造 |
 | `src/response/task/execute/res.ts` | 待复核/改造 |
-| `src/response/task/overview/res.ts` | 待复核/改造 |
-| `src/response/task/settings/res.ts` | 待复核/改造 |
-| `src/response/task/skip/res.ts` | 待复核/改造 |
+| `src/response/task/overview/res.ts` | 已改造（A-86） |
+| `src/response/task/settings/res.ts` | 已改造（A-86） |
+| `src/response/task/skip/res.ts` | 已改造（A-86） |
 | `src/response/theme/activateTheme/res.ts` | 已停用：router.ts:287 注释；retiredFeatures.ts 列入「切换主题」 |
 | `src/response/theme/deactivateTheme/res.ts` | 已停用：router.ts:288 注释；retiredFeatures.ts 列入「关闭主题」 |
 | `src/response/theme/myThemes/res.ts` | 已停用：router.ts:286 注释「主题切换下架」；retiredFeatures.ts 列入「我的主题」 |
