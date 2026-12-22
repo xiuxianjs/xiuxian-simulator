@@ -24,4 +24,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/soulArtifact/upgrade/res.ts` + 本记录）。
+- main：`973ec77e`（Optimize soul artifact upgrade bubble，已推送；本行记录为后续文档补充提交）。
