@@ -1,3 +1,4 @@
+import type { BubbleSection } from '@src/response/presentation/sections';
 import { commandText } from '@src/utils/commandPrefix';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
 /**
@@ -7,7 +8,7 @@ import { ATTACK_MODULE, getAttackModule } from '@src/constants/battle';
 import { ZERO_VALUE } from '@src/constants/common';
 import type { LearnedSkillBookData, LearnedSkillBookProjected } from '@src/types/skillBook';
 import { formatSkillEffectLine } from '@src/utils/skillEffectHelper';
-import { Format, type FormatMarkDown } from 'alemonjs';
+import type { FormatMarkDown } from 'alemonjs';
 
 interface SkillBookCombatSectionOptions {
   statusText?: string;
@@ -278,97 +279,77 @@ export const formatSkillBookListItem = (skillBook: LearnedSkillBookProjected, _d
  * @param displayId 显示ID（使用功法主键ID）
  * @returns FormatMarkDown 对象
  */
-export const formatSkillBookDetail = (skillBook: LearnedSkillBookData, displayId: number, proficiencyPoints = 0): FormatMarkDown => {
+export const formatSkillBookDetail = (skillBook: LearnedSkillBookData, displayId: number, proficiencyPoints = 0): BubbleSection => {
   const view = skillBook.detailDisplay;
 
   if (!view) {
     throw new Error('功法详情接口缺少展示投影');
   }
 
-  const md = Format.createMarkdown();
+  const lines: (string | { bold: string })[] = [];
+  const lineActions: { label: string; command: string }[][] = [];
+  const push = (line: string | { bold: string }, actions: { label: string; command: string }[] = []) => {
+    lines.push(line);
+    lineActions.push(actions);
+  };
 
-  md.addText(view.titleText);
-  md.addButton(markdownButtonLabel('升级'), { data: commandText(`升级功法 ${displayId}`) });
-  md.addText(' ');
-  md.addButton(markdownButtonLabel('换词'), { data: commandText(`换词 ${displayId}`) });
-  md.addNewline();
-  md.addNewline();
-  md.addText(`功法ID: ${displayId}`);
-  md.addNewline();
-  md.addText(`类型: ${skillBook.skillType}`);
-  md.addNewline();
-  md.addText(`持有熟练点: ${proficiencyPoints}`);
-  md.addNewline();
+  push(view.titleText, [
+    { label: markdownButtonLabel('升级'), command: commandText(`升级功法 ${displayId}`) },
+    { label: markdownButtonLabel('换词'), command: commandText(`换词 ${displayId}`) }
+  ]);
+  push(`功法ID: ${displayId}`);
+  push(`类型: ${skillBook.skillType}`);
+  push(`持有熟练点: ${proficiencyPoints}`);
   if (view.damageLine) {
-    md.addText(view.damageLine);
-    md.addNewline();
+    push(view.damageLine);
   }
-  md.addText(view.statusLine);
-  md.addNewline();
-  md.addText(`熟练度: ${view.proficiencyText}`);
-  if (view.canComprehend) {
-    md.addText(' ');
-    md.addButton(markdownButtonLabel('＋'), { data: commandText(`参悟 ${displayId} 1`) });
-    md.addText(' ');
-    md.addButton(markdownButtonLabel('全部'), { data: commandText(`参悟 ${displayId} 全部`) });
-  }
-  if (view.canUseMingwudan) {
-    md.addText(' ');
-    md.addButton(markdownButtonLabel('明悟丹'), { data: commandText('服用 明悟丹 1') });
-  }
-  md.addNewline();
-  md.addText(view.cooldownLine);
-  md.addNewline();
+  push(view.statusLine);
+  push(`熟练度: ${view.proficiencyText}`, [
+    ...(view.canComprehend
+      ? [
+          { label: markdownButtonLabel('＋'), command: commandText(`参悟 ${displayId} 1`) },
+          { label: markdownButtonLabel('全部'), command: commandText(`参悟 ${displayId} 全部`) }
+        ]
+      : []),
+    ...(view.canUseMingwudan ? [{ label: markdownButtonLabel('明悟丹'), command: commandText('服用 明悟丹 1') }] : [])
+  ]);
+  push(view.cooldownLine);
   for (const line of [view.costLine, view.defenseIgnoreLine, view.triggerLine]) {
     if (line) {
-      md.addText(line);
-      md.addNewline();
+      push(line);
     }
   }
   if (view.narrativeLines.length > 0) {
-    md.addNewline();
-    md.addText('【技能介绍】');
+    push('【技能介绍】');
     for (const line of view.narrativeLines) {
-      md.addNewline();
-      md.addText(line);
+      push(line);
     }
   }
   if (view.effectLines.length > 0) {
-    md.addNewline();
-    md.addText('附带效果:');
+    push('附带效果:');
     for (const line of view.effectLines) {
-      md.addNewline();
-      md.addText(line);
+      push(line);
     }
   } else if (view.effectNamesLine) {
-    md.addNewline();
-    md.addText(view.effectNamesLine);
+    push(view.effectNamesLine);
   }
-
   if (view.recoveryLines?.length) {
-    md.addNewline();
-    md.addText('【资源恢复固有效果】');
+    push('【资源恢复固有效果】');
     for (const line of view.recoveryLines) {
-      md.addNewline();
-      md.addText(line);
+      push(line);
     }
   }
   if (view.attributeLines.length > ZERO_VALUE) {
-    md.addNewline();
-    md.addText('【属性加成】');
-
-    view.attributeLines.forEach(attr => {
-      md.addNewline();
-      md.addText(attr);
-    });
+    push('【属性加成】');
+    for (const line of view.attributeLines) {
+      push(line);
+    }
   } else {
-    md.addNewline();
-    md.addText('暂无属性加成');
+    push('暂无属性加成');
   }
 
-  return md;
+  return { lines, lineActions };
 };
-
 /**
  * 构建成功消息
  * @param title 标题（如：学习成功、升级成功）
