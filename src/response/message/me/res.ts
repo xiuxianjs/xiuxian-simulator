@@ -14,7 +14,7 @@ import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { getCommandBusinessErrorMessage } from '@src/utils/commandError';
 import { commandText } from '@src/utils/commandPrefix';
 import { formatFullNumber } from '@src/utils/formatHelper';
-import { addOptions, FormatGui } from '@src/utils/messageHelper';
+import { addOptions, communityKeyboard, FormatGui } from '@src/utils/messageHelper';
 import { measureTransportStage, measureTransportStageSync, transportCheckpoint } from '@src/utils/transportTiming';
 import { useMessage } from '@src/utils/useMessage';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
@@ -136,9 +136,23 @@ export const showPlayerHome = (e: GameEvent, page: 'home' | 'center' | 'assets' 
               title: assets ? '全部资产' : '个人中心',
               header,
               content: assets ? assetContent(res.data.centerBalances) : personalCenterContent(res.data, isPrivate),
+              ...(assets ? {} : communityKeyboard()),
               footer: assets
                 ? [{ label: '返回个人中心', command: '/个人中心' }, { label: '返回资料', command: '/我的资料' }]
-                : [{ label: '全部资产', command: '/全部资产' }, { label: '我的设置', command: '/我的设置' }, { label: '返回资料', command: '/我的资料' }]
+                : [
+                    [
+                      { label: '返回', command: '/我的资料' },
+                      { label: '资产', command: '/全部资产' },
+                      { label: '设置', command: '/我的设置' },
+                      { label: '安全', command: '/安全中心' }
+                    ],
+                    [
+                      { label: '成就', command: '/我的成就' },
+                      { label: '故事', command: '/我的故事' },
+                      { label: '权益', command: '/我的权益' },
+                      { label: '登录', command: '/登录' }
+                    ]
+                  ]
             })
           );
 

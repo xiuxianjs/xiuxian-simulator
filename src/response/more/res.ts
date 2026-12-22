@@ -6,10 +6,10 @@ import { COMMAND_CATALOG } from '@src/response-apps/more/commandCatalog';
 import { selects } from '@src/response/config';
 import { buildBubble, section, type BubbleSection } from '@src/response/presentation';
 import { runRobotBusiness } from '@src/response/robotBusiness';
-import { getAppConfig, getOfficialGroupButton } from '@src/utils/appConfig';
+import { getAppConfig } from '@src/utils/appConfig';
 import { commandText, displayCommandText } from '@src/utils/commandPrefix';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
-import { FormatGui, type GuiFooter } from '@src/utils/messageHelper';
+import { communityKeyboard, FormatGui, type GuiFooter } from '@src/utils/messageHelper';
 import { useMessage } from '@src/utils/useMessage';
 import { isPrivateEvent } from '@src/utils/privateEvent';
 import { Format, getConfig, onResponse, useEvent } from 'alemonjs';
@@ -306,20 +306,15 @@ export default onResponse(selects, async e => {
       md.addText('状态：该分类暂不可用，请从下方选择。');
       md.addNewline();
     }
-    const entries = [
-      { label: '指令大全', description: '按玩法查找指令和参数', command: COMMAND_TABLE_ENTRY },
-      ...roots.map(item => ({ label: item.displayName ?? item.name, description: item.description, command: `/更多 ${item.name}` }))
-    ];
-    const total = Math.max(1, Math.ceil(entries.length / ROOT_PAGE_SIZE));
+    const total = Math.max(1, Math.ceil(roots.length / ROOT_PAGE_SIZE));
     const current = selection.category ? 1 : Math.min(selection.page, total);
 
-    for (const item of entries.slice((current - 1) * ROOT_PAGE_SIZE, current * ROOT_PAGE_SIZE)) {
-      addEntry(item.label, item.description, item.command);
+    for (const item of roots.slice((current - 1) * ROOT_PAGE_SIZE, current * ROOT_PAGE_SIZE)) {
+      addEntry(item.displayName ?? item.name, item.description, `/更多 ${item.name}`);
     }
     if (roots.length === 0) {
       md.addText('状态：暂无已开放的玩法分类。');
     }
-    const { url } = getOfficialGroupButton();
 
     await message.send(
       FormatGui({
@@ -327,30 +322,31 @@ export default onResponse(selects, async e => {
         bid,
         title: '仙途百事',
         header: [
-          { label: '安全中心', command: '/安全中心' },
-          { label: '登录', command: '/登录' }
+          { label: '指令大全', command: COMMAND_TABLE_ENTRY },
+          { label: '天书', command: '/天书' },
+          { label: '帮助', command: '/修仙帮助' }
         ],
         content: md,
         nav: total > 1 ? { current, total, command: '/更多 分类 {page}', autoEnter: false } : undefined,
         footer: [
           [
-            { label: '我的设置', command: '/我的设置' },
-            { label: '任务设置', command: '/任务设置' }
+            { label: '返回', command: '/我的资料' },
+            { label: '安全中心', command: '/安全中心' },
+            { label: '登录', command: '/登录' }
           ],
-          [backToProfile]
+          [
+            { label: '任务设置', command: '/任务设置' },
+            { label: '游戏设置', command: '/我的设置' }
+          ]
         ],
-        includePinnedGroup: false,
-        keyboard: [
-          ...(url ? [{ label: '加入群聊', command: url, type: 'link' as const }] : []),
-          { label: '加入频道', command: 'https://pd.qq.com/s/b5peky32q', type: 'link' }
-        ]
+        ...communityKeyboard()
       })
     );
   } else {
     const total = Math.max(1, Math.ceil(category.entries.length / MORE_PAGE_SIZE));
     const current = Math.min(selection.page, total);
     const parent = categories.find(item => item.name === category.parent);
-    const rootPage = Math.floor((roots.findIndex(item => item.name === (parent?.name ?? category.name)) + 1) / ROOT_PAGE_SIZE) + 1;
+    const rootPage = Math.floor(roots.findIndex(item => item.name === (parent?.name ?? category.name)) / ROOT_PAGE_SIZE) + 1;
 
     for (const entry of category.entries.slice((current - 1) * MORE_PAGE_SIZE, current * MORE_PAGE_SIZE)) {
       addEntry(entry.label, entry.description, entry.command);

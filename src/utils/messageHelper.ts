@@ -115,6 +115,19 @@ export interface GuiButton {
  */
 export type GuiFooter = GuiButton[] | GuiButton[][];
 
+/** 更多与个人中心共用同一行社群链接，避免重复追加全局群聊入口。 */
+export function communityKeyboard() {
+  const { url } = getOfficialGroupButton();
+  const keyboard: GuiButton[] = [];
+
+  if (url) {
+    keyboard.push({ label: '加入群聊', command: url, type: 'link' });
+  }
+  keyboard.push({ label: '加入频道', command: 'https://pd.qq.com/s/b5peky32q', type: 'link' });
+
+  return { includePinnedGroup: false, keyboard };
+}
+
 const isFooterRows = (footer: GuiFooter): footer is GuiButton[][] => {
   return Array.isArray(footer) && footer.length > 0 && Array.isArray(footer[0]);
 };

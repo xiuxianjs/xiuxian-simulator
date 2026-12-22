@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, mock, test } from 'node:test';
-import { ResultCode, shutdownLogger } from 'alemonjs';
+import { getConfig, ResultCode, shutdownLogger } from 'alemonjs';
 import { createMarkdownText } from '../../node_modules/@alemonjs/qq-bot/lib/format.js';
 import { inspectMessage } from 'alemonjs/testing';
 import { startFeatureVisibility } from '../../src/utils/featureVisibility';
@@ -298,8 +298,17 @@ test('道号按普通文本展示，保留原版顶部导航，底部提供个�
   const centerHeader = center.messages[0].nodes.flatMap(node => node.type === 'Markdown' ? node.value : [])
     .flatMap(node => node.type === 'MD.button' ? [node.options?.data] : []);
   assert.deepEqual(centerHeader.slice(0, 4), header);
+  const footer: string[][][] = [[]];
+  for (const node of center.messages[0].nodes.flatMap(item => item.type === 'Markdown' ? item.value : [])) {
+    if (node.type === 'MD.newline') footer.push([]);
+    if (node.type === 'MD.button') footer.at(-1)!.push([node.value, node.options?.data ?? '']);
+  }
+  assert.deepEqual(footer.filter(row => row.length).slice(-2), [
+    [['‹返回›', '/我的资料'], ['‹资产›', '/全部资产'], ['‹设置›', '/我的设置'], ['‹安全›', '/安全中心']],
+    [['‹成就›', '/我的成就'], ['‹故事›', '/我的故事'], ['‹权益›', '/我的权益'], ['‹登录›', '/登录']]
+  ]);
   const rows = center.messages[0].nodes.flatMap(node => node.type === 'BT.group' ? node.value.map(row => row.value) : []);
-  assert.deepEqual(rows.map(row => row.map(button => button.value)), [['我', '战', '本', '动', '店']]);
+  assert.deepEqual(rows.map(row => row.map(button => button.value)), [['加入频道'], ['我', '战', '本', '动', '店']]);
   const fields = center.messages[0].nodes.flatMap(node => node.type === 'Markdown' ? node.value : [])
     .flatMap(node => node.type === 'MD.blockquote' && Array.isArray(node.value) ? node.value : []);
   for (const [label, cmd] of [['道号', '/改名 '], ['性别', '/改性 女'], ['称号', '/我的称号'], ['签名', '/改签名 ']]) {
@@ -445,6 +454,34 @@ test('主页优先展示 MID，未绑定时回退 UID，交互按钮使用数字
     assert.ok(view.commands.includes('/战力对比 1'));
     assert.ok(!view.commands.includes('/战力对比'));
     mid = undefined;
+  }
+});
+
+test('个人中心的社群行与更多一致，群聊置顶时不重复，全部资产不增加频道', async t => {
+  const { app } = await gameFixture(t, r => businessEnvelope(r.bid, {
+    profile, notifications: [], atmosphere: { text: null, kind: 'none' }
+  }));
+  const initial = app.run(() => getConfig().value);
+  const group = 'https://example.com/group';
+  await app.mount({ responseRouter: router });
+  for (const pinned of [true, false]) {
+    app.configure({
+      ...initial,
+      'xiuxian-game': { ...initial?.['xiuxian-game'], official_group_button_pinned: pinned, official_group_url: group }
+    });
+    for (const text of ['/个人中心', '/全部资产']) {
+      const result = await app.dispatch(app.events.privateMessage({ text, platform: 'qq-bot' }));
+      assert.deepEqual(result.errors, []);
+      const rows = result.messages[0].nodes.flatMap(node => node.type === 'BT.group' ? node.value.map(row => row.value) : []);
+      const links = rows.flat().filter(button => button.options?.type === 'link');
+      if (text === '/个人中心') {
+        assert.deepEqual(rows.at(-2)?.map(button => button.value), ['加入群聊', '加入频道']);
+        assert.deepEqual(links.map(button => button.options?.data), [group, 'https://pd.qq.com/s/b5peky32q']);
+        assert.deepEqual(rows.at(-1)?.map(button => button.value), ['我', '战', '本', '动', '店']);
+      } else {
+        assert.deepEqual(links.map(button => button.options?.data), pinned ? [group] : []);
+      }
+    }
   }
 });
 
