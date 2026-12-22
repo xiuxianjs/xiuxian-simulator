@@ -27,4 +27,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/equipment/unequipItem/res.ts`、`test/equipment-loadout-presentation.test.mjs`、本记录）。
+- main：`1c786206`（Optimize equipment unequip success bubble，已推送；本行记录为后续文档补充提交）。

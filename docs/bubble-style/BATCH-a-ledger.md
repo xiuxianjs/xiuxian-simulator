@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：61
+- 已改造：62
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：72
+- 待复核 / 改造：71
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -55,6 +55,7 @@
 | A-40 | 换下功法成功 | BATCH-a-skill-unequip-bubble.md | `bdb09ed3` |
 | A-41 | 切换功法成功 | BATCH-a-skill-switch-bubble.md | `cb1d5706` |
 | A-42 | 分解功法成功 | BATCH-a-skill-decompose-bubble.md | `5dcd0c0a` |
+| A-43 | 卸下装备成功 | BATCH-a-equipment-unequip-bubble.md | `1c786206` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -118,7 +119,7 @@
 | `src/response/equipment/equipItem/res.ts` | 待复核/改造 |
 | `src/response/equipment/equipmentDetail/res.ts` | 待复核/改造 |
 | `src/response/equipment/myEquipments/res.ts` | 待复核/改造 |
-| `src/response/equipment/unequipItem/res.ts` | 待复核/改造 |
+| `src/response/equipment/unequipItem/res.ts` | 已改造（A-43） |
 | `src/response/fate/res.ts` | 已改造（A-17） |
 | `src/response/flyMail/guildSubscription/res.ts` | 已改造（A-20） |
 | `src/response/friend/friendSettings/res.ts` | 已改造（A-4） |
