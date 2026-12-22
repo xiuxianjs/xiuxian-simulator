@@ -4,8 +4,8 @@
 
 - 已改造：113
 - 已停用 / 未注册：5（只做状态核验，未改代码）
-- 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：20
+- 复核合格（委托统一展示组件）：10
+- 待复核 / 改造：19
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -120,6 +120,7 @@
 - `src/response/commandError/ignore/res.ts`：复核合格（非展示入口）：空处理器有意忽略匹配，不产生玩家气泡或按钮
 - `src/response/achievements/route/res.ts`：复核合格（纯路由分发，无独立气泡）：仅按代币分发到 achievements/{category,combatPower,overview,claimCombatPower}/res，自身不调用 message.send 或 FormatGui
 - `src/response/onboarding/res.ts`：复核合格（委托统一 onboarding 渲染器）：入口仅做分流/引导版本与业务调用，不直接拼版；showOnboarding 的主事实行与动作使用 presentation.section（onboarding/context.ts:245）
+- `src/response/task/continue/res.ts`：复核合格（纯路由处理，不直接发送气泡）：仅解析任务文本、setRobotTaskInput 并改写 MessageText 后 next()，无 message.send/FormatGui/buildBubble
 
 ## 逐入口状态（147）
 
@@ -252,7 +253,7 @@
 | `src/response/task/alias/res.ts` | 已改造（A-86） |
 | `src/response/task/cancel/res.ts` | 已改造（A-85） |
 | `src/response/task/clear/res.ts` | 已改造（A-85） |
-| `src/response/task/continue/res.ts` | 待复核/改造 |
+| `src/response/task/continue/res.ts` | 复核合格（纯路由处理，不直接发送气泡）：仅解析任务文本、setRobotTaskInput 并改写 MessageText 后 next()，无 message.send/FormatGui/buildBubble |
 | `src/response/task/execute/res.ts` | 已改造（A-87） |
 | `src/response/task/overview/res.ts` | 已改造（A-86） |
 | `src/response/task/settings/res.ts` | 已改造（A-86） |
