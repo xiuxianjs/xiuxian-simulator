@@ -1,10 +1,9 @@
 import { giftStateLines } from '../giftState';
 import type { SoulArtifactDetail } from '@src/types/storage';
-import { section } from '@src/response/presentation/sections';
-import type { FormatMarkDown } from 'alemonjs';
+import type { BubbleSection } from '@src/response/presentation/sections';
 
 /** 按服务端投影排版本命物背包条目。 */
-export function formatSoulArtifactItem(item: SoulArtifactDetail, md: FormatMarkDown): void {
+export function formatSoulArtifactItem(item: SoulArtifactDetail): BubbleSection {
   const lockMark = item.isLocked === 1 ? ' 🔒' : item.isLocked === 2 ? ' 📦' : '';
   const upgradedTag = item.hasUpgraded ? ' · 已升品' : '';
   const baseInfo = `品级：${item.gradeName} · 等级：Lv.${item.level} · 洗涤：${item.washCount}次${upgradedTag}`;
@@ -22,5 +21,5 @@ export function formatSoulArtifactItem(item: SoulArtifactDetail, md: FormatMarkD
   actions.push({ label: '详情', command: `/本命物详情 ${item.userSoulArtifactId}` });
   const lines = [baseInfo, ...giftStateLines(item.giftState)];
 
-  md.addBlockquote(section({ title: item.name, id: item.userSoulArtifactId, suffix: lockMark.trim(), lines, actions }));
+  return { title: item.name, id: item.userSoulArtifactId, suffix: lockMark.trim(), lines, actions };
 }
