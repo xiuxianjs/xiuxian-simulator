@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：113
+- 已改造：114
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：10
-- 待复核 / 改造：19
+- 待复核 / 改造：18
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -100,6 +100,7 @@
 | A-85 | 任务取消 / 任务清空 | BATCH-a-task-cancel-clear-bubble.md | `b08f30e2` |
 | A-86 | 任务总览 / 别名 / 设置 / 跳过（共享视图） | BATCH-a-task-views-bubble.md | `465d9d6c` |
 | A-87 | 任务执行快捷键（共享 sendShortcut） | BATCH-a-task-shortcut-bubble.md | `2f1c4a44` |
+| A-88 | 战斗模板 | BATCH-a-battle-template-bubble.md | `2e61791b` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -132,7 +133,7 @@
 | `src/response/admins/res.ts` | 已改造（A-19） |
 | `src/response/battle/memoryPage/res.ts` | 已改造（A-14） |
 | `src/response/battle/viewLog/res.ts` | 已改造（A-84） |
-| `src/response/battleTemplate/res.ts` | 待复核/改造 |
+| `src/response/battleTemplate/res.ts` | 已改造（A-88） |
 | `src/response/bounty/challenge/res.ts` | 已改造（A-72） |
 | `src/response/caveFormation/activate/res.ts` | 已改造（A-28） |
 | `src/response/caveFormation/info/res.ts` | 已改造（A-60） |
