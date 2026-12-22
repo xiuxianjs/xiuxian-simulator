@@ -27,4 +27,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/soulPath/supply/res.ts`、`test/soul-supply-presentation.test.mjs`、本记录）。
+- main：`00fd4b12`（Optimize soul path supply bubble，已推送；本行记录为后续文档补充提交）。

@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：65
+- 已改造：66
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：68
+- 待复核 / 改造：67
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -59,6 +59,7 @@
 | A-44 | 一键装备结果 | BATCH-a-equipment-auto-equip-bubble.md | `21959cc0` |
 | A-45 | 装备成功 | BATCH-a-equipment-equip-bubble.md | `e1092be6` |
 | A-46 | 分解装备成功 | BATCH-a-equipment-decompose-bubble.md | `f5696950` |
+| A-47 | 神魂补给 | BATCH-a-soulpath-supply-bubble.md | `00fd4b12` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -201,7 +202,7 @@
 | `src/response/soulPath/path/res.ts` | 待复核/改造 |
 | `src/response/soulPath/reroll/res.ts` | 待复核/改造 |
 | `src/response/soulPath/source/res.ts` | 待复核/改造 |
-| `src/response/soulPath/supply/res.ts` | 待复核/改造 |
+| `src/response/soulPath/supply/res.ts` | 已改造（A-47） |
 | `src/response/soulPath/switch/res.ts` | 待复核/改造 |
 | `src/response/spar/res.ts` | 待复核/改造 |
 | `src/response/storage/newBag/soulArtifacts/res.ts` | 待复核/改造 |
