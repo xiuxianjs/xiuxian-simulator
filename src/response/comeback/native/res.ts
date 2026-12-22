@@ -4,12 +4,12 @@ import { parseNativeComebackOverview } from '@src/api/bot/native-comeback';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
   const bid = e?.UserId;
   const isPrivate = e.isPrivate ?? false;
-  const md = Format.createMarkdown();
   const [, next] = useEvent();
   const renderFailure = async (text: string) => {
     const content = Format.createMarkdown();
@@ -32,38 +32,29 @@ export default onResponse(selects, async e => {
     return;
   }
 
+  const lines: string[] = [];
+
   if (!data.enabled) {
-    md.addText('本服回归活动暂未开启。');
+    lines.push('本服回归活动暂未开启。');
   } else if (!data.current) {
-    md.addText('当前未触发本服回归活动。');
-    md.addNewline();
-    md.addText(`小回归：沉默${data.rules.smallSilentDays}天及以上`);
-    md.addNewline();
-    md.addText(`大回归：沉默${data.rules.largeSilentDays}天及以上`);
+    lines.push('当前未触发本服回归活动。', `小回归：沉默${data.rules.smallSilentDays}天及以上`, `大回归：沉默${data.rules.largeSilentDays}天及以上`);
   } else {
     const current = data.current;
 
-    md.addText(`${current.comebackTypeText} · 离开 ${current.silentDays} 天`);
-    md.addNewline();
+    lines.push(`${current.comebackTypeText} · 离开 ${current.silentDays} 天`);
     if (current.commercialGift) {
-      for (const line of current.commercialGift.split('\n')) {
-        md.addText(line);
-        md.addNewline();
-      }
+      lines.push(...current.commercialGift.split('\n'));
     }
-    md.addText(`活动剩余 ${current.remainingText} · 修为 +${current.expBonusPercent}%`);
+    lines.push(`活动剩余 ${current.remainingText} · 修为 +${current.expBonusPercent}%`);
     if (current.signIn.days.length) {
-      md.addNewline();
-      md.addNewline();
-      md.addText(`回归签到 · 今日第 ${current.signIn.currentDayIndex} 天`);
-      current.signIn.days.forEach(day => {
-        md.addNewline();
-        md.addText(`第${day.dayIndex}天【${day.statusText}】${day.rewardsPreviewText}`);
-      });
+      lines.push(`回归签到 · 今日第 ${current.signIn.currentDayIndex} 天`);
+      for (const day of current.signIn.days) {
+        lines.push(`第${day.dayIndex}天【${day.statusText}】${day.rewardsPreviewText}`);
+      }
     }
   }
 
-  const footer = [] as { label: string; command: string }[];
+  const footer: { label: string; command: string }[] = [];
 
   if (data.current?.signIn.canClaimToday) {
     footer.push({ label: '领取签到奖励', command: '/领取回归奖励' });
@@ -72,18 +63,17 @@ export default onResponse(selects, async e => {
   if (isPrivate) {
     footer.push({ label: '我的优惠券', command: '/我的优惠券' });
   } else if (data.current?.commercialGift) {
-    md.addNewline();
-    md.addText('私聊发送 /我的优惠券 查看可用券。');
+    lines.push('私聊发送 /我的优惠券 查看可用券。');
   }
   footer.push({ label: '我的信息', command: '/我的信息' });
 
   await message.send(
-    FormatGui({
+    buildBubble({
       isPrivate,
       bid,
       title: '回归活动',
       bar: false,
-      content: md,
+      sections: [{ lines }],
       footer
     })
   );

@@ -4,12 +4,12 @@ import { parseNativeComebackClaim } from '@src/api/bot/native-comeback';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
   const bid = e?.UserId;
   const isPrivate = e.isPrivate ?? false;
-  const md = Format.createMarkdown();
   const [, next] = useEvent();
   const renderFailure = async (text: string) => {
     const content = Format.createMarkdown();
@@ -43,29 +43,19 @@ export default onResponse(selects, async e => {
     return;
   }
 
-  md.addText(data.message);
-
-  if (data.rewardSummary.length > 0) {
-    md.addNewline();
-    md.addNewline();
-    for (const reward of data.rewardSummary) {
-      md.addText(reward);
-      md.addNewline();
-    }
-  }
-
-  const footer = [
-    { label: '回归活动', command: '/回归活动' },
-    { label: '我的信息', command: '/我的信息' }
-  ];
+  const lines = [data.message, ...(data.rewardSummary.length > 0 ? data.rewardSummary : [])];
 
   void message.send(
-    FormatGui({
+    buildBubble({
       isPrivate,
       bid,
       title: '回归签到',
-      content: md,
-      footer
+      status: 'done',
+      sections: [{ lines }],
+      footer: [
+        { label: '回归活动', command: '/回归活动' },
+        { label: '我的信息', command: '/我的信息' }
+      ]
     })
   );
 });
