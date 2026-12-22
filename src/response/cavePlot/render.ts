@@ -1,15 +1,13 @@
 import { buildBubble } from '@src/response/presentation/bubble';
-import { section } from '@src/response/presentation';
 import { commandText } from '@src/utils/commandPrefix';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { caveRecoveryTips } from '@src/response/caveRecovery';
 import type { RobotMiddlewareReply } from '@src/api/bot/middleware-entry';
 import type { CaveOverviewQueryData } from '@src/api/schemas/cave-overview-query';
 import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
-import { appendTreasureEffects } from '@src/response/treasureEffects';
 import type { TreasureEffectNotice } from '@src/api/bot/treasure-effects';
 import type { CavePlantSeedOption, CavePlotOverviewItem, CavePlotVisitOverview } from '@src/types/cavePlot';
-import { addOptions, FormatGui } from '@src/utils/messageHelper';
+import { FormatGui } from '@src/utils/messageHelper';
 import { Format } from 'alemonjs';
 import { cavePageForPlot, paginateCaveItems } from './pagination';
 import { herbalGardenTabs } from './tabs';
@@ -103,6 +101,14 @@ function pickVisiblePlots(plots: CavePlotOverviewItem[] | undefined) {
   return (plots ?? []).filter(plot => plot.plotState === 'cultivated');
 }
 
+type SelfCavePlotContent = {
+  sections: import('@src/response/presentation/sections').BubbleSection[];
+  nav: ReturnType<typeof paginateCaveItems>['nav'];
+  tendButtons: ActionButton[];
+  accelerateButtons: ActionButton[];
+  qqOperationButtons: ActionButton[];
+};
+
 function buildSelfCavePlotContent(
   plots: CavePlotOverviewItem[] | undefined,
   leadText?: string,
@@ -112,39 +118,32 @@ function buildSelfCavePlotContent(
   treasureEffects?: TreasureEffectNotice[],
   batchActions?: CaveOverviewQueryData['batchActions'],
   petCareCapacity = 0
-) {
-  const md = Format.createMarkdown();
+): SelfCavePlotContent {
+  const sections: import('@src/response/presentation/sections').BubbleSection[] = [];
   const allPlots = plots ?? [];
   const items = allPlots.filter(plot => plot.plotState !== 'locked');
   const pagination = paginateCaveItems(items, page, '/我的灵田 页 {page}');
   const availableActionLabels = new Set(allPlots.flatMap(plot => plot.actions?.map(action => action.label) ?? []));
 
   if (stasisFormation) {
-    md.addBold(stasisFormation.name);
-    md.addText(' 生效中，');
-    md.addText(stasisFormation.remainingText);
-    md.addNewline();
-    md.addNewline();
+    sections.push({ plain: true, lines: [{ bold: stasisFormation.name }, `生效中，${stasisFormation.remainingText}`] });
   }
-
   if (leadText) {
     if (leadText.includes('\n')) {
-      md.addBlockquote(section({ lines: leadText.split('\n') }));
+      sections.push({ lines: leadText.split('\n') });
     } else {
-      md.addText(leadText);
+      sections.push({ plain: true, lines: [leadText] });
     }
-    appendTreasureEffects(md, treasureEffects);
-    appendMiddlewareAdvice(md, advice);
-
-    if (items.length > 0 || treasureEffects?.length) {
-      md.addNewline();
-      md.addNewline();
+    for (const notice of treasureEffects ?? []) {
+      sections.push({ lines: [notice.description, ...notice.benefits.map(benefit => ({ bold: benefit }))] });
+    }
+    for (const tip of advice ?? []) {
+      sections.push({ lines: [tip.description], actions: [{ label: tip.command.replace(/^\//, ''), command: tip.command }] });
     }
   }
 
   const count = (label: string) => allPlots.filter(plot => plot.actions?.some(action => action.label === label)).length;
   const careCount = allPlots.filter(plot => plot.actions?.some(action => ['浇灌', '除虫', '除草'].includes(action.label))).length;
-
   const summary = [
     ['可收获', count('收割')],
     ['待照料', careCount],
@@ -153,51 +152,46 @@ function buildSelfCavePlotContent(
     .filter(([, amount]) => Number(amount) > 0)
     .map(([label, amount]) => `${label}${amount}块`);
 
-  if (summary.length > 0) {
-    md.addText(summary.join(' · ')).addNewline();
-  }
+  const statsLines: string[] = [];
 
-  md.addText(`已开垦${allPlots.filter(plot => plot.plotState === 'cultivated').length}块 · 当前可开垦${count('开垦')}块（需备齐材料）`).addNewline();
-  if (petCareCapacity > 0) {
-    md.addText(`灵宠可照看 ${petCareCapacity} 块 · 每半小时自动照料`).addNewline();
+  if (summary.length > 0) {
+    statsLines.push(summary.join(' · '));
   }
+  statsLines.push(`已开垦${allPlots.filter(plot => plot.plotState === 'cultivated').length}块 · 当前可开垦${count('开垦')}块（需备齐材料）`);
+  if (petCareCapacity > 0) {
+    statsLines.push(`灵宠可照看 ${petCareCapacity} 块 · 每半小时自动照料`);
+  }
+  sections.push({ plain: true, lines: statsLines });
+
   const constructionActions = [
     ...(batchActions?.canCultivate ? [{ label: '一键开垦', command: '/一键开垦', autoEnter: false }] : []),
     ...(batchActions?.canUpgrade ? [{ label: '一键升级', command: '/一键升级', autoEnter: false }] : [])
   ];
 
   if (constructionActions.length) {
-    const quote = Format.createMarkdown();
-
-    addOptions(quote, constructionActions, undefined, false);
-    md.addBlockquote(quote).addNewline();
+    sections.push({ lines: [], actions: constructionActions });
   }
 
   if (items.length > 0) {
-    pagination.items.forEach((plot, index) => {
+    for (const plot of pagination.items) {
       const dailyActions = plot.actions?.filter(action => action.label !== '升级') ?? [];
-      // 日常卡片省略升级消耗说明；详情和操作页保留完整原文，其他状态行仍显示。
       const detail = plot.detail.replace(/\n升级至\d+阶需消耗[^\n]*/g, '');
-      const quote = Format.createMarkdown().addText(`【${plot.plotIndex}】${plot.title}`).addNewline().addText(detail);
+      const actions = [
+        ...dailyActions.map(action => ({ label: markdownButtonLabel(`${action.label}`), command: commandText(action.command) })),
+        { label: markdownButtonLabel('详情'), command: commandText(`我的灵田 地块 ${plot.plotIndex}`) }
+      ];
 
-      for (const action of dailyActions) {
-        quote.addText(' ').addButton(markdownButtonLabel(`${action.label}`), { data: commandText(action.command) });
-      }
-      quote.addText(' ').addButton(markdownButtonLabel('详情'), { data: commandText(`我的灵田 地块 ${plot.plotIndex}`) });
-      md.addBlockquote(quote);
-      if (index < pagination.items.length - 1) {
-        md.addNewline();
-      }
-    });
+      sections.push({ lines: [`【${plot.plotIndex}】${plot.title}`, detail], lineActions: [[], actions] });
+    }
   } else if (!leadText) {
-    md.addText('暂无灵田信息。');
+    sections.push({ plain: true, lines: ['暂无灵田信息。'] });
   }
 
   const tendButtons = careCount > 0 || count('收割') > 0 ? [TEND_BUTTON] : [];
   const accelerateButtons = [...(batchActions?.canAccelerate ? [ACCELERATION_BUTTON] : []), ...(batchActions?.canRipen ? [RIPEN_BUTTON] : [])];
 
   return {
-    content: md,
+    sections,
     nav: pagination.nav,
     tendButtons,
     accelerateButtons,
@@ -207,10 +201,9 @@ function buildSelfCavePlotContent(
     ]
   };
 }
-
 export function sendSelfCavePlotPage(options: SendSelfCavePlotPageOptions) {
   const { title, bid, isPrivate, message, plots, leadText, stasisFormation } = options;
-  const { content, nav, tendButtons, accelerateButtons, qqOperationButtons } = buildSelfCavePlotContent(
+  const { sections, nav, tendButtons, accelerateButtons, qqOperationButtons } = buildSelfCavePlotContent(
     plots,
     leadText,
     stasisFormation,
@@ -223,40 +216,37 @@ export function sendSelfCavePlotPage(options: SendSelfCavePlotPageOptions) {
   const targetBid = typeof bid === 'string' ? bid : bid === undefined ? undefined : String(bid);
 
   if (options.showManagement || options.selectedPlotIndex !== undefined) {
-    const md = Format.createMarkdown();
+    const modeSections: import('@src/response/presentation/sections').BubbleSection[] = [];
     const selected = options.selectedPlotIndex === undefined ? undefined : plots?.find(plot => plot.plotIndex === options.selectedPlotIndex);
 
     if (options.selectedPlotIndex !== undefined) {
       if (selected) {
-        const quote = Format.createMarkdown().addText(`【${selected.plotIndex}】${selected.title}`).addNewline().addText(selected.detail);
+        const actions = (selected.actions ?? []).map(action => ({ label: markdownButtonLabel(`${action.label}`), command: commandText(action.command) }));
 
-        for (const action of selected.actions ?? []) {
-          quote.addText(' ').addButton(markdownButtonLabel(`${action.label}`), { data: commandText(action.command) });
-        }
-        md.addBlockquote(quote);
+        modeSections.push({ lines: [`【${selected.plotIndex}】${selected.title}`, selected.detail], lineActions: [[], actions] });
       } else {
-        md.addText('未找到这块灵田。');
-        appendCaveQueryAdvice(md, 'cave.view', '未找到这块灵田');
+        modeSections.push({ plain: true, lines: ['未找到这块灵田。'] });
+        for (const tip of caveRecoveryTips('cave.view', '未找到这块灵田')) {
+          modeSections.push({ lines: [`${tip.label}：${tip.description}`], actions: [{ label: tip.command.replace(/^\//, ''), command: tip.command }] });
+        }
       }
     } else {
-      const quote = Format.createMarkdown().addText('【药圃经营】阵法、访友与经营记录').addNewline();
-
-      for (const action of [
-        { label: '阵法', command: '/洞府阵法' },
-        { label: '访友', command: '/附近灵田' },
-        RECORD_BUTTON,
-        { label: '全部操作', command: '/我的灵田 操作' }
-      ]) {
-        quote.addText(' ').addButton(markdownButtonLabel(`${action.label}`), { data: commandText(action.command) });
-      }
-      md.addBlockquote(quote);
+      modeSections.push({
+        lines: ['【药圃经营】阵法、访友与经营记录'],
+        actions: [
+          { label: '阵法', command: '/洞府阵法' },
+          { label: '访友', command: '/附近灵田' },
+          RECORD_BUTTON,
+          { label: '全部操作', command: '/我的灵田 操作' }
+        ].map(action => ({ label: markdownButtonLabel(`${action.label}`), command: commandText(action.command) }))
+      });
     }
     void message.send(
-      FormatGui({
+      buildBubble({
         isPrivate,
         bid: targetBid,
         title: selected ? `第${selected.plotIndex}块灵田` : '药圃经营',
-        content: md,
+        sections: modeSections,
         footer: [
           {
             label: '返回灵田',
@@ -276,36 +266,33 @@ export function sendSelfCavePlotPage(options: SendSelfCavePlotPageOptions) {
   }
 
   if (options.showOperations) {
-    const md = Format.createMarkdown();
+    const operationSections: import('@src/response/presentation/sections').BubbleSection[] = [];
     const availablePlots = (plots ?? []).filter(plot => plot.actions?.length);
     const pagination = paginateCaveItems(availablePlots, options.page, '/我的灵田 操作 页 {page}');
+    const topLines = [`当前可开垦${availablePlots.filter(plot => plot.actions?.some(action => action.label === '开垦')).length}块（需备齐材料）`];
 
-    md.addText(`当前可开垦${availablePlots.filter(plot => plot.actions?.some(action => action.label === '开垦')).length}块（需备齐材料）`).addNewline();
     if (options.cultivationCostText) {
-      md.addText(options.cultivationCostText).addNewline();
+      topLines.push(options.cultivationCostText);
     }
-
+    operationSections.push({ plain: true, lines: topLines });
     for (const plot of pagination.items) {
-      const quote = Format.createMarkdown().addText(`【${plot.plotIndex}】${plot.title}`);
-
-      for (const action of plot.actions ?? []) {
-        quote.addText(' ').addButton(markdownButtonLabel(`${action.label}`), { data: commandText(action.command) });
-      }
-      quote.addNewline().addText(plot.detail);
-      md.addBlockquote(quote);
+      operationSections.push({
+        lines: [`【${plot.plotIndex}】${plot.title}`, plot.detail],
+        lineActions: [(plot.actions ?? []).map(action => ({ label: markdownButtonLabel(`${action.label}`), command: commandText(action.command) }))]
+      });
     }
     if (!availablePlots.length) {
-      md.addText('暂无可用操作');
+      operationSections.push({ plain: true, lines: ['暂无可用操作'] });
     }
     const canPlant = availablePlots.some(plot => plot.actions?.some(action => action.label === '播种'));
     const canCultivate = availablePlots.some(plot => plot.actions?.some(action => action.label === '开垦'));
 
     void message.send(
-      FormatGui({
+      buildBubble({
         isPrivate,
         bid: targetBid,
         title: '灵田操作',
-        content: md,
+        sections: operationSections,
         nav: pagination.nav,
         footer: [
           [...tendButtons, ...accelerateButtons],
@@ -321,18 +308,17 @@ export function sendSelfCavePlotPage(options: SendSelfCavePlotPageOptions) {
     return;
   }
   void message.send(
-    FormatGui({
+    buildBubble({
       isPrivate,
       bid: targetBid,
       title,
       header: herbalGardenTabs('plots'),
-      content,
+      sections,
       nav,
       footer: [[...tendButtons, ...qqOperationButtons], accelerateButtons, [CAVE_HOME_BUTTON, CAVE_FORMATION_BUTTON, CAVE_VISIT_BUTTON]]
     })
   );
 }
-
 type SendCavePlotLogPageOptions = {
   title: string;
   bid: string | number | undefined;
@@ -385,47 +371,34 @@ export function sendCavePlotLogPage(options: SendCavePlotLogPageOptions) {
 }
 export function sendPlantSeedPromptPage(options: SendPlantSeedPromptPageOptions) {
   const { title, bid, isPrivate, message, plots, leadText, targetLabel, remainingPlots, commandPrefix, options: seedOptions } = options;
-  const md = Format.createMarkdown();
+  const sections: import('@src/response/presentation/sections').BubbleSection[] = [];
   const targetBid = typeof bid === 'string' ? bid : bid === undefined ? undefined : String(bid);
   const pagination = paginateCaveItems(seedOptions, options.page, `${commandPrefix} 页 {page}`);
 
   if (leadText) {
-    md.addText(leadText);
-
-    if (seedOptions.length > 0) {
-      md.addNewline();
-      md.addNewline();
-    }
+    sections.push({ plain: true, lines: [leadText] });
   }
-
-  md.addText(`目标：${targetLabel}`);
-  if (remainingPlots > 1) {
-    md.addText(`（剩余${remainingPlots}块）`);
-  }
-  md.addNewline();
-  md.addNewline();
+  sections.push({
+    plain: true,
+    lines: [`目标：${targetLabel}${remainingPlots > 1 ? ` （剩余${remainingPlots}块）` : ''}`]
+  });
 
   if (seedOptions.length > 0) {
-    pagination.items.forEach((seed, index) => {
-      const seedMd = Format.createMarkdown().addText(`${seed.seedName} · 库存${seed.quantity}颗 · ${seed.matureHours}小时成熟`);
-
-      seedMd.addText(' ');
-      seedMd.addButton(markdownButtonLabel('播种'), { data: commandText(`${commandPrefix} ${seed.seedName}`) });
-      md.addBlockquote(seedMd);
-
-      if (index < pagination.items.length - 1) {
-        md.addNewline();
-      }
-    });
+    for (const seed of pagination.items) {
+      sections.push({
+        lines: [`${seed.seedName} · 库存${seed.quantity}颗 · ${seed.matureHours}小时成熟`],
+        lineActions: [[{ label: markdownButtonLabel('播种'), command: commandText(`${commandPrefix} ${seed.seedName}`) }]]
+      });
+    }
   } else {
-    md.addText('暂无可播种的灵种');
+    sections.push({ plain: true, lines: ['暂无可播种的灵种'] });
   }
   void message.send(
-    FormatGui({
+    buildBubble({
       isPrivate,
       bid: targetBid,
       title,
-      content: md,
+      sections,
       nav: pagination.nav,
       footer: [
         ...(seedOptions.length === 0
@@ -449,7 +422,6 @@ export function sendPlantSeedPromptPage(options: SendPlantSeedPromptPageOptions)
     })
   );
 }
-
 export function sendLingzhiGuidePromptPage(options: SendLingzhiGuidePromptPageOptions) {
   const { title, bid, isPrivate, message, leadText } = options;
   const md = Format.createMarkdown();
