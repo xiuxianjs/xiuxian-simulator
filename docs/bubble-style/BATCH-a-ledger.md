@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：83
+- 已改造：84
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：50
+- 待复核 / 改造：49
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -74,6 +74,7 @@
 | A-59 | 登天奖励 | BATCH-a-tianjiao-rewards-bubble.md | `1d149953` |
 | A-60 | 我的洞府 · 阵法 | BATCH-a-caveformation-info-bubble.md | `de563a19` |
 | A-61 | 我的洞府 · 灵药园记录 | BATCH-a-caveplot-logs-bubble.md | `4ad0b114` |
+| A-62 | 挑战凶兽（单轮） | BATCH-a-worldboss-challenge-single-bubble.md | `faff5c6e` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -242,7 +243,7 @@
 | `src/response/title/deactivateTitle/res.ts` | 已改造（A-1） |
 | `src/response/title/myTitles/res.ts` | 已改造（A-1） |
 | `src/response/tribulation/res.ts` | 待复核/改造 |
-| `src/response/worldBoss/challenge/res.ts` | 待复核/改造 |
+| `src/response/worldBoss/challenge/res.ts` | 已改造（A-62） |
 | `src/response/worldBoss/claim/res.ts` | 已改造（A-56） |
 | `src/response/worldBoss/info/res.ts` | 已改造（A-58） |
 | `src/response/worldBoss/rewards/res.ts` | 已改造（A-57） |
