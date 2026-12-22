@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：106
+- 已改造：108
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：27
+- 待复核 / 改造：25
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -97,6 +97,7 @@
 | A-82 | 本命物信息 | BATCH-a-soulartifact-info-bubble.md | `b3139159` |
 | A-83 | 我的装备 | BATCH-a-equipment-myequipments-bubble.md | `db0c8b03` |
 | A-84 | 查看战斗过程 | BATCH-a-battle-viewlog-bubble.md | `3869722d` |
+| A-85 | 任务取消 / 任务清空 | BATCH-a-task-cancel-clear-bubble.md | `b08f30e2` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -247,8 +248,8 @@
 | `src/response/storyline/claimAllChests/res.ts` | 已改造（A-66） |
 | `src/response/storyline/claimChest/res.ts` | 已改造（A-67） |
 | `src/response/task/alias/res.ts` | 待复核/改造 |
-| `src/response/task/cancel/res.ts` | 待复核/改造 |
-| `src/response/task/clear/res.ts` | 待复核/改造 |
+| `src/response/task/cancel/res.ts` | 已改造（A-85） |
+| `src/response/task/clear/res.ts` | 已改造（A-85） |
 | `src/response/task/continue/res.ts` | 待复核/改造 |
 | `src/response/task/execute/res.ts` | 待复核/改造 |
 | `src/response/task/overview/res.ts` | 待复核/改造 |

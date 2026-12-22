@@ -22,4 +22,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/task/views.ts`、`src/response/task/cancel/res.ts`、`src/response/task/clear/res.ts` + 本记录；覆盖 cancel/clear 两个入口）。
+- main：`b08f30e2`（Optimize task cancel and clear bubbles，已推送；覆盖 cancel/clear 两个入口；本行记录为后续文档补充提交）。
