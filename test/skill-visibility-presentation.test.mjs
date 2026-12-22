@@ -53,7 +53,7 @@ test('valid zero-padded IDs keep their raw value; ambiguous IDs and extra tokens
   const original=rows.find(r=>r.op==='skill-books.'+name&&r.result.success&&r.result.branch==='business'&&r.arguments.bookId==='1');
   const command=name==='hide'?'隐藏功法':'显示功法';
   for(const text of ['＃'+command+' 0001','/'+command+' 1.5 extra','/'+command+' 1e2']){
-   const row={...original,text,arguments:{bookId:text.includes('0001')?'0001':text.includes('1.5')?'1.5':'1e2'}};const actual=await run(name,row,false);if(!text.includes('0001')){assert.equal(state.calls,0);assert.equal(state.next,0);assert.equal(state.legacyCalls,0);assert.ok(bubbleSemantics(actual).text.includes('参数错误'));continue;}assert.equal(state.calls,1);assert.deepEqual(state.args,row.arguments);assert.deepEqual(actual,await run('old_'+name,row,false));
+   const row={...original,text,arguments:{bookId:text.includes('0001')?'0001':text.includes('1.5')?'1.5':'1e2'}};const actual=await run(name,row,false);if(!text.includes('0001')){assert.equal(state.calls,0);assert.equal(state.next,0);assert.equal(state.legacyCalls,0);assert.ok(bubbleSemantics(actual).text.includes('参数错误'));continue;}assert.equal(state.calls,1);assert.deepEqual(state.args,row.arguments);assert.ok(JSON.stringify(actual).includes(row.result.data.message));const zview=bubbleSemantics(actual);assert.ok(zview.commands.includes('/我的功法'));assert.ok(zview.commands.includes('/我的隐藏功法'));
   }
  }
 });

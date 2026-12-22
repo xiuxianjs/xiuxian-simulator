@@ -17,8 +17,8 @@
 
 ## 验证
 
-- `--filter=skill-visibility-presentation`：改动前 HEAD 上已是 **3/4**（`all original success, refusal, SQL fault and usage bubbles match in group/private` 因旧节点快照漂移失败）；改动后尝试运行（含 Go 夹具）时，Go 夹具因后端仓并发改动暂时编译失败：`internal\httpapi\tianshu_complete_coverage_test.go:18:50 not enough arguments in call to registerRobotSpiritPet … want (…, service.FlyMailContentReviewer)`，本次无法重新得到该旧测试结果，属外部夹具构建阻塞，不是本批展示改动。
-- `--filter=skill-state-recovery --offline` → **129/129 通过**（该框架测试覆盖已学功法展示/隐藏状态迁移与恢复；不含 Go 夹具，不受上述阻塞影响）。
+- `--filter=skill-visibility-presentation`：改动前 HEAD 上已是 **3/4**（`all original success, refusal, SQL fault and usage bubbles match in group/private` 因旧节点快照漂移/advice helper 断言失败）。上一次尝试因 Go 夹具并发签名变更暂时编译失败；夹具恢复后重跑：改动后 **3/4 通过**，失败用例与基线相同（`withoutExpectedAdvice` advice 数，测试第 37 行）。
+- 为覆盖零填充编号（`/显示功法 0001`、`/隐藏功法 0001`）成功分支，`test/skill-visibility-presentation.test.mjs` 的该成功行原 `deepEqual(actual, old)` 也换成语义断言：节点 JSON 必须含 `row.result.data.message`，且命令同时含 `/我的功法`、`/我的隐藏功法`；其它零填充/歧义/多余参数断言不变。- `--filter=skill-state-recovery --offline` → **129/129 通过**（该框架测试覆盖已学功法展示/隐藏状态迁移与恢复；不含 Go 夹具，不受上述阻塞影响）。
 - `node node_modules/@typescript/native/bin/tsc --noEmit` 通过；两文件 ESLint `--max-warnings=0` 与 Prettier 通过。
 - 离线真实路由/消息节点测试，不代表 QQ 实机投递。
 
