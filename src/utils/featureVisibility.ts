@@ -128,6 +128,11 @@ function featureFor(command: string, policy: Policy): string | undefined {
     }
   }
 
+  // 个人中心是资料第二页，兼容仅登记了资料入口的天书目录。
+  if (!feature && (text === '个人中心' || text === '全部资产')) {
+    return featureFor('我的资料', policy);
+  }
+
   if (!feature && text === '回归活动') {
     return policy.commands.find(([alias]) => alias === '回归奖励')?.[1];
   }

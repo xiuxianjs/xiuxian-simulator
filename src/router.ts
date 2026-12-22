@@ -266,6 +266,8 @@ export function createGameRouter() {
     );
 
     // 个人信息链
+    xiuxian.use('全部资产', withAccessFacts(['resourceSettlement', 'homeOverview'], () => import('@src/response/message/me/assets')));
+    xiuxian.use('个人中心', withAccessFacts(['resourceSettlement', 'homeOverview'], () => import('@src/response/message/me/center')));
     xiuxian.use(
       ['我', '我的信息', '我的资料', '我的编号', '我的控制台', '个人信息', '个人资料', '个人编号', '个人控制台'],
       withAccessFacts(['resourceSettlement', 'homeOverview'], () => measureTransportStage('home.route.import', () => import('@src/response/message/me/res')))

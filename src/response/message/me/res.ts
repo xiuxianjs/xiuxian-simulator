@@ -1,6 +1,7 @@
 import { getRobotHomeOverview } from '@src/api/bot/robot-business';
 import type { HomeNotificationItem, HomeNotificationType } from '@src/api/schemas/home-notification-query';
 import App from '@src/response-apps/message/me/app';
+import { assetContent, personalCenterContent } from './centerView';
 import { selects } from '@src/response/config';
 import { section } from '@src/response/presentation';
 import { spiritPetBloodlineName } from '@src/response/spiritPet/statPresentation';
@@ -64,7 +65,7 @@ const toNotificationButton = (notification: HomeNotificationItem, canUseFifthLay
  * - 无角色：静默结束。
  * - 有角色：展示角色概览与快捷操作按钮。
  */
-export const showPlayerHome = (e: GameEvent) => measureTransportStage(
+export const showPlayerHome = (e: GameEvent, page: 'home' | 'center' | 'assets' = 'home') => measureTransportStage(
     'home.handler',
     async () => {
       transportCheckpoint('home.route.enter', e);
@@ -118,6 +119,32 @@ export const showPlayerHome = (e: GameEvent) => measureTransportStage(
           return;
         }
 
+        const header = [
+          { label: '签到', command: '/签到' },
+          { label: '任务', command: '/任务面板' },
+          { label: '天书', command: '/天书' },
+          { label: '帮助', command: '/修仙帮助' }
+        ];
+
+        if (page !== 'home') {
+          const assets = page === 'assets';
+
+          await message.send(
+            FormatGui({
+              isPrivate,
+              bid,
+              title: assets ? '全部资产' : '个人中心',
+              header,
+              content: assets ? assetContent(res.data.centerBalances) : personalCenterContent(res.data, isPrivate),
+              footer: assets
+                ? [{ label: '返回个人中心', command: '/个人中心' }, { label: '返回资料', command: '/我的资料' }]
+                : [{ label: '全部资产', command: '/全部资产' }, { label: '我的设置', command: '/我的设置' }, { label: '返回资料', command: '/我的资料' }]
+            })
+          );
+
+          return;
+        }
+
         const portrait = response.data.spiritPetPortrait;
         const petImageUrl = portrait ? (await readSpiritPetPortrait(e, portrait.species, portrait.bloodline))?.url : undefined;
         const payload = measureTransportStageSync(
@@ -150,10 +177,7 @@ export const showPlayerHome = (e: GameEvent) => measureTransportStage(
 
             // QQ 官方 Markdown 不支持 LaTeX 公式，月卡彩色道号会原样显示为 $\color{...}$ 乱码，统一按普通文本展示。
             contentMd.addText(`道号：${data.profile.name} `);
-            addOptions(contentMd, [
-              { label: '改名', command: '/改名 ', autoEnter: false },
-              { label: '状态', command: '/我的状态' }
-            ]);
+            addOptions(contentMd, [{ label: '状态', command: '/我的状态' }]);
 
             contentMd.addText(data.profile.mid ? `MID：${data.profile.mid} ` : `UID：${data.profile.uid} `);
 
@@ -176,20 +200,12 @@ export const showPlayerHome = (e: GameEvent) => measureTransportStage(
               socialButtons.push({ label: '结交', command: `/结交 ${data.actions.socialTargetUid}` });
             }
 
-            contentMd.addText(`性别：${data.profile.genderText} `);
-            appendButtons(contentMd, [{ label: '改性', command: `/改性 ${data.profile.nextGenderText}` }]);
-            contentMd.addNewline();
-
             if (data.guildName !== undefined) {
               contentMd.addText(`宗门：${data.guildName ?? '无'}`);
               if (!isPrivate && data.guildName && data.guildId) {
                 contentMd.addText(' ').addButton(markdownButtonLabel('加入'), { data: commandText(`/加入宗门 ${data.guildId}`), autoEnter: false });
               }
               contentMd.addNewline();
-            }
-
-            if (data.profile.signature) {
-              contentMd.addBlockquote(Format.createMarkdown().addText(data.profile.signature));
             }
 
             contentMd.addText(`战力：${data.stats.combatPower}`);
@@ -256,24 +272,12 @@ export const showPlayerHome = (e: GameEvent) => measureTransportStage(
               );
             }
 
-            const header = [
-              { label: '签到', command: '/签到' },
-              { label: '任务', command: '/任务面板' },
-              { label: '天书', command: '/天书' },
-              { label: '帮助', command: '/修仙帮助' }
-            ];
-
             const footer = [
-              ...(!isEarlyStarter || isPrivate
-                ? [
-                    [
-                      // { label: '主题', command: '/我的主题' }, // 主题切换下架
-                      { label: '改签名', command: '/改签名 ', autoEnter: false },
-                      ...(!isEarlyStarter ? [{ label: '改称号', command: '/我的称号' }] : []),
-                      { label: '设置', command: '/我的设置 ', autoEnter: false }
-                    ]
-                  ]
-                : []),
+              [
+                { label: '个人中心', command: '/个人中心' },
+                { label: '充值', command: '/充值' },
+                { label: '设置', command: '/我的设置' }
+              ],
               [
                 { label: '宗门', command: '/我的宗门' },
                 { label: '洞府', command: '/我的洞府' },
@@ -331,4 +335,4 @@ export const showPlayerHome = (e: GameEvent) => measureTransportStage(
     e
   );
 
-export default onResponse(selects, showPlayerHome);
+export default onResponse(selects, e => showPlayerHome(e));

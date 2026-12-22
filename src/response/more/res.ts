@@ -319,7 +319,7 @@ export default onResponse(selects, async e => {
     if (roots.length === 0) {
       md.addText('状态：暂无已开放的玩法分类。');
     }
-    const { pinned, url } = getOfficialGroupButton();
+    const { url } = getOfficialGroupButton();
 
     await message.send(
       FormatGui({
@@ -339,7 +339,11 @@ export default onResponse(selects, async e => {
           ],
           [backToProfile]
         ],
-        keyboard: !pinned && url ? [{ label: '加入群聊', command: url, type: 'link' }] : []
+        includePinnedGroup: false,
+        keyboard: [
+          ...(url ? [{ label: '加入群聊', command: url, type: 'link' as const }] : []),
+          { label: '加入频道', command: 'https://pd.qq.com/s/b5peky32q', type: 'link' }
+        ]
       })
     );
   } else {

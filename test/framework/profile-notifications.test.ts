@@ -253,13 +253,13 @@ for (const privateChat of [false, true]) {
       assert.doesNotMatch(nodes, /textcolor|\\\\color\{|\\\\text\{/, nodes);
       assert.match(view.text, /UID：1 /);
       assert.match(view.text, /道号：测试道友/);
-      assert.ok(view.commands.includes('/改名 '));
+      assert.ok(view.commands.includes('/个人中心'));
       assert.equal(requests.filter(r => !r.path.endsWith('/online-encounter.check')).length, 1);
     });
   }
 }
 
-test('道号按普通文本展示，同行提供改名和状态查询入口', async t => {
+test('道号按普通文本展示，保留原版顶部导航，底部提供个人中心、充值和设置', async t => {
   const name = 'A$\\{👩‍🚀';
   const { app, requests } = await gameFixture(t, r => {
     if (r.path.endsWith('/status-effects.list')) {
@@ -279,14 +279,44 @@ test('道号按普通文本展示，同行提供改名和状态查询入口', as
   const view = inspectMessage(result.messages[0].nodes);
   assert.doesNotMatch(JSON.stringify(result.messages[0].nodes), /\\\\color\{|\\\\text\{/);
   assert.ok(view.text.includes(name));
-  assert.ok(view.commands.includes('/改名 '));
+  assert.ok(view.commands.includes('/个人中心'));
   const markdown = result.messages[0].nodes.flatMap(node => node.type === 'Markdown' ? node.value : []);
-  const renameIndex = markdown.findIndex(node => node.type === 'MD.button' && node.options?.data === '/改名 ' && node.options.autoEnter === false);
-  assert.ok(renameIndex >= 0);
-  const status = markdown.slice(renameIndex + 1).find(node => node.type === 'MD.button' || node.type === 'MD.newline');
+  const buttons = markdown.flatMap(node => node.type === 'MD.button' ? [node.options?.data] : []);
+  const header = ['/签到', '/任务面板', '/天书', '/修仙帮助'];
+  assert.deepEqual(buttons.slice(0, 4), header);
+  assert.deepEqual(buttons.slice(-11, -8), ['/个人中心', '/充值', '/我的设置']);
+  const status = markdown.find(node => node.type === 'MD.button' && node.options?.data === '/我的状态');
   assert.ok(status?.type === 'MD.button');
   assert.equal(status.options?.data, '/我的状态');
 
+  assert.ok(view.commands.includes('/充值'));
+  assert.ok(!view.commands.some(command => /^\/(改|我的称号)/.test(command)));
+  const center = await dispatch('/个人中心');
+  assert.deepEqual(center.errors, []);
+  const card = inspectMessage(center.messages[0].nodes);
+  for (const cmd of ['/我的设置', '/我的资料', '/我的称号']) assert.ok(card.commands.includes(cmd), cmd);
+  const centerHeader = center.messages[0].nodes.flatMap(node => node.type === 'Markdown' ? node.value : [])
+    .flatMap(node => node.type === 'MD.button' ? [node.options?.data] : []);
+  assert.deepEqual(centerHeader.slice(0, 4), header);
+  const rows = center.messages[0].nodes.flatMap(node => node.type === 'BT.group' ? node.value.map(row => row.value) : []);
+  assert.deepEqual(rows.map(row => row.map(button => button.value)), [['我', '战', '本', '动', '店']]);
+  const fields = center.messages[0].nodes.flatMap(node => node.type === 'Markdown' ? node.value : [])
+    .flatMap(node => node.type === 'MD.blockquote' && Array.isArray(node.value) ? node.value : []);
+  for (const [label, cmd] of [['道号', '/改名 '], ['性别', '/改性 女'], ['称号', '/我的称号'], ['签名', '/改签名 ']]) {
+    const index = fields.findIndex(node => node.type === 'MD.text' && node.value.startsWith(label + '：'));
+    assert.ok(index >= 0);
+    const button = fields.slice(index + 1).find(node => node.type === 'MD.button' || node.type === 'MD.newline');
+    assert.ok(button?.type === 'MD.button');
+    assert.equal(button.options?.data, cmd);
+    if (cmd !== '/我的称号') assert.equal(button.options?.autoEnter, false);
+  }
+  assert.match(card.text, /性别：男[^\n]*消耗改性卡/);
+  assert.doesNotMatch(card.text, /改性别需消耗改性卡，请核对后发送/);
+  assert.ok(card.commands.includes('/全部资产'));
+  assert.doesNotMatch(card.text, /入道：|炼体：|仙途荣誉|仙缘关系|月卡：|上次签到/);
+  assert.match(card.text, /\nUID：1\n/);
+  assert.match(card.text, /暂未获取余额/);
+  assert.doesNotMatch(card.text, /灵晶：0/);
   const statusResult = await dispatch(status.options.data);
   assert.deepEqual(statusResult.errors, []);
   assert.equal(statusResult.messages.length, 1);
@@ -374,26 +404,21 @@ for (const privateChat of [false, true]) {
         profile: { ...profile, user: { ...profile.user, signature } },
         notifications: [], atmosphere: { text: null, kind: 'none' }
       }));
-      const input = { text: '/我的资料', platform: 'qq-bot' };
-      const result = await app.runHandler(handler, privateChat ? app.events.privateMessage(input) : app.events.groupMessage(input));
+      await app.mount({ responseRouter: router });
+      const dispatch = (text: string) => {
+        const input = { text, platform: 'qq-bot' };
+        return app.dispatch(privateChat ? app.events.privateMessage(input) : app.events.groupMessage(input));
+      };
+      const home = await dispatch('/我的资料');
+      if (signature.trim()) assert.ok(!inspectMessage(home.messages[0].nodes).text.includes(signature));
+      const result = await dispatch('/个人中心');
       assert.deepEqual(result.errors, []);
       assert.equal(result.messages.length, 1);
       assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
-      const view = inspectMessage(result.messages[0].nodes);
-      const markdownNodes = result.messages[0].nodes.flatMap(node => node.type === 'Markdown' ? node.value : []);
-      const signatureQuotes = markdownNodes.filter(node => node.type === 'MD.blockquote' && Array.isArray(node.value) &&
-        node.value.some(child => child.type === 'MD.text' && child.value === signature));
-      assert.equal(signatureQuotes.length, signature.trim() ? 1 : 0);
-      const powerIndex = markdownNodes.findIndex(node => node.type === 'MD.text' && node.value.startsWith('战力：'));
-      assert.ok(powerIndex > 1);
-      assert.equal(markdownNodes[powerIndex - 1].type, signature.trim() ? 'MD.blockquote' : 'MD.newline');
-      if (!signature.trim()) assert.notEqual(markdownNodes[powerIndex - 2].type, 'MD.newline');
-      assert.equal(markdownNodes.filter(node => node.type === 'MD.blockquote').length, signature.trim() ? 1 : 0);
-      assert.ok(!markdownNodes.some(node => node.type === 'MD.text' && node.value === signature));
-      assert.doesNotMatch(view.text, /(?:个性|个人)签名：|上限：50字|保存前需通过 AI 审核/);
-      const editButton = result.messages[0].nodes
-        .flatMap(node => node.type === 'Markdown' ? node.value : [])
-        .find(node => node.type === 'MD.button' && node.options?.data === '/改签名 ');
+      const fields = result.messages[0].nodes.flatMap(node => node.type === 'Markdown' ? node.value : [])
+        .flatMap(node => node.type === 'MD.blockquote' && Array.isArray(node.value) ? node.value : []);
+      assert.ok(fields.some(node => node.type === 'MD.text' && node.value.trim() === '签名：' + (signature.trim() || '未设置')));
+      const editButton = fields.find(node => node.type === 'MD.button' && node.options?.data === '/改签名 ');
       assert.ok(editButton?.type === 'MD.button');
       assert.equal(editButton.options?.autoEnter, false);
     });
@@ -420,6 +445,56 @@ test('主页优先展示 MID，未绑定时回退 UID，交互按钮使用数字
     assert.ok(view.commands.includes('/战力对比 1'));
     assert.ok(!view.commands.includes('/战力对比'));
     mid = undefined;
+  }
+});
+
+test('个人中心按服务端余额展示货币、零值和大整数，首页不展示余额', async t => {
+  const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, {
+    profile: { ...profile, user: { ...profile.user, mid: 'QX202612221234567890', createdAt: '2026-02-01T17:00:00Z', lastCheckInTime: '2026-03-01T10:00:00Z' }, homeView: { ...profile.homeView, hasMonthCard: true } },
+    guildName: '青云宗', bodyTrainingRealm: '淬体', notifications: [], atmosphere: { text: null, kind: 'none' },
+    centerHighlights: { cultivationDays: 129, serverRank: 65, realmRank: 8, towerLayer: 37, achievements: 82,
+      guildRole: '长老', companion: '月下', companionDays: 68 },
+    centerBalances: { spiritStone: '9007199254740993', spiritsCrystal: '0', spiritsMilk: '325', fishingCoin: '80',
+      signInCoin: '120', towerScore: '61', reputation: '12', tongxin: '8', greenBottle: 'invalid' }
+  }));
+  await app.mount({ responseRouter: router });
+  const open = async (text: string) => {
+    const result = await app.dispatch(app.events.privateMessage({ text, platform: 'qq-bot' }));
+    assert.deepEqual(result.errors, []);
+    return inspectMessage(result.messages[0].nodes).text;
+  };
+  const card = await open('/个人中心');
+  assert.equal(requests.filter(r => r.path.endsWith('/home-overview')).length, 1);
+  for (const expected of ['灵石：9,007,199,254,740,993', '灵晶：0', '道晶：325', '修行档案\n境界：炼气',
+    '宗门：青云宗 · 长老', '道侣：月下 · 结缘第 68 天', '炼体：淬体', '本服战力：第 65 名', '同境战力：第 8 名',
+    '镇妖塔：最高 37 层', '成就：已达成 82 项']) {
+    assert.ok(card.includes(expected), expected);
+  }
+  assert.match(card, /境界：炼气\n战力：20\n灵根：暂无\n炼体：淬体\n入道：129 天\nMID：QX202612221234567890\n/);
+  assert.doesNotMatch(card, /UID：|invalid|月卡：|上次签到|入道日期|小绿瓶|塔分|签到币|同心值|声望|灵鳞钱/);
+  const assets = await open('/全部资产');
+  for (const expected of ['灵石：9,007,199,254,740,993', '灵晶：0', '道晶：325', '灵鳞钱：80', '签到币：120', '塔分：61',
+    '声望：12', '同心值：8', '小绿瓶：暂不可用']) assert.ok(assets.includes(expected), expected);
+  assert.doesNotMatch(assets, /仙途荣誉|仙缘关系|invalid/);
+  assert.doesNotMatch(await open('/我的资料'), /个人财富|仙途荣誉|仙缘关系|货币与资源|灵晶：|道晶：/);
+});
+
+test('个人中心沿用新手称号与私聊签名入口限制', async t => {
+  const { app } = await gameFixture(t, r => businessEnvelope(r.bid, {
+    profile: { ...profile, user: { ...profile.user, gender: 2 }, homeView: { ...profile.homeView, isEarlyStarter: true } },
+    notifications: [], atmosphere: { text: null, kind: 'none' }
+  }));
+  await app.mount({ responseRouter: router });
+  const input = { text: '/个人中心', platform: 'qq-bot' };
+  for (const privateChat of [false, true]) {
+    const result = await app.dispatch(privateChat ? app.events.privateMessage(input) : app.events.groupMessage(input));
+    assert.deepEqual(result.errors, []);
+    const fields = result.messages[0].nodes.flatMap(node => node.type === 'Markdown' ? node.value : [])
+      .flatMap(node => node.type === 'MD.blockquote' && Array.isArray(node.value) ? node.value : []);
+    const has = (command: string) => fields.some(node => node.type === 'MD.button' && node.options?.data === command);
+    assert.equal(has('/我的称号'), false);
+    assert.equal(has('/改签名 '), privateChat);
+    assert.ok(has('/改性 男'));
   }
 });
 
@@ -456,6 +531,7 @@ for (const mode of ['combined', 'legacy', 'malformed'] as const) {
       assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
       const view = inspectMessage(result.messages[0].nodes);
       assert.ok(view.commands.includes('/储物袋'));
+      assert.ok(view.commands.includes('/个人中心'));
       assert.ok(!view.commands.includes('/我的邮件'));
     }
     assert.equal(requests.filter(r => r.path.endsWith('/home-overview')).length, 2);
@@ -504,7 +580,7 @@ test('个人活动保留新人狂欢和回归活动，资料页不展示这两�
     assert.equal(view.commands.includes('/回归活动'), text === '/我的活动', text);
     assert.equal(view.commands.includes('/新人狂欢'), showsNewcomer, text);
     if (text === '/我的活动') {
-      assert.match(view.text, /新人狂欢[^\n]*初入仙途[^\n]*\n+[^\n]*回归活动[^\n]*查看回归资格与签到奖励/);
+      assert.match(view.text, /初入仙途[^\n]*\n[^\n]*新人狂欢[^\n]*\n+[^\n]*查看回归资格与签到奖励[^\n]*\n[^\n]*回归活动/);
     }
   }
 

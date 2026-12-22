@@ -192,6 +192,8 @@ export const FormatGui = (params: {
   footer?: GuiFooter;
   /** 独立按钮行，显示在底部导航上方。 */
   keyboard?: GuiFooter;
+  /** 页面自带群聊入口时，避免重复显示全局群聊按钮。 */
+  includePinnedGroup?: boolean;
   bar?: GuiButton[] | false;
 }) => {
   const format = Format.create();
@@ -350,7 +352,7 @@ export const FormatGui = (params: {
       }
     });
 
-    if (bar === undefined) {
+    if (bar === undefined && params.includePinnedGroup !== false) {
       const { pinned, url } = getOfficialGroupButton();
 
       if (pinned && url) {

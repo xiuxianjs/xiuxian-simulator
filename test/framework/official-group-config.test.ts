@@ -45,15 +45,18 @@ test('官群入口按配置在更多和默认底栏之间移动', async t => {
     });
     for (const isMore of [true, false]) {
       const rows = await keyboard(isMore ? app.runHandler(more, event()) : app.runHandler(navigation, event()));
-      const expected = url && (pinned || isMore) ? [pinned ? '点击加入群聊' : '加入群聊'] : [];
+      const expected = isMore ? [...(url ? ['加入群聊'] : []), '加入频道'] : pinned && url ? ['点击加入群聊'] : [];
       const links = rows.flat().filter(button => button.options?.type === 'link');
       assert.deepEqual(links.map(button => button.value), expected);
-      if (expected.length > 0) {
+      if (url && links.length) {
         assert.equal(links[0].options?.data, url);
       }
       const navigationRow = ['我', '战', '本', '动', '店'];
-      assert.deepEqual(rows.at(pinned && url ? -2 : -1)?.map(button => button.value), navigationRow);
-      if (pinned && url) {
+      assert.deepEqual(rows.at(!isMore && pinned && url ? -2 : -1)?.map(button => button.value), navigationRow);
+      if (isMore) {
+        assert.deepEqual(rows.at(-2)?.map(button => button.value), expected);
+        assert.equal(links.at(-1)?.options?.data, 'https://pd.qq.com/s/b5peky32q');
+      } else if (pinned && url) {
         assert.deepEqual(rows.at(-1)?.map(button => button.value), expected);
       }
     }

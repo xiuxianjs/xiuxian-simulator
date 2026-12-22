@@ -1,7 +1,7 @@
 import { getCurrentEvent } from 'alemonjs';
 import { getEventAccessFacts } from './access-facts';
 import { requestBackend } from './client';
-import type { HomeOverviewData } from '../schemas/player-overview';
+import { centerBalanceKeys, type CenterBalances, type CenterHighlights, type HomeOverviewData } from '../schemas/player-overview';
 import type { BackendRequestContext } from './context';
 import { validatePlayerProfile } from './player-profile-query';
 import { validateHomeNotifications } from './home-notification-queries';
@@ -52,6 +52,36 @@ export function validateHomeOverview(data: HomeOverviewData, uid?: number): Home
     throw new Error('主页宗门响应不完整');
   }
 
+  const centerHighlights: CenterHighlights = {};
+  const highlights = data.centerHighlights;
+
+  if (profile.found && highlights) {
+    for (const key of ['cultivationDays', 'serverRank', 'realmRank', 'towerLayer', 'achievements', 'companionDays'] as const) {
+      const value = highlights[key];
+
+      if (typeof value === 'number' && Number.isSafeInteger(value) && (value > 0 || (key === 'achievements' && value === 0))) {
+        centerHighlights[key] = value;
+      }
+    }
+    for (const key of ['guildRole', 'companion'] as const) {
+      const value = highlights[key];
+
+      if (typeof value === 'string' && value.trim() && !/[\r\n]/.test(value)) {
+        centerHighlights[key] = value.trim();
+      }
+    }
+  }
+  const centerBalances: CenterBalances = {};
+
+  if (profile.found && data.centerBalances) {
+    for (const key of centerBalanceKeys) {
+      const value = data.centerBalances[key];
+
+      if (typeof value === 'string' && /^-?\d{1,19}$/.test(value)) {
+        centerBalances[key] = value;
+      }
+    }
+  }
   const guildId = data.guildId;
   const bodyTrainingRealm = data.bodyTrainingRealm;
   const vitality = data.cultivationVitality;
@@ -78,6 +108,8 @@ export function validateHomeOverview(data: HomeOverviewData, uid?: number): Home
 
   return {
     profile,
+    ...(Object.keys(centerHighlights).length ? { centerHighlights } : {}),
+    ...(Object.keys(centerBalances).length ? { centerBalances } : {}),
     ...(spiritPetPortrait ? { spiritPetPortrait } : {}),
     ...(profile.found && safeVitality
       ? {
