@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：103
+- 已改造：104
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：30
+- 待复核 / 改造：29
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -94,6 +94,7 @@
 | A-79 | 查看功法详情 | BATCH-a-skillbook-detail-bubble.md | `92ba57be` |
 | A-80 | 装备详情 | BATCH-a-equipment-detail-bubble.md | `53eb5c9f` |
 | A-81 | 本命物详情 | BATCH-a-soulartifact-detail-bubble.md | `845c0b6b` |
+| A-82 | 本命物信息 | BATCH-a-soulartifact-info-bubble.md | `b3139159` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -224,7 +225,7 @@
 | `src/response/skillBook/wudao/res.ts` | 已改造（A-77） |
 | `src/response/soulArtifact/detail/res.ts` | 已改造（A-81） |
 | `src/response/soulArtifact/gradeUp/res.ts` | 已改造（A-34） |
-| `src/response/soulArtifact/info/res.ts` | 待复核/改造 |
+| `src/response/soulArtifact/info/res.ts` | 已改造（A-82） |
 | `src/response/soulArtifact/upgrade/res.ts` | 已改造（A-33） |
 | `src/response/soulArtifact/washCancel/res.ts` | 已改造（A-27） |
 | `src/response/soulArtifact/washConfirm/res.ts` | 已改造（A-27） |

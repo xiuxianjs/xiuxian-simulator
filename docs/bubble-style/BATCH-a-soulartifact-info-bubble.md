@@ -26,4 +26,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/soulArtifact/info/res.ts` + 本记录）。
+- main：`b3139159`（Optimize soul artifact info bubble，已推送；本行记录为后续文档补充提交）。
