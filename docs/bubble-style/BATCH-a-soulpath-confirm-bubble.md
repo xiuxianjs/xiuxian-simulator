@@ -26,4 +26,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/soulPath/confirm/res.ts` + 本记录）。
+- main：`dff4a769`（Optimize soul path confirmation result bubble，已推送；本行记录为后续文档补充提交）。
