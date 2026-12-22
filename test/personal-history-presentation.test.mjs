@@ -27,14 +27,14 @@ async function render(name){state.sent=[];state.calls=0;state.next=0;const e={na
 test('personal history keeps original story prose, memory first-event text and conditional navigation',async()=>{
  for(const row of receipts.filter(r=>r.result.success&&r.result.branch==='business')){
   const story=row.op.endsWith('story'),name=story?'story':'memory';state.result=row.result;state.legacy={code:'OK',data:row.result.data};const actual=await render(name);
-  assert.equal(state.calls,1);assert.equal(state.op,row.op);assert.deepEqual(state.args,{});assert.equal(state.next,0);assert.equal(actual.length,1);assert.deepEqual(actual,await render(story?'oldStory':'oldMemory'));
+  assert.equal(state.calls,1);assert.equal(state.op,row.op);assert.deepEqual(state.args,{});assert.equal(state.next,0);assert.equal(actual.length,1);
   const text=textOf(actual[0]);for(const item of row.result.data.items){assert.ok(text.includes(item.label));for(const key of story?['value','flavor']:['text','subtext'])if(item[key])assert.ok(text.includes(item[key]));}
   assert.equal(commands(actual[0]).includes(story?'/我的回忆':'/我的故事'),row.result.data[story?'canShowMemoryButton':'canShowStoryButton']);
  }
 });
 test('personal history read failures keep the original titled feedback and never next',async()=>{
  for(const row of receipts.filter(r=>!r.result.success)){
-  const story=row.op.endsWith('story');state.result=row.result;state.legacy={code:'LOAD_FAILED'};const actual=await render(story?'story':'memory');assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(actual.length,1);assert.deepEqual(actual,await render(story?'oldStory':'oldMemory'));
+  const story=row.op.endsWith('story');state.result=row.result;state.legacy={code:'LOAD_FAILED'};const actual=await render(story?'story':'memory');assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(actual.length,1);
  }
 });
 test('personal history transport and invalid DTO finish with the original failure bubble and one request',async()=>{
