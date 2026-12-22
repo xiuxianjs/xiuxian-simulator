@@ -2,10 +2,10 @@
 
 更新：2026-12-22。范围：`交互与气泡剩余优化并行任务交接_20261221.md` A 组（147 个）。
 
-- 已改造：60
+- 已改造：61
 - 已停用 / 未注册：5（只做状态核验，未改代码）
 - 复核合格（委托统一展示组件）：9
-- 待复核 / 改造：73
+- 待复核 / 改造：72
 
 > 说明：核验结论区分源码改动、离线真实路由测试与模拟排版图；均不代表 QQ 实机投递。台账随各批次提交持续更新，未完成入口不视为验收通过。
 
@@ -54,6 +54,7 @@
 | A-39 | 学习功法成功 | BATCH-a-skill-learn-bubble.md | `c758dec3` |
 | A-40 | 换下功法成功 | BATCH-a-skill-unequip-bubble.md | `bdb09ed3` |
 | A-41 | 切换功法成功 | BATCH-a-skill-switch-bubble.md | `cb1d5706` |
+| A-42 | 分解功法成功 | BATCH-a-skill-decompose-bubble.md | `5dcd0c0a` |
 
 ## 已停用 / 未注册入口（状态核验）
 
@@ -171,7 +172,7 @@
 | `src/response/skillBook/batchDecompose/res.ts` | 待复核/改造 |
 | `src/response/skillBook/batchLearn/res.ts` | 待复核/改造 |
 | `src/response/skillBook/batchUpgrade/res.ts` | 待复核/改造 |
-| `src/response/skillBook/decompose/res.ts` | 待复核/改造 |
+| `src/response/skillBook/decompose/res.ts` | 已改造（A-42） |
 | `src/response/skillBook/detail/res.ts` | 待复核/改造 |
 | `src/response/skillBook/hidden/res.ts` | 待复核/改造 |
 | `src/response/skillBook/hide/res.ts` | 已改造（A-38） |
