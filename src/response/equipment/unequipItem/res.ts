@@ -1,6 +1,6 @@
-import { appendRecoveryChanges } from '@src/utils/resourceRecoveryDisplay';
 import { appendMiddlewareAdvice, appendMiddlewareBlocks } from '@src/response/middlewareReply';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
+import { buildBubble } from '@src/response/presentation/bubble';
 import { equipmentRecoveryTips } from '@src/response/equipmentRecovery';
 import { useMessage } from '@src/utils/useMessage';
 import { parseRobotEquipmentUnequipOne } from '@src/api/bot/equipment-unequip-one';
@@ -61,13 +61,17 @@ export default onResponse(selects, async e => {
     if (result.handled) {
       return;
     }
-    const md = Format.createMarkdown();
+    const sections = [{ lines: [`成功卸下${equipmentTypeName}`] }, ...(result.data.recoveryChanges?.length ? [{ lines: result.data.recoveryChanges }] : [])];
 
-    md.addText(`成功卸下${equipmentTypeName}`);
-    appendRecoveryChanges(md, result.data.recoveryChanges);
-    md.addNewline();
-
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer: [{ label: '我的装备', command: '/我的装备' }] }));
+    void message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '',
+        sections,
+        footer: [{ label: '我的装备', command: '/我的装备' }]
+      })
+    );
   } catch (error) {
     logger.error('卸下装备操作失败:', error);
     const md = Format.createMarkdown();
