@@ -26,4 +26,4 @@
 
 ## 提交
 
-- 功能提交见本轮 main 提交（范围：`src/response/ranking/viewMonthlyRewards/res.ts` + 本记录）。
+- main：`433d9ad6`（Optimize tower monthly reward list bubble，已推送；本行记录为后续文档补充提交）。
