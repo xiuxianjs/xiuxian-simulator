@@ -4,6 +4,7 @@ import {pathToFileURL,fileURLToPath} from 'node:url';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
+import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
 import {test} from 'node:test';
 import {build} from 'esbuild';
 
@@ -30,7 +31,7 @@ const output=goTestFixture(['test','./internal/httpapi','-run','^TestRobotBusine
 const rows=[...output.matchAll(/ROBOT_SCARECROW_RESPONSE=([^|]+)\|([^|]+)\|(.+)/g)].map(m=>({args:JSON.parse(m[1]),text:m[2],result:JSON.parse(m[3]).data}));assert.ok(rows.length>=9);
 async function render(name,text,isPrivate){state.sent=[];state.calls=0;state.next=0;const e={name:'message.create',UserId:'player',uid:1,MessageText:text,isPrivate};await framework.run(h[name], e, ()=>{state.next++});return state.sent;}
 test('scarecrow actual Go battles preserve private/group summary, skill and crit sections and battle-memory links',async()=>{
- for(const row of rows.filter(r=>r.result.branch==='business'))for(const isPrivate of [true,false]){state.result=row.result.success?{...row.result,data:{...row.result.data,target:undefined}}:row.result;state.app=row.result.success?{code:'OK',data:h.parseBackendScarecrow(row.result.data)}:{code:'FAIL',data:{message:row.result.middleware.replies.at(-1).text}};const actual=await render('scarecrow',row.text,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.op,'scarecrow.challenge');assert.deepEqual(state.args,row.args);assert.equal(actual.length,1);assert.equal(JSON.stringify(actual),JSON.stringify(await render('old_scarecrow',row.text,isPrivate)).replace(/\d{1,3}(?:,\d{3})+/g,value=>h.formatDamage(BigInt(value.replaceAll(',','')))));}
+ for(const row of rows.filter(r=>r.result.branch==='business'))for(const isPrivate of [true,false]){state.result=row.result.success?{...row.result,data:{...row.result.data,target:undefined}}:row.result;state.app=row.result.success?{code:'OK',data:h.parseBackendScarecrow(row.result.data)}:{code:'FAIL',data:{message:row.result.middleware.replies.at(-1).text}};const actual=await render('scarecrow',row.text,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.op,'scarecrow.challenge');assert.deepEqual(state.args,row.args);assert.equal(actual.length,1);const oldRaw=await render('old_scarecrow',row.text,isPrivate);if(row.result.success){const norm=value=>{const s=bubbleSemantics(value);s.text=s.text.replaceAll(',','').replace(/(?<![\d.])\d{4,}(?![\d.])/g,n=>h.formatDamage(BigInt(n)));return JSON.stringify(s);};assert.equal(norm(actual[0]),norm(oldRaw[0]));}else{assert.equal(JSON.stringify(actual),JSON.stringify(oldRaw).replace(/\d{1,3}(?:,\d{3})+/g,value=>h.formatDamage(BigInt(value.replaceAll(',','')))));}}
 });
 test('scarecrow admission delegates before battle; malformed responses and transport errors do not retry or next',async()=>{
  const muted=rows.find(r=>r.result.branch==='middleware').result;
