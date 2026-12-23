@@ -10,6 +10,7 @@ import { businessInputFromEvent, capturePrivateTargetRecovery, parseRobotMiddlew
 import { seedPresentationAccess } from './presentation-access-state';
 import { validateHomeOverview } from './player-overview';
 import { logger } from 'alemonjs';
+import { trackTeachingReceipt } from '@src/analytics';
 import { parseOnboarding, type OnboardingView } from './onboarding';
 
 export type RobotBusinessFollowup = { onboarding?: OnboardingView; onboardingPending?: boolean };
@@ -723,6 +724,7 @@ export async function requestRobotBusiness<T>(
   const parse = (value: unknown, recovery: ReturnType<typeof capturePrivateTargetRecovery>) => {
     const parsed = parseRobotBusinessEnvelope(value, event.UserId, decode, isRobotPublicEntry(operation));
 
+    trackTeachingReceipt(value, parsed.middleware.identity.account.playerId);
     recovery?.record(parsed.middleware);
 
     return parsed;
@@ -876,6 +878,7 @@ export async function getRobotHomeOverview(event: GameEvent): Promise<RobotBusin
   const result = await requestBackend(bid, 'post_v2_robot_home_overview', input);
   const parsed = measureTransportStageSync('home.response.validate', () => parseRobotBusinessResult(result, bid), event);
 
+  trackTeachingReceipt(result, parsed.middleware.identity.account.playerId);
   recovery?.record(parsed.middleware);
   if (parsed.success && parsed.branch === 'business' && parsed.data.presentationAccess) {
     seedPresentationAccess(event, bid, parsed.data.presentationAccess.features);

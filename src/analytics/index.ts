@@ -584,7 +584,7 @@ export type ActionResult = 'success' | 'fail' | 'draw';
 interface ActionPayload {
   uid: number;
   action: string;
-  category: ActionCategory;
+  category: ActionCategory | `教学/${string}`;
   result: ActionResult;
   value: number;
   detail: string;
@@ -595,6 +595,73 @@ interface ActionPayload {
 }
 
 const actionSender = createBatchSender<ActionPayload>('/api/v2/track/actions', 30, 8000);
+
+// Only committed changes from the server carry a cursor version. A rendered
+// view (including a retry or a return reminder) is not a transition.
+const teachingNames = new Set(['onboarding_started', 'onboarding_step', 'onboarding_exited', 'onboarding_resumed', 'onboarding_completed']);
+const recentTeaching = new Set<string>();
+
+export function trackTeachingReceipt(response: unknown, playerId: number | null): void {
+  try {
+    const events = (response as { onboardingEvents?: unknown } | null)?.onboardingEvents;
+
+    if (!Array.isArray(events)) {
+      return;
+    }
+    const ctx = currentContext();
+
+    if (!ctx.appid || !getAnalyticsConfig(ctx)) {
+      return;
+    }
+    for (const item of events) {
+      if (!item || typeof item !== 'object') {
+        continue;
+      }
+      const { playerId: uid, version, timestamp, phase, name } = item;
+
+      if (
+        !Number.isSafeInteger(uid) ||
+        uid < 1 ||
+        (playerId === null ? name !== 'onboarding_started' : uid !== playerId) ||
+        !Number.isSafeInteger(version) ||
+        version < 1 ||
+        !teachingNames.has(name) ||
+        typeof phase !== 'string' ||
+        !/^[a-z0-9_-]{1,60}$/.test(phase) ||
+        typeof timestamp !== 'string' ||
+        !Number.isFinite(Date.parse(timestamp))
+      ) {
+        continue;
+      }
+      const key = `${ctx.appid}/${uid}/${version}/${timestamp}`;
+
+      if (recentTeaching.has(key)) {
+        continue;
+      }
+      actionSender.push(
+        {
+          uid,
+          action: name,
+          category: `教学/${phase}`,
+          result: 'success',
+          value: version,
+          detail: '{}',
+          scene: ctx.scene ?? '',
+          channel_id: ctx.channelId ?? '',
+          platform: ctx.platform ?? '',
+          timestamp
+        },
+        ctx
+      );
+      recentTeaching.add(key);
+      if (recentTeaching.size > 4096) {
+        recentTeaching.delete(recentTeaching.values().next().value!);
+      }
+    }
+  } catch {
+    // Optional analytics must never invalidate a committed game receipt.
+  }
+}
 
 /** 记录一条行为事件 */
 export function trackAction(

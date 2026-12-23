@@ -10,7 +10,7 @@ import trackFeature from '../../src/response/mwFeatureTrack';
 import { finishRobotBusiness } from '../../src/response/robotBusiness';
 import { parseRobotBusinessEnvelope } from '../../src/api/bot/robot-business';
 import { businessEnvelope } from './fixture';
-import { getAnalyticsDeliveryStatus, startAnalyticsDelivery, stopAnalyticsDelivery, trackAction, trackLogin } from '../../src/analytics';
+import { getAnalyticsDeliveryStatus, startAnalyticsDelivery, stopAnalyticsDelivery, trackAction, trackLogin, trackTeachingReceipt } from '../../src/analytics';
 
 after(() => shutdownLogger());
 const turn = () => new Promise<void>(resolve => setImmediate(resolve));
@@ -354,4 +354,32 @@ test('旧密钥被拒后暂停原批次，配置新密钥后自动重放', async
   assert.equal(getAnalyticsDeliveryStatus().pending, 0);
   assert.equal(requests.length, 2);
   assert.deepEqual(requests[1], { ...requests[0], key: 'new-secret' });
+});
+
+test('教学只上报真实状态变化，隔离身份并去重回放', async t => {
+  const requests = capture(t);
+  const directory = mkdtempSync(join(tmpdir(), 'robot-analytics-guide-'));
+  t.after(() => {
+    stopAnalyticsDelivery();
+    rmSync(directory, { recursive: true, force: true });
+  });
+  const app = fixture(t, 'key', { analytics_queue_dir: directory });
+  const handler = onResponse('message.create', () => {
+    startAnalyticsDelivery();
+    const start = { playerId: 42, name: 'onboarding_started', phase: 'checkin', version: 1, timestamp: new Date().toISOString() };
+    const step = { ...start, name: 'onboarding_exited', version: 2 };
+    trackTeachingReceipt({ onboardingEvents: [start, step] }, null);
+    trackTeachingReceipt({ onboardingEvents: [step, step, { ...step, playerId: 43 }, { ...step, phase: 'private text', version: 9 }] }, 42);
+    trackTeachingReceipt({ onboarding: { status: 'completed' } }, 42);
+  });
+  const event = app.events.groupMessage({ text: '/退出引导', platform: 'qq-bot' });
+  Object.assign(event, { BotId: '102062268' });
+  assert.deepEqual((await app.runHandler(handler, event)).errors, []);
+  t.mock.timers.tick(8000);
+  await turn();
+  assert.equal(requests.length, 1);
+  assert.deepEqual(requests[0].body.events.map(e => [e.action, e.category, e.uid]), [
+    ['onboarding_started', '教学/checkin', 42],
+    ['onboarding_exited', '教学/checkin', 42]
+  ]);
 });
