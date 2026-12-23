@@ -41,7 +41,8 @@ function policyFrom(content: TianshuContent): Policy {
     ['一键服用 培元丹', '服用'],
     ['一键服用 陪元丹', '服用'],
     ['一键服用 确认', '确认培元丹'],
-    ['一键服用 取消', '取消培元丹']
+    ['一键服用 取消', '取消培元丹'],
+    ['确认修为溢出', '我']
   ]) {
     const feature = content.commandFeatures[ordinary];
 
