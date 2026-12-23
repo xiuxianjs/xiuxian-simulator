@@ -18,7 +18,6 @@ const cases = [
   { handler: apply, command: "/拜师 2", reason: "筑基初期及以上方可收徒", expected: "/我的信息", text: "目标师父须达到收徒条件" },
   { handler: apply, command: "/拜师 2", reason: "仅可收境界低于自己的徒弟", expected: "/圣人榜", text: "提升申请人自己的境界不能代替师父达标" },
   { handler: accept, command: "/同意拜师 2", reason: "仅可收境界低于自己的徒弟", expected: "/我的师门", text: "师父必须高于徒弟" },
-  { handler: apply, command: "/拜师 2", reason: "道侣双方不可建立师徒关系", expected: "/我的道侣", text: "不自动解除道侣" },
   { handler: apply, command: "/拜师 2", reason: "你已出师，不可再次拜师", expected: "/我的师门", text: "不能重新获得拜师资格" },
   { handler: apply, command: "/拜师 2", reason: "你与对方已有师承关系，无需重复拜师", expected: "/我的师门", text: "已有关系不重复建立" },
   { handler: apply, command: "/拜师 2", reason: "你刚叛离师门，需再等待4天后方可再拜师", expected: "/我的师门", text: "按服务端给出的剩余天数等待" },

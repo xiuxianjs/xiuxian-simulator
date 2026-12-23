@@ -559,7 +559,6 @@ export const MSG_MASTER = {
   ALREADY_HAS_MASTER: '你当前已有师父，不能重复拜师',
   ALREADY_GRADUATED: '你已正式出师，徒弟身份已结束，不可再次拜师',
   PAIR_ALREADY_BOUND: '你与对方已有师承关系，无需重复拜师',
-  COMPANION_CONFLICT: '道侣双方不可建立师徒关系',
   TEACH_DAILY_LIMIT: '今日传功次数已用尽，每日最多传功3次',
   BLESS_DAILY_LIMIT: '今日赐福次数已用尽，每日最多赐福2次',
   GIFT_DAILY_LIMIT: '今日已向该徒弟赐过丹，每对师徒每日仅结算1次赐丹互动',

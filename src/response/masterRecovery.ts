@@ -222,11 +222,6 @@ export function masterRecoveryTips(operation: string, text: string): RecoveryTip
       { label: '核对当前师门', command: '/我的师门', description: '查看当前师父、徒弟及历史关系；已有关系不重复建立，关系失效不代表本次已经成功收徒或解除' }
     ];
   }
-  if (/道侣双方不可建立师徒关系/.test(text)) {
-    return [
-      { label: '核对道侣关系', command: '/我的道侣', description: '当前双方为道侣，不能再建立师徒关系；先核对关系，是否选择其他师父由你决定，不自动解除道侣' }
-    ];
-  }
   if (/你刚.*师门，需再等待\d+天/.test(text)) {
     return [
       { label: '查看师门历史', command: '/我的师门', description: '按服务端给出的剩余天数等待，再核对拜师资格；提升境界、更换申请对象或重复提交不会跳过等待期' }
