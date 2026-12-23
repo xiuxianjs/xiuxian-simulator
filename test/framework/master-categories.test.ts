@@ -13,7 +13,7 @@ after(async () => { mock.timers.reset(); await shutdownLogger(); });
 const relation = (): MasterInfoRelation => ({
   startedAt: '2026-10-01', interactionCount: 10, activeDays: 4,
   graduationProgress: { relationDays: 21, requiredRelationDays: 5, activeDays: 4, requiredActiveDays: 5, interactionCount: 10, requiredInteractionCount: 15,
-    reachedGoldenCore: false, breakthroughRewarded: false, canGraduate: false, statusText: '培养中' },
+    targetRealm: '化神初期', targetReached: false, reachedGoldenCore: true, breakthroughRewarded: false, canGraduate: false, statusText: '培养中' },
   masterSupportProgress: { interactionCount: 8, activeDays: 3, lastInteractionDate: '2026-10-21', inactiveDays: 1, thresholdDays: 7, canLeaveWithoutPenalty: false },
   discipleResponseProgress: { interactionCount: 2, activeDays: 1, lastInteractionDate: '2026-10-20', inactiveDays: 2, thresholdDays: 7, canLeaveWithoutPenalty: false },
   dailyProgress: { teachCount: 0, teachLimit: 3, blessCount: 1, blessLimit: 2, giftCount: 0, giftLimit: 1, hasAnyActionToday: true, rewardClosed: false }
@@ -137,6 +137,8 @@ test('管理独立承载出师、清退和称号，履历分页可追溯而无�
   const teacher = await run('/我的师门 师父');
   assert.match(teacher.text, /云师/); assert.match(teacher.text, /赐福 · 修为获取 \+5%/);
   assert.match(teacher.text, /师父扶持：/);
+  assert.match(teacher.text, /目标 化神初期未达成/);
+  assert.match(teacher.text, /突破奖励 未领取/);
   assert.ok(!teacher.commands.includes('/叛离师门'));
   assert.equal(requests.length, 4);
 });

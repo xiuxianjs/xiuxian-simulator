@@ -103,7 +103,7 @@ export function masterRecoveryTips(operation: string, text: string): RecoveryTip
       {
         label: '查看具体培养进度',
         command: '/我的师门',
-        description: '逐项核对关系天数、活跃天数、累计互动和冲丹完成标记；按当前缺项安排培养，单纯等待或补丹药不保证全部达标'
+        description: '逐项核对关系天数、活跃天数、累计互动、个人出师目标和突破奖励；按当前缺项安排培养，单纯等待或补丹药不保证全部达标'
       }
     ];
   }
@@ -196,7 +196,7 @@ export function masterRecoveryTips(operation: string, text: string): RecoveryTip
   if (/使用方法：(传功|赐福|赐丹)/.test(text)) {
     return [{ label: '核对当前徒弟', command: '/我的师门', description: '从本人当前师门确认有效徒弟UID或直接 @目标，再核对该项次数与消耗；不会替你批量执行' }];
   }
-  if (/仅炼气[二三]层到金丹圆满可拜师|你已出师，不可再次拜师/.test(text)) {
+  if (/仅炼气[二三]层到(?:金丹圆满|化神初期)可拜师|你已出师，不可再次拜师/.test(text)) {
     return [
       { label: '查看现有师承', command: '/我的师门', description: '核对当前境界与出师记录；超过拜师开放范围或已经出师时，继续提升修为不能重新获得拜师资格' }
     ];

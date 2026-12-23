@@ -15,6 +15,7 @@ const cases = [
   { handler: apply, command: "/拜师 2", reason: "不能拜自己为师", expected: "/圣人榜", text: "真实UID" },
   { handler: apply, command: "/拜师 2", reason: "炼气二层及以上方可拜师", expected: "/查看主线", text: "挑战主线获取修为" },
   { handler: apply, command: "/拜师 2", reason: "仅炼气二层到金丹圆满可拜师", expected: "/我的师门", text: "超过拜师开放范围" },
+  { handler: apply, command: "/拜师 2", reason: "仅炼气三层到化神初期可拜师", expected: "/我的师门", text: "超过拜师开放范围" },
   { handler: apply, command: "/拜师 2", reason: "筑基初期及以上方可收徒", expected: "/我的信息", text: "目标师父须达到收徒条件" },
   { handler: apply, command: "/拜师 2", reason: "仅可收境界低于自己的徒弟", expected: "/圣人榜", text: "提升申请人自己的境界不能代替师父达标" },
   { handler: accept, command: "/同意拜师 2", reason: "仅可收境界低于自己的徒弟", expected: "/我的师门", text: "师父必须高于徒弟" },
@@ -54,7 +55,7 @@ for (const entry of cases) for (const isPrivate of [false, true]) for (const mod
     assert.ok(view.text.includes(entry.text), view.text);
     assert.ok(view.commands.includes(entry.expected));
     if (entry.command.startsWith('/拜师') && /筑基初期|仅可收/.test(entry.reason)) assert.ok(!view.text.includes('挑战主线获取修为'));
-    if (/你已出师|仅炼气二层到/.test(entry.reason)) assert.ok(!view.text.includes('核对当前修为和所需材料'));
+    if (/你已出师|仅炼气[二三]层到/.test(entry.reason)) assert.ok(!view.text.includes('核对当前修为和所需材料'));
     if (entry.reason.includes('重复提醒')) assert.equal(view.text.split('重复提醒').length - 1, 1);
     assert.ok(!view.commands.some(command => /^\/(?:拜师|同意拜师|逐出师门|叛离师门|解除道侣)\s/.test(command)));
     assert.equal(message.target?.targetId, isPrivate ? event.UserId : event.ChannelId);

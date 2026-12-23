@@ -13,7 +13,7 @@ after(async () => { mock.timers.reset(); await shutdownLogger(); });
 
 const cases = [
   { handler: apply, command: "/申请出师", reason: "境界未达到出师要求", expected: "/查看主线", text: "挑战主线或在满足条件时扫荡已三星关卡" },
-  { handler: apply, command: "/申请出师", reason: "尚未满足出师条件", expected: "/我的师门", text: "关系天数、活跃天数、累计互动和冲丹完成标记" },
+  { handler: apply, command: "/申请出师", reason: "尚未满足出师条件", expected: "/我的师门", text: "关系天数、活跃天数、累计互动、个人出师目标和突破奖励" },
   { handler: apply, command: "/申请出师", reason: "出师申请已存在\n\n重复提醒", expected: "/我的师门", text: "不能审核自己发出的申请" },
   { handler: apply, command: "/申请出师", reason: "师徒关系不存在", expected: "/我的师门", text: "当前师父、徒弟及历史关系" },
   { handler: accept, command: "/同意出师 4", reason: "境界未达到出师要求", expected: "/我的师门", text: "师父提升自己不能替徒弟达标" },
