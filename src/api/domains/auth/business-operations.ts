@@ -158,6 +158,7 @@ const robotBusinessOperations = [
   'equipment.unequip-instance',
   'equipment.upgrade',
   'equipment.refine',
+  'experience.overflow-confirm',
   'feedback.compose',
   'feedback.detail',
   'feedback.mine',
