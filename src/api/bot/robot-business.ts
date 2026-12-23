@@ -198,6 +198,8 @@ export type RobotBusinessOperation =
   | 'soul-artifacts.info'
   | 'soul-artifacts.upgrade'
   | 'soul-artifacts.grade-upgrade'
+  | 'soul-artifacts.grade-synthesis-preview'
+  | 'soul-artifacts.grade-synthesis-confirm'
   | 'recycle.command'
   | 'soul-artifacts.unequip'
   | 'soul-artifacts.separation-preview'

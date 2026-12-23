@@ -14,10 +14,12 @@ const bundle=await build({stdin:{contents:`export {default as current} from './s
  b.onResolve({filter:/^old-grade$/},()=>({path:'old',namespace:'legacy'}));
  b.onLoad({filter:/.*/,namespace:'legacy'},()=>({loader:'ts',contents:readFileSync(new URL('./fixtures/soul-grade-before-v2.ts.txt',import.meta.url),'utf8'),resolveDir:process.cwd()}));
  b.onResolve({filter:/^alemonjs$/},()=>({path:pathToFileURL(resolve('node_modules/alemonjs/lib/index.js')).href,external:true}));
- b.onResolve({filter:/^@src\/(utils\/(useMessage|backendRepeatDetector)|response\/(config|robotBusiness)|api\/bot\/context)$/},a=>({path:a.path,namespace:'seam'}));
+ b.onResolve({filter:/^@src\/(utils\/(useMessage|backendRepeatDetector)|response\/(config|robotBusiness)|api\/bot\/(context|robot-business))$/},a=>({path:a.path,namespace:'seam'}));
  b.onResolve({filter:/^\.\/client$/},()=>({path:'client',namespace:'seam'}));
  b.onLoad({filter:/.*/,namespace:'seam'},()=>({contents:`
  export const withBackendRepeatDetection=async(b,u,c,m)=>m+(globalThis.__soulGrade.row.repeatSuffix?'\\n\\n'+globalThis.__soulGrade.row.repeatSuffix:'');export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];export const createBackendRequestContext=()=>({requestId:'test',idempotencyKey:'test'});export const writeContext=()=>({});
+ export const requestRobotBusiness=async()=>{throw new Error('supplementary API')};
+ export class BackendAPIError extends Error{constructor(message,code){super(message);this.code=code;}};
  export const requestBackend=async()=>{const s=globalThis.__soulGrade;if(s.kind!=='original')throw new Error('supplementary API');s.legacyCalls++;if(s.row.status===0)throw new Error(s.row.feedback);if(s.row.status!==200)throw new Error(s.row.v1.error.message);return s.row.v1.data};
  export { useMessage } from 'alemonjs';
  export const runRobotBusiness=async(e,op,args,decode,next,feedback)=>{const s=globalThis.__soulGrade;s.calls.push({op,args});if(s.transport)throw new Error('transport');const r=s.row.result;if(r.branch==='middleware'){e.__res=r;next();return{handled:true}}if(!r.success){await feedback(r.middleware.replies.at(-1));return{handled:true}}return{handled:false,data:decode(r.data)}};
