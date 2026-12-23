@@ -25,6 +25,14 @@ test('fishing writes have a settlement budget without changing queries, battles 
   }
 });
 
+test('experience overflow confirmation keeps the original batch settlement budget', () => {
+  for (const route of ['post_robot_business_operation', 'post_v2_robot_business_operation'] as const) {
+    const parameters = { path: { operation: 'experience.overflow-confirm' } };
+    assert.equal(backendRequestTimeout(route, 10_000, parameters), 120_000);
+    assert.equal(backendRequestTimeout(route, 180_000, parameters), 180_000);
+  }
+});
+
 for (const channelMode of [false, true]) {
   for (const operation of ['fishing.start-current', 'fishing.configure'] as const) {
     test(`${channelMode ? 'channel' : 'official'} ${operation} accepts a response after 10 seconds using the original key once`, async t => {
