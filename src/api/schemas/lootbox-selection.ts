@@ -1,7 +1,7 @@
 export interface LootboxTreasureSelection {
-  kind: 'treasure' | 'pill';
-  rarity: 'rare' | 'epic' | 'mythic' | 'pill';
-  choices: { quantity?: number; treasureId: number; name: string; rarity: 'rare' | 'epic' | 'mythic' | 'pill' }[];
+  kind: 'treasure' | 'pill' | 'resource';
+  rarity: 'rare' | 'epic' | 'mythic' | 'pill' | 'resource';
+  choices: { quantity?: number; treasureId: number; name: string; rarity: 'rare' | 'epic' | 'mythic' | 'pill' | 'resource' }[];
 }
 
 /** Selection comes from the server; owned treasures remain valid choices. */
@@ -11,7 +11,13 @@ export function parseLootboxSelection(value: unknown): LootboxTreasureSelection 
   }
   const selection = value as Record<string, unknown>;
 
-  if ((selection.kind === 'pill' ? selection.rarity !== selection.kind : selection.kind !== 'treasure' || !['rare', 'epic', 'mythic'].includes(String(selection.rarity))) || !Array.isArray(selection.choices) || !selection.choices.length) {
+  if (
+    (selection.kind === 'pill' || selection.kind === 'resource'
+      ? selection.rarity !== selection.kind
+      : selection.kind !== 'treasure' || !['rare', 'epic', 'mythic'].includes(String(selection.rarity))) ||
+    !Array.isArray(selection.choices) ||
+    !selection.choices.length
+  ) {
     throw new Error('宝盒自选内容不完整');
   }
   const rarity = selection.rarity as LootboxTreasureSelection['rarity'];
@@ -23,7 +29,15 @@ export function parseLootboxSelection(value: unknown): LootboxTreasureSelection 
     const choice = value as Record<string, unknown>;
     const treasureId = choice.treasureId;
 
-    if (typeof treasureId !== 'number' || !Number.isSafeInteger(treasureId) || treasureId < 1 || seen.has(treasureId) || typeof choice.name !== 'string' || !choice.name.trim() || choice.rarity !== rarity) {
+    if (
+      typeof treasureId !== 'number' ||
+      !Number.isSafeInteger(treasureId) ||
+      treasureId < 1 ||
+      seen.has(treasureId) ||
+      typeof choice.name !== 'string' ||
+      !choice.name.trim() ||
+      choice.rarity !== rarity
+    ) {
       throw new Error('宝盒自选宝物不完整');
     }
     if (selection.kind !== 'treasure' && (!Number.isSafeInteger(choice.quantity) || Number(choice.quantity) < 1)) {
@@ -34,5 +48,5 @@ export function parseLootboxSelection(value: unknown): LootboxTreasureSelection 
     return { treasureId, name: choice.name, rarity, ...(selection.kind === 'treasure' ? {} : { quantity: Number(choice.quantity) }) };
   });
 
-  return { kind: selection.kind === 'pill' ? selection.kind : 'treasure', rarity, choices };
+  return { kind: selection.kind === 'pill' || selection.kind === 'resource' ? selection.kind : 'treasure', rarity, choices };
 }

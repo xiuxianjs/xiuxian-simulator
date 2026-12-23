@@ -140,6 +140,9 @@ export function parsePeriodicPackReceipt(value: unknown) {
     items: array(data.items, value => {
       const item = row(value);
 
+      if (item.kind === 'item' || item.kind === 'green_bottle') {
+        return { kind: item.kind, itemId: item.kind === 'item' ? integer(item.itemId) : undefined, name: text(item.name), quantity: integer(item.quantity) };
+      }
       if (item.kind !== 'lootbox') {
         return invalid();
       }

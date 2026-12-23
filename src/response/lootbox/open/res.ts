@@ -85,20 +85,21 @@ const response = onResponse(selects, async e => {
   const result = await App({ load: business.load, bid, uid, messageText: rawText, request: createBackendRequestContext(e) });
 
   if (result.code === 'SELECT_TREASURE') {
+    const batch = result.data.selection.kind === 'treasure' ? 1 : Math.min(10, Math.max(1, Math.trunc(count || 1)));
     const sections: BubbleSection[] = [
       {
         title: result.data.lootboxName,
         lines:
-          result.data.selection.kind === 'pill'
-            ? ['每盒任选一种，选精力丹或元力丹得1颗，选培元丹、真灵丹或明悟丹得3颗。发送选择命令后消耗1个礼盒。']
+          result.data.selection.kind !== 'treasure'
+            ? [`选择同一种奖励，发送命令后消耗${batch}个礼盒。以下为本次合计。`]
             : ['自选一件完整宝物；已拥有的宝物也可选择。', '当前仅预览，尚未消耗宝盒。发送所选命令后消耗1个宝盒；不计入探索次数与保底。']
       }
     ];
 
     for (const choice of result.data.selection.choices) {
       sections.push({
-        lines: [choice.quantity ? `${choice.name} ×${choice.quantity}` : choice.name],
-        actions: [{ label: '选择', command: `开启礼盒 ${result.data.lootboxId} 1 ${choice.treasureId}`, autoEnter: false }]
+        lines: [choice.quantity ? `${choice.name} ×${choice.quantity * batch}` : choice.name],
+        actions: [{ label: '选择', command: `开启礼盒 ${result.data.lootboxId} ${batch} ${choice.treasureId}`, autoEnter: false }]
       });
     }
     await message.send(
