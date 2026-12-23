@@ -181,3 +181,29 @@ test('功法回收从分类到回执都保留功法入口', async t => {
     assert.match(done.text,/9,400/);
   }
 });
+
+test('旧活动仙玉分列本体和材料，补退品保留原兑换日期', async t => {
+  const line = { body: true, date: '2026-05-01', days: 236, rate: 6740, unit: 3280, jadeUnit: 328, count: 1, amount: 2210 };
+  const { app } = await gameFixture(t, r => {
+    const { action, id } = r.body.arguments as { action: string; id: number };
+    const returned = id === 124;
+    return businessEnvelope(r.bid, {
+      mode: action, reference,
+      item: { ...item, name: '嗜血刃', id, upgraded: !returned, returned, jadeBody: 328,
+        jadeMaterials: returned ? undefined : 984, jadeDao: returned ? 3280 : 13120,
+        paid: returned ? 3280 : 13120, amount: returned ? 2210 : 8842, count: returned ? 1 : 4,
+        lines: returned ? [line] : [line, { ...line, body: false, count: 3, amount: 6632 }] }
+    });
+  });
+  for (const id of [123, 124]) {
+    const result = await app.runHandler(recycle, app.events.groupMessage({ text: '/回收明细 本命物 ' + id, platform: 'qq-bot' }));
+    assert.deepEqual(result.errors, []);
+    const view = inspectMessage(result.messages[0].nodes);
+    assert.match(view.text, /328 仙玉/);
+    assert.match(view.text, /2026-05-01/);
+    assert.doesNotMatch(view.text, /实付单价/);
+    assert.match(view.text, id === 123 ? /984 仙玉/ : /升品补退/);
+    assert.match(view.text, id === 123 ? /8,842 道晶/ : /2,210 道晶/);
+    assert.ok(view.commands.includes('/确认回收 ' + reference));
+  }
+});

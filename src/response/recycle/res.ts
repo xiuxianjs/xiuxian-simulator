@@ -27,7 +27,7 @@ function bubble(v: Result, detailPage: number, requestedBook: boolean): BubbleIn
         title: '物品回收',
         sections: [
           {
-            lines: ['将闲置物品出售给系统，按原币种收回部分道晶或灵晶。', '请选择回收类型。'],
+            lines: ['回收闲置物品可获得道晶或灵晶。旧活动仙玉兑换物按道晶计价。', '请选择回收类型。'],
             actions: [
               { label: '本命物', command: '/回收 本命物' },
               { label: '功法', command: '/回收 功法' }
@@ -53,7 +53,8 @@ function bubble(v: Result, detailPage: number, requestedBook: boolean): BubbleIn
             lines: [
               '本命物须未炼化。功法书须已鉴定、未学习且可交易。',
               '已绑定、已转手、已锁定、已上架、交易中、已隐藏、托管中或洗涤待确认、功法重置或重洗待确认时，均不能回收。',
-              '只计入本人实付的道晶和灵晶。免费获取及无法核实的投入不计价。',
+              '本人旧活动兑换每 1 仙玉折算 10 道晶，再按原取得日期折价。补退品继承原订单，单独回收。',
+              '只计入可核实的本人投入，免费获取不计价。',
               '回收后物品永久消失，养成资源不返还。'
             ]
           }
@@ -72,7 +73,11 @@ function bubble(v: Result, detailPage: number, requestedBook: boolean): BubbleIn
         sections: v.items.length
           ? v.items.map(i => ({
               ...objectLine(i),
-              lines: [book ? '已鉴定 · 未学习' : `洗涤：${i.wash}次`, { bold: `回收价格：${money(i.amount, i.crystalAmount)}` }],
+              lines: [
+                book ? '已鉴定 · 未学习' : `洗涤：${i.wash}次`,
+                ...(i.jadeDao ? [i.returned ? '来源：升品补退 · 原仙玉订单' : '来源：含旧活动仙玉兑换'] : []),
+                { bold: `回收价格：${money(i.amount, i.crystalAmount)}` }
+              ],
               actions: [
                 { label: '回收', command: `/回收 ${kind} ${i.id}` },
                 { label: '详情', command: book ? `/回收明细 功法 ${i.id}` : `/本命物详情 ${i.id}` }
@@ -81,8 +86,8 @@ function bubble(v: Result, detailPage: number, requestedBook: boolean): BubbleIn
           : [
               {
                 lines: book
-                  ? ['暂无可回收的功法书。', '仅列出本人实付、已鉴定、未学习且状态正常的可交易功法书。']
-                  : ['暂无可回收的本命物。', '仅列出状态正常、未炼化且有可核实道晶或灵晶投入的本命物。']
+                  ? ['暂无可回收的功法书。', '仅列出有本人购买或兑换记录、已鉴定、未学习且状态正常的可交易功法书。']
+                  : ['暂无可回收的本命物。', '仅列出状态正常、未炼化且有可核实购买或兑换记录的本命物。']
               }
             ],
         nav: v.pages > 1 ? { current: v.page, total: v.pages, command: `/回收 ${kind} p{page}` } : undefined,
@@ -119,9 +124,16 @@ function bubble(v: Result, detailPage: number, requestedBook: boolean): BubbleIn
   const page = Math.min(detailPage, pages);
   const lines = [
     book ? '已鉴定 · 未学习' : `洗涤：${i.wash}次`,
+    ...(i.returned ? ['来源：升品补退 · 沿用原料兑换日期'] : []),
+    ...(i.jadeBody ? [`${book ? '功法兑换' : '本体兑换'}：${numberText(i.jadeBody)} 仙玉`] : []),
+    ...(i.jadeMaterials ? [`升品材料：${numberText(i.jadeMaterials)} 仙玉`] : []),
+    ...(i.jadeDao ? [`仙玉折合：${numberText(i.jadeDao)} 道晶`] : []),
     ...(i.upgraded
-      ? [`计入数量：${i.count}件 · ${i.lines.some(l => l.body) ? '含本体' : '本体未计入'}`, `累计购入：${money(i.paid, i.crystalPaid)}`]
-      : [`购入价格：${money(i.paid, i.crystalPaid)}`, `持有时间：${first.days}天 · 回收比例：${percent(first.rate)}`])
+      ? [
+          `计入数量：${i.count}件 · ${i.lines.some(l => l.body) ? '含本体' : '本体未计入'}`,
+          `${i.jadeDao ? '计价合计' : '累计购入'}：${money(i.paid, i.crystalPaid)}`
+        ]
+      : [...(!i.jadeDao ? [`购入价格：${money(i.paid, i.crystalPaid)}`] : []), `持有时间：${first.days}天 · 回收比例：${percent(first.rate)}`])
   ];
   const sections: BubbleInput['sections'] = [{ ...objectLine(i), lines }];
 
@@ -131,7 +143,9 @@ function bubble(v: Result, detailPage: number, requestedBook: boolean): BubbleIn
         title: book ? '功法书' : l.body ? '本体' : `升品材料 ×${l.count}`,
         lines: [
           `购入日期：${l.date} · ${l.days}天`,
-          `实付单价：${numberText(l.unit)} ${l.crystal ? '灵晶' : '道晶'}`,
+          l.jadeUnit
+            ? `兑换单价：${numberText(l.jadeUnit)} 仙玉 · 折合 ${numberText(l.unit)} 道晶`
+            : `实付单价：${numberText(l.unit)} ${l.crystal ? '灵晶' : '道晶'}`,
           `回收比例：${percent(l.rate)} · ${numberText(l.amount)} ${l.crystal ? '灵晶' : '道晶'}`
         ]
       });
@@ -139,7 +153,7 @@ function bubble(v: Result, detailPage: number, requestedBook: boolean): BubbleIn
   }
   sections[sections.length - 1].lines.push(
     { bold: `回收获得：${money(i.amount, i.crystalAmount)}` },
-    ...(i.upgraded ? ['仅计入可核实的本人道晶或灵晶投入。'] : []),
+    ...(i.upgraded ? ['仅计入可核实的本人投入，已补退材料不重复计价。'] : []),
     '报价有效期：5分钟',
     '回收后物品永久消失，养成资源不返还，无法撤销。'
   );
@@ -148,7 +162,10 @@ function bubble(v: Result, detailPage: number, requestedBook: boolean): BubbleIn
     title: preview ? '确认回收' : `${kind}回收明细`,
     sections,
     nav: !preview && pages > 1 ? { current: page, total: pages, command: details + ' p{page}' } : undefined,
-    footer: [[confirm, ...(preview && i.upgraded ? [{ label: '回收明细', command: details }] : [])], [cancel]]
+    footer: [
+      [confirm, ...(preview && (i.upgraded || i.jadeDao) ? [{ label: '回收明细', command: details }] : [])],
+      [cancel, list]
+    ]
   };
 }
 
