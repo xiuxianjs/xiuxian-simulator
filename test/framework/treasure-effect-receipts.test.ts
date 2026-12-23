@@ -148,7 +148,18 @@ const scenarios: Scenario[] = [
   { slug: 'tower-defeat', handler: towerChallenge, command: '/挑战排名 19', data: { ...tower, treasureEffects: [pearl] }, expected: [pearl] },
   { slug: 'tower-sweep-free-cost', handler: towerSweep, command: '/扫荡排名 21 1', data: { outcome: 'sweep', data: { ...towerSwept, treasureEffects: [pearl] } }, expected: [pearl] },
   { slug: 'tower-batch-root-only', handler: towerBatch, command: '/连续爬塔', data: { ...towerBatched, rounds: [{ ...tower, treasureEffects: [pearl] }], events: [{ ...towerBatched.events[0], challenge: { ...tower, treasureEffects: [pearl] } }], treasureEffects: [pearl] }, expected: [pearl] },
-  { slug: 'meditation-jade', handler: meditationEnd, command: '/闭关结束', data: { ...meditated, treasureEffects: [jade] }, expected: [jade] },
+  {
+    slug: 'meditation-jade',
+    handler: meditationEnd,
+    command: '/闭关结束',
+    data: {
+      ...meditated,
+      bonusLines: ['VIP：基础修为+5%（独立相加）'],
+      talismanUses: [{ name: '养元符', consumedUses: 2, remainingUses: 4, experience: 12 }],
+      treasureEffects: [jade]
+    },
+    expected: [jade]
+  },
   { slug: 'consume-jade', handler: consume, command: '/服用 聚灵丹 1', data: { ...consumed, treasureEffects: [jade] }, expected: [jade] },
   { slug: 'dual-cultivation-jade', handler: dualCultivate, command: '/双修', data: { ...dual, treasureEffects: [jade] }, expected: [jade] }
 ];
@@ -377,7 +388,7 @@ for (const experienceCapReached of [undefined, false, true]) {
     const notice = '已达到当前境界的修为积累上限。';
     assert.equal(text.includes(notice), experienceCapReached === true);
     if (experienceCapReached) {
-      assert.match(text, /本次获得真气：479[\s>]*已达到当前境界的修为积累上限。/);
+      assert.match(text, /本次获得真气 479[\s>]*已达到当前境界的修为积累上限。/);
     }
   });
 }
@@ -405,8 +416,10 @@ for (const scenario of scenarios) for (const isPrivate of [true, false]) {
       assert.doesNotMatch(view.text, /修为 \+120|赤灵果×4/);
     }
     if (scenario.slug === 'meditation-jade') {
-      assert.match(view.text, /本次获得修为：100/);
-      assert.doesNotMatch(view.text, /本次获得修为：120/);
+      assert.match(view.text, /本次获得修为 100/);
+      assert.doesNotMatch(view.text, /本次获得修为 (?:112|120|132)|独立相加/);
+      assert.match(view.text, /养元符\s+扣 2 次 · 剩 4 次 · 修为 \+12/);
+      assert.match(view.text, /符箓修为已计入本次获得修为。/);
     }
     if (scenario.slug === 'dual-cultivation-jade') assert.match(view.text, /你的修为 100/);
     if (scenario.slug === 'counter-attack-jade') {

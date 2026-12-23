@@ -76,9 +76,10 @@ test('exit displays credited rewards and actual cost, with legacy refund only wh
  for(const refund of [0,450]){
   const page=await render('end','/出关',{success:true,elapsedText:'3小时44分钟',qiGained:21,expGained:100,creditedExperience:87,bonusLines:['金手指：修为+10% · 真气+30%'],boost:{consumedStone:350,refundedStone:refund}});
   const text=JSON.stringify(page.content);
-  assert.ok(text.includes('本次获得修为：87'));
-  assert.ok(text.includes('本次获得真气：21'));
-  assert.ok(text.includes('本次加速费用：350灵石'));
+  assert.ok(text.includes('本次获得修为 87'));
+  assert.ok(text.includes('本次获得真气 21'));
+  assert.ok(text.includes('本次加速费用 350 灵石'));
+  assert.ok(!text.includes('闭关符箓'));
   assert.equal(text.includes('历史预付退回'),refund>0);
   assert.deepEqual(buttons(page.content).map(b=>b.options.data),['/闭关']);
  }
@@ -95,11 +96,15 @@ for (const isPrivate of [false,true]) {
   assert.deepEqual(buttons(progress.content).map(b=>b.options.data),['/出关']);
   const award='感悟三重·福至心灵，基础修为+5%（已计入10）';
   const settled=await render('end','/出关',{
-   success:true,elapsedText:'8小时0分钟',qiGained:32,creditedExperience:210,bonusLines:[award]
+   success:true,elapsedText:'8小时0分钟',qiGained:32,creditedExperience:210,bonusLines:[award, '灵脉滋养：闭关修为+10%（按出关时宗门占领结算）'],
+   talismanUses:[{name:'养元符',consumedUses:12,remainingUses:0,experience:1539}]
   },isPrivate);
   const after=JSON.stringify(settled.content);
-  assert.ok(after.includes('本次获得修为：210'));
-  assert.ok(after.includes(award));
+  assert.ok(after.includes('本次获得修为 210'));
+  assert.ok(after.includes('感悟三重·福至心灵，基础修为+5% · 修为 +10'));
+  assert.ok(after.includes('· 养元符　扣 12 次 · 剩 0 次 · 修为 +1539'));
+  assert.ok(after.includes('符箓修为已计入本次获得修为。'));
+  assert.ok(!after.includes('（'));
   assert.equal(after.match(/感悟/g)?.length,1);
   assert.deepEqual(buttons(settled.content).map(b=>b.options.data),['/闭关']);
  });

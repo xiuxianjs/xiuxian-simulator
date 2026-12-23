@@ -1,36 +1,12 @@
 import { getCommandErrorMessage } from '@src/utils/commandError';
-import type { TreasureEffectNotice } from '@src/api/bot/treasure-effects';
+import type { BackendMeditationEnd } from '@src/api/bot/meditation';
 import { logger } from 'alemonjs';
 import { settleBackendMeditation, type BackendRequestContext } from '@src/api';
 
 type MeditationEndResult =
   | {
       code: 'OK';
-      data: {
-        treasureEffects?: TreasureEffectNotice[];
-        normalExperienceGained?: number;
-        bonusLines?: string[];
-        boost?: import('@src/api/bot/meditation').BackendMeditationBoost;
-        success: boolean;
-        message: string;
-        elapsedMinutes?: number;
-        qiGained?: number;
-        expGained?: number;
-        creditedExperience?: number;
-        experienceCapReached?: boolean;
-        recoveredMental?: number;
-        totalQi?: number;
-        dailyQiGained?: number;
-        dailyQiCap: number;
-        minimumRewardMinutes: number;
-        elapsedText: string;
-        bonusLine: string;
-        rewardNotice: string;
-        hasSeclusionPassBonus?: boolean;
-        maxDurationMinutes?: number;
-        qiBonusRate?: number;
-        expBonusRate?: number;
-      };
+      data: BackendMeditationEnd;
     }
   | { code: 'LOAD_FAILED'; data: { message: string } };
 

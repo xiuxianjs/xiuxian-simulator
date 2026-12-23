@@ -126,7 +126,7 @@ test('real bot HTTP bridge to isolated Go registration fixture', { skip: !proces
     const counts = async () => (await fetch(new URL('/__test/counts', url))).json();
     const before = await counts(); const returnTrace = [];
     for (const [command, receipt, next] of [
-      ['/出关', `本次获得修为：${preview.xp}`, early ? '/服用 精力丹 2' : '/主线扫荡 1-1 4'],
+      ['/出关', `本次获得修为 ${preview.xp}`, early ? '/服用 精力丹 2' : '/主线扫荡 1-1 4'],
       ...(early ? [['/服用 精力丹 2', '50 → 110 (+60)', '/主线扫荡 1-1 10']] : []),
       [early ? '/主线扫荡 1-1 10' : '/主线扫荡 1-1 4', early ? '消耗精力：100' : '消耗精力：40', '/突破'],
       ['/突破', '当前境界：炼气三层', '/我的境界']
@@ -137,7 +137,7 @@ test('real bot HTTP bridge to isolated Go registration fixture', { skip: !proces
       else await dispatch(command);
       assert.equal(bubbles, beforeBubbles + 1, 'receipt and next step share one bubble');
       assert.ok(text().includes(receipt), text());
-      if (command === '/出关') assert.ok(text().includes(`本次获得真气：${preview.qi}`), text());
+      if (command === '/出关') assert.ok(text().includes(`本次获得真气 ${preview.qi}`), text());
       assert.deepEqual(buttons().map(button => button.options.data), command === '/突破' ? [next, '/任务面板'] : [next]);
       if (command.startsWith('/主线扫荡') || command.startsWith('/服用 精力丹')) {
         assert.ok(button, 'bound choice is required for deliberate replay');

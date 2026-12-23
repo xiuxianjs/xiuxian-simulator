@@ -62,6 +62,7 @@ export type BackendMeditationStart = BackendMeditationBenefits & {
 
 export type BackendMeditationEnd = BackendMeditationBenefits & {
   treasureEffects?: TreasureEffectNotice[];
+  talismanUses?: { name: string; consumedUses: number; remainingUses: number; experience: number }[];
   normalExperienceGained?: number;
   bonusLines?: string[];
   boost?: BackendMeditationBoost;
@@ -246,8 +247,27 @@ export async function settleBackendMeditation(
 
 export function parseMeditationEnd(value: unknown): BackendMeditationEnd {
   const row = record(value);
+  const talismanUses = row.talismanUses;
+
+  if (talismanUses !== undefined && !Array.isArray(talismanUses)) {
+    throw new Error('闭关符箓结算数据不完整');
+  }
 
   return {
+    ...(talismanUses === undefined
+      ? {}
+      : {
+          talismanUses: talismanUses.map(value => {
+            const item = record(value);
+
+            return {
+              name: text(item.name),
+              consumedUses: numeric(item.consumedUses, true),
+              remainingUses: numeric(item.remainingUses, true),
+              experience: numeric(item.experience, true)
+            };
+          })
+        }),
     ...(row.treasureEffects === undefined ? {} : { treasureEffects: parseTreasureEffects(row.treasureEffects) }),
     ...(row.normalExperienceGained === undefined ? {} : { normalExperienceGained: parseNormalExperienceGained(row.normalExperienceGained) }),
     ...benefits(row),
