@@ -3,11 +3,13 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
 import { onResponse, useEvent } from 'alemonjs';
 import { errorBubble, resultBubble } from '@src/response/presentation';
+import type { BubbleAction } from '@src/response/presentation/sections';
 
 type OverflowConfirmResult = {
   operation: string;
   title: string;
   lines: string[];
+  actions?: BubbleAction[];
   backLabel?: string;
   backCommand?: string;
 };
@@ -26,11 +28,22 @@ function parseResult(value: unknown): OverflowConfirmResult {
   ) {
     throw new Error('修为溢出确认响应不完整');
   }
+  const actions: BubbleAction[] = Array.isArray(data.actions)
+    ? data.actions.flatMap(action => {
+        if (!action || typeof action !== 'object' || Array.isArray(action)) {
+          return [];
+        }
+        const { label, command } = action as Record<string, unknown>;
+
+        return typeof label === 'string' && typeof command === 'string' ? [{ label, command }] : [];
+      })
+    : [];
 
   return {
     operation: data.operation,
     title: data.title,
     lines: data.lines,
+    ...(actions.length ? { actions } : {}),
     ...(typeof data.backLabel === 'string' ? { backLabel: data.backLabel } : {}),
     ...(typeof data.backCommand === 'string' ? { backCommand: data.backCommand } : {})
   };
@@ -74,6 +87,7 @@ export default onResponse(selects, async e => {
         title: data.title,
         status: 'done',
         lines: data.lines,
+        ...(data.actions?.length ? { actions: data.actions } : {}),
         footer: [{ label: data.backLabel ?? '返回', command: data.backCommand ?? '/我' }]
       })
     );
