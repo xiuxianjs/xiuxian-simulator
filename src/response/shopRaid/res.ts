@@ -260,7 +260,7 @@ function statusEffectLines(effect: Record<string, unknown>) {
       return [`升级功法时可选用 · 灵石减 ${rate}% · 单张最多抵 ${quota} 灵石 · 剩 ${uses} 次`, expires, source];
     default:
       return effect.byUse === true
-        ? [`闭关基础修为 +${rate}% · 剩 ${uses} 次`, '每结算 1 小时用 1 次，闲置不消耗。', source]
+        ? [`闭关基础修为 +${rate}% · 剩 ${uses} 次`, '每次覆盖 1 个符合条件的闭关小时', source]
         : [`闭关基础修为 +${rate}% · ${expires}`, source];
   }
 }
@@ -399,12 +399,6 @@ export default onResponse(selects, async event => {
           same.push(effect);
           groups.set(code, same);
         }
-        const total = Math.min(
-          10000,
-          effects
-            .filter(effect => effect.pending !== true && (!effect.code || effect.code === 'yang_yuan' || effect.code === 'da_zhou_tian'))
-            .reduce((sum, effect) => sum + Number(effect.rateBps), 0)
-        );
         const detail = args[0];
         const entries = detail ? [...groups.entries()].filter(([code]) => code === detail) : [...groups.entries()];
         const pageSize = 8;
@@ -453,8 +447,7 @@ export default onResponse(selects, async event => {
         await message.send(
           listBubble({
             ...common,
-            title:
-              detail && entries.length ? `${String(entries[0][1][0].name)}详情` : total > 0 && !detail ? `我的状态｜闭关基础修为 +${total / 100}%` : '我的状态',
+            title: detail && entries.length ? `${String(entries[0][1][0].name)}详情` : '我的状态',
             items: items.length ? items : [{ lines: ['当前没有生效或待续的符箓。'] }],
             nav: detail && pages > 1 ? { current: page, total: pages, count: detailCount, command: `/我的状态 ${detail} {page}` } : undefined,
             footer: [{ label: detail ? '返回我的状态' : '刷新状态', command: '/我的状态' }]

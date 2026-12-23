@@ -152,7 +152,7 @@ export default onResponse(selects, async e => {
     } else {
       block([`${teacher.displayMasterName} · ${teacher.displayMasterRealm}`, ...relationLines(teacher)]);
       if (teacher.blessing) {
-        block([`赐福 · 修为获取 +${teacher.blessing.percent}%`, `持续至 ${formatGameTime(teacher.blessing.expireAt)}`]);
+        block([`「师门赐福」修为 +${teacher.blessing.percent}%`, `持续至 ${formatGameTime(teacher.blessing.expireAt)}`]);
       }
       block(
         [teacher.graduationProgress.canGraduate ? '已满足出师条件' : '继续修行，与师父共同完成培养'],

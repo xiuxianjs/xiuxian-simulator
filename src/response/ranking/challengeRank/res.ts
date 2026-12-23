@@ -1,3 +1,5 @@
+import { settledExperienceEffectLines } from '@src/response/dungeon/experienceBonus';
+import { compactTreasureEffects } from '@src/response/treasureEffects';
 import { buildBattleBubble } from '@src/utils/battleMemoryMessage';
 import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
@@ -51,22 +53,18 @@ export default onResponse(selects, async e => {
     return;
   }
   const data = result.data;
-  const experienceText =
-    data.normalExperienceGained === undefined ? `${data.experienceGained}${data.experienceBonusText}` : String(data.normalExperienceGained);
   const lines: (string | { bold: string })[] = [
     { bold: data.battle.winner === 'A' ? '挑战成功！' : '挑战失败' },
     data.message,
-    `修为 +${experienceText}  声望 +${data.reputationGained}`,
+    `修为：${data.experienceGained}`,
+    ...settledExperienceEffectLines(data.experienceBonusText),
+    `声望 +${data.reputationGained}`,
     `总回合数：${data.battle.rounds}；胜利方：${data.battle.winner === 'A' ? '你方' : '对方'}`
   ];
-
-  if (data.talentExperienceBonus) {
-    lines.push(`天赋：修为 +${data.talentExperienceBonus}（已计入）`);
-  }
   const sections: { lines: (string | { bold: string })[] }[] = [{ lines }];
 
-  for (const notice of data.treasureEffects ?? []) {
-    sections.push({ lines: [notice.description, ...notice.benefits.map(benefit => ({ bold: benefit }))] });
+  for (const line of compactTreasureEffects(data.treasureEffects)) {
+    sections.push({ lines: [line] });
   }
   void message.send(
     buildBattleBubble(

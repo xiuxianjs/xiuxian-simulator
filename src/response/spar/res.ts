@@ -1,6 +1,7 @@
+import { settledExperienceEffectLines } from '@src/response/dungeon/experienceBonus';
+import { compactTreasureEffects } from '@src/response/treasureEffects';
 import { trackSpar } from '@src/analytics';
 import { parseTargetSuggestions, targetSuggestionsBubble } from '@src/response/targetSuggestions';
-import { fishingBlessingSuffix } from '@src/response/fishing/blessingNote';
 import { commandText } from '@src/utils/commandPrefix';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { buildBattleBubble } from '@src/utils/battleMemoryMessage';
@@ -139,14 +140,13 @@ export default onResponse(selects, async e => {
   }
   sections.push({ lines: [`消耗元力：${data.hpCost}`, `今日次数：${data.newCount}/${data.dailyMax}`] });
 
-  const ordinaryExperience = data.normalExperienceGained ?? (batch ? data.experience : data.expGain);
-  const bonusText = data.normalExperienceGained !== undefined || batch ? fishingBlessingSuffix(data.expBonusText) : data.expBonusText;
-  const experienceText = `${ordinaryExperience}${bonusText}`;
-
-  sections.push({ lines: [`修为获得：+${experienceText}`] });
-  for (const notice of data.treasureEffects ?? []) {
-    sections.push({ lines: [notice.description, ...notice.benefits.map(benefit => ({ bold: benefit }))] });
-  }
+  sections.push({
+    lines: [
+      `修为：${data.experience}`,
+      ...settledExperienceEffectLines(data.expBonusText),
+      ...compactTreasureEffects(data.treasureEffects)
+    ]
+  });
   if (data.proficiencyResult?.gained) {
     sections.push({
       lines: [`📖 比试参悟，获得 ${data.proficiencyResult.points} 点熟练点`],

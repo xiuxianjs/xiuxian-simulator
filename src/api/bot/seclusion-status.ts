@@ -1,8 +1,10 @@
+import { parseCultivationExperience, type CultivationExperienceBreakdown } from './cultivation-experience';
 import { requestBackend } from './client';
 
 type RawRecord = Record<string, unknown>;
 
 export type SeclusionRewardPreview = {
+  experienceBreakdown?: CultivationExperienceBreakdown;
   duration: number;
   dungeonId: number;
   experience: number;
@@ -99,6 +101,7 @@ function parsePreview(value: unknown, message: string): SeclusionRewardPreview {
     huanHunDan: asInteger(row.huanHunDan, message),
     yangShenDan: asInteger(row.yangShenDan, message),
     premium: asBoolean(row.premium, message),
+    ...(row.experienceBreakdown === undefined ? {} : { experienceBreakdown: parseCultivationExperience(row.experienceBreakdown) }),
     ...(row.projectedCreditedExperience === undefined ? {} : { projectedCreditedExperience: asInteger(row.projectedCreditedExperience, message) }),
     ...(row.materialProgressPercent === undefined ? {} : { materialProgressPercent: asNumber(row.materialProgressPercent, message) }),
     ...(row.projectedGatheredCount === undefined ? {} : { projectedGatheredCount: asInteger(row.projectedGatheredCount, message) }),

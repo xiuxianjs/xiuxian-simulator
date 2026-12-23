@@ -1,3 +1,4 @@
+import { parseCultivationExperience, type CultivationExperienceBreakdown } from './cultivation-experience';
 import { repeatPresentationHeaders } from './repeat-presentation';
 import { parseNormalExperienceGained, parseTreasureEffects, type TreasureEffectNotice } from './treasure-effects';
 import { requestBackend, writeContext } from './client';
@@ -6,6 +7,8 @@ import type { BackendRequestContext } from './context';
 export type CompanionRelationshipMutation = { success: boolean; message: string };
 export type CompanionBreakupMutation = CompanionRelationshipMutation & { narrativeText: string };
 export type CompanionDualCultivation = {
+  experienceBreakdown?: CultivationExperienceBreakdown;
+  experienceBonusText?: string;
   treasureEffects?: TreasureEffectNotice[];
   normalExperienceGained?: number;
   success: boolean;
@@ -53,7 +56,9 @@ export function parseBackendCompanionDualCultivation(value: unknown): CompanionD
   }
 
   return {
+    ...(data.experienceBreakdown === undefined ? {} : { experienceBreakdown: parseCultivationExperience(data.experienceBreakdown) }),
     treasureEffects: parseTreasureEffects(data.treasureEffects),
+    experienceBonusText: typeof data.experienceBonusText === 'string' ? data.experienceBonusText : undefined,
     normalExperienceGained: parseNormalExperienceGained(data.normalExperienceGained),
     success: data.success,
     experienceGained: data.experienceGained,

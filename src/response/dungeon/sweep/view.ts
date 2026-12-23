@@ -34,6 +34,7 @@ export function parseSweepCommand(text: string): ParsedCommand {
   return { ok: true, dungeonName, times };
 }
 export interface SweepData {
+  experienceBreakdown?: DungeonSweep['experienceBreakdown'];
   experienceBonusText?: string;
   treasureEffects?: TreasureEffectNotice[];
   dungeonName: string;
@@ -58,7 +59,8 @@ export function dungeonSweepView(value: DungeonSweep): SweepData {
     times: value.times,
     totalSpiritCost: value.totalSpiritCost,
     mentalTalismanSaved: value.mentalTalismanSaved,
-    totalExp: value.normalExperienceGained ?? value.totalExp,
+    totalExp: value.totalExp,
+    experienceBreakdown: value.experienceBreakdown,
     experienceBonusText: value.experienceBonusText,
     totalCurrencyText: value.currency.map(r => `${displayCurrencyText(r.name)} +${r.amount}`).join(' | '),
     totalItemsText: (value.normalItems ?? value.items).map(r => `${r.name}×${r.amount}`).join('、')

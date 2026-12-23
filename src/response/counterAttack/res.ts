@@ -1,4 +1,5 @@
-import { fishingBlessingNote } from '@src/response/fishing/blessingNote';
+import { compactTreasureEffects } from '@src/response/treasureEffects';
+import { isExperienceEffectNote, settledExperienceEffectLines } from '@src/response/dungeon/experienceBonus';
 import { isPrivateEvent } from '@src/utils/privateEvent';
 import { pkOwnershipText } from '@src/api/bot/pk-receipt';
 import { buildBattleBubble } from '@src/utils/battleMemoryMessage';
@@ -105,28 +106,28 @@ export default onResponse(selects, async e => {
       loot.push(`灵晶+${d.crystalReward}`);
     }
     rewards.push(loot.length ? loot.join(' · ') : '未获得货币');
-    if (d.bonusText) {
-      rewards.push(d.bonusText);
+    const otherBonusText = d.bonusText
+      ?.split(' · ')
+      .filter(note => !isExperienceEffectNote(note))
+      .join(' · ');
+
+    if (otherBonusText) {
+      rewards.push(otherBonusText);
     }
     if (d.droppedItem) {
       rewards.push(`掉落：${d.droppedItem.name}×${d.droppedItem.quantity}（${d.droppedItem.category}）`);
     }
   }
-  const experience = d.normalExperienceGained ?? d.expReward;
-  const koiNote = fishingBlessingNote(d.bonusText);
-
-  if (!(d.isWin && !d.pk) && koiNote) {
-    rewards.push('其中：' + koiNote);
-  }
+  const experience = d.expReward;
 
   if (d.normalExperienceGained !== undefined || experience > 0) {
-    rewards.push(`修为 +${experience}`);
+    rewards.push(`修为：${experience}`, ...settledExperienceEffectLines(d.bonusText));
   }
   if (rewards.length) {
     sections.push({ lines: rewards });
   }
-  for (const notice of d.treasureEffects ?? []) {
-    sections.push({ lines: [notice.description, ...notice.benefits.map(benefit => ({ bold: benefit }))] });
+  for (const line of compactTreasureEffects(d.treasureEffects)) {
+    sections.push({ lines: [line] });
   }
 
   await message.send(

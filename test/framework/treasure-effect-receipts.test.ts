@@ -69,7 +69,7 @@ const compass = notice(405, '寻幽罗盘', '灵针轻颤，引你寻得秘境�
 const bag = notice(605, '万宝乾坤袋', '袋口流转玄光，将更多机缘收入囊中。', '额外获得 赤灵果×2');
 const shennong = notice(504, '神农鼎', '升起温润药雾，将散逸的药性重新凝作灵材。', '额外获得 凝气草×2');
 const cauldron = notice(603, '乾坤鼎', '内阴阳交融，炉中又添一缕饱满丹香。', '额外获得 聚灵丹×1');
-const jade = notice(602, '玉净瓶', '洒落清润灵露，点点灵光融入你的修行。', '额外获得 修为×20');
+const jade = { ...notice(602, '玉净瓶', '洒落清润灵露，点点灵光融入你的修行。', '额外获得 修为×20'), experienceBonusBP: [1600] };
 const wind = notice(506, '御风仙履', '踏风无痕，护你行过此途而不损精力。', '精力免耗+10');
 const pearl = notice(606, '太初归元珠', '流转混元清辉，替你化去了此番消耗。', '元力免耗+15');
 const mentalPearl = { ...pearl, benefits: ['精力免耗+10'] };
@@ -103,7 +103,7 @@ const reply = { title: '炼丹结果', heading: '', text: '聚灵丹已入库。
 const meditated = { success: true, message: '闭关已结束', elapsedMinutes: 60, qiGained: 12, expGained: 120, creditedExperience: 120, normalExperienceGained: 100,
   recoveredMental: 0, totalQi: 12, dailyQiGained: 12, dailyQiCap: 200, minimumRewardMinutes: 5, elapsedText: '1小时', bonusLine: '', rewardNotice: '',
   hasSeclusionPassBonus: false, maxDurationMinutes: 60, qiBonusRate: 0, expBonusRate: 0 };
-const consumed = { outcome: 'consumed', message: '服用聚灵丹1颗，获得修为120。', normalMessage: '服用聚灵丹1颗，获得修为100。', remainingQuantity: 2 };
+const consumed = { outcome: 'consumed', message: '服用聚灵丹1颗，获得修为120。', normalMessage: '服用聚灵丹1颗，获得修为100。', normalExperienceGained: 100, experienceBreakdown: { baseExperience: 100, bonusExperience: 20, totalExperience: 120 }, remainingQuantity: 2 };
 const dual = { success: true, experienceGained: 120, creditedExperience: 120, normalExperienceGained: 100, partnerCreditedExperience: 100, tongxinGained: 5, partnerId: 2 };
 const currentItems = process.env.TREASURE_ITEM_NOTICE_FIXTURE
   ? JSON.parse(readFileSync(process.env.TREASURE_ITEM_NOTICE_FIXTURE, 'utf8')) as {
@@ -160,25 +160,27 @@ const scenarios: Scenario[] = [
     },
     expected: [jade]
   },
-  { slug: 'consume-jade', handler: consume, command: '/服用 聚灵丹 1', data: { ...consumed, treasureEffects: [jade] }, expected: [jade] },
+  { slug: 'consume-jade', handler: consume, command: '/服用 聚灵丹 1', data: { ...consumed, message: '修为：120', treasureEffects: [jade] }, expected: [jade] },
   { slug: 'dual-cultivation-jade', handler: dualCultivate, command: '/双修', data: { ...dual, treasureEffects: [jade] }, expected: [jade] }
 ];
 
 type Node = { type?: string; value?: unknown; options?: Record<string, unknown> };
 
-const koiText='锦鲤赐福+10';
+const koiText='「锦鲤赐福」：基础修为 +2%';
 const koiScenarios:Scenario[]=[
-  {slug:'koi-exploration',handler:seclusionEnd,command:'/返程',data:{result:{...exploration,normalExperienceGained:110,view:{...exploration.view,expBonusText:koiText},treasureEffects:[jade]},access:emptyRealmAccess},expected:[jade]},
+  {slug:'koi-exploration',handler:seclusionEnd,command:'/返程',data:{result:{...exploration,creditedExperience:130,normalExperienceGained:110,view:{...exploration.view,expBonusText:koiText},treasureEffects:[jade]},access:emptyRealmAccess},expected:[jade]},
   {slug:'koi-dungeon',handler:dungeonChallenge,command:'/秘境挑战 青云秘境',data:{outcome:'result',data:{...dungeon,won:true,battle:{...battle,Winner:'A'},rewardsByUser:[{...member,eligible:true,experienceGained:130,normalExperienceGained:110,experienceBonusText:koiText,treasureEffects:[jade]}]}},expected:[jade]},
   {slug:'koi-sweep',handler:dungeonSweep,command:'/扫荡秘境 青云秘境 1',data:{outcome:'result',data:{...sweep,totalExp:130,normalExperienceGained:110,experienceBonusText:koiText,treasureEffects:[jade]}},expected:[jade]},
   {slug:'koi-free',handler:dungeonSweep,command:'/扫荡免费秘境',data:{sweptDungeons:[{...sweep,totalExp:130,normalExperienceGained:110,experienceBonusText:koiText}],skippedDungeons:[],totalTimes:1,totalExp:130,normalExperienceGained:110,totalSpiritCost:0,treasureEffects:[jade]},expected:[jade]},
-  {slug:'koi-story',handler:storylineChallenge,command:'/主线挑战 1-1',data:{...manual,winner:'A',settlement:{...manual.settlement,experienceGained:130,normalExperienceGained:110,expBonusText:'旧宝物+20 · '+koiText,stars:3,treasureEffects:[jade]}},expected:[jade]},
-  {slug:'koi-story-sweep',handler:storylineSweep,command:'/主线扫荡 1-1',data:{chapterNumber:1,stageNumber:1,result:{...storySweep,totalExp:130,normalExperienceGained:110,expBonusText:'旧宝物+20 · '+koiText,treasureEffects:[jade]}},expected:[jade]},
-  {slug:'koi-spar',handler:spar,command:'/比试 2',data:{allowed:true,realmName:'筑基',targetUid:2,battle:{...sparred,experience:130,normalExperienceGained:110,expBonusText:'旧宝物+20 · '+koiText,treasureEffects:[jade]}},expected:[jade]},
+  {slug:'koi-story',handler:storylineChallenge,command:'/主线挑战 1-1',data:{...manual,winner:'A',settlement:{...manual.settlement,experienceGained:100,bonusExperienceGained:30,normalExperienceGained:110,expBonusText:'旧宝物+20 · VIP修为+5 · '+koiText,stars:3,treasureEffects:[jade]}},expected:[jade]},
+  {slug:'koi-story-sweep',handler:storylineSweep,command:'/主线扫荡 1-1',data:{chapterNumber:1,stageNumber:1,result:{...storySweep,totalExp:100,totalBonusExp:30,normalExperienceGained:110,expBonusText:'旧宝物+20 · VIP修为+5 · '+koiText,treasureEffects:[jade]}},expected:[jade]},
+  {slug:'koi-spar',handler:spar,command:'/比试 2',data:{allowed:true,realmName:'筑基',targetUid:2,battle:{...sparred,experience:130,normalExperienceGained:110,expBonusText:'旧宝物+20 · VIP修为+5 · '+koiText,treasureEffects:[jade]}},expected:[jade]},
   {slug:'koi-pk-lost',handler:robbery,command:'/打劫 2',data:{...robbed,experience:130,normalExperienceGained:110,bonusText:'旧宝物+20 · '+koiText,treasureEffects:[jade]},expected:[jade]},
   {slug:'koi-pk-triple-lost',handler:robberyTriple,command:'/三连打劫 2',data:{...robbed,remaining:0,experience:130,normalExperienceGained:110,bonusText:koiText,treasureEffects:[jade]},expected:[jade]},
   {slug:'koi-counter-lost',handler:counterAttack,command:'/回击 9',data:{...countered,experience:130,normalExperienceGained:110,bonusText:koiText,treasureEffects:[jade]},expected:[jade]},
-  {slug:'koi-pill',handler:consume,command:'/服用 聚灵丹 1',data:{...consumed,message:'服用聚灵丹1颗，获得修为130。\n'+koiText,normalMessage:'服用聚灵丹1颗，获得修为110。\n'+koiText,treasureEffects:[jade]},expected:[jade]}
+  {slug:'koi-bounty-accept',handler:bountyAccept,command:'/接赏 9',data:{...accepted,expReward:130,normalExperienceGained:110,bonusText:koiText,treasureEffects:[jade]},expected:[jade]},
+  {slug:'koi-bounty-continue',handler:bountyChallenge,command:'/继续接赏 9',data:{...continued,experienceGained:130,normalExperienceGained:110,bonusText:koiText,treasureEffects:[jade]},expected:[jade]},
+  {slug:'koi-pill',handler:consume,command:'/服用 聚灵丹 1',data:{...consumed,message:'修为：130\n'+koiText,normalExperienceGained:110,experienceBreakdown:{baseExperience:100,bonusExperience:30,totalExperience:130},treasureEffects:[jade]},expected:[jade]}
 ];
 
 for(const scenario of koiScenarios){
@@ -186,23 +188,27 @@ for(const scenario of koiScenarios){
     const {app}=await gameFixture(t,r=>businessEnvelope(r.bid,scenario.data));
     const result=await app.runHandler(scenario.handler,app.events.privateMessage({text:scenario.command,platform:'qq-bot'}));
     const {view,message}=scenario.slug === 'koi-free'
-      ? assertFreeSweepReceipt(result, ['奖励：玉净瓶 · 修为 +20'])
-      : assertNotices(result,scenario.expected);
+      ? assertFreeSweepReceipt(result, ['「宝物」玉净瓶：基础修为 +16%'])
+      : compactTreasureHandlers.has(scenario.handler) ? assertCompactNotices(result,scenario.expected) : assertNotices(result,scenario.expected);
     if (scenario.slug === 'koi-free') {
-      assert.match(view.text, /修为 \+130（含宝物 \+20）/);
-      assert.match(view.text, /修为 \+110（含锦鲤赐福 \+10）/);
+      assert.match(view.text, /修为：130/);
+      assert.ok(view.text.includes(koiText));
       assert.equal(view.text.split('锦鲤赐福').length - 1, 1);
       return;
     }
-    const blessing = ['koi-dungeon', 'koi-exploration'].includes(scenario.slug) ? '其中：锦鲤赐福额外 +10 修为' : koiText;
+    const blessing = koiText;
+
     assert.equal(view.text.split(blessing).length - 1, 1, '锦鲤说明只出现一次');
-    assert.match(view.text,/110/);
-    assert.doesNotMatch(view.text,/修为 \+130|获得修为130|旧宝物\+20/);
-    assert.equal(view.text.split(jade.description).length-1,1);
+    assert.match(view.text, /修为：130/);
+    if (['koi-story', 'koi-story-sweep', 'koi-pill'].includes(scenario.slug)) {
+      assert.doesNotMatch(view.text, /基础修为：|加成修为：|累计修为：/);
+    }
+    assert.doesNotMatch(view.text, /旧宝物\+20|VIP修为\+5|基础修为加成 \+|修为加成 \+/);
+    assert.equal(view.text.split(jade.description).length - 1, 0);
     previews.push({slug:scenario.slug,title:scenario.slug,command:scenario.command,source:'离线原结算合同+真实处理器',text:view.text,commands:view.commands,nodes:message.nodes});
   });
 }
-const compactBonusNote = '月卡+10 · VIP修为+5 · 锦鲤赐福+2';
+const compactBonusNote = '「月卡」：修为 +10% · 「VIP」：基础修为 +5% · '+koiText;
 for (const scenario of [
   {
     slug: 'compact-dungeon',
@@ -214,7 +220,7 @@ for (const scenario of [
         ...dungeon,
         won: true,
         battle: { ...battle, Winner: 'A' },
-        rewardsByUser: [{ ...member, eligible: true, experienceGained: 137, normalExperienceGained: 117, experienceBonusText: compactBonusNote, treasureEffects: [jade] }]
+        rewardsByUser: [{ ...member, eligible: true, experienceGained: 137, normalExperienceGained: 117, experienceBonusText: compactBonusNote + ' · 「天赋」：基础修为 +4%', treasureEffects: [jade] }]
       }
     }
   },
@@ -223,20 +229,26 @@ for (const scenario of [
     handler: seclusionEnd,
     command: '/返程',
     data: {
-      result: { ...exploration, creditedExperience: 143, normalExperienceGained: 123, view: { ...exploration.view, expBonusText: compactBonusNote + ' · 天赋+4 · 师门赐福+2' }, treasureEffects: [jade] },
+      result: { ...exploration, creditedExperience: 143, normalExperienceGained: 123, view: { ...exploration.view, expBonusText: compactBonusNote + ' · 「天赋」：修为 +4% · 「师门赐福」：修为 +5%' }, treasureEffects: [jade] },
       access: emptyRealmAccess
     }
   }
 ]) {
-  test(`秘境修为加成合并为一行 ${scenario.slug}`, async t => {
+  test(`秘境修为加成显示实收与来源 ${scenario.slug}`, async t => {
     const { app } = await gameFixture(t, request => businessEnvelope(request.bid, scenario.data));
     const result = await app.runHandler(scenario.handler, app.events.privateMessage({ text: scenario.command, platform: 'qq-bot' }));
-    const { view, message } = assertNotices(result, [jade]);
+    const { view, message } = assertCompactNotices(result, [jade]);
 
-    assert.deepEqual(view.text.split('\n').filter(line => line.includes('其中：')).map(line => line.replace(/^> /, '')), [
-      '其中：月卡 +10 · VIP修为 +5 · 锦鲤赐福 +2' + (scenario.slug === 'compact-exploration' ? ' · 其余 2 项 +6' : '')
-    ]);
-    assert.match(view.text, scenario.slug === 'compact-exploration' ? /123/ : /117/);
+    if (scenario.slug === 'compact-exploration') {
+      for (const line of ['「月卡」：修为 +10%', '「VIP」：基础修为 +5%', '「锦鲤赐福」：基础修为 +2%', '「天赋」：修为 +4%', '「师门赐福」：修为 +5%']) {
+        assert.ok(view.text.includes(line), line);
+      }
+      assert.match(view.text, /修为：143/);
+    } else {
+      for (const line of ['修为：137', '「月卡」：修为 +10%', '「VIP」：基础修为 +5%', '「锦鲤赐福」：基础修为 +2%', '「天赋」：基础修为 +4%']) {
+        assert.ok(view.text.includes(line), line);
+      }
+    }
     assert.doesNotMatch(view.text, /灵脉|金手指|道侣同队/);
     previews.push({ slug: scenario.slug, text: view.text, commands: view.commands, nodes: message.nodes });
   });
@@ -247,19 +259,48 @@ for (const note of ['锦鲤赐福：本次未满 1 点，已计入累积', '锦�
     test(`秘境赐福说明 ${slug} ${note}`, async t => {
       const scenario = koiScenarios.find(item => item.slug === slug)!;
       const data = slug === 'koi-dungeon'
-        ? { outcome: 'result', data: { ...dungeon, won: true, battle: { ...battle, Winner: 'A' }, rewardsByUser: [{ ...member, eligible: true, experienceGained: 110, experienceBonusText: note, treasureEffects: [jade] }] } }
-        : { result: { ...exploration, view: { ...exploration.view, expBonusText: note }, treasureEffects: [jade] }, access: emptyRealmAccess };
+        ? { outcome: 'result', data: { ...dungeon, won: true, battle: { ...battle, Winner: 'A' }, rewardsByUser: [{ ...member, eligible: true, experienceGained: 110, experienceBonusText: koiText + ' · ' + note, treasureEffects: [jade] }] } }
+        : { result: { ...exploration, view: { ...exploration.view, expBonusText: koiText + ' · ' + note }, treasureEffects: [jade] }, access: emptyRealmAccess };
       const { app } = await gameFixture(t, request => businessEnvelope(request.bid, data));
       const result = await app.runHandler(scenario.handler, app.events.privateMessage({ text: scenario.command, platform: 'qq-bot' }));
-      const { view } = assertNotices(result, scenario.expected);
+      const { view } = assertCompactNotices(result, scenario.expected);
 
-      assert.equal(view.text.includes(note), note.startsWith('锦鲤赐福：'));
+      assert.ok(view.text.includes(koiText));
+      assert.ok(!view.text.includes(note));
       assert.doesNotMatch(view.text, /额外 \+0/);
     });
   }
 }
 
 const nodeText = (node: Node): string => typeof node.value === 'string' ? node.value : Array.isArray(node.value) ? node.value.map(child => nodeText(child as Node)).join('') : '';
+const compactTreasureHandlers = new Set([
+  dungeonChallenge, dungeonSweep, storylineChallenge, storylineSweep, robbery, robberyTriple,
+  counterAttack, spar, bountyAccept, bountyChallenge, towerChallenge, towerSweep, towerBatch, meditationEnd, consume, seclusionEnd, dualCultivate
+]);
+
+function assertCompactNotices(result: TestRunResult, expected: TreasureEffectNotice[]) {
+  assert.deepEqual(result.errors, []);
+  for (const message of result.messages) assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
+  const matches = result.messages.filter(message => expected.some(effect => inspectMessage(message.nodes).text.includes(`「宝物」${effect.name}：`)));
+
+  assert.equal(matches.length, 1, '宝物明细仅出现在结算');
+  const message = matches[0];
+  const view = inspectMessage(message.nodes);
+
+  for (const effect of expected) {
+    assert.equal(view.text.split(`「宝物」${effect.name}：`).length - 1, 1);
+    assert.ok(!view.text.includes(effect.description));
+    for (const bp of effect.experienceBonusBP ?? []) {
+      assert.ok(view.text.includes(`基础修为 +${bp / 100}%`));
+    }
+    for (const benefit of effect.benefits.filter(benefit => !benefit.startsWith('额外获得 修为×'))) {
+      const compactBenefit = benefit.replace(/^额外获得\s*/, '');
+      assert.ok(view.text.includes(compactBenefit), compactBenefit);
+    }
+  }
+  return { message, view };
+}
+
 function assertNotices(result: TestRunResult, expected: TreasureEffectNotice[]) {
   assert.deepEqual(result.errors, []);
   for (const message of result.messages) assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
@@ -322,18 +363,18 @@ test('七个免费秘境的总收益与宝物掉落合并显示', async t => {
   const lampAmounts = [6, 9, 11, 14, 8, 15, 25];
   const jadeAmounts = [15, 24, 25, 34, 20, 39, 63];
   const effects = [
-    notice(402, '长明青灯', '灯焰轻摇，照得修行中的感悟愈发澄明。', ...lampAmounts.map(amount => `额外获得 修为×${amount}`)),
+    { ...notice(402, '长明青灯', '灯焰轻摇，照得修行中的感悟愈发澄明。', ...lampAmounts.map(amount => `额外获得 修为×${amount}`)), experienceBonusBP: [300] },
     { ...jade, benefits: jadeAmounts.map(amount => `额外获得 修为×${amount}`) },
     { ...bag, benefits: ['额外获得 灵雾液×1', '额外获得 疾风刺×1', '额外获得 灵锄×1', '额外获得 矿石精华×1', '额外获得 矿石精华×2'] }
   ];
   const data = {
-    sweptDungeons: rows.map(([dungeonName, exp, koi, stones, drops], index) => ({
+    sweptDungeons: rows.map(([dungeonName, exp, , stones, drops], index) => ({
       dungeonName,
       times: 3,
       totalSpiritCost: 0,
       totalExp: exp + lampAmounts[index] + jadeAmounts[index],
       normalExperienceGained: exp,
-      experienceBonusText: `锦鲤赐福+${koi}`,
+      experienceBonusText: koiText,
       currency: [{ category: 'SPIRIT_STONE', name: index % 2 ? '灵石' : 'SPIRIT_STONE', amount: stones }],
       items: drops.split('、').map(drop => {
         const [name, amount] = drop.split('×');
@@ -352,14 +393,17 @@ test('七个免费秘境的总收益与宝物掉落合并显示', async t => {
   const result = await app.runHandler(dungeonSweep, app.events.groupMessage({ text: '/扫荡免费秘境', platform: 'qq-bot' }));
   assert.deepEqual(requests.map(request => request.path), ['/api/v2/robot/business/dungeon.sweep-free', '/api/v2/robot/business/online-encounter.check']);
   const { message, view } = assertFreeSweepReceipt(result, [
-    '奖励：长明青灯 · 修为 +88',
-    '奖励：玉净瓶 · 修为 +220',
+    '「宝物」长明青灯：基础修为 +3%',
+    '「宝物」玉净瓶：基础修为 +16%',
     '掉落：万宝乾坤袋 · 灵雾液×1、疾风刺×1、灵锄×1、矿石精华×3'
   ]);
-  assert.match(view.text, /奖励：修为 \+3896（含宝物 \+308） · 灵石 \+14520/);
-  for (const [name, exp, koi, stones, drops] of rows) {
+  assert.match(view.text, /修为：3896/);
+  assert.match(view.text, /奖励：灵石 \+14520/);
+  for (const [index, [name, exp, , stones, drops]] of rows.entries()) {
     assert.ok(view.text.includes(name));
-    assert.ok(view.text.includes(`结果：扫荡 3 次 · 修为 +${exp}（含锦鲤赐福 +${koi}） · 灵石 +${stones}`));
+    assert.ok(view.text.includes(`结果：扫荡 3 次 · 灵石 +${stones}`));
+    assert.ok(view.text.includes(`修为：${exp + lampAmounts[index] + jadeAmounts[index]}`));
+    assert.ok(view.text.includes(koiText));
     assert.ok(view.text.includes(`掉落：${drops}`));
   }
   assert.doesNotMatch(view.text, /额外获得|灯焰轻摇|洒落清润灵露|袋口流转玄光/);
@@ -388,7 +432,35 @@ for (const experienceCapReached of [undefined, false, true]) {
     const notice = '已达到当前境界的修为积累上限。';
     assert.equal(text.includes(notice), experienceCapReached === true);
     if (experienceCapReached) {
-      assert.match(text, /本次获得真气 479[\s>]*已达到当前境界的修为积累上限。/);
+      assert.match(text, /累计真气：479/);
+      assert.match(text, /已达到当前境界的修为积累上限。/);
+    }
+  });
+}
+
+for (const isPrivate of [true, false]) {
+  test(`探索和双修回执只显示实收修为 private=${isPrivate}`, async t => {
+    const breakdown = { baseExperience: 80, bonusExperience: 40, totalExperience: 120 };
+    const fixtures = [
+      { handler: seclusionEnd, command: '/返程', data: { result: { ...exploration, experienceBreakdown: breakdown, treasureEffects: [jade], view: { ...exploration.view, expBonusText: '「月卡」：修为 +10%' } }, access: emptyRealmAccess } },
+      { handler: dualCultivate, command: '/双修', data: { ...dual, experienceBreakdown: breakdown, treasureEffects: [jade] } }
+    ];
+
+    for (const fixture of fixtures) {
+      const { app } = await gameFixture(t, request => businessEnvelope(request.bid, fixture.data));
+      const options = { text: fixture.command, platform: 'qq-bot' };
+      const result = await app.runHandler(fixture.handler, isPrivate ? app.events.privateMessage(options) : app.events.groupMessage(options));
+
+      assert.deepEqual(result.errors, []);
+      const text = inspectMessage(result.messages[0].nodes).text;
+      assert.doesNotMatch(text, /基础修为：|加成修为：|累计修为：/);
+      assert.match(text, /修为：120/);
+      assert.match(text, /「宝物」玉净瓶：基础修为 \+16%/);
+      assert.doesNotMatch(text, /洒落清润灵露|基础修为：100/);
+      if (fixture.command === '/返程') {
+        assert.match(text, /「月卡」：修为 \+10%/);
+        assert.match(text, /赤灵果 ×4/);
+      }
     }
   });
 }
@@ -397,38 +469,37 @@ for (const scenario of scenarios) for (const isPrivate of [true, false]) {
   test(`宝物收益独立段落 ${scenario.slug} private=${isPrivate}`, async t => {
     const freeSweep = scenario.slug === 'dungeon-free-summary';
     const { app, requests } = await gameFixture(t, request =>
-      businessEnvelope(request.bid, freeSweep && request.path.endsWith('/online-encounter.check') ? freeSweepNoEncounter : scenario.data)
+      businessEnvelope(request.bid, request.path.endsWith('/online-encounter.check') ? freeSweepNoEncounter : scenario.data)
     );
     const options = { text: scenario.command, platform: 'qq-bot' };
     const result = await app.runHandler(scenario.handler, isPrivate ? app.events.privateMessage(options) : app.events.groupMessage(options));
     const { message, view } = freeSweep
       ? assertFreeSweepReceipt(result, ['掉落：万宝乾坤袋 · 赤灵果×2'])
-      : assertNotices(result, scenario.expected);
+      : compactTreasureHandlers.has(scenario.handler) ? assertCompactNotices(result, scenario.expected) : assertNotices(result, scenario.expected);
     if (freeSweep) {
       assert.deepEqual(requests.map(request => request.path), ['/api/v2/robot/business/dungeon.sweep-free', '/api/v2/robot/business/online-encounter.check']);
     } else {
-      assert.equal(requests.length, 1);
+      assert.equal(requests.filter(request => !request.path.endsWith('/online-encounter.check')).length, 1);
     }
     if (scenario.slug === '04-mental-waiver-defeat') assert.ok(!view.text.includes(bag.description), '队友宝物收益不能冒充本人');
     if (scenario.slug === 'dungeon-loot-normal') {
-      assert.match(view.text, /修为 \+100/);
+      assert.match(view.text, /修为：120/);
       assert.match(view.text, /赤灵果×1/);
-      assert.doesNotMatch(view.text, /修为 \+120|赤灵果×4/);
+      assert.doesNotMatch(view.text, /修为：100|赤灵果×4/);
     }
     if (scenario.slug === 'meditation-jade') {
-      assert.match(view.text, /本次获得修为 100/);
-      assert.doesNotMatch(view.text, /本次获得修为 (?:112|120|132)|独立相加/);
-      assert.match(view.text, /养元符\s+扣 2 次 · 剩 4 次 · 修为 \+12/);
-      assert.match(view.text, /符箓修为已计入本次获得修为。/);
+      assert.match(view.text, /累计修为：120/);
+      assert.match(view.text, /其中「符箓」养元符：修为 \+12/);
+      assert.doesNotMatch(view.text, /扣 2 次|剩 4 次|独立相加/);
     }
-    if (scenario.slug === 'dual-cultivation-jade') assert.match(view.text, /你的修为 100/);
+    if (scenario.slug === 'dual-cultivation-jade') assert.match(view.text, /修为：120/);
     if (scenario.slug === 'counter-attack-jade') {
-      assert.match(view.text, /修为 \+0/);
-      assert.doesNotMatch(view.text, /修为 \+20/);
+      assert.match(view.text, /修为：20/);
+      assert.doesNotMatch(view.text, /修为：0/);
     }
     if (scenario.slug === 'consume-jade') {
-      assert.match(view.text, /获得修为100/);
-      assert.doesNotMatch(view.text, /获得修为120/);
+      assert.match(view.text, /修为：120/);
+      assert.doesNotMatch(view.text, /基础修为：|加成修为：|累计修为：/);
     }
     if (scenario.slug === 'farm-snapshot-fallback') assert.ok(view.text.includes(ordinaryText), '保留其他正常括号');
     if (isPrivate) previews.push({
@@ -503,10 +574,9 @@ test('三连每笔真实回执各显示一次，战斗回忆不重复宝物收�
   assert.equal(result.messages.length, 2);
   for (const message of result.messages) assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
   const summary = inspectMessage(result.messages[0].nodes);
-  assert.equal(summary.text.split(pearl.description).length - 1, 3);
-  const nodes = result.messages[0].nodes.flatMap(node => node.type === 'Markdown' ? node.value : []) as Node[];
-  for (let index = 1; index <= 3; index++) assert.equal(nodes.filter(node => node.type === 'MD.bold' && nodeText(node) === '元力免耗+' + index).length, 1);
-  assert.ok(!inspectMessage(result.messages[1].nodes).text.includes(pearl.description));
+  assert.equal(summary.text.split(`「宝物」${pearl.name}：`).length - 1, 3);
+  for (let index = 1; index <= 3; index++) assert.equal(summary.text.split('元力免耗+' + index).length - 1, 1);
+  assert.ok(!inspectMessage(result.messages[1].nodes).text.includes(pearl.name));
 });
 
 test('最终发送规范化只修改蓝链发送协议，保留其他参数和原生键盘', async t => {
@@ -558,7 +628,7 @@ test('秘境继续挑战使用服务端编号，按钮再次进入真实处理�
 });
 
 test('秘境扫荡完整回执发出后，可按服务端编号继续扫荡', async t => {
-  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, {
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, request.path.endsWith('/online-encounter.check') ? freeSweepNoEncounter : {
     outcome: 'result',
     dungeonId: 41,
     data: { ...sweep, dungeonName: '桃花镇', times: 10, treasureEffects: [jade] }
@@ -566,13 +636,13 @@ test('秘境扫荡完整回执发出后，可按服务端编号继续扫荡', as
 
   for (const text of ['/扫荡秘境 桃花镇 10', '/扫荡秘境 #41 10']) {
     const result = await app.runHandler(dungeonSweep, app.events.groupMessage({ text, platform: 'qq-bot' }));
-    const { view } = assertNotices(result, [jade]);
+    const { view } = assertCompactNotices(result, [jade]);
 
     assert.match(view.text, /桃花镇 × 10/);
     assert.ok(view.commands.includes('/扫荡秘境 #41 10'));
   }
 
-  assert.deepEqual(requests.map(request => request.body.arguments), [
+  assert.deepEqual(requests.filter(request => !request.path.endsWith('/online-encounter.check')).map(request => request.body.arguments), [
     { mode: 'sweep', dungeonName: '桃花镇', times: 10 },
     { mode: 'sweep', dungeonId: 41, times: 10 }
   ]);

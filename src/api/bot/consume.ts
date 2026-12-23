@@ -1,3 +1,4 @@
+import { parseCultivationExperience, type CultivationExperienceBreakdown } from './cultivation-experience';
 import { repeatPresentationHeaders } from './repeat-presentation';
 import { parseNormalExperienceGained, parseTreasureEffects, type TreasureEffectNotice } from './treasure-effects';
 import type { BackendRequestContext } from './context';
@@ -5,6 +6,7 @@ import { requestBackend, writeContext } from './client';
 import type { Operations } from '../registry';
 
 export type BackendConsumeResult = {
+  experienceBreakdown?: CultivationExperienceBreakdown;
   treasureEffects?: TreasureEffectNotice[];
   normalExperienceGained?: number;
   normalMessage?: string;
@@ -165,6 +167,9 @@ export function parseConsumeResult(input: unknown): BackendConsumeResult {
     throw new Error('普通道具收益回执无效');
   }
 
+  if (value.experienceBreakdown !== undefined) {
+    parseCultivationExperience(value.experienceBreakdown);
+  }
   parseTreasureEffects(value.treasureEffects);
   parseNormalExperienceGained(value.normalExperienceGained);
   if (value.outcome === 'dream_foundation_preview' || value.outcome === 'dream_foundation_confirmed') {

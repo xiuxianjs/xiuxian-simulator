@@ -17,13 +17,13 @@ test('master interactions render returned settlement facts without extra request
   data = { message: '传功', rewardExperience: 30, virtueExperience: 105, virtueLevel: 2 };
   const taught = await Teach(params);
   assert.equal(taught.code, 'OK');
-  assert.deepEqual(taught.data.message, ['传功成功。', '徒弟 UID：1002179', '基础修为奖励：30（实际到账受境界修为上限限制）', '当前师德：105', '师德等级：2']);
+  assert.deepEqual(taught.data.message, ['传功成功。', '徒弟 UID：1002179', '徒弟修为奖励：30', '当前师德：105', '师德等级：2']);
   assert.equal(calls, 1);
 
   data = { message: '赐福', rewardExperience: 10, virtueExperience: 108, virtueLevel: 2 };
   const blessed = await Bless(params);
   assert.equal(blessed.code, 'OK');
-  assert.equal(blessed.data.message, '赐福成功。\n徒弟 UID：1002179\n基础修为奖励：10（实际到账受境界修为上限限制）\n当前师德：108\n师德等级：2');
+  assert.equal(blessed.data.message, '赐福成功。\n徒弟 UID：1002179\n徒弟修为奖励：10\n当前师德：108\n师德等级：2');
   assert.equal(calls, 2);
 
   // Optional zero fields are omitted by Go; absent fields must not invent values.

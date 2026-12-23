@@ -1,3 +1,4 @@
+import type { CultivationExperienceBreakdown } from '../bot/cultivation-experience';
 import type { TreasureEffectNotice } from '../bot/treasure-effects';
 
 export type SeclusionContinuePlan = {
@@ -10,6 +11,7 @@ export type SeclusionContinuePlan = {
 };
 
 export type SeclusionEndData = {
+  experienceBreakdown?: CultivationExperienceBreakdown;
   continue?: SeclusionContinuePlan;
   treasureEffects?: TreasureEffectNotice[];
   normalExperienceGained?: number;

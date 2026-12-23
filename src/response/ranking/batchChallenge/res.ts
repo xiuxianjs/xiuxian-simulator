@@ -1,3 +1,5 @@
+import { settledExperienceEffectLines } from '@src/response/dungeon/experienceBonus';
+import { compactTreasureEffects } from '@src/response/treasureEffects';
 import { buildBattleBubble } from '@src/utils/battleMemoryMessage';
 import { useMessage } from '@src/utils/useMessage';
 /**
@@ -41,8 +43,6 @@ export default onResponse(selects, async e => {
     return;
   }
   const data = result.data;
-  const experienceText =
-    data.normalExperienceGained === undefined ? `${data.experienceGained}${data.experienceBonusText}` : String(data.normalExperienceGained);
   const sections: { title?: string; lines: (string | { bold: string })[]; actions?: { label: string; command: string }[] }[] = [
     { title: '通天塔 · 连续爬塔', lines: [] }
   ];
@@ -63,14 +63,13 @@ export default onResponse(selects, async e => {
       '━━ 战斗汇总 ━━',
       `战绩：${data.winCount}胜 ${data.lossCount}负`,
       data.startRank !== data.finalRank ? `排名：第${data.startRank}名 → 第${data.finalRank}名` : `排名：第${data.finalRank}名（不变）`,
-      `获得修为：+${experienceText}  声望：+${data.reputationGained}`
+      `修为：${data.experienceGained}`,
+      ...settledExperienceEffectLines(data.experienceBonusText),
+      `声望：+${data.reputationGained}`
     ]
   });
-  if (data.talentExperienceBonus) {
-    sections[sections.length - 1].lines.push(`天赋：修为 +${data.talentExperienceBonus}（已计入）`);
-  }
-  for (const notice of data.treasureEffects ?? []) {
-    sections.push({ lines: [notice.description, ...notice.benefits.map(benefit => ({ bold: benefit }))] });
+  for (const line of compactTreasureEffects(data.treasureEffects)) {
+    sections.push({ lines: [line] });
   }
 
   const entries = data.events.filter(event => event.logId).map(event => ({ id: event.logId, label: `战斗${event.index}` }));

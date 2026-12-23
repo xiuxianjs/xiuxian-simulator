@@ -135,7 +135,7 @@ test('管理独立承载出师、清退和称号，履历分页可追溯而无�
   assert.ok(second.commands.includes('/我的师门 履历 1'));
   assert.ok(!second.commands.some(c => /^\/(逐出师门|传功|赐福|同意出师)/.test(c)));
   const teacher = await run('/我的师门 师父');
-  assert.match(teacher.text, /云师/); assert.match(teacher.text, /赐福 · 修为获取 \+5%/);
+  assert.match(teacher.text, /云师/); assert.match(teacher.text, /「师门赐福」修为 \+5%/);
   assert.match(teacher.text, /师父扶持：/);
   assert.match(teacher.text, /目标 化神初期未达成/);
   assert.match(teacher.text, /突破奖励 未领取/);

@@ -54,19 +54,19 @@ export default onResponse(selects, async e => {
 
       return;
     }
-    const lines = [`修为加成：+${root.bonusPercent}%`];
+    const lines = [`闭关修为 +${root.bonusPercent}%`];
 
     if (root.stageTarget > 0) {
       lines.push(`培养：${root.stagePoints}/${root.stageTarget}`);
       const realm = !root.canFeed && !root.canPromote ? `待${root.requiredRealmName}` : root.requiredRealmName;
 
-      lines.push(`晋至${root.nextQualityName}：${realm} · 修为加成：+${root.nextBonusPercent}%`);
+      lines.push(`晋至${root.nextQualityName}：${realm} · 闭关修为 +${root.nextBonusPercent}%`);
     }
     if (root.overflow > 0) {
       lines.push(`保留：培养值 ${root.overflow}`);
     }
     if (root.meditationActive && root.activeMeditationBonusPercent !== root.bonusPercent) {
-      lines.push(`修为：本轮 +${root.activeMeditationBonusPercent}% · 下轮 +${root.bonusPercent}%`);
+      lines.push(`闭关修为：本轮 +${root.activeMeditationBonusPercent}% · 下轮 +${root.bonusPercent}%`);
     }
     const buttons: { label: string; command: string }[] = [];
 

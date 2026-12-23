@@ -1,3 +1,5 @@
+import { settledExperienceEffectLines } from '@src/response/dungeon/experienceBonus';
+import { compactTreasureEffects } from '@src/response/treasureEffects';
 import { commandText } from '@src/utils/commandPrefix';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { Format, onResponse, useEvent } from 'alemonjs';
@@ -53,7 +55,7 @@ export default onResponse(selects, async e => {
     return;
   }
   const data = response.data;
-  const experience = data.normalExperienceGained ?? data.experienceGained;
+  const experience = data.experienceGained;
   const sections: { title?: string; lines: (string | { bold: string })[]; actions?: { label: string; command: string }[] }[] = [
     {
       lines: [
@@ -72,7 +74,7 @@ export default onResponse(selects, async e => {
   };
 
   if (data.normalExperienceGained !== undefined || experience > 0) {
-    sections[0].lines.push(`📖 获得修为：+${experience}`);
+    sections[0].lines.push(`修为：${experience}`, ...settledExperienceEffectLines(data.bonusText));
   }
   if (data.won && data.rewardAmount > 0) {
     sections.push({
@@ -85,8 +87,8 @@ export default onResponse(selects, async e => {
   } else {
     sections.push(...tipSections(bountyRecoveryTips('bounty.accept', '接赏战败')));
   }
-  for (const notice of data.treasureEffects ?? []) {
-    sections.push({ lines: [notice.description, ...notice.benefits.map(benefit => ({ bold: benefit }))] });
+  for (const line of compactTreasureEffects(data.treasureEffects)) {
+    sections.push({ lines: [line] });
   }
 
   await message.send(

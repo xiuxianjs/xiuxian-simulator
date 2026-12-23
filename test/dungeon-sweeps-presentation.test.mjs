@@ -17,6 +17,7 @@ const bundle = await build({
     builder.onResolve({ filter: /^alemonjs$/ }, () => ({ path: pathToFileURL(resolve('node_modules/alemonjs/lib/index.js')).href, external: true }));
     builder.onResolve({ filter: /^@src\/(utils\/useMessage|response\/config|response\/robotBusiness)$/ }, args => ({ path: args.path, namespace: 'seam' }));
     builder.onResolve({ filter: /^\.\/client$/ }, () => ({ path: 'client', namespace: 'seam' }));
+    builder.onResolve({ filter: /^[^./]/ }, args => args.path.startsWith('@src/') ? undefined : ({ path: import.meta.resolve(args.path), external: true }));
     builder.onLoad({ filter: /.*/, namespace: 'seam' }, () => ({ contents: `export class BackendAPIError extends Error {} export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];export const requestBackend=()=>{throw new Error('unexpected game API');};export const writeContext=()=>({});export { useMessage } from 'alemonjs';export const runRobotBusiness=async(e,op,args,decode,next,feedback)=>{const state=globalThis.__dungeonSweepsPresentation;state.calls++;if(state.transportError){throw new Error('网络超时');}if(state.failure){await feedback(state.raw);return {handled:true};}return {handled:false,data:decode(state.raw,1)};};` }));
   }}]
 });
@@ -44,7 +45,8 @@ const receipts = [...output.matchAll(/ROBOT_DUNGEON_SWEEP_RESPONSE=([^|]+)\|play
 test('ordinary sweep renders actual affordable rounds, costs and returned rewards',async()=>{
   for(const {result:row} of receipts.filter(r=>r.op==='dungeon.sweep'&&r.result.success&&r.result.data.outcome==='result')){
     const d=row.data.data,nodes=await render('sweep','/扫荡秘境 试炼 10',row.data);
-    assert.ok(textOf(nodes).includes(`${d.dungeonName} × ${d.times} | 精力 -${d.totalSpiritCost} | 修为 +${d.totalExp}`));
+    assert.ok(textOf(nodes).includes(`${d.dungeonName} × ${d.times} · 精力 -${d.totalSpiritCost}`));
+    assert.ok(textOf(nodes).includes(`修为：${d.totalExp}`));
     assert.ok(textOf(nodes).includes('药草×2'));
     assert.equal(commands(nodes).includes(`/扫荡秘境 ${d.dungeonName} ${d.times}`), d.times === 10);
     if(d.times < 10){
@@ -57,8 +59,13 @@ test('ordinary sweep renders actual affordable rounds, costs and returned reward
 test('free sweep keeps partial success, stop reason and navigation',async()=>{
   for(const {result:row} of receipts.filter(r=>r.op==='dungeon.sweep-free'&&r.result.success)){
     const d=row.data,nodes=await render('sweep','/扫荡免费秘境',d);
-    assert.ok(textOf(nodes).includes(`共结算 ${d.sweptDungeons.length} 个秘境 | 免费扫荡 ${d.totalTimes} 次 | 修为 +${d.totalExp}`));
-    for(const skipped of d.skippedDungeons)assert.ok(textOf(nodes).includes(`${skipped.dungeonName}：${skipped.message}`));
+    assert.ok(textOf(nodes).includes(`结果：${d.sweptDungeons.length} 个秘境 · 免费扫荡 ${d.totalTimes} 次`));
+    assert.ok(textOf(nodes).includes(`修为：${d.totalExp}`));
+    for (const skipped of d.skippedDungeons) {
+      assert.ok(textOf(nodes).includes(skipped.dungeonName));
+      assert.match(textOf(nodes), /· 未完成/);
+      assert.ok(textOf(nodes).includes(`结果：${skipped.message}`));
+    }
     assert.equal(commands(nodes).includes('/扫荡免费秘境'), d.skippedDungeons.length === 0);
     assert.ok(commands(nodes).includes('/查看秘境'));
   }
@@ -75,6 +82,6 @@ test('no match stays silent and transport errors end after one attempt',async()=
   state.transportError=true;
   try{for(const text of ['/扫荡秘境 试炼 10','/扫荡免费秘境']){
     const nodes=await render('sweep',text,{});
-    assert.ok(textOf(nodes).includes('网络超时'));
+    assert.ok(textOf(nodes).includes('秘境扫荡结果暂不可确认'));
   }}finally{state.transportError=false;}
 });

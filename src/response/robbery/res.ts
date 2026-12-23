@@ -1,6 +1,7 @@
+import { compactTreasureEffects } from '@src/response/treasureEffects';
+import { isExperienceEffectNote, settledExperienceEffectLines } from '@src/response/dungeon/experienceBonus';
 import { parsePKStatusTransfer } from '@src/api/bot/pk-history';
 import { parseTargetSuggestions, targetSuggestionsBubble } from '@src/response/targetSuggestions';
-import { fishingBlessingNote } from '@src/response/fishing/blessingNote';
 import { isPrivateEvent } from '@src/utils/privateEvent';
 import { parsePKReceipt } from '@src/api/bot/pk-receipt';
 import { formatGameTime } from '@src/utils/gameTime';
@@ -99,8 +100,13 @@ export default onResponse(selects, async e => {
       }
       rewards.push(loot.length ? loot.join(' · ') : '未获得货币');
       rewards.push(`煞气 +${result.shaQiChange}（当前${result.currentShaQi}）`);
-      if (result.bonusText) {
-        rewards.push(result.bonusText);
+      const otherBonusText = result.bonusText
+        ?.split(' · ')
+        .filter(note => !isExperienceEffectNote(note))
+        .join(' · ');
+
+      if (otherBonusText) {
+        rewards.push(otherBonusText);
       }
       if (result.droppedItem) {
         possessions.push(
@@ -110,15 +116,10 @@ export default onResponse(selects, async e => {
         );
       }
     }
-    const experience = result.normalExperienceGained ?? result.experience;
-    const koiNote = fishingBlessingNote(result.bonusText);
-
-    if (!won && koiNote) {
-      rewards.push('其中：' + koiNote);
-    }
+    const experience = result.experience;
 
     if (result.normalExperienceGained !== undefined || experience > 0) {
-      rewards.push(`修为 +${experience}`);
+      rewards.push(`修为：${experience}`, ...settledExperienceEffectLines(result.bonusText));
     }
     if (rewards.length) {
       sections.push({ lines: rewards });
@@ -140,8 +141,8 @@ export default onResponse(selects, async e => {
       sections.push({ lines: [result.losingStreakText] });
     }
 
-    for (const notice of result.treasureEffects ?? []) {
-      sections.push({ lines: [notice.description, ...notice.benefits.map(benefit => ({ bold: benefit }))] });
+    for (const line of compactTreasureEffects(result.treasureEffects)) {
+      sections.push({ lines: [line] });
     }
 
     await message.send(

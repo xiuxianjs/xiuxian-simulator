@@ -44,11 +44,7 @@ export default onResponse(selects, async e => {
         status: 'done',
         sections: [
           {
-            lines: [
-              `闭关自动加速已${enabled ? '开启' : '关闭'}。`,
-              enabled ? '下次闭关自动使用灵石提升修炼效率，出关结算费用；灵石不足时按普通修炼计算。' : '下次开始闭关默认为普通闭关，仍可手动开启灵石加速。',
-              '本轮闭关不受影响。'
-            ]
+            lines: [`闭关自动加速已${enabled ? '开启' : '关闭'}。`, enabled ? '下次入关起启用，费用在出关时扣除。' : '下次入关起按普通效率修炼。']
           }
         ],
         footer

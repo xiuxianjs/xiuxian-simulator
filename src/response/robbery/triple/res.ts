@@ -1,5 +1,6 @@
+import { compactTreasureEffects } from '@src/response/treasureEffects';
+import { isExperienceEffectNote, settledExperienceEffectLines } from '@src/response/dungeon/experienceBonus';
 import { parseTargetSuggestions, targetSuggestionsBubble } from '@src/response/targetSuggestions';
-import { fishingBlessingNote } from '@src/response/fishing/blessingNote';
 import { createBackendRequestContext } from '@src/api/bot/context';
 import { parsePKReceipt } from '@src/api/bot/pk-receipt';
 import { parseBackendRobbery } from '@src/api/bot/robbery';
@@ -93,22 +94,22 @@ export default onResponse(selects, async e => {
       }
       lines.push(loot.length ? loot.join(' · ') : '未获得货币');
       lines.push(`煞气 +${result.shaQiChange}（当前${result.currentShaQi}）`);
-      if (result.bonusText) {
-        lines.push(result.bonusText);
+      const otherBonusText = result.bonusText
+        ?.split(' · ')
+        .filter(note => !isExperienceEffectNote(note))
+        .join(' · ');
+
+      if (otherBonusText) {
+        lines.push(otherBonusText);
       }
       if (result.droppedItem) {
         lines.push(`${pk ? '暂存' : '掉落'}：${result.droppedItem.name}×${result.droppedItem.quantity}${pk ? '（尚未到手）' : ''}`);
       }
     }
-    const experience = result.normalExperienceGained ?? result.experience;
-    const koiNote = fishingBlessingNote(result.bonusText);
-
-    if (!won && koiNote) {
-      lines.push('其中：' + koiNote);
-    }
+    const experience = result.experience;
 
     if (result.normalExperienceGained !== undefined || experience > 0) {
-      lines.push(`修为 +${experience}`);
+      lines.push(`修为：${experience}`, ...settledExperienceEffectLines(result.bonusText));
     }
     if (pk?.counterDeadline) {
       lines.push(`对方反击截止：${formatGameTime(pk.counterDeadline)}`);
@@ -126,8 +127,8 @@ export default onResponse(selects, async e => {
 
     sections.push({ lines, actions: buttons });
 
-    for (const notice of result.treasureEffects ?? []) {
-      sections.push({ lines: [notice.description, ...notice.benefits.map(benefit => ({ bold: benefit }))] });
+    for (const line of compactTreasureEffects(result.treasureEffects)) {
+      sections.push({ lines: [line] });
     }
   }
   const tailLines: string[] = [];

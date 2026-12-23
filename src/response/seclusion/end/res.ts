@@ -5,8 +5,8 @@ import { useEvent } from 'alemonjs';
 import { useMessage } from '@src/utils/useMessage';
 import { createBackendRequestContext } from '@src/api/bot/context';
 import { parseSeclusionEnd } from '@src/api/bot/seclusion-end';
-import { appendTreasureEffects } from '@src/response/treasureEffects';
-import { dungeonExperienceBonusLines } from '@src/response/dungeon/experienceBonus';
+import { appendTreasureEffects, compactTreasureEffects } from '@src/response/treasureEffects';
+import { settledExperienceEffectLines } from '@src/response/dungeon/experienceBonus';
 /**
  * 返程指令处理器
  * 指令：/返程
@@ -116,16 +116,12 @@ export default onResponse(selects, async e => {
 
     // 有奖励的结算
     const rewards = result.rewards!;
+    const experience = result.experienceBreakdown?.totalExperience ?? result.creditedExperience;
 
     const lines = [
-      view.introText,
+      `结算时长：${result.settledHours} 小时`,
       ...(view.penaltyText ? [view.penaltyText] : []),
-      result.normalExperienceGained !== undefined
-        ? `获得修为：${result.normalExperienceGained}`
-        : result.creditedExperience === undefined
-          ? '修为：已结算'
-          : `修为入账：${result.creditedExperience}`,
-      ...dungeonExperienceBonusLines(view.expBonusText),
+      experience === undefined ? '修为：已结算' : `修为：${experience}`,
       `灵石：+${rewards.spiritStone}`,
       ...(result.refundedSpirit ? [`精力退回：${result.refundedSpirit}`] : []),
       ...(view.showHuanHunDan ? [`精力丹：×${rewards.huanHunDan}`] : []),
@@ -134,7 +130,14 @@ export default onResponse(selects, async e => {
     ];
 
     md.addBlockquote(section({ lines }));
-    appendTreasureEffects(md, result.treasureEffects);
+    const effects = [
+      ...settledExperienceEffectLines(view.expBonusText),
+      ...compactTreasureEffects(result.treasureEffects)
+    ];
+
+    if (effects.length) {
+      md.addNewline().addBlockquote(section({ title: '本轮加成', lines: effects }));
+    }
     if (result.materialProgressPercent !== undefined) {
       md.addNewline().addText(`采集积累：${result.materialProgressPercent.toFixed(1)}%`);
     }

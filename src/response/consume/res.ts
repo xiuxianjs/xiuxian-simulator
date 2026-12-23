@@ -1,6 +1,6 @@
 import { commandText } from '@src/utils/commandPrefix';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
-import { appendTreasureEffects } from '@src/response/treasureEffects';
+import { appendCompactTreasureEffects, appendTreasureEffects } from '@src/response/treasureEffects';
 import { consumeInputProblem } from '@src/response/consumeArguments';
 import { sendMiddlewareReply } from '@src/response/middlewareReply';
 import { dreamFoundationRefPattern, parseConsumeResult, type BackendDreamFoundation } from '@src/api/bot/consume';
@@ -413,7 +413,11 @@ const response = onResponse(selects, async e => {
       if (result.data.remainingQuantity !== undefined) {
         md.addText(`\n\n剩余数量: ${result.data.remainingQuantity}`);
       }
-      appendTreasureEffects(md, result.data.treasureEffects);
+      if (result.data.hasExperienceBreakdown) {
+        appendCompactTreasureEffects(md, result.data.treasureEffects);
+      } else {
+        appendTreasureEffects(md, result.data.treasureEffects);
+      }
 
       md.addNewline();
       if (await sendOnboardingFollowup(e, loaded, '消耗道具', md)) {

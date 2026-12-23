@@ -5,7 +5,7 @@ import { build } from 'esbuild';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 
-import { createMarkdownText } from '../node_modules/@alemonjs/qq-bot/lib/format.js';
+import { inspectMessage } from 'alemonjs/testing';
 
 const state = globalThis.__spiritRootPresentation = {};
 const framework = createPresentationHarness(state);
@@ -40,7 +40,8 @@ async function render(command, data, { handler = 'root', isPrivate = false, erro
   await framework.run(handlers[handler], event, () => {});
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(state.sent.length, 1);
-  return state.sent.flatMap(message => message.filter(block => block.type === 'Markdown').map(block => createMarkdownText(block.value))).join('\n');
+  const { text, commands } = inspectMessage(state.sent[0]);
+  return [text, ...commands].join('\n');
 }
 
 test('root actions follow server eligibility and current-session bonus remains explicit', async () => {
@@ -54,7 +55,7 @@ test('root actions follow server eligibility and current-session bonus remains e
     text = await render('/灵根', { ...root, quality: 3, stageTarget: 0, canFeed: false }, { isPrivate });
     assert.ok(!text.includes('/灵根材料'));
     text = await render('/灵根', { ...root, meditationActive: true, activeMeditationBonusPercent: 0 }, { isPrivate });
-    assert.ok(text.includes('修为：本轮 +0% · 下轮 +10%'));
+    assert.ok(text.includes('闭关修为：本轮 +0% · 下轮 +10%'));
   }
 });
 
@@ -69,7 +70,8 @@ test('material pagination reaches every item and source links stay inside the sa
   }
   assert.ok(first.includes('/灵根材料 3 2'));
   assert.ok(second.includes('/灵根材料 3 1'));
-  assert.match(first, /> 来源：桃花镇[^\n]*text="\/秘境详情 桃花镇"/);
+  assert.match(first, /> 来源：桃花镇[^\n]*‹查看›/);
+  assert.ok(first.includes('/秘境详情 桃花镇'));
   assert.ok(first.includes('/灵根培养 1 100'));
   assert.ok(!/配置|服务端|批量输入|其余进入条件/.test(first));
   const locked = await render('/灵根材料', [{ ...herb, locked: true }]);
@@ -106,14 +108,14 @@ test('missing confirmation arguments never mutate and transport details never re
 test('meditation displays root bonus without requiring a seclusion pass', async () => {
   const text = await render('/闭关', {
     success: true, alreadyMeditating: true, elapsedText: '1小时', qiSoFar: 4, expSoFar: 44,
-    maxDurationHours: 24, hasSeclusionPassBonus: false, bonusLines: ['本轮灵根修为+10%']
+    maxDurationHours: 24, hasSeclusionPassBonus: false, summary: { baseExperience: 40, bonusExperience: 4, totalExperience: 44, totalQi: 4, boostCost: 0, effects: ['「灵根」修为 +10%'] }
   }, { handler: 'meditation' });
-  assert.ok(text.includes('本轮灵根修为+10%'));
+  assert.ok(text.includes('「灵根」修为 +10%'));
 });
 
 test('root-only settlement uses the current bonus list without an empty bullet', async () => {
- const text = await render('/出关', {success:true, qiGained:4,creditedExperience:44,elapsedText:'1小时',totalQi:20,bonusLines:['本轮灵根修为+10%'],rewardNotice:''}, {handler:'settlement'});
- assert.ok(text.includes('本轮灵根修为+10%'));
- assert.ok(text.includes('本轮加成：'));
+ const text = await render('/出关', {success:true, qiGained:4,creditedExperience:44,elapsedText:'1小时',totalQi:20,summary:{baseExperience:40,bonusExperience:4,totalExperience:44,totalQi:4,boostCost:0,effects:['「灵根」修为 +10%']},rewardNotice:''}, {handler:'settlement'});
+ assert.ok(text.includes('「灵根」修为 +10%'));
+ assert.ok(text.includes('本轮加成'));
  assert.ok(!/>\s*·\s*(?:\n|$)/.test(text));
 });
