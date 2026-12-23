@@ -29,6 +29,7 @@ export function validatePlayerPreferences(data: unknown): PlayerPreferencesQuery
     confirmSpiritCrystal: row.confirmSpiritCrystal,
     confirmDaoCrystal: row.confirmDaoCrystal,
     teamInviteEnabled: row.teamInviteEnabled,
-    teamAutoAcceptInvite: row.teamAutoAcceptInvite
+    teamAutoAcceptInvite: row.teamAutoAcceptInvite,
+    experienceOverflowConfirmation: row.experienceOverflowConfirmation !== false
   };
 }

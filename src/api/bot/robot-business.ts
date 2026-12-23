@@ -25,6 +25,7 @@ export type RobotBusinessResult<T = unknown> =
 
 export type RobotBusinessOperation =
   | 'experience.overflow-confirm'
+  | 'experience.overflow-snooze'
   | 'wanhuafang.command'
   | 'bodyTraining.overview'
   | 'bodyTraining.history'
@@ -263,6 +264,7 @@ export type RobotBusinessOperation =
   | 'settings.team-auto-accept-invite'
   | 'settings.spirit-crystal-confirmation'
   | 'settings.dao-crystal-confirmation'
+  | 'settings.experience-overflow-confirmation'
   | 'themes.overview'
   | 'themes.activate'
   | 'themes.deactivate'

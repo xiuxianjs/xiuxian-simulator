@@ -19,6 +19,7 @@ export type MessageSettingsData = {
   confirmDaoCrystal: number;
   teamInviteEnabled: boolean;
   teamAutoAcceptInvite: 'none' | 'all' | 'friend' | 'companion';
+  experienceOverflowConfirmation: boolean;
 };
 
 export type MessageSettingsResult = CodeResult<'OK', 'LOAD_FAILED', MessageSettingsData>;
@@ -54,7 +55,8 @@ export default async function App(params: { event: GameEvent; next: Next; includ
         confirmSpiritCrystal: config.confirmSpiritCrystal,
         confirmDaoCrystal: config.confirmDaoCrystal,
         teamInviteEnabled: config.teamInviteEnabled,
-        teamAutoAcceptInvite: config.teamAutoAcceptInvite
+        teamAutoAcceptInvite: config.teamAutoAcceptInvite,
+        experienceOverflowConfirmation: config.experienceOverflowConfirmation !== false
       }
     };
   } catch (error) {

@@ -1306,6 +1306,7 @@ export function createGameRouter() {
           seclusion.use('配置接受队伍邀请', () => import('@src/response/message/config/teamInviteEnabled/res'));
           seclusion.use('配置自动同意队伍邀请', () => import('@src/response/message/config/autoAcceptInvite/res'));
           seclusion.use('配置信息隐藏', () => import('@src/response/message/config/hideProfile/res'));
+          seclusion.use('配置修为溢出确认', () => import('@src/response/message/config/experienceOverflowConfirmation/res'));
           seclusion.use(['配置灵晶确认', '配置道晶确认'], () => import('@src/response/message/config/confirmThreshold/res'));
           seclusion.use('领取宗门俸禄', () => import('@src/response/guild/stipend/res'));
           seclusion.use(['领取宗门日活奖励', '领取宗门周活奖励'], () => import('@src/response/guild/claimMilestone/res'));
@@ -1388,6 +1389,7 @@ export function createGameRouter() {
             meditation.use(['扫荡秘境', '扫荡免费秘境'], () => import('@src/response/dungeon/sweep/res'));
             meditation.use('扫荡排名', () => import('@src/response/ranking/sweepLower/res'));
             meditation.use('确认修为溢出', () => import('@src/response/experienceOverflow/confirm/res'));
+            meditation.use('今日不再提醒修为溢出', () => import('@src/response/experienceOverflow/snooze/res'));
 
             meditation.use(
               [
