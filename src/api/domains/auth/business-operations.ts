@@ -205,6 +205,7 @@ const robotBusinessOperations = [
   'green-bottle.store',
   'guide.continue',
   'guide.skip',
+  'guide.enter',
   'guild.application-approve',
   'guild.application-cancel',
   'guild.application-reject',

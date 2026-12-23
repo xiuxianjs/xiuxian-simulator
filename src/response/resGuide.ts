@@ -24,7 +24,7 @@ export default async (event: GameEvent, result: RobotMiddlewareResult): Promise<
   }
   const presentation = action.presentation;
 
-  if (action.action === 'completed' || action.action === 'skipped') {
+  if (action.action === 'completed' || action.action === 'skipped' || action.action === 'entered') {
     try {
       if (await startOnboardingAfterPrologue(event, presentation.text)) {
         return false;

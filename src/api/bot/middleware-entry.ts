@@ -157,7 +157,7 @@ export function parseRobotMiddlewareResult(value: unknown, bid: string, requireR
 
     if (
       !record(guide) ||
-      !['step-3', 'step-4', 'step-5', 'promotion-failed', 'completed', 'skipped', 'cleared'].includes(String(guide.action)) ||
+      !['step-3', 'step-4', 'step-5', 'promotion-failed', 'completed', 'skipped', 'entered', 'cleared'].includes(String(guide.action)) ||
       !textFields(guide.presentation, ['title', 'heading', 'text']) ||
       !record(guide.presentation) ||
       typeof guide.presentation.showActionBar !== 'boolean' ||

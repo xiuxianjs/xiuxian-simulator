@@ -30,7 +30,7 @@ export async function getBackendNewcomerGuide(bid: string, uid: number, request?
 function requireGuideAction(data: NewcomerGuideActionResult): NewcomerGuideActionResult {
   if (
     !object(data) ||
-    !['step-3', 'step-4', 'step-5', 'promotion-failed', 'completed', 'skipped', 'cleared'].includes(data.action) ||
+    !['step-3', 'step-4', 'step-5', 'promotion-failed', 'completed', 'skipped', 'entered', 'cleared'].includes(data.action) ||
     !isGuideProgress(data.progress) ||
     !object(data.presentation) ||
     typeof data.presentation.title !== 'string' ||

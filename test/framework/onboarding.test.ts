@@ -1,5 +1,7 @@
 import startHandler from '../../src/response/start/res';
 import guideActionHandler from '../../src/response/guide/action/res';
+import guideEnterHandler from '../../src/response/guide/enter/res';
+import resGuide from '../../src/response/resGuide';
 import { configureOnboardingCommandMatcher } from '../../src/response/onboarding/policy';
 import { handleOnboardingResponse } from '../../src/response/onboarding/res';
 import { sendOnboardingFollowup } from '../../src/response/onboarding/followup';
@@ -434,11 +436,12 @@ test('注册成功只发送角色与引气预览，等待玩家选择', async t 
   assert.match(run.messages[0].text, /道号：青禾/);
   const nodes = JSON.stringify(run.messages[0].nodes);
   assert.match(nodes, /引气入体/);
-  assert.match(nodes, /\/跳过引导/);
+  assert.match(nodes, /\/引气入体/);
   const buttons = run.messages[0].nodes.flatMap(node =>
     node.type === 'ButtonGroup' || node.type === 'BT.group' ? node.value.flatMap(row => row.value) : []
   );
-  assert.equal(buttons.find(button => button.options?.data === '/跳过引导')?.options?.autoEnter, true);
+  assert.equal(buttons.find(button => button.options?.data === '/引气入体')?.options?.autoEnter, true);
+  assert.doesNotMatch(nodes, /跳过引导/);
   assert.doesNotMatch(nodes, /\/继续|跳过剧情/);
   assert.doesNotMatch(run.messages[0].text, /序章|黑雾/);
   assert.equal(requests.length, 1);
@@ -450,7 +453,32 @@ test('引气按钮和旧序章按钮都只请求一次引气结算', async t => 
     const result = await app.runHandler(guideActionHandler, app.events.groupMessage({ text, platform: 'qq-bot' }));
     assert.deepEqual(result.errors, []);
   }
-  assert.deepEqual(requests.map(request => request.path), Array(2).fill('/api/v2/robot/business/guide.skip'));
+  const arrived = await app.runHandler(guideEnterHandler, app.events.groupMessage({ text: '/引气入体', platform: 'qq-bot' }));
+  assert.deepEqual(arrived.errors, []);
+  assert.deepEqual(requests.map(request => request.path), [
+    '/api/v2/robot/business/guide.skip',
+    '/api/v2/robot/business/guide.skip',
+    '/api/v2/robot/business/guide.enter'
+  ]);
+  assert.equal(requests[2].body.messageText, '/引气入体');
+});
+
+test('引气入体回执 entered 会接上修行指引', async t => {
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, initial));
+  await app.mount({ responseContent: onboardingContent });
+  const event = app.events.groupMessage({ text: '/引气入体', platform: 'qq-bot' });
+  const result = await app.invoke(event, () =>
+    resGuide(event as GameEvent, {
+      reason: 'GUIDE',
+      replies: [{}],
+      guide: {
+        action: 'entered',
+        presentation: { title: '仙途初启', heading: '', text: '当前境界：炼气一层', showActionBar: false, advice: [] }
+      }
+    } as never)
+  );
+  assert.equal(requests[0].path, '/api/v2/robot/business/onboarding.view');
+  assert.ok(result.messages.some(message => message.text.includes('先查看角色')), JSON.stringify(result.messages.map(message => message.text)));
 });
 
 test('角色已建档但引导待补时发送恢复按钮', async t => {

@@ -176,6 +176,8 @@ export function createGameRouter() {
 
     // 引导按钮也必须精确匹配并发起 V2 请求；后端准入负责推进/跳过。
     xiuxian.use(['继续', '跳过剧情', '跳过引导', '跳过'], () => import('@src/response/guide/action/res'));
+    // 「引气入体」是独立动作，不再复用旧版的 /跳过引导。
+    xiuxian.use('引气入体', () => import('@src/response/guide/enter/res'));
 
     // 任务链
     xiuxian.use(

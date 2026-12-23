@@ -51,7 +51,8 @@ test('guide fallback keeps advice and the cultivation button, and sends each not
   assert.equal(sent.length, 2);
   assert.match(text(sent[0]), /稍后维护/);
   assert.match(text(sent[1]), /引导正文/);
-  for (const command of ['/我', '/跳过引导']) assert.ok(commands(sent[1]).includes(command));
+  for (const command of ['/我', '/引气入体']) assert.ok(commands(sent[1]).includes(command));
+  assert.ok(!commands(sent[1]).includes('/跳过引导'));
   assert.ok(!commands(sent[1]).includes('/继续'));
 });
 

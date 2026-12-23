@@ -115,6 +115,7 @@ export type RobotBusinessOperation =
   | 'spirit-root.promote'
   | 'guide.continue'
   | 'guide.skip'
+  | 'guide.enter'
   | 'tasks.continue'
   | 'navigation.strategy'
   | 'navigation.more'

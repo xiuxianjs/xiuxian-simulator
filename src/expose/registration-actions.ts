@@ -73,7 +73,7 @@ export const registrationActions = {
   ),
   continue_registration_guide: mutation<{ intentId?: string }>(
     '玩家明确选择「引气入体」后调用一次。服务端核对晋级与起步奖励，成功后可以查看签到教学。同次重试沿用原 intentId。',
-    'guide.skip',
+    'guide.enter',
     object({ intentId: intentIdSchema }, ['intentId']),
     object({}),
     () => newcomerArrivalAction.command,
@@ -87,7 +87,7 @@ export const registrationActions = {
     'guide.skip',
     object({ intentId: intentIdSchema }, ['intentId']),
     object({}),
-    () => newcomerArrivalAction.command,
+    () => '/跳过引导',
     () => ({}),
     () => ({}),
     input => validateIntentId(input.intentId),

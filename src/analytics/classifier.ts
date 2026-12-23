@@ -548,7 +548,22 @@ const additionalCommands: ReadonlyArray<readonly [string, readonly string[]]> = 
   ],
   [
     '经济系统',
-    ['信誉分', '我的信誉', '垂钓', '渔获', '钓具', '渔市', '储物袋 渔获', '物品详情 渔获', '锁定 渔获', '解锁 渔获', '出售 渔获', '洞府仓库', '隐藏物品', '设置隐藏']
+    [
+      '信誉分',
+      '我的信誉',
+      '垂钓',
+      '渔获',
+      '钓具',
+      '渔市',
+      '储物袋 渔获',
+      '物品详情 渔获',
+      '锁定 渔获',
+      '解锁 渔获',
+      '出售 渔获',
+      '洞府仓库',
+      '隐藏物品',
+      '设置隐藏'
+    ]
   ],
   [
     '成长系统',
@@ -669,7 +684,7 @@ const additionalCommands: ReadonlyArray<readonly [string, readonly string[]]> = 
       '结束客服'
     ]
   ],
-  ['角色创建', ['继续', '跳过剧情', '跳过引导', '跳过', '继续引导', '退出引导', '引导目录分页']]
+  ['角色创建', ['继续', '跳过剧情', '跳过引导', '跳过', '引气入体', '继续引导', '退出引导', '引导目录分页']]
 ];
 
 const commandAliases: ReadonlyArray<readonly [string, string, string]> = [
