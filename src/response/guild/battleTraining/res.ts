@@ -90,6 +90,8 @@ export default onResponse(selects, async e => {
   }
 
   md.addNewline();
+  md.addText('费用：已计入可用的宗门周奖减免，升级时按剩余额度结算');
+  md.addNewline();
   md.addText(`【团队战阵】（当前宗门上限：${teamMaxLevel}级）`);
   md.addNewline();
 

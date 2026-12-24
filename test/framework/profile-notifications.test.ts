@@ -617,7 +617,7 @@ test('个人活动保留新人狂欢和回归活动，资料页不展示这两�
     assert.equal(view.commands.includes('/回归活动'), text === '/我的活动', text);
     assert.equal(view.commands.includes('/新人狂欢'), showsNewcomer, text);
     if (text === '/我的活动') {
-      assert.match(view.text, /初入仙途[^\n]*\n[^\n]*新人狂欢[^\n]*\n+[^\n]*查看回归资格与签到奖励[^\n]*\n[^\n]*回归活动/);
+      assert.match(view.text, /‹新人狂欢›——初入仙途，寻仙问道\n+> ‹回归活动›——查看回归资格与签到奖励/u);
     }
   }
 

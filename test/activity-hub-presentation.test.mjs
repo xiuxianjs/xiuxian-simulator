@@ -38,12 +38,21 @@ async function render(name='hub',isPrivate=true,command='/我的活动'){
  } finally { await app.dispose(); }
 }
 const entryCommands=nodes=>commands(nodes.find(n=>n.type==='Markdown').value.filter(n=>n.type==='MD.blockquote'));
-const expectedCommands=['/日常活跃','/成就','/新人狂欢','/通天塔','/妖塔','/登天梯','/悬赏榜','/劫云榜','/稻草人','/邀请奖励','/珍宝楼','/杀神榜','/人气排行榜'];
-const guildCommands=['/宗门日常','/宗门挖矿','/祭祀祖师','/宗门主线','/宗门战备','/灵脉攻防战','/宗门商店'];
+const expectedCommands=[
+  '/半月活动', '/新人狂欢', '/回归活动', '/日常活跃', '/我的奇遇', '/成就', '/邀请奖励',
+  '/通天塔', '/妖塔', '/登天梯', '/稻草人', '/上古遗珍', '/垂钓 大赛',
+  '/锻造委托', '/商运', '/珍宝楼', '/怡红院',
+  '/悬赏榜', '/劫云榜', '/杀神榜', '/排行榜'
+];
+const guildCommands=[
+    '/宗门活动 踢馆', '/宗门活动 押镖', '/宗门活动 天下擂台', '/宗门活动 镇宗神兽', '/排行榜 宗门榜 综合', '/灵脉攻防战',
+    '/排行榜 宗门榜', '/宗门活动 宗门战报', '/宗门活动 战利品',
+    '/宗门日常', '/宗门挖矿', '/祭祀祖师', '/宗门主线', '/宗门战备', '/宗门活动 宗门灵晶', '/宗门商店'
+  ];
 async function present(data,isPrivate=true,command='/我的活动'){
  state.result={success:true,branch:'business',data};
  const actual=await render('hub',isPrivate,command);
- assert.equal(state.calls,1);assert.equal(state.op,'activity.hub');assert.deepEqual(state.args,{});assert.equal(state.next,0);assert.equal(actual.length,1);
+ assert.equal(state.calls,1);assert.equal(state.op,'activity.hub');assert.deepEqual(state.args,command.endsWith('宗门活动') && isPrivate ? {private:true} : {});assert.equal(state.next,0);assert.equal(actual.length,1);
  assert.equal(framework.result.messages.length,1);
  const message=framework.result.messages[0];
  assert.equal(framework.result.actions[message.actionIndex].results?.[0].code,ResultCode.Ok);
@@ -62,7 +71,7 @@ test('activity center keeps every gameplay entrance visible independently of eli
   for(const quote of quotes){
    const children=quote.value;
    for(const [i,node] of children.entries())if(node.type==='MD.button'){
-    assert.equal(children[i+1]?.type,'MD.text');assert.match(children[i+1].value,/^ — .+/);
+    assert.equal(children[i+1]?.type,'MD.text');assert.match(textOf(children.slice(i+1)),/^——\S.+/);
    }
   }
  }
@@ -71,7 +80,7 @@ test('secret realm shows only known valid schedule even outside its open period'
  const base=receipts.find(r=>r.scenario==='ready-guild').result.data;
  for(const phase of ['ACTIVE','LOCKED']){
   const data=structuredClone(base);data.guildSecretRealmWar={phase,activeStartAt:'2026-10-17T20:00:00+08:00',activeEndAt:'2026-10-17T21:00:00+08:00',maxAttackPerWeek:5,remainingAttackCount:3,guild:{name:'天庭',outputBonusPct:12.4,occupation:{source:'SETTLED',top:1,high:2,low:3,total:6}}};
-  const text=textOf(await present(data,true,'/宗门活动'));assert.ok(text.includes('开放：2026-10-17 20:00:00 ~ 2026-10-17 21:00:00'));
+  const text=textOf(await present(data,true,'/宗门活动'));assert.ok(text.includes('开放：10-17 20:00–21:00'));
   for(const phrase of ['天庭','12%','S1','3/5','已封锁','争夺中'])assert.ok(!text.includes(phrase));
  }
  for(const [start,end] of [['',''],['invalid','invalid'],['0001-01-01T00:00:00Z','0001-01-01T00:00:00Z'],['2026-10-17T21:00:00+08:00','2026-10-17T20:00:00+08:00']]){
@@ -103,12 +112,12 @@ test('activity aliases preserve quote rows and guild order for group and private
  for(const isPrivate of [true,false])for(const command of ['/个人活动','/我的活动','/活动大厅','/宗门活动','#宗门活动','！宗门活动']){
   const nodes=await present({...base,access:{hasGuild:false,canAccessOverseasIsland:false}},isPrivate,command);
   const quotes=nodes.find(n=>n.type==='Markdown').value.filter(n=>n.type==='MD.blockquote');
-  assert.equal(quotes.length,command.endsWith('宗门活动')?7:13);
+  const guild=command.endsWith('宗门活动');
+  assert.equal(quotes.length,guild?guildCommands.length:expectedCommands.length);
   for(const quote of quotes){
    assert.equal(quote.value[0].type,'MD.button');
-   assert.equal(quote.value[1].type,'MD.text');
-   assert.match(quote.value[1].value,/^ — .+/);
+   assert.match(textOf(quote.value.slice(1)),/^——\S.+/);
   }
-  if(command.endsWith('宗门活动')) assert.deepEqual(quotes.map(q=>q.value[0].value),['‹宗门活跃›','‹宗门挖矿›','‹宗门祭祖›','‹宗门主线›','‹宗门战备›','‹灵脉攻防战›','‹宗门商店›']);
+  if(guild) assert.deepEqual(quotes.slice(0,6).map(q=>q.value[0].value),['‹宗门踢馆›','‹宗门押镖›','‹天下擂台›','‹镇宗神兽›','‹宗门综合榜›','‹灵脉攻防战›']);
  }
 });
