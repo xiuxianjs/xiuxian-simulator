@@ -18,7 +18,7 @@ const personalCommands = [
 test('我的活动按用途排序并将当前垂钓奇遇置顶', async t => {
   const hub = {
     limitedEvent: { activeCount: 1 },
-    guildSecretRealmWar: { phase: 'idle', activeStartAt: '', activeEndAt: '', maxAttackPerWeek: 0, remainingAttackCount: 0 },
+    guildSecretRealmWar: { phase: 'idle', activeStartAt: '2026-12-26 20:00:00', activeEndAt: '2026-12-26 21:00:00', maxAttackPerWeek: 0, remainingAttackCount: 0 },
     access: { hasGuild: false, canAccessOverseasIsland: false },
     newcomerVisible: true,
     giftCodesVisible: false,
@@ -34,7 +34,18 @@ test('我的活动按用途排序并将当前垂钓奇遇置顶', async t => {
     assert.deepEqual(result.errors, []);
     assert.equal(result.messages.length, 1);
     const markdown = result.messages[0].nodes.flatMap(node => node.type === 'Markdown' ? node.value : []);
-    return inspectMessage([{ type: 'Markdown', value: markdown.filter(node => node.type === 'MD.blockquote') }]).commands;
+    const view = inspectMessage([{ type: 'Markdown', value: markdown.filter(node => node.type === 'MD.blockquote') }]);
+
+    assert.doesNotMatch(view.text, /&#x20;|>  +‹|> — /u);
+    if (text === '/宗门活动') {
+      assert.match(view.text, /‹宗门踢馆› · 连闯三关夺旗/u);
+      assert.match(view.text, /‹灵脉攻防战› · 争夺秘境，为宗门拓土\n> 开放：12-26 20:00–21:00/u);
+      assert.match(view.text, /> ‹宗门榜›‹宗门战报›‹我的奖励›/u);
+    } else {
+      assert.match(view.text, /‹半月活动› · 每月第三个周日开启/u);
+    }
+
+    return view.commands;
   }
 
   for (const command of ['/我的活动', '/个人活动', '/活动大厅']) {

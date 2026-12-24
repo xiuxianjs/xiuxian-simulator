@@ -6,9 +6,9 @@ import { checkEncounterAfterPanel } from '@src/response/onlineEncounter/afterPan
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { isWanhuafangEnabled } from '@src/utils/appConfig';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
-import { commandText } from '@src/utils/commandPrefix';
+import type { BubbleSection } from '@src/response/presentation/sections';
 import { presentationCommandFilter } from '@src/utils/featureVisibility';
-import { formatGameTime, parseGameTime } from '@src/utils/gameTime';
+import { parseGameTime } from '@src/utils/gameTime';
 import { FormatGui } from '@src/utils/messageHelper';
 import { isPrivateEvent } from '@src/utils/privateEvent';
 import { useMessage } from '@src/utils/useMessage';
@@ -111,7 +111,7 @@ export default onResponse(selects, async e => {
 
     return wanhuafangVisible && pursuitVisible && allowed(entry.command);
   });
-  const sections: { lines: string[]; actions?: { label: string; command: string; autoEnter?: boolean }[]; plain?: boolean }[] = [];
+  const sections: BubbleSection[] = [];
   const shortcuts = GUILD_LINKS.map(group => group.filter(([, command]) => allowed(command))).filter(group => group.length);
   const panel = loaded.data.guildDashboard;
 
@@ -162,7 +162,7 @@ export default onResponse(selects, async e => {
   }
 
   for (const entry of entries) {
-    const lines = [`— ${entry.introduction}`];
+    const lines = [entry.introduction];
 
     if (entry.command === '/灵脉攻防战') {
       const { activeStartAt, activeEndAt } = loaded.data.guildSecretRealmWar;
@@ -170,17 +170,22 @@ export default onResponse(selects, async e => {
       const end = parseGameTime(activeEndAt);
 
       if (start && end && start.year() > 1 && end.isAfter(start)) {
-        lines.push(`开放：${formatGameTime(activeStartAt)} ~ ${formatGameTime(activeEndAt)}`);
+        const sameDay = start.isSame(end, 'day');
+        const date = start.year() === end.year() ? 'MM-DD' : 'YYYY-MM-DD';
+        const clock = start.second() || end.second() ? 'HH:mm:ss' : 'HH:mm';
+
+        lines.push(`开放：${start.format(date + ' ' + clock)}–${end.format(sameDay ? clock : date + ' ' + clock)}`);
       }
     }
 
-    sections.push({ lines, actions: [{ label: markdownButtonLabel(entry.label), command: commandText(entry.command), autoEnter: false }] });
+    sections.push({ lines, actionsFirst: true, actions: [{ label: entry.label, command: entry.command, autoEnter: false }] });
   }
   if (isGuild) {
     for (const group of shortcuts) {
       sections.push({
         lines: [],
-        actions: group.map(([label, command]) => ({ label: markdownButtonLabel(label), command: commandText(command), autoEnter: false }))
+        actionsFirst: true,
+        actions: group.map(([label, command]) => ({ label, command, autoEnter: false }))
       });
     }
   }
