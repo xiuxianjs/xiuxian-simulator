@@ -205,6 +205,10 @@ if (samplePath) {
       assert.doesNotMatch(group, /今日：踢馆余|剩余：发车|次数：今日剩余|本周：救援|照料：本期|今日可协助|护镖：已守住|预估：|到账：/u, key);
     }
     const preview = (key: string, priv = false) => JSON.stringify(rivalryBubble(samples[key], priv, '1'));
+    assert.match(preview('personalGateList', true), /蓬莱 #3 · 个人场/u);
+    assert.match(preview('personalGatePreview', true), /通关升至 2500/u);
+    assert.match(preview('personalGatePreview'), /不夺旗、不计榜分与荣誉/u);
+    assert.doesNotMatch(preview('personalGatePreview'), /仅切磋|无奖励|余 [0-9] 次/u);
     assert.match(preview('mandate'), /天下第一宗/u);
     assert.match(preview('mandate'), /灵石减免 30% · 已省 0 · 还可省 50000/u);
     assert.match(preview('mandate'), /选择商品/u);
