@@ -35,6 +35,7 @@ const actionsByName = new Map(
     同心庆典: 'festival',
     战报主题: 'theme',
     旗鼓相当: 'peers',
+    推荐对手: 'peers',
     补录残篇: 'trace',
     古道碑帖: 'folio',
     佩戴旗饰: 'trim',
@@ -67,6 +68,7 @@ const actionsByName = new Map(
     挑战山门: 'gate',
     山门布防: 'defend',
     调整布防: 'guard',
+    选择弟子: 'guardList',
     天下擂台: 'rings',
     攻擂: 'arena',
     押镖: 'escort',
@@ -246,7 +248,22 @@ export function rivalryBubble(v: Reply, isPrivate: boolean, bid: string): Bubble
       footer: [{ label: '返回活动', command: rivalryCommand('home') }]
     };
   }
-  const actions: BubbleAction[] = (v.Buttons ?? []).map(b => ({ label: b.Label, command: rivalryCommand(b.Action, b.Target) }));
+  const kick = v.Title === '宗门踢馆' && !v.Ref;
+  const targets: BubbleAction[] = [];
+  const actions: BubbleAction[] = [];
+  let defense: BubbleAction | undefined;
+
+  for (const b of v.Buttons ?? []) {
+    const button = { label: b.Action === 'peers' ? '推荐对手' : b.Label, command: rivalryCommand(b.Action, b.Target) };
+
+    if (kick && b.Action === 'defend' && !b.Target) {
+      defense = button;
+    } else if ((kick && b.Action === 'gate') || (v.Title === '我的山门' && !v.Ref && b.Action === 'guard' && b.Target > 0)) {
+      targets.push(button);
+    } else {
+      actions.push(button);
+    }
+  }
 
   if (v.Ref) {
     actions.unshift({ label: '确认', command: '/宗门活动 确认 ' + v.Ref });
@@ -256,7 +273,12 @@ export function rivalryBubble(v: Reply, isPrivate: boolean, bid: string): Bubble
   const pursuit = v.Title === '复仇追镖';
   const prefix = pursuit ? '目标：' : '镖车：';
 
-  if (v.Title === '同门救援' && !v.Ref && lines.some(line => line.startsWith('求援：'))) {
+  if (targets.length) {
+    sections.push({ lines, actions: targets.splice(0, 3) });
+    while (targets.length) {
+      sections.push({ lines: [], actions: targets.splice(0, 3), plain: true });
+    }
+  } else if (v.Title === '同门救援' && !v.Ref && lines.some(line => line.startsWith('求援：'))) {
     const first = lines.findIndex(line => line.startsWith('求援：'));
 
     sections.push({ lines: lines.slice(0, first), actions: actions.splice(0, 1) });
@@ -307,11 +329,11 @@ export function rivalryBubble(v: Reply, isPrivate: boolean, bid: string): Bubble
     sections.push({ lines: [], actions: actions.splice(0, 3), plain: true });
   }
   const input: BubbleInput = {
-    title: v.Title,
+    title: v.Title === '旗鼓相当' ? '推荐对手' : v.Title,
     bid,
     isPrivate,
     sections,
-    footer: [{ label: v.Ref ? '取消并返回' : v.Back === 'rankings' ? '返回宗门榜' : '返回', command: rivalryCommand(v.Back) }]
+    footer: [...(defense ? [defense] : []), { label: v.Ref ? '取消并返回' : v.Back === 'rankings' ? '返回宗门榜' : '返回', command: rivalryCommand(v.Back) }]
   };
 
   if (isPrivate && v.Title === '宗门灵晶' && !v.Ref && lines.some(line => line.startsWith('到账：'))) {
