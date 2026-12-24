@@ -18,7 +18,9 @@ export default onResponse(selects, async e => {
     登仙台签到: '/登仙台签到',
     宗门签到: '/宗门签到',
     新人狂欢签到: '/新人狂欢签到',
-    初入仙途签到: '/初入仙途签到'
+    初入仙途签到: '/初入仙途签到',
+    月卡签到: '/月卡签到',
+    回归签到: '/领取回归奖励'
   };
   const calendars: Record<string, string> = {
     日常签到: '日常',
@@ -60,6 +62,11 @@ export default onResponse(selects, async e => {
 
       if (calendars[item.name]) {
         buttons.push({ label: item.name === '登仙台签到' ? '时段' : '日历', command: `/签到日历 ${calendars[item.name]}` });
+      }
+      if (item.name === '半月活动签到' || item.name === '时空活动签到') {
+        const activity = item.name === '半月活动签到' ? '半月活动' : '时空活动';
+
+        buttons.push({ label: activity, command: `/${activity}` });
       }
       if (item.status === 'error' && retryCommands[item.name]) {
         buttons.push({ label: `重试${item.name}`, command: retryCommands[item.name] });
