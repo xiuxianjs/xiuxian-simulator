@@ -531,6 +531,7 @@ export type RobotBusinessOperation =
   | 'guild.training-overview'
   | 'guild.training-upgrade'
   | 'guild.home'
+  | 'guild.rivalry'
   | 'guild.list'
   | 'guild.shop'
   | 'guild.shop-refresh'

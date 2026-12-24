@@ -17,7 +17,8 @@ import { Format, onResponse, useEvent } from 'alemonjs';
 /** 宗门商店导航 */
 const SHOP_HEADER = [
   { label: '宗门', command: '/我的宗门' },
-  { label: '刷新', command: '/宗门商店 刷新' }
+  { label: '刷新', command: '/宗门商店 刷新' },
+  { label: '经营', command: '/宗门活动 宗门经营' }
 ];
 
 export default onResponse(selects, async e => {

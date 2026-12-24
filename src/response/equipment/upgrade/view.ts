@@ -16,6 +16,7 @@ type Line = {
   toPercent: number;
 };
 type Plan = {
+  oreCredit?: { Applied: number };
   mode: string;
   target?: number;
   limit: number;
@@ -68,6 +69,7 @@ export function decodeUpgrade(raw: unknown): Plan {
   if (
     !p ||
     !['one', 'max', 'target', 'home', 'all', 'break'].includes(p.mode) ||
+    (p.oreCredit !== undefined && !nat(p.oreCredit?.Applied)) ||
     !Array.isArray(p.items) ||
     typeof p.realm !== 'string' ||
     typeof p.settled !== 'boolean' ||
@@ -193,6 +195,9 @@ export function upgradeBubble(p: Plan): BubbleInput {
     });
     if (x.before.every((v, i) => v === x.after[i]) && (p.settled || !x.before.some(Boolean))) lines.push('装备属性：本次取整后不变');
     if (p.settled && x.to === p.limit) lines.push('状态：已达' + p.realm + '上限 +' + p.limit);
+  }
+  if (p.oreCredit?.Applied) {
+    lines.push('抵扣：宗门矿石精华 ×' + num(p.oreCredit.Applied) + ' · 分解按实付返还');
   }
   lines.push('消耗：' + cost(p.cost), '剩余：' + cost(p.remaining));
   if (p.gap.ore) lines.push('下一步：还差矿石精华 ' + num(p.gap.ore));

@@ -43,9 +43,13 @@ test('我的活动按用途排序并将当前垂钓奇遇置顶', async t => {
     assert.equal(limited, '/时空活动');
     assert.deepEqual(rest, personalCommands);
   }
-  assert.deepEqual(await visibleRows('/宗门活动'), [
-    '/宗门日常', '/宗门挖矿', '/祭祀祖师', '/宗门主线', '/宗门战备', '/灵脉攻防战', '/宗门商店'
-  ]);
+  const guildCommands = [
+    '/宗门活动 踢馆', '/宗门活动 押镖', '/宗门活动 天下擂台', '/宗门活动 镇宗神兽', '/排行榜 宗门榜 综合', '/灵脉攻防战',
+    '/排行榜 宗门榜', '/宗门活动 宗门战报', '/宗门活动 战利品',
+    '/宗门日常', '/宗门挖矿', '/祭祀祖师', '/宗门主线', '/宗门战备', '/宗门活动 宗门灵晶', '/宗门商店'
+  ];
+  assert.deepEqual(await visibleRows('/宗门活动'), guildCommands);
+  assert.deepEqual(await visibleRows('/宗门活动', false), guildCommands);
 
   hub.planeActivityVisible = false;
   hub.fishingBossEventId = '';

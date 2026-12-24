@@ -101,6 +101,7 @@ export function buildGuildHomePage(data: GuildHomeQueryData, section?: GuildHome
       ['【宗门演武】', storylineText],
       [
         { label: '宗门主线', command: '/宗门主线' },
+        { label: '宗门活动', command: '/宗门活动' },
         // { label: '宗门大比', command: '/宗门大比' }, // 宗门大比下架
         { label: '灵脉攻防战', command: '/灵脉攻防战' }
       ]
@@ -233,6 +234,7 @@ export function buildGuildHomePage(data: GuildHomeQueryData, section?: GuildHome
       { label: '宗门排行', command: '/排行榜 宗门榜' }
     ]
   );
+  quote(['日常、养成与宗门对抗'], [{ label: '宗门活动', command: '/宗门活动' }]);
   quote(
     [
       '【同门事务】',

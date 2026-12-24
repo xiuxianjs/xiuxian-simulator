@@ -1,3 +1,4 @@
+import { guildActivityAction, rivalryCommand } from '@src/response/guild/rivalry/res';
 import { parseRobotActivityHub } from '@src/api/bot/activity-hub';
 import { fishingBossNoticeCommand } from '@src/notification/presentation';
 import { selects } from '@src/response/config';
@@ -20,7 +21,7 @@ import { buildBubble } from '@src/response/presentation/bubble';
  * 本菜单不复制准入规则。新增同类公共玩法时，也应在大厅提供可发现的入口。
  */
 // 个人页的即时事件和时空活动由服务端决定是否显示，其余入口按用途排列。
-// 宗门页按日常参与、养成、竞争与商店排列。
+// 宗门首屏展示玩法，其余入口分组直达。
 const PERSONAL_ROWS = [
   { label: '半月活动', command: '/半月活动', introduction: '每月第三个周日开启' },
 
@@ -62,31 +63,38 @@ const PERSONAL_ROWS = [
 ];
 
 const GUILD_ROWS = [
-  { label: '宗门活跃', command: '/宗门日常', introduction: '完成宗门任务，查看活跃奖励' },
-  { label: '宗门挖矿', command: '/宗门挖矿', introduction: '参与宗门采矿' },
-  { label: '宗门祭祖', command: '/祭祀祖师', introduction: '祭祀祖师，查看供奉与奖励' },
-  { label: '宗门主线', command: '/宗门主线', introduction: '推进宗门主线，挑战关卡' },
-  { label: '宗门战备', command: '/宗门战备', introduction: '查看宗门战备，提升团队与个人属性' },
-  { label: '灵脉攻防战', command: '/灵脉攻防战', introduction: '争夺秘境，为宗门拓土' },
-  // { label: '宗门大比', command: '/宗门大比', introduction: '宗门列阵，比武争雄' }, // 宗门大比下架
-  { label: '宗门商店', command: '/宗门商店', introduction: '查看宗门商店，兑换所需物品' }
+  { label: '宗门踢馆', command: '/宗门活动 踢馆', introduction: '连闯三关夺旗，赢矿石抵扣' },
+  { label: '宗门押镖', command: '/宗门活动 押镖', introduction: '运镖护援争灵晶，遇袭可求援' },
+  { label: '天下擂台', command: '/宗门活动 天下擂台', introduction: '攻擂拿残页，为本宗争分' },
+  { label: '镇宗神兽', command: '/宗门活动 镇宗神兽', introduction: '每期照料四天得精炼石' },
+  { label: '宗门综合榜', command: '/排行榜 宗门榜 综合', introduction: '看本宗排名与灵晶档位' },
+  { label: '灵脉攻防战', command: '/灵脉攻防战', introduction: '争夺秘境，为宗门拓土' }
 ];
+const GUILD_LINKS = [
+  [['宗门榜', '/排行榜 宗门榜'], ['宗门战报', '/宗门活动 宗门战报'], ['我的奖励', '/宗门活动 战利品']],
+  [['宗门活跃', '/宗门日常'], ['宗门挖矿', '/宗门挖矿'], ['宗门祭祖', '/祭祀祖师']],
+  [['宗门主线', '/宗门主线'], ['宗门战备', '/宗门战备']],
+  [['宗门灵晶', '/宗门活动 宗门灵晶'], ['宗门商店', '/宗门商店']]
+] as const;
 
 export default onResponse(selects, async e => {
+  if (/^[!！/#＃]?宗门活动\s+/u.test((e.MessageText ?? '').trim())) {
+    return guildActivityAction(e);
+  }
   const [message] = useMessage();
   const bid = e?.UserId;
   const isPrivate = isPrivateEvent(e);
+  const isGuild = /^[!！/#＃]?宗门活动$/.test((e.MessageText ?? '').trim());
   const platform = String(e.Platform ?? '').toLowerCase();
   const canSeeWanhuafang = isWanhuafangEnabled() && isPrivate && e.Target?.scope !== 'group' && (platform === 'qq' || platform === 'qq-bot');
   const [, next] = useEvent();
-  const loaded = await runRobotBusiness(e, 'activity.hub', {}, parseRobotActivityHub, next, async reply => {
+  const loaded = await runRobotBusiness(e, 'activity.hub', isGuild && isPrivate ? { private: true } : {}, parseRobotActivityHub, next, async reply => {
     await message.send(FormatGui({ isPrivate, bid, title: '', content: Format.createMarkdown().addText(reply.text) }));
   });
 
   if (loaded.handled) {
     return;
   }
-  const isGuild = /^[!！/#＃]?宗门活动$/.test((e.MessageText ?? '').trim());
   const allowed = await presentationCommandFilter(e);
   const fishingBoss = isGuild ? undefined : fishingBossNoticeCommand(loaded.data.fishingBossEventId);
   const entries = (
@@ -103,7 +111,57 @@ export default onResponse(selects, async e => {
 
     return wanhuafangVisible && pursuitVisible && allowed(entry.command);
   });
-  const sections: { lines: string[]; actions?: { label: string; command: string; autoEnter?: boolean }[]; plain?: boolean }[] = entries.map(entry => {
+  const sections: { lines: string[]; actions?: { label: string; command: string; autoEnter?: boolean }[]; plain?: boolean }[] = [];
+  const shortcuts = GUILD_LINKS.map(group => group.filter(([, command]) => allowed(command))).filter(group => group.length);
+  const panel = loaded.data.guildDashboard;
+
+  if (!isGuild && panel && loaded.data.access.hasGuild) {
+    const rescue = panel.Buttons.find(b => b.Action === 'rescue' && Number.isSafeInteger(b.Target) && b.Target > 0);
+    const line = panel.Lines.find(value => value.startsWith('求援：'));
+
+    if (rescue && line) {
+      const target = rivalryCommand('rescue', rescue.Target);
+
+      if (allowed(target)) {
+        sections.push({ lines: [line], actions: [{ label: '立即救援', command: target }] });
+      }
+    }
+  }
+  if (isGuild && panel && allowed('/宗门活动 宗门动态')) {
+    const actions = [{ label: '宗门动态', command: '/宗门活动 宗门动态' }];
+    const lines: string[] = [];
+
+    for (const item of panel.Buttons.filter(
+      b => b &&
+        ['rescue', 'answerRing', 'gate', 'evolve', 'journey', 'cars', 'union'].includes(b.Action) &&
+        Number.isSafeInteger(b.Target) &&
+        b.Target >= 0 &&
+        typeof b.Label === 'string'
+    ).slice(0, 2)) {
+      const target = rivalryCommand(item.Action, item.Target);
+
+      if (allowed(target)) { actions.push({ label: markdownButtonLabel(item.Label), command: target }); }
+    }
+    const priorities = [
+      /^求援：/u, /^请战：/u, /^(踢馆|押镖|擂台|神兽)：.*追平/u,
+      ...(isPrivate ? [/^待领取：/u] : []),
+      /^追赶：/u, /^动员：/u, /^追讨：/u, /^投票：/u, /^冠军：/u, /^巡游：/u,
+      ...(isPrivate ? [/^次数：/u] : []), /^同心：/u
+    ];
+    const summary = priorities.map(pattern => panel.Lines.find(line => pattern.test(line))).filter(Boolean).slice(0, 3);
+
+    for (const line of summary) {
+      if (line) { lines.push(line); }
+    }
+    for (const prefix of ['周奖：', '达标：']) {
+      const fact = panel.Lines.find(line => line.startsWith(prefix));
+
+      if (fact) { lines.push(fact); }
+    }
+    sections.push({ lines, actions });
+  }
+
+  for (const entry of entries) {
     const lines = [`— ${entry.introduction}`];
 
     if (entry.command === '/灵脉攻防战') {
@@ -116,19 +174,23 @@ export default onResponse(selects, async e => {
       }
     }
 
-    return {
-      lines,
-      actions: [{ label: markdownButtonLabel(entry.label), command: commandText(entry.command), autoEnter: false }]
-    };
-  });
-
-  if (!entries.length) {
+    sections.push({ lines, actions: [{ label: markdownButtonLabel(entry.label), command: commandText(entry.command), autoEnter: false }] });
+  }
+  if (isGuild) {
+    for (const group of shortcuts) {
+      sections.push({
+        lines: [],
+        actions: group.map(([label, command]) => ({ label: markdownButtonLabel(label), command: commandText(command), autoEnter: false }))
+      });
+    }
+  }
+  if (!sections.length) {
     sections.push({ plain: true, lines: ['当前暂无已开放入口，可查阅天书了解解锁条件。'] });
   }
 
   const header: { label: string; command: string; selected?: boolean }[] = [
     { label: '个人', selected: !isGuild, command: '/个人活动' },
-    ...(GUILD_ROWS.some(entry => allowed(entry.command)) ? [{ label: '宗门', selected: isGuild, command: '/宗门活动' }] : [])
+    ...(shortcuts.length || GUILD_ROWS.some(entry => allowed(entry.command)) ? [{ label: '宗门', selected: isGuild, command: '/宗门活动' }] : [])
   ];
 
   await checkEncounterAfterPanel(
@@ -139,7 +201,7 @@ export default onResponse(selects, async e => {
       buildBubble({
         isPrivate,
         bid,
-        title: '修仙界风云',
+        title: isGuild ? '宗门风云 · 同门共荣' : '修仙界风云',
         header,
         sections
       })

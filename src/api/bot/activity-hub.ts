@@ -1,4 +1,5 @@
 export interface RobotActivityHub {
+  guildDashboard?: { Lines: string[]; Buttons: { Label: string; Action: string; Target: number }[] };
   guildSecretRealmWar: {
     phase: string;
     activeStartAt: string;
@@ -51,6 +52,11 @@ export function parseRobotActivityHub(value: unknown): RobotActivityHub {
   }
 
   return {
+    ...(Array.isArray(row.guildDashboard?.Lines) &&
+    row.guildDashboard.Lines.every(line => typeof line === 'string') &&
+    Array.isArray(row.guildDashboard.Buttons)
+      ? { guildDashboard: row.guildDashboard }
+      : {}),
     guildSecretRealmWar: war,
     access: { hasGuild: row.access.hasGuild },
     newcomerVisible: row.newcomerVisible,
