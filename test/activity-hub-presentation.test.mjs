@@ -71,7 +71,7 @@ test('activity center keeps every gameplay entrance visible independently of eli
   for(const quote of quotes){
    const children=quote.value;
    for(const [i,node] of children.entries())if(node.type==='MD.button'){
-    assert.equal(children[i+1]?.type,'MD.text');assert.match(textOf(children.slice(i+1)),/^ · .+/);
+    assert.equal(children[i+1]?.type,'MD.text');assert.match(textOf(children.slice(i+1)),/^——\S.+/);
    }
   }
  }
@@ -113,14 +113,10 @@ test('activity aliases preserve quote rows and guild order for group and private
   const nodes=await present({...base,access:{hasGuild:false,canAccessOverseasIsland:false}},isPrivate,command);
   const quotes=nodes.find(n=>n.type==='Markdown').value.filter(n=>n.type==='MD.blockquote');
   const guild=command.endsWith('宗门活动');
-  assert.equal(quotes.length,guild?10:expectedCommands.length);
-  for(const [i,quote] of quotes.entries()){
+  assert.equal(quotes.length,guild?guildCommands.length:expectedCommands.length);
+  for(const quote of quotes){
    assert.equal(quote.value[0].type,'MD.button');
-   if(guild && i>=6){
-    assert.ok(quote.value.every(n=>n.type==='MD.button'));
-   }else{
-    assert.match(textOf(quote.value.slice(1)),/^ · .+/);
-   }
+   assert.match(textOf(quote.value.slice(1)),/^——\S.+/);
   }
   if(guild) assert.deepEqual(quotes.slice(0,6).map(q=>q.value[0].value),['‹宗门踢馆›','‹宗门押镖›','‹天下擂台›','‹镇宗神兽›','‹宗门综合榜›','‹灵脉攻防战›']);
  }

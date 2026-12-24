@@ -37,12 +37,21 @@ test('我的活动按用途排序并将当前垂钓奇遇置顶', async t => {
     const view = inspectMessage([{ type: 'Markdown', value: markdown.filter(node => node.type === 'MD.blockquote') }]);
 
     assert.doesNotMatch(view.text, /&#x20;|>  +‹|> — /u);
+    const menu = view.text.split('\n').filter(line => line.includes('‹'));
+
+    assert.equal(menu.length, view.commands.length);
+    for (const line of menu) {
+      assert.match(line, /^> ‹[^›]+›——[^\s‹][^‹]*$/u);
+    }
     if (text === '/宗门活动') {
-      assert.match(view.text, /‹宗门踢馆› · 连闯三关夺旗/u);
-      assert.match(view.text, /‹灵脉攻防战› · 争夺秘境，为宗门拓土\n> 开放：12-26 20:00–21:00/u);
-      assert.match(view.text, /> ‹宗门榜›‹宗门战报›‹我的奖励›/u);
+      assert.match(view.text, /‹宗门踢馆›——连闯三关夺旗/u);
+      assert.match(view.text, /‹灵脉攻防战›——争夺秘境，为宗门拓土\n> 开放：12-26 20:00–21:00/u);
+      assert.match(view.text, /> ‹宗门榜›——查看各宗实力与周榜名次/u);
     } else {
-      assert.match(view.text, /‹半月活动› · 每月第三个周日开启/u);
+      if (hub.planeActivityVisible) {
+        assert.match(view.text, /‹时空活动›——签到与时空任务/u);
+      }
+      assert.match(view.text, /‹半月活动›——每月第三个周日开启/u);
     }
 
     return view.commands;

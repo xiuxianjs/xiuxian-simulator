@@ -62,7 +62,7 @@ export const section = (input: BubbleSection): FormatMarkDown => {
       md.addButton(markdownButtonLabel(label), { data: commandText(command), ...(autoEnter === undefined ? {} : { autoEnter }) });
     }
     if (lines.length) {
-      md.addText(' · ');
+      md.addText('——');
     }
   }
 

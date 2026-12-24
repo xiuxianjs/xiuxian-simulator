@@ -21,7 +21,7 @@ import { buildBubble } from '@src/response/presentation/bubble';
  * 本菜单不复制准入规则。新增同类公共玩法时，也应在大厅提供可发现的入口。
  */
 // 个人页的即时事件和时空活动由服务端决定是否显示，其余入口按用途排列。
-// 宗门首屏展示玩法，其余入口分组直达。
+// 宗门各入口与个人活动使用同一行式。
 const PERSONAL_ROWS = [
   { label: '半月活动', command: '/半月活动', introduction: '每月第三个周日开启' },
 
@@ -68,14 +68,18 @@ const GUILD_ROWS = [
   { label: '天下擂台', command: '/宗门活动 天下擂台', introduction: '攻擂拿残页，为本宗争分' },
   { label: '镇宗神兽', command: '/宗门活动 镇宗神兽', introduction: '每期照料四天得精炼石' },
   { label: '宗门综合榜', command: '/排行榜 宗门榜 综合', introduction: '看本宗排名与灵晶档位' },
-  { label: '灵脉攻防战', command: '/灵脉攻防战', introduction: '争夺秘境，为宗门拓土' }
+  { label: '灵脉攻防战', command: '/灵脉攻防战', introduction: '争夺秘境，为宗门拓土' },
+  { label: '宗门榜', command: '/排行榜 宗门榜', introduction: '查看各宗实力与周榜名次' },
+  { label: '宗门战报', command: '/宗门活动 宗门战报', introduction: '回顾本宗近期战况' },
+  { label: '我的奖励', command: '/宗门活动 战利品', introduction: '查看并领取个人战利品' },
+  { label: '宗门活跃', command: '/宗门日常', introduction: '做日常任务，领活跃奖励' },
+  { label: '宗门挖矿', command: '/宗门挖矿', introduction: '为宗门采灵石，赚个人贡献' },
+  { label: '宗门祭祖', command: '/祭祀祖师', introduction: '献供品，涨活跃，得贡献' },
+  { label: '宗门主线', command: '/宗门主线', introduction: '与同门闯关，领灵晶' },
+  { label: '宗门战备', command: '/宗门战备', introduction: '提升个人战备与团队战阵' },
+  { label: '宗门灵晶', command: '/宗门活动 宗门灵晶', introduction: '查本周预估与上周到账' },
+  { label: '宗门商店', command: '/宗门商店', introduction: '用宗门贡献兑换物品' }
 ];
-const GUILD_LINKS = [
-  [['宗门榜', '/排行榜 宗门榜'], ['宗门战报', '/宗门活动 宗门战报'], ['我的奖励', '/宗门活动 战利品']],
-  [['宗门活跃', '/宗门日常'], ['宗门挖矿', '/宗门挖矿'], ['宗门祭祖', '/祭祀祖师']],
-  [['宗门主线', '/宗门主线'], ['宗门战备', '/宗门战备']],
-  [['宗门灵晶', '/宗门活动 宗门灵晶'], ['宗门商店', '/宗门商店']]
-] as const;
 
 export default onResponse(selects, async e => {
   if (/^[!！/#＃]?宗门活动\s+/u.test((e.MessageText ?? '').trim())) {
@@ -112,7 +116,6 @@ export default onResponse(selects, async e => {
     return wanhuafangVisible && pursuitVisible && allowed(entry.command);
   });
   const sections: BubbleSection[] = [];
-  const shortcuts = GUILD_LINKS.map(group => group.filter(([, command]) => allowed(command))).filter(group => group.length);
   const panel = loaded.data.guildDashboard;
 
   if (!isGuild && panel && loaded.data.access.hasGuild) {
@@ -180,22 +183,13 @@ export default onResponse(selects, async e => {
 
     sections.push({ lines, actionsFirst: true, actions: [{ label: entry.label, command: entry.command, autoEnter: false }] });
   }
-  if (isGuild) {
-    for (const group of shortcuts) {
-      sections.push({
-        lines: [],
-        actionsFirst: true,
-        actions: group.map(([label, command]) => ({ label, command, autoEnter: false }))
-      });
-    }
-  }
   if (!sections.length) {
     sections.push({ plain: true, lines: ['当前暂无已开放入口，可查阅天书了解解锁条件。'] });
   }
 
   const header: { label: string; command: string; selected?: boolean }[] = [
     { label: '个人', selected: !isGuild, command: '/个人活动' },
-    ...(shortcuts.length || GUILD_ROWS.some(entry => allowed(entry.command)) ? [{ label: '宗门', selected: isGuild, command: '/宗门活动' }] : [])
+    ...(GUILD_ROWS.some(entry => allowed(entry.command)) ? [{ label: '宗门', selected: isGuild, command: '/宗门活动' }] : [])
   ];
 
   await checkEncounterAfterPanel(
