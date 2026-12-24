@@ -54,6 +54,6 @@
     "test:framework:audit": "node tools/audit-framework-tests.mjs"
   },
   "type": "module",
-  "version": "0.0.902-rivalry.2",
-  "gitHead": "8d950cf58c394b41c8f4b11fb5ef6c98a9c9cd44"
+  "version": "0.0.902-rivalry.3",
+  "gitHead": "4d8a716bdb3d59f929c751db9a2e5f9c268135d1"
 }
