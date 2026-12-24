@@ -104,29 +104,48 @@ type Route = ReturnType<typeof configuredAnalyticsRoutes>[number];
 let outbox: AnalyticsOutbox | undefined;
 let managed = false;
 let deliveryRunning = false;
+let migrationRetry: ReturnType<typeof setTimeout> | undefined;
 
 export function startAnalyticsDelivery(): void {
   managed = true;
   deliveryRunning = true;
-  const routes = configuredAnalyticsRoutes();
+  const directory = String(getAppConfig().analytics_queue_dir ?? '').trim();
 
-  if (!outbox && routes.length) {
-    let store: AnalyticsOutbox | undefined;
+  configureAnalyticsDelivery(configuredAnalyticsRoutes(), resolve(directory || 'data/robot-analytics-outbox'));
+}
+
+function configureAnalyticsDelivery(routes: Route[], directory: string): void {
+  clearTimeout(migrationRetry);
+  migrationRetry = undefined;
+  if (routes.length) {
+    let store = outbox;
 
     try {
-      const directory = String(getAppConfig().analytics_queue_dir ?? '').trim();
+      store ??= new AnalyticsOutbox(directory);
+      const migrated = store.migrateRoutes(routes);
 
-      store = new AnalyticsOutbox(resolve(directory ? directory : 'data/robot-analytics-outbox'));
-      const features = store.list('/api/v2/track/features');
-      const actions = store.list('/api/v2/track/actions');
+      if (migrated) {
+        logger.info(`[logap] 已迁移历史埋点上报地址: batches=${migrated}`);
+      }
+      if (!outbox) {
+        const features = store.list('/api/v2/track/features');
+        const actions = store.list('/api/v2/track/actions');
 
-      outbox = store;
-      featureSender.restore(features);
-      actionSender.restore(actions);
+        outbox = store;
+        featureSender.restore(features);
+        actionSender.restore(actions);
+      }
     } catch {
-      store?.close();
-      outbox = undefined;
-      logger.error('[logap] 无法打开持久队列，埋点发送已暂停');
+      if (!outbox) {
+        store?.close();
+      }
+      featureSender.configure([]);
+      actionSender.configure([]);
+      logger.error('[logap] 持久队列打开或地址迁移失败，稍后重试');
+      migrationRetry = setTimeout(() => configureAnalyticsDelivery(routes, directory), 5000);
+      migrationRetry.unref();
+
+      return;
     }
   }
   featureSender.configure(routes);
@@ -134,6 +153,8 @@ export function startAnalyticsDelivery(): void {
 }
 
 export function stopAnalyticsDelivery(): void {
+  clearTimeout(migrationRetry);
+  migrationRetry = undefined;
   deliveryRunning = false;
   featureSender.stop();
   actionSender.stop();
@@ -196,6 +217,7 @@ function createBatchSender<T>(endpoint: string, bufferSize: number, flushMs: num
     count: number;
     attempts: number;
     authHeld?: boolean;
+    request?: AbortController;
     state: 'ready' | 'sending' | 'retrying' | 'retained';
   };
   const queues = new Map<string, Queue>();
@@ -207,6 +229,7 @@ function createBatchSender<T>(endpoint: string, bufferSize: number, flushMs: num
   let active = 0;
   let runtime = new AbortController();
   const credentials = new Map<string, string>();
+  const destinations = new Map<string, string>();
   const routeKey = (route: Omit<Route, 'apiKey'>) => JSON.stringify([route.apiUrl, route.appid]);
 
   function schedule(batch: Batch, retryAt: number): void {
@@ -256,7 +279,13 @@ function createBatchSender<T>(endpoint: string, bufferSize: number, flushMs: num
       batch.state = 'sending';
       active++;
       activeByApp.set(appid, appActive + 1);
-      void deliver(batch, apiKey, signal).finally(() => {
+      const request = new AbortController();
+
+      batch.request = request;
+      void deliver(batch, apiKey, AbortSignal.any([signal, request.signal])).finally(() => {
+        if (batch.request === request) {
+          batch.request = undefined;
+        }
         if (signal.aborted) {
           return;
         }
@@ -371,7 +400,9 @@ function createBatchSender<T>(endpoint: string, bufferSize: number, flushMs: num
       clearTimeout(queue.timer);
     }
     const appBatches = [...pending.values()].filter(batch => batch.route.appid === queue.route.appid);
-    const { apiUrl, appid } = queue.route;
+    // A buffer may have been created just before a config reload.
+    const { appid } = queue.route;
+    const apiUrl = destinations.get(appid) ?? queue.route.apiUrl;
     const batch: Batch = {
       id: randomUUID(),
       route: { apiUrl, appid },
@@ -407,10 +438,28 @@ function createBatchSender<T>(endpoint: string, bufferSize: number, flushMs: num
       const previous = new Map(credentials);
 
       credentials.clear();
+      destinations.clear();
       for (const route of routes) {
+        destinations.set(route.appid, route.apiUrl);
         credentials.set(routeKey(route), route.apiKey);
       }
       for (const batch of pending.values()) {
+        const { appid } = batch.route;
+        const apiUrl = destinations.get(appid);
+
+        if (apiUrl && apiUrl !== batch.route.apiUrl) {
+          // SQLite committed both endpoints first. A late old-host response must not acknowledge this row.
+          batch.request?.abort();
+          batch.route = { appid, apiUrl };
+          if (batch.state === 'retrying') {
+            clearTimeout(batch.timer);
+            batch.timer = undefined;
+            deliveryStatus.retrying--;
+          }
+          if (batch.state !== 'retained') {
+            batch.state = 'ready';
+          }
+        }
         const key = routeKey(batch.route);
         const apiKey = credentials.get(key);
 
@@ -459,6 +508,7 @@ function createBatchSender<T>(endpoint: string, bufferSize: number, flushMs: num
       }
       pending.clear();
       credentials.clear();
+      destinations.clear();
       activeByApp.clear();
       active = 0;
     },

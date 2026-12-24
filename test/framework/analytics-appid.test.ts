@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AnalyticsOutbox } from '../../src/analytics/outbox';
@@ -240,7 +241,7 @@ test('临时故障超过三次后自动补报，遵守 Retry-After 且不改批�
   assert.deepEqual(getAnalyticsDeliveryStatus(), before);
 });
 
-test('离线积压落盘，重启仅用当前匹配路由的密钥重放，确认后从磁盘移除', async t => {
+test('离线积压落盘，其他 AppID 不接管，原地址重启保留退避并使用最新密钥', async t => {
   capture(t, true);
   const directory = mkdtempSync(join(tmpdir(), 'robot-analytics-'));
   t.after(() => {
@@ -250,7 +251,7 @@ test('离线积压落盘，重启仅用当前匹配路由的密钥重放，确�
   stopAnalyticsDelivery();
   const old = fixture(t, 'old-secret', { analytics_queue_dir: directory });
   const current = fixture(t, 'rotated-secret', { analytics_queue_dir: directory });
-  const other = fixture(t, 'other-secret', { analytics_queue_dir: directory, analytics_api_url: 'https://other.invalid' });
+  const other = fixture(t, 'other-secret', { analytics_queue_dir: directory, analytics_api_url: 'https://other.invalid' }, { app_id: '222222222' });
   const event = (app: typeof old) => app.events.groupMessage({ text: '/签到', platform: 'qq-bot', botId: '102062268' });
   const start = onResponse('message.create', () => startAnalyticsDelivery());
   const produce = onResponse('message.create', e => {
@@ -382,4 +383,176 @@ test('教学只上报真实状态变化，隔离身份并去重回放', async t 
     ['onboarding_started', '教学/checkin', 42],
     ['onboarding_exited', '教学/checkin', 42]
   ]);
+});
+
+function migrationFixture(t: TestContext) {
+  stopAnalyticsDelivery();
+  const directory = mkdtempSync(join(tmpdir(), 'analytics-migration-'));
+  const db = new AnalyticsOutbox(directory);
+  t.after(() => {
+    stopAnalyticsDelivery();
+    db.close();
+    rmSync(directory, { recursive: true, force: true });
+  });
+  const appid = '1906196390';
+  const build = (host: string) => fixture(t, host + '-key', {
+    analytics_queue_dir: directory, analytics_api_url: 'https://' + host + '.invalid/'
+  }, { app_id: appid });
+  const start = (app: ReturnType<typeof build>, produce = false) => app.runHandler(onResponse('message.create', event => {
+    startAnalyticsDelivery();
+    if (produce) {
+      Object.assign(event, { uid: 7 });
+      trackFeature(event);
+      trackAction(7, 'spar', '战斗', 'success');
+    }
+  }), app.events.groupMessage({ text: '/签到', platform: 'qq-bot', botId: appid })).then(result => assert.deepEqual(result.errors, []));
+  const batch = (id: string, held = 0, owner = appid) => ({
+    id, appid: owner, apiUrl: 'https://old.invalid', attempts: 123, retryAt: Date.now() + 300000, held, count: 1,
+    body: JSON.stringify({ appid: owner, events: [{ uid: 7, timestamp: '2026-12-03T12:00:00Z', name: id }] })
+  });
+  const seed = (kind: string, row: ReturnType<typeof batch>) => {
+    assert.ok(db.put(kind, row));
+    db.update(row.id, row.attempts, row.retryAt, row.held);
+  };
+  return { db, build, start, batch, seed, directory, features: '/api/v2/track/features', actions: '/api/v2/track/actions' };
+}
+
+test('换址启动恢复两类满队列，保留批次号、时间和正文，隔离其他机器人及人工保留项', async t => {
+  capture(t, true);
+  const { db, build, start, batch, seed, directory, features, actions } = migrationFixture(t);
+  const expected = new Map<string, string>();
+  for (const kind of [features, actions]) {
+    for (let i = 0; i < 100; i++) {
+      const row = batch(kind + i, i === 0 ? 2 : 0);
+      seed(kind, row);
+      expected.set(row.id, row.body);
+    }
+  }
+  const other = batch('other', 0, '222222222');
+  seed(features, other);
+  const sent: { url: string; id: string; body: string; key: string }[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    const headers = init.headers as Record<string, string>;
+    sent.push({ url, id: headers['Idempotency-Key'], body: String(init.body), key: headers['X-API-Key'] });
+    return new Response(JSON.stringify({ code: 0, data: { received: 1 } }));
+  });
+  const current = build('new');
+  const dropped = getAnalyticsDeliveryStatus().dropped;
+  await start(current);
+  await turn();
+  assert.equal(sent.length, 200);
+  assert.equal(new Set(sent.map(x => x.id)).size, 200);
+  for (const x of sent) {
+    assert.equal(x.body, expected.get(x.id));
+    assert.equal(x.key, 'new-key');
+    assert.equal(x.url, 'https://new.invalid' + (x.id.startsWith(features) ? features : actions) + '/batches?appid=1906196390');
+  }
+  assert.deepEqual(db.list(features).map(row => ({ ...row })), [other]);
+  assert.deepEqual(db.list(actions), []);
+  const held = batch('invalid', 1);
+  seed(actions, held);
+  stopAnalyticsDelivery();
+  await start(current, true);
+  t.mock.timers.tick(8000);
+  await turn();
+  assert.equal(sent.length, 202);
+  assert.equal(getAnalyticsDeliveryStatus().dropped, dropped);
+  assert.deepEqual(db.list(actions).map(row => ({ ...row })), [{ ...held, apiUrl: 'https://new.invalid', retryAt: 0 }]);
+  assert.deepEqual(db.list(features).map(row => ({ ...row })), [other]);
+  assert.ok(!readFileSync(join(directory, 'batches.sqlite')).includes(Buffer.from('new-key')));
+});
+
+test('热换址接管发送中、退避中及尚未落盘的事件，旧请求迟到成功不会删除新地址待确认批次', async t => {
+  capture(t, true);
+  const { db, build, start, features, actions } = migrationFixture(t);
+  const old = build('old');
+  const current = build('new');
+  const calls: { url: string; id: string; body: string; signal: AbortSignal; finish: (response: Response) => void }[] = [];
+  const receipt = () => new Response(JSON.stringify({ code: 0, data: { received: 1 } }));
+  t.mock.method(globalThis, 'fetch', (url: string, init: RequestInit) => new Promise<Response>(finish => {
+    calls.push({ url, id: (init.headers as Record<string, string>)['Idempotency-Key'], body: String(init.body), signal: init.signal!, finish });
+  }));
+  await start(old, true);
+  t.mock.timers.tick(8000);
+  await turn();
+  assert.equal(calls.length, 2);
+  calls[1].finish(new Response('', { status: 502 }));
+  await turn();
+  assert.equal(getAnalyticsDeliveryStatus().retrying, 1);
+  await start(old, true);
+  await start(current);
+  await turn();
+  assert.equal(calls.length, 4);
+  assert.ok(calls[0].signal.aborted);
+  for (const first of calls.slice(0, 2)) {
+    const replay = calls.slice(2).find(x => x.id === first.id)!;
+    assert.equal(replay.body, first.body);
+    assert.equal(replay.url, first.url.replace('old.invalid', 'new.invalid'));
+  }
+  calls[0].finish(receipt());
+  await turn();
+  assert.equal(getAnalyticsDeliveryStatus().retrying, 0);
+  for (const kind of [features, actions]) {
+    assert.equal(db.list(kind)[0].apiUrl, 'https://new.invalid');
+  }
+  t.mock.timers.tick(8000);
+  await turn();
+  assert.equal(calls.length, 6);
+  for (const call of calls.slice(2)) {
+    assert.ok(call.url.startsWith('https://new.invalid/'));
+    call.finish(receipt());
+  }
+  await turn();
+  stopAnalyticsDelivery();
+  await start(current);
+  t.mock.timers.tick(300000);
+  await turn();
+  assert.equal(calls.length, 6);
+  assert.equal(getAnalyticsDeliveryStatus().pending, 0);
+});
+
+test('换址中途写入失败整批回滚，故障解除后自动重试，不向旧地址发送', async t => {
+  const sent = capture(t, true);
+  const { db, directory, build, start, batch, seed, features, actions } = migrationFixture(t);
+  seed(features, batch('feature'));
+  seed(actions, batch('action'));
+  const observer = new DatabaseSync(join(directory, 'batches.sqlite'));
+  t.after(() => observer.close());
+  observer.exec(`CREATE TRIGGER fail_move BEFORE UPDATE OF apiUrl ON batches
+    WHEN OLD.id = 'action' BEGIN SELECT RAISE(ABORT, 'test failure'); END`);
+  await start(build('new'));
+  assert.equal(sent.length, 0);
+  for (const kind of [features, actions]) {
+    assert.equal(db.list(kind)[0].apiUrl, 'https://old.invalid');
+    assert.equal(db.list(kind)[0].retryAt, 300000);
+  }
+  observer.exec('DROP TRIGGER fail_move');
+  t.mock.timers.tick(5000);
+  await turn();
+  assert.equal(sent.length, 2);
+  assert.ok(sent.every(req => req.url.startsWith('https://new.invalid/')));
+  assert.equal(getAnalyticsDeliveryStatus().pending, 0);
+});
+
+test('迁移重试期间再次换址，以最后一次配置为准，重复加载不重发', async t => {
+  const sent = capture(t, true);
+  const { db, build, start, seed, batch, features } = migrationFixture(t);
+  seed(features, batch('pending'));
+  const fail = t.mock.method(AnalyticsOutbox.prototype, 'migrateRoutes', () => {
+    throw new Error('busy');
+  }, { times: 1 });
+  await start(build('intermediate'));
+  assert.equal(db.list(features)[0].apiUrl, 'https://old.invalid');
+  assert.equal(fail.mock.callCount(), 1);
+  fail.mock.restore();
+  const current = build('current');
+  await start(current);
+  await turn();
+  await start(current);
+  t.mock.timers.tick(5000);
+  await turn();
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].key, 'current-key');
+  assert.ok(sent[0].url.startsWith('https://current.invalid/'));
+  assert.equal(db.list(features).length, 0);
 });
