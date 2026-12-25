@@ -10,7 +10,7 @@ const request = { requestId: 'login-window-test', idempotencyKey: 'login-window-
 test('group /登录 never issues a credential; private replies retain leading zeroes and authoritative UID', async t => {
   mockBackendConfig(t, { api_url: 'https://login.test', robot_auth_token: 'test-token' });
   const calls: Array<{ url: string; method: string; headers: Record<string, string> }> = [];
-  const payload = { playerId: 1, temporaryPassword: '08372641', expiresAt: '2026-10-01T15:00:00Z', expiresIn: 1800 };
+  const payload = { playerId: 1, temporaryPassword: '08372641abcdefghijklmN', expiresAt: '2026-10-01T15:00:00Z', expiresIn: 1800 };
   t.mock.method(axios, 'create', () => ({ request: async (options: typeof calls[number]) => {
     calls.push(options);
     return { status: 200, headers: {}, data: JSON.stringify({ data: payload }) };
@@ -36,9 +36,13 @@ test('channel login uses a native link, keeps the credential in the fragment, an
   } } as const;
   const data = createLoginReply(result, true, 'sender').format.value;
   const buttons = data.flatMap(item => item.type === 'BT.group' ? item.value.flatMap(row => row.value) : []);
-  const open = buttons.find(button => button.value === '打开登录页');
+  assert.deepEqual(buttons.filter(button => button.options?.type === 'link').map(button => button.value), ['进入游戏', '助手', '官网']);
+  const open = buttons.find(button => button.value === '进入游戏');
   assert.equal(open?.options?.type, 'link');
   assert.equal(open?.options?.data, 'https://tatian-online.alemonjs.com/login?server=channel#UID=1000129&temporaryPassword=MDEyMzQ1Njc4OWFiY2RlZg');
+  const helper = buttons.find(button => button.value === '助手');
+  assert.equal(helper?.options?.type, 'link');
+  assert.equal(helper?.options?.data, 'https://tatian-online.alemonjs.com/login?server=channel&returnTo=%2Fcomponents%2Fdaily-helper#UID=1000129&temporaryPassword=MDEyMzQ1Njc4OWFiY2RlZg');
   assert.ok(buttons.some(button => button.options?.data === '/我'));
   assert.equal(JSON.stringify(createLoginReply(result, false, 'sender').format.value).includes(result.data.temporaryPassword), false);
 });

@@ -26,6 +26,10 @@ export function createLoginReply(result: LoginWindowResult, isPrivate: boolean, 
     url.searchParams.set('server', url.searchParams.get('server') ?? 'official');
     url.hash = new URLSearchParams({ UID: String(result.data.playerId), temporaryPassword: result.data.temporaryPassword }).toString();
 
+    const helper = new URL(url);
+
+    helper.searchParams.set('returnTo', '/components/daily-helper');
+
     return buildBubble({
       isPrivate,
       bid,
@@ -39,11 +43,13 @@ export function createLoginReply(result: LoginWindowResult, isPrivate: boolean, 
       ],
       keyboard: [
         { label: '进入游戏', command: url.toString(), type: 'link' },
-        { label: '进入官网', command: 'https://tatian.alemonjs.com/loadout' + url.search + url.hash, type: 'link' }
+        { label: '助手', command: helper.toString(), type: 'link' },
+        { label: '官网', command: 'https://tatian.alemonjs.com/loadout' + url.search + url.hash, type: 'link' }
       ],
       footer: [back]
     });
   }
+
   return buildBubble({
     isPrivate,
     bid,
