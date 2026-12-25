@@ -237,6 +237,8 @@ const classificationRules: Array<{
   { pattern: /^(!|！|\/|#|＃)?(查看秘境|秘境列表)/, feature_name: '秘境列表', feature_category: '战斗系统' },
   { pattern: /^(!|！|\/|#|＃)?秘境详情/, feature_name: '秘境详情', feature_category: '战斗系统' },
   { pattern: /^(!|！|\/|#|＃)?秘境/, feature_name: '秘境信息', feature_category: '战斗系统' },
+  { pattern: /^(!|！|\/|#|＃)?普攻$/, feature_name: '普攻', feature_category: '战斗系统' },
+  { pattern: /^(!|！|\/|#|＃)?自动$/, feature_name: '自动', feature_category: '战斗系统' },
   { pattern: /^(!|！|\/|#|＃)?主线挑战/, feature_name: '主线挑战', feature_category: '战斗系统' },
   { pattern: /^(!|！|\/|#|＃)?主线扫荡/, feature_name: '主线扫荡', feature_category: '战斗系统' },
   { pattern: /^(!|！|\/|#|＃)?主线达成奖励/, feature_name: '主线达成奖励', feature_category: '战斗系统' },

@@ -5,10 +5,10 @@ import type { GameEvent } from '@src/types/event';
 import type { RobotMiddlewareResult } from '@src/api/bot/middleware-entry';
 import { newcomerArrivalAction } from '@src/constants/newcomerGuide';
 import { FormatGui } from '@src/utils/messageHelper';
-import { useMessage } from '@src/utils/useMessage';
+import { trackAction } from '@src/analytics';
 import { Format } from 'alemonjs';
 import { sendMiddlewareReply } from './middlewareReply';
-import { startOnboardingAfterPrologue, showOnboardingRecovery } from './onboarding/context';
+import { sendTeachingMessage, startOnboardingAfterPrologue, showOnboardingRecovery } from './onboarding/context';
 
 // Guide progress, skip/continue and rewards have already completed in the API.
 // Keep the former local presentation without repeating any guide request.
@@ -17,6 +17,13 @@ export default async (event: GameEvent, result: RobotMiddlewareResult): Promise<
 
   if (result.reason !== 'GUIDE' || !action || action.action === 'cleared') {
     return true;
+  }
+  // Keep legacy receipts distinct from the explicit entry and from delivery.
+  const uid = result.identity?.account.playerId;
+
+  if (uid && (action.action === 'entered' || action.action === 'completed' || action.action === 'skipped' || action.action === 'promotion-failed')) {
+    event.uid = uid;
+    trackAction(uid, 'onboarding_arrival', `教学/${action.action}`, action.action === 'promotion-failed' ? 'fail' : 'success');
   }
   // The service appends the guide presentation after any maintenance pre-notice.
   for (const reply of result.replies.slice(0, -1)) {
@@ -37,14 +44,14 @@ export default async (event: GameEvent, result: RobotMiddlewareResult): Promise<
       return false;
     }
   }
-  const [message] = useMessage(event);
+  const text = await guideText(presentation.text);
   const md = Format.createMarkdown();
 
   if (presentation.heading) {
     md.addBold(presentation.heading);
     md.addNewline();
   }
-  md.addText(await guideText(presentation.text));
+  md.addText(text);
   for (const [index, advice] of presentation.advice.entries()) {
     if (index === 0) {
       md.addNewline();
@@ -53,14 +60,24 @@ export default async (event: GameEvent, result: RobotMiddlewareResult): Promise<
     md.addText(`：${advice.description}`);
     md.addNewline();
   }
-  await message.send(
+  await sendTeachingMessage(
+    event,
     FormatGui({
       isPrivate: event.isPrivate ?? event.name.startsWith('private.'),
       bid: event.UserId,
       title: presentation.title,
       content: Format.createMarkdown().addBlockquote(md),
       bar: presentation.showActionBar ? [newcomerArrivalAction] : false
-    })
+    }),
+    [
+      presentation.title,
+      presentation.heading,
+      text,
+      ...presentation.advice.map(advice => `${commandText(advice.command)}：${advice.description}`),
+      ...(presentation.showActionBar ? [commandText(newcomerArrivalAction.command)] : [])
+    ].filter(Boolean),
+    undefined,
+    'prologue'
   );
 
   return false;

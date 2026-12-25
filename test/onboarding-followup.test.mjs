@@ -9,6 +9,7 @@ import {expendContext} from '../node_modules/alemonjs/lib/application/context.js
 
 const state=globalThis.__onboardingFollowupTest={sent:[]};
 const bundle=await build({stdin:{resolveDir:process.cwd(),contents:"export {sendOnboardingFollowup} from './src/response/onboarding/followup.ts';export {onboardingContent} from './src/response/onboarding/context.ts';"},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'followup-transport',setup(b){
+ b.onResolve({filter:/^axios$/},()=>({path:import.meta.resolve('axios'),external:true}));
  b.onResolve({filter:/^alemonjs$/},()=>({path:pathToFileURL(resolve('node_modules/alemonjs/lib/index.js')).href,external:true}));
  b.onResolve({filter:/^@src\/utils\/useMessage$|^\.\/useMessage$|^@src\/api\/bot\/robot-business$/},a=>({path:a.path,namespace:'seam'}));
  b.onLoad({filter:/.*/,namespace:'seam'},()=>({contents:`

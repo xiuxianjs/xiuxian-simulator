@@ -9,7 +9,7 @@ import { parseOnboarding } from '../../src/api/bot/onboarding';
 import { gameExpose, GAME_EXPOSE_PROTOCOL } from '../../src/expose';
 import { Expose } from 'alemonjs';
 import assert from 'node:assert/strict';
-import { after, test } from 'node:test';
+import { after, test, type TestContext } from 'node:test';
 import { createResult, Format, logger, ResultCode, Router, useMessage, shutdownLogger } from 'alemonjs';
 import { onboardingContent, sendTeachingMessage, showOnboarding, showOnboardingRecovery } from '../../src/response/onboarding/context';
 import type { OnboardingView } from '../../src/api/bot/onboarding';
@@ -55,7 +55,7 @@ test('真实教学 Context 隔离其他用户，并携带当前版本提交一�
   const choice = buttons.find(button => button.options?.data === '/任务面板');
   assert.ok(choice);
   assert.equal(choice.options?.type, 'command');
-  assert.equal(choice.options?.autoEnter, false);
+  assert.equal(choice.options?.autoEnter, true);
   assert.equal(choice.options?.rawData?.id, undefined);
   assert.equal(Object.hasOwn(choice.options ?? {}, 'permission'), false);
 });
@@ -128,7 +128,7 @@ test('教学气泡已送达时，后续处理失败只记日志，不重复发�
   }]]);
 });
 
- test('私聊教学按钮填入指令且不限制 QQ 客户端用户白名单，发送后沿用真实 Context', async t => {
+ test('私聊教学按钮自动发送指令且不限制 QQ 客户端用户白名单，发送后沿用真实 Context', async t => {
   const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, nextView));
   await app.mount({ responseContent: onboardingContent });
   const event = app.events.privateMessage({ userId: 'private-openid', text: '/继续引导', platform: 'qq-bot' });
@@ -140,7 +140,7 @@ test('教学气泡已送达时，后续处理失败只记日志，不重复发�
   assert.equal(buttons.length, 2);
   for (const button of buttons) {
     assert.equal(button.options?.type, 'command');
-    assert.equal(button.options?.autoEnter, false);
+    assert.equal(button.options?.autoEnter, true);
     assert.equal(Object.hasOwn(button.options ?? {}, 'permission'), false);
     assert.equal(button.options?.rawData?.id, undefined);
   }
@@ -501,8 +501,12 @@ test('角色已建档但引导待补时发送恢复按钮', async t => {
   const nodes = JSON.stringify(sent.nodes);
   assert.match(nodes, /重试初始化/);
   assert.match(nodes, /"\/我是"/);
-  assert.match(nodes, /查看角色/);
-  assert.match(nodes, /"\/我"/);
+  // FormatGui de-duplicates the /我 link against the shared home button.
+  const home = sent.nodes.flatMap(node =>
+    node.type === 'ButtonGroup' || node.type === 'BT.group' ? node.value.flatMap(row => row.value) : []
+  ).filter(button => button.options?.data === '/我');
+  assert.equal(home.length, 1);
+  assert.equal(home[0].value, '我');
   assert.equal(requests.length, 1);
 });
 
@@ -518,5 +522,125 @@ test('精简按钮文案后的操作回执降级仍保留完整指令', async t 
   assert.match(run.messages[1].text, /查看突破条件 · \/我的境界/);
   assert.match(run.messages[1].text, /修为已入账：20/);
   assert.equal(run.actions[run.messages[1].actionIndex].results?.[0].code, ResultCode.Ok);
+  assert.equal(requests.length, 0);
+});
+
+function captureTeachingEvents(t: TestContext) {
+  const batches: Record<string, unknown>[] = [];
+  const fetch = globalThis.fetch;
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    if (!String(url).startsWith('https://analytics.invalid/')) return fetch(url, init);
+    const batch = JSON.parse(String(init.body));
+    batches.push(...batch.events);
+    return new Response(JSON.stringify({ code: 0, data: { received: batch.events.length } }));
+  });
+  return batches;
+}
+
+test('注册后的引气预览复用一次身份解析，气泡发送失败只补发文字', async t => {
+  const { app, requests } = await gameFixture(t, request => {
+    if (request.path.endsWith('/identity')) {
+      return { bid: request.bid, account: { status: 'registered', playerId: 42 } };
+    }
+    const response = businessEnvelope(request.bid, { code: 'OK', data: { playerName: '青禾' } });
+    return { ...response, middleware: { outcome: 'allow', reason: 'UNREGISTERED', replies: [], contextWarnings: [],
+      identity: { bid: request.bid, account: { status: 'unregistered', playerId: null } } } };
+  }, 200, { analytics_api_url: 'https://analytics.invalid', analytics_api_key: 'offline-key' });
+  const batches = captureTeachingEvents(t);
+  let attempts = 0;
+  app.actions.on('message.send', () => [++attempts === 1
+    ? createResult(ResultCode.Fail, 'rejected', null)
+    : createResult(ResultCode.Ok, 'sent', { id: 'receipt' })]);
+  const event = app.events.groupMessage({ text: '/我是 青禾 女', platform: 'qq-bot' });
+  Object.assign(event, { BotId: '100017' });
+  const run = await app.runHandler(startHandler, event);
+  assert.equal(run.messages.length, 2);
+  assert.match(run.messages[1].text, /引气入体/);
+  assert.equal(run.actions[run.messages[1].actionIndex].results?.[0].code, ResultCode.Ok);
+  // Allow the loopback identity response to settle before advancing the analytics timer.
+  const { setTimeout: delay } = await import('node:timers/promises');
+  for (let turn = 0; turn < 50 && !batches.length; turn++) {
+    await delay(5);
+    if (requests.length === 2) t.mock.timers.tick(8000);
+  }
+  await new Promise<void>(resolve => setImmediate(resolve));
+  assert.deepEqual(requests.map(r => r.path.split('/').at(-1)), ['account.register', 'identity']);
+  assert.deepEqual(batches.map(e => [e.action ?? e.feature_name, e.uid, e.result ?? e.success]), [
+    ['创建角色', 42, true], ['onboarding_bubble_delivery', 42, 'fail'], ['onboarding_text_delivery', 42, 'success']
+  ]);
+  assert.ok(!JSON.stringify(batches).includes('青禾'));
+});
+
+test('引气后签到与查看首章自动发送，教学指令只上报一次，降级回执分开记录', async t => {
+  const checkin = { ...initial, phase: 'checkin', actions: [{ label: '领取今日补给', command: '/签到' }] };
+  const chapter = { ...nextView, phase: 'chapter', actions: [{ label: '查看首章关卡', command: '/查看主线 1' }] };
+  let advanced = false;
+  const { app, requests } = await gameFixture(t, request => {
+    if (request.path.endsWith('action')) advanced = true;
+    return businessEnvelope(request.bid, advanced ? chapter : checkin);
+  }, 200,
+    { analytics_api_url: 'https://analytics.invalid', analytics_api_key: 'offline-key' });
+  await app.mount({ responseContent: onboardingContent });
+  const batches = captureTeachingEvents(t);
+  const message = (text: string) => Object.assign(app.events.groupMessage({ text, platform: 'qq-bot' }), { BotId: '100017' });
+  const event = message('/引气入体');
+  const opened = await app.invoke(event, () => resGuide(event as GameEvent, {
+    reason: 'GUIDE', identity: { account: { playerId: 1 } },
+    replies: [{}], guide: { action: 'entered', presentation: { text: '当前境界：炼气一层' } }
+  } as never));
+  assert.equal(opened.actions[opened.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
+  const buttons = opened.messages[0].nodes.flatMap(node =>
+    node.type === 'ButtonGroup' || node.type === 'BT.group' ? node.value.flatMap(row => row.value) : []
+  );
+  const check = buttons.find(button => button.options?.data === '/签到');
+  assert.equal(check?.options?.autoEnter, true);
+  let attempts = 0;
+  app.actions.on('message.send', () => [++attempts !== 2
+    ? createResult(ResultCode.Fail, 'private-reason', null)
+    : createResult(ResultCode.Ok, 'sent', { id: 'receipt' })]);
+  const result = await app.dispatch(message(String(check?.options?.data)));
+  assert.equal(result.context.claimed, true);
+  assert.equal(attempts, 2);
+  assert.ok(result.messages[1].text.includes('/查看主线 1'));
+  const choices = result.messages[0].nodes.flatMap(node =>
+    node.type === 'ButtonGroup' || node.type === 'BT.group' ? node.value.flatMap(row => row.value) : []
+  );
+  assert.equal(choices.find(b => b.options?.data === '/查看主线 1')?.options?.autoEnter, true);
+  configureOnboardingCommandMatcher(event => event.MessageText === '/冲脉');
+  t.after(() => configureOnboardingCommandMatcher(undefined));
+  const blocked = await app.dispatch(message('/冲脉'));
+  assert.equal(blocked.context.claimed, true);
+  assert.equal(attempts, 4);
+  assert.equal(blocked.messages.length, 2);
+  assert.deepEqual(requests.map(r => r.path.split('/').at(-1)), ['onboarding.view', 'onboarding.action', 'onboarding.view']);
+  t.mock.timers.tick(8000);
+  await new Promise<void>(resolve => setImmediate(resolve));
+  assert.deepEqual(batches.filter(e => e.feature_name).map(e => [e.feature_name, e.uid, e.success]), [['签到', 1, true]]);
+  assert.deepEqual(batches.filter(e => e.action).map(e => [e.action, e.category, e.result, e.uid]), [
+    ['onboarding_arrival', '教学/entered', 'success', 1],
+    ['onboarding_bubble_delivery', '教学/checkin', 'success', 1],
+    ['onboarding_bubble_delivery', '教学/chapter', 'fail', 1],
+    ['onboarding_text_delivery', '教学/chapter', 'success', 1],
+    ['onboarding_blocked', '教学/chapter', 'fail', 1],
+    ['onboarding_bubble_delivery', '教学/chapter', 'fail', 1],
+    ['onboarding_text_delivery', '教学/chapter', 'fail', 1]
+  ]);
+  assert.ok(!JSON.stringify(batches).includes('private-reason'));
+});
+
+test('教学自动发送仅允许完整匹配，突破、消耗和参数变体保留原确认方式', async t => {
+  const { app, requests } = await gameFixture(t, () => ({}));
+  const event = app.events.groupMessage({ text: '/继续引导', platform: 'qq-bot' });
+  await app.mount({ responseContent: onboardingContent });
+  const commands = ['/我的境界', '/突破', '/服用 精力丹 1', '/签到 额外参数'];
+  const result = await app.invoke(event, () => showOnboarding(event as GameEvent, {
+    ...initial, actions: commands.map(command => ({ command, label: command.slice(1) }))
+  }));
+  assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
+  const buttons = result.messages[0].nodes.flatMap(node =>
+    node.type === 'ButtonGroup' || node.type === 'BT.group' ? node.value.flatMap(row => row.value) : []
+  );
+  assert.deepEqual(buttons.map(b => b.options?.autoEnter), [true, false, false, false, true]);
   assert.equal(requests.length, 0);
 });

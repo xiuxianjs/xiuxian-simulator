@@ -79,7 +79,8 @@ export async function sendOnboardingFollowup(
       '可选指令：',
       ...buttons.flat().map(button => (button.label.includes(button.command) ? button.label : `${button.label} · ${button.command}`))
     ],
-    afterDelivery
+    afterDelivery,
+    pending ? 'pending' : view.phase
   );
 
   return true;

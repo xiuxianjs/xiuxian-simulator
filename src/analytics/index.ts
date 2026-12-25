@@ -717,7 +717,7 @@ export function trackTeachingReceipt(response: unknown, playerId: number | null)
 export function trackAction(
   uid: number,
   action: string,
-  category: ActionCategory,
+  category: ActionPayload['category'],
   result: ActionResult,
   value = 0,
   detail: Record<string, unknown> = {}

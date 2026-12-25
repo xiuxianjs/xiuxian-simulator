@@ -23,8 +23,9 @@ const bundle = await build({
         const state = globalThis.__onboardingRuntime;
         state.calls.push({ user: event.UserId, operation, args: structuredClone(args) });
         const data = await state.respond(event, operation, args);
-        if (data.__result) return data.__result;
-        return { success: true, branch: 'business', middleware: { replies: [] }, data: decode(data, 1) };
+        const identity = { account: { playerId: 1 } };
+        if (data.__result) return { ...data.__result, middleware: { identity, ...data.__result.middleware } };
+        return { success: true, branch: 'business', middleware: { identity, replies: [] }, data: decode(data, 1) };
       };
       export const runRobotBusiness = async(event,operation,args,decode) => {
         const result=await requestRobotBusiness(event,operation,args,decode);
@@ -383,7 +384,7 @@ test('an older same-command button keeps its own screen version across successiv
 });
 
 
-test('new QQ teaching keyboards fill in the actual command without callbacks',async()=>{
+test('new QQ teaching keyboards send the actual command without callbacks',async()=>{
   await open(event('/继续引导',{Platform:'qq-bot'}),view('panel',36));
   const keyboard=state.sent[0].value.format.value.find(item=>item.type==='BT.group');
   assert.ok(keyboard,'native keyboard missing');
@@ -391,6 +392,7 @@ test('new QQ teaching keyboards fill in the actual command without callbacks',as
   const button=keyboard.value[0].value[0];
   assert.equal(button.options.rawData?.id,undefined);
   assert.equal(button.options.data,'/任务面板');
+  assert.equal(button.options.autoEnter,true);
   assert.equal(button.options.type,'command');
   assert.equal(Object.hasOwn(button.options,'permission'),false);
 });
@@ -424,8 +426,8 @@ test('invalid owned callback metadata refreshes without an action, and legacy pr
 });
 
 
-test('the installed QQ adapter sends input commands with adapter default permissions in both wire payloads',async()=>{
-  await open(event('/继续引导',{Platform:'qq-bot'}),view('panel',36));
+test('the installed QQ adapter auto-sends checkin with adapter default permissions in both wire payloads',async()=>{
+  await open(event('/继续引导',{Platform:'qq-bot'}),{...view('checkin',36),actions:[{label:'领取今日补给',command:'/签到'}]});
   const format=state.sent[0].value.format.value;
   for(const [send,tag] of [[GROUP_AT_MESSAGE_CREATE,'GROUP_AT_MESSAGE_CREATE'],[C2C_MESSAGE_CREATE,'C2C_MESSAGE_CREATE']]){
     let payload;
@@ -436,8 +438,8 @@ test('the installed QQ adapter sends input commands with adapter default permiss
     const button=payload.keyboard.content.rows[0].buttons[0];
     assert.ok(button.id);
     assert.equal(button.action.type,2);
-    assert.equal(button.action.enter,false);
-    assert.equal(button.action.data,'/任务面板');
+    assert.equal(button.action.enter,true);
+    assert.equal(button.action.data,'/签到');
     assert.equal(button.action.unsupport_tips,'');
     assert.equal(button.action.permission.type,2);
     assert.equal(button.action.permission.specify_user_ids,undefined);
