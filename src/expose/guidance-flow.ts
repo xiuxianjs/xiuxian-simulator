@@ -8,7 +8,7 @@ import { createBackendRequestContext } from '../api/bot/context';
 import { fetchBackendRobotIdentity } from '../api/bot/identity';
 import { getBackendNewcomerGuide } from '../api/bot/newcomer-guide';
 import { authorizedEvent } from './access';
-import { boolean, integer, list, object, text } from './schema';
+import { boolean, integer, list, object, page, text } from './schema';
 
 // Provider-owned play guidance; the host must not invent game progression.
 const entryPoints = [
@@ -33,11 +33,11 @@ const conversationRules = [
 export const guidanceFlowActions = {
   ...conversationRoutingActions,
   ...executionPolicyActions,
-  get_play_context: Expose.action<{ topic?: string }, unknown>({
+  get_play_context: Expose.action<{ topic?: string; page?: number }, unknown>({
     description:
-      '读取修仙对话玩法目录、目标规划、当前主题、最近真实调用和已投递选项。只读临时上下文与运行时能力目录，不查询最新库存、不执行业务。普通游玩用它理解接续，随后查询具体玩法实时状态。',
+      '读取修仙对话玩法目录（按 topic 和 page 翻页，每页最多 40 项）、目标规划、当前主题、最近真实调用和已投递选项。只读临时上下文与运行时能力目录，不查询最新库存、不执行业务。普通游玩用它理解接续，随后查询具体玩法实时状态。',
     effect: 'read',
-    inputSchema: object({ topic: text }, ['topic']),
+    inputSchema: object({ topic: text, page }, ['topic', 'page']),
     outputSchema: object({
       protocol: text,
       topic: text,
@@ -59,6 +59,8 @@ export const guidanceFlowActions = {
         ['lastActionTopic', 'lesson']
       ),
       capabilityCount: integer,
+      page: integer,
+      totalPages: integer,
       capabilities: list(object({ action: text, effect: text, description: text, required: list(text) })),
       rules: list(text)
     }),
@@ -67,7 +69,7 @@ export const guidanceFlowActions = {
 
       return true;
     },
-    handler: (input, context) => playContext(authorizedEvent(context).MessageText ?? '', input.topic)
+    handler: (input, context) => playContext(authorizedEvent(context).MessageText ?? '', input.topic, input.page)
   }),
   get_conversation_contract: Expose.action<Record<string, never>, unknown>({
     description: '读取修仙插件的对话式游玩说明：角色创建、引气、分支教学和消费结果语义。无数据库访问，不读取或改变玩家进度；仅供解释本插件，不授权任何操作。',

@@ -1,5 +1,7 @@
+import { gameplayPreview } from './gameplay-preview';
 // Display facts come from the already validated provider result; never reprice or settle here.
 type Quote = {
+  confirmation?: string;
   reference?: string;
   confirmationRef?: string;
   summary?: string[];
@@ -69,12 +71,12 @@ function previewText(operation: string, value: unknown): string {
 
 export function conversationPreview(operation: string, value: unknown): { reference: string; text: string } | undefined {
   const row = value as Quote | undefined;
-  const reference = row?.reference ?? row?.confirmationRef;
+  const reference = row?.reference ?? row?.confirmationRef ?? row?.confirmation;
 
   if (typeof reference !== 'string' || !reference) {
     return undefined;
   }
-  const text = previewText(operation, value);
+  const text = previewText(operation, value) || gameplayPreview(operation, value);
 
   return text ? { reference, text } : undefined;
 }

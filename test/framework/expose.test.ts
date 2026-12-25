@@ -13,9 +13,28 @@ const call = (input: unknown = {}) => client.call(GAME_EXPOSE_PROTOCOL, 'xiuxian
 const fields = 'maxAttributeBonus strength maxStrength intelligence maxIntelligence constitution maxConstitution agility maxAgility luck maxLuck combatPower physicalAttack physicalDefense magicAttack magicDefense spiritualPower mentalPower hp speed critRate critDamage antiCritRate hitRate dodgeRate'.split(' ');
 const panel = { ...Object.fromEntries(fields.map(key => [key, 12])), uid: 7, daoName: '道友', realmName: '炼气', theme: null, access: { canUseMeridian: false, canUseSoulArtifact: false, canUseSoulPath: false } };
 
+const source = {
+  source: 'skill_book', templateId: 27, name: '回灵诀', mp: 1.5, mental: 2.25,
+  pieces: 0, currentPieces: 0, active: true, status: 'active', statusText: '生效', conditionText: ''
+};
+const extended = {
+  access: { ...panel.access, canUseSpiritPet: false },
+  spiritPetLifeBonusBps: 0,
+  criticalRates: { critRate: 12.25, critDamage: 12.5, antiCritRate: 12.75 },
+  critDamageImmunity: 0.5, mpRecoveryEfficiency: 1.5, mentalRecoveryEfficiency: 2.25,
+  resourceRecovery: {
+    configured: true, enabled: true, cap: 10, mpTotal: 1.5, mentalTotal: 2.25, mp: 1.5, mental: 2.25,
+    mpPerRound: 0, mentalAvailable: false, sources: [source], note: ''
+  }
+};
+const backendExtras = {
+  ...extended, mid: 'internal',
+  resourceRecovery: { ...extended.resourceRecovery, internal: true, sources: [{ ...source, internal: true }] }
+};
+
 for (const scenario of ['success', 'default config', 'default enabled', 'extra uid', 'unregistered', 'wrong player', 'server failure', 'cancelled'] as const) {
-  test(`Expose 查询真实身份和属性链路: ${scenario}`, async t => {
-    const app = createTestApp({ config: { 'qq-bot': { app_id: '123' }, 'xiuxian-game': { backend, expose: scenario === 'default config' ? undefined : scenario === 'default enabled' ? { allowed_callers: ['ai-plugin'] } : access } } });
+  test(`Expose 查询真实身份和属性链路: ${scenario}`, { timeout: 20000 }, async t => {
+    const app = createTestApp({ timeoutMs: 18000, config: { 'qq-bot': { app_id: '123' }, 'xiuxian-game': { backend, expose: scenario === 'default config' ? undefined : scenario === 'default enabled' ? { allowed_callers: ['ai-plugin'] } : access } } });
     t.after(() => app.dispose());
     await app.mount({ expose: gameExpose }, undefined, 'xiuxian-game');
     const requests: any[] = [];
@@ -25,7 +44,7 @@ for (const scenario of ['success', 'default config', 'default enabled', 'extra u
       assert.equal(request.method, 'GET');
       assert.ok(request.signal instanceof AbortSignal);
       assert.equal(request.headers['x-bid'], 'owner');
-      const data = isPanel ? { ...panel, uid: scenario === 'wrong player' ? 8 : 7, ...(scenario === 'success' ? { mpRecoveryEfficiency: 1.5, mentalRecoveryEfficiency: 2.25 } : {}) } : { bid: 'owner', account: scenario === 'unregistered' ? { status: 'unregistered', playerId: null } : { status: 'registered', playerId: 7 } };
+      const data = isPanel ? { ...panel, uid: scenario === 'wrong player' ? 8 : 7, ...(scenario === 'success' ? backendExtras : {}) } : { bid: 'owner', account: scenario === 'unregistered' ? { status: 'unregistered', playerId: null } : { status: 'registered', playerId: 7 } };
       return { status: scenario === 'server failure' ? 503 : 200, headers: {}, data: JSON.stringify({ data }) };
     } }));
     const result = await app.invoke(app.events.privateMessage({ platform: 'qq-bot', userId: 'owner' }), () => {
@@ -43,16 +62,20 @@ for (const scenario of ['success', 'default config', 'default enabled', 'extra u
       assert.equal(data.combatPower, 12);
       assert.equal(data.daoName, '道友');
       assert.equal(data.maxAttributeBonus, 12);
-      assert.deepEqual(data.access, panel.access);
-      if (scenario === 'success') { assert.equal(data.mpRecoveryEfficiency, 1.5); assert.equal(data.mentalRecoveryEfficiency, 2.25); }
-      else assert.equal('mpRecoveryEfficiency' in data, false);
-      assert.equal('theme' in data, false);
+      const { theme: _theme, ...legacy } = panel;
+      assert.deepEqual(data, scenario === 'success' ? { ...legacy, ...extended } : legacy);
       assert.equal(requests.length, 2);
     } else {
       assert.equal(result.value.ok, false);
       if (result.value.ok) return;
       assert.equal(result.value.error.code, scenario === 'extra uid' ? 'INVALID_INPUT' : scenario === 'cancelled' ? 'ABORTED' : scenario === 'unregistered' ? 'FORBIDDEN' : 'HANDLER_FAILED');
-      assert.equal(requests.length, ['extra uid', 'cancelled'].includes(scenario) ? 0 : scenario === 'wrong player' ? 2 : 1);
+      if (scenario === 'server failure') {
+        // A 503 permits a single retry of the identity GET, never a panel read.
+        const identity = backend.api_url + '/api/v1/robot/identity';
+        assert.deepEqual(requests.map(request => request.url), [identity, identity]);
+      } else {
+        assert.equal(requests.length, ['extra uid', 'cancelled'].includes(scenario) ? 0 : scenario === 'wrong player' ? 2 : 1);
+      }
     }
   });
 }

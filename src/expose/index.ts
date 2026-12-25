@@ -7,11 +7,13 @@ import { authorize, currentPlayer } from './access';
 import { achievementActions } from './achievement-actions';
 import { activityActions } from './activity-actions';
 import { adventureActions } from './adventure-actions';
+import { attributesSchema } from './attributes';
 import { bagQueryActions } from './bags';
 import { baoluActions } from './baolu-actions';
 import { baseDataActions } from './base-data-actions';
 import { battleActions } from './battle-actions';
 import { battleMemoryActions } from './battle-memory-actions';
+import { bodyTrainingActions } from './body-training-actions';
 import { bountyActions } from './bounty-actions';
 import { caveActions } from './cave-actions';
 import { caveSocialActions } from './cave-social-actions';
@@ -20,15 +22,19 @@ import { commonQueryActions } from './common-queries';
 import { companionActions } from './companion-actions';
 import { craftingActions } from './crafting-actions';
 import { cultivationActions } from './cultivation-actions';
+import { dailyLifeActions } from './daily-life-actions';
 import { decompositionActions } from './decomposition-actions';
+import { encounterActions } from './encounter-actions';
 import { encyclopediaActions } from './encyclopedia-actions';
 import { bindExecutionPolicies } from './execution-policy';
 import { explorationActions } from './exploration-actions';
 import { feedbackActions } from './feedback-actions';
 import { fishingActions } from './fishing-actions';
+import { fishingCurrentActions } from './fishing-current-actions';
 import { forgeOrderActions } from './forge-order-actions';
 import { friendActions } from './friend-actions';
 import { glossaryActions } from './glossary-actions';
+import { groupBenefitActions } from './group-benefit-actions';
 import { growthActions } from './growth-actions';
 import { guidanceFlowActions } from './guidance-flow';
 import { guildActions } from './guild-actions';
@@ -57,21 +63,29 @@ import { profileActions } from './profile-actions';
 import { publicTribulationActions } from './public-tribulation-actions';
 import { pvpActions } from './pvp-actions';
 import { inventorySchema, projectInventory, projectTemplates, templatesSchema } from './queries';
+import { rankingActions } from './ranking-actions';
 import { rechargeCatalogActions } from './recharge-catalog-actions';
+import { recycleActions } from './recycle-actions';
 import { referralActions } from './referral-actions';
 import { registrationActions } from './registration-actions';
 import { returnRewardsActions } from './return-rewards-actions';
 import { rewardActions } from './reward-actions';
+import { rivalryActions } from './rivalry-actions';
+import { scarecrowActions } from './scarecrow-actions';
 import { scheduledHarvest } from './scheduled-harvest';
+import { project } from './schema';
 import { secretRealmActions } from './secret-realm-actions';
 import { settingsActions } from './settings-actions';
 import { shopActions } from './shop-actions';
+import { shopRaidActions } from './shop-raid-actions';
 import { skillActions } from './skill-actions';
 import { soulActions } from './soul-actions';
 import { soulArtifactActions } from './soul-artifact-actions';
+import { spiritPetActions } from './spirit-pet-actions';
 import { spiritRootActions } from './spirit-root-actions';
 import { storageLockActions } from './storage-lock-actions';
 import { storylineActions } from './storyline-actions';
+import { supplementaryActions } from './supplementary-actions';
 import { talentActions } from './talent-actions';
 import { taskActions } from './task-actions';
 import { taskHomeActions } from './task-home-actions';
@@ -87,44 +101,6 @@ import { wudaoActions } from './wudao-actions';
 
 export const GAME_EXPOSE_PROTOCOL = 'xiuxian.player.v1';
 
-const numericFields = [
-  'strength',
-  'maxStrength',
-  'intelligence',
-  'maxIntelligence',
-  'constitution',
-  'maxConstitution',
-  'agility',
-  'maxAgility',
-  'luck',
-  'maxLuck',
-  'combatPower',
-  'physicalAttack',
-  'physicalDefense',
-  'magicAttack',
-  'magicDefense',
-  'spiritualPower',
-  'mentalPower',
-  'hp',
-  'speed',
-  'critRate',
-  'critDamage',
-  'antiCritRate',
-  'hitRate',
-  'dodgeRate'
-] as const;
-
-type Attributes = {
-  uid: number;
-  daoName: string;
-  realmName: string;
-  maxAttributeBonus: number;
-  access: { canUseMeridian: boolean; canUseSoulArtifact: boolean; canUseSoulPath: boolean };
-  critDamageImmunity?: number;
-  mpRecoveryEfficiency?: number;
-  mentalRecoveryEfficiency?: number;
-} & Record<(typeof numericFields)[number], number>;
-
 const capabilityCard = { displayName: '修仙模拟器', entryCommand: '/修仙帮助' };
 
 export const gameExpose = Expose.create()
@@ -133,7 +109,7 @@ export const gameExpose = Expose.create()
   .provide({
     ...capabilityCard,
     name: GAME_EXPOSE_PROTOCOL,
-    version: '1.327.0',
+    version: '1.329.0',
     description:
       '修仙游戏：玩法说明、角色注册、修炼、探索、炼丹、宗门和分支教学。先按需读取 get_conversation_contract 的入门说明和能力入口，再查对应玩法；身份、准入和结算由服务端校验。',
     actions: {
@@ -214,6 +190,18 @@ export const gameExpose = Expose.create()
       ...rechargeCatalogActions,
       ...publicTribulationActions,
       ...bagQueryActions,
+      ...bodyTrainingActions,
+      ...encounterActions,
+      ...dailyLifeActions,
+      ...recycleActions,
+      ...rivalryActions,
+      ...spiritPetActions,
+      ...shopRaidActions,
+      ...rankingActions,
+      ...scarecrowActions,
+      ...supplementaryActions,
+      ...groupBenefitActions,
+      ...fishingCurrentActions,
       get_inventory: Expose.action<{ category: 'prop' | 'material'; page?: number; subtype?: string }, ReturnType<typeof projectInventory>>({
         description:
           '分页查询当前玩家道具(prop)或材料(material)背包；page 默认 1，subtype 可选。道具分组：bag-fishing、bag-formation、bag-skill-growth、bag-identity、bag-other；材料分组：bag-farm、bag-breakthrough、bag-soul-path、bag-soul-artifact、bag-forge。道具的 userItemId 可用于 consume_inventory_item 或背包实例锁定；库存数量不代表可直接消耗。',
@@ -234,6 +222,8 @@ export const gameExpose = Expose.create()
           const { bid, uid, request } = await currentPlayer(context);
           const page = await getBackendInventory(bid, uid, { ...input, page: input.page ?? 1 }, request);
 
+          context.signal.throwIfAborted();
+
           return projectInventory(page);
         }
       }),
@@ -246,50 +236,27 @@ export const gameExpose = Expose.create()
         handler: async (_input, context) => {
           const { bid, uid } = await currentPlayer(context);
 
-          return projectTemplates(await getBackendBattleTemplates(bid, uid, context.signal));
+          const templates = await getBackendBattleTemplates(bid, uid, context.signal);
+
+          context.signal.throwIfAborted();
+
+          return projectTemplates(templates);
         }
       }),
-      get_attributes: Expose.action<Record<string, never>, Attributes>({
-        description: '查询当前玩家的属性面板。数值及单位沿用服务端；不结算资源，不执行游戏操作。',
+      get_attributes: Expose.action<Record<string, never>, unknown>({
+        description:
+          '查询当前玩家的属性面板。暴击相关数值优先读取 criticalRates；resourceRecovery 返回回灵、回念及来源。可选字段缺失表示未返回，数值及单位沿用服务端；不结算资源，不执行游戏操作。',
         effect: 'read',
         inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-        outputSchema: {
-          type: 'object',
-          properties: {
-            uid: { type: 'integer', minimum: 1 },
-            daoName: { type: 'string' },
-            realmName: { type: 'string' },
-            maxAttributeBonus: { type: 'integer' },
-            access: {
-              type: 'object',
-              properties: { canUseMeridian: { type: 'boolean' }, canUseSoulArtifact: { type: 'boolean' }, canUseSoulPath: { type: 'boolean' } },
-              required: ['canUseMeridian', 'canUseSoulArtifact', 'canUseSoulPath'],
-              additionalProperties: false
-            },
-            critDamageImmunity: { type: 'number' },
-            mpRecoveryEfficiency: { type: 'number' },
-            mentalRecoveryEfficiency: { type: 'number' },
-            ...Object.fromEntries(numericFields.map(key => [key, { type: 'integer' as const }]))
-          },
-          required: ['uid', 'daoName', 'realmName', 'maxAttributeBonus', 'access', ...numericFields],
-          additionalProperties: false
-        },
+        outputSchema: attributesSchema,
         authorize,
         handler: async (_input, context) => {
           const { bid, uid } = await currentPlayer(context);
           const panel = await getBackendAttributePanel(bid, uid, context.signal);
 
-          return {
-            uid: panel.uid,
-            daoName: panel.daoName,
-            realmName: panel.realmName,
-            maxAttributeBonus: panel.maxAttributeBonus,
-            access: panel.access,
-            ...(panel.mpRecoveryEfficiency === undefined ? {} : { mpRecoveryEfficiency: panel.mpRecoveryEfficiency }),
-            ...(panel.critDamageImmunity === undefined ? {} : { critDamageImmunity: panel.critDamageImmunity }),
-            ...(panel.mentalRecoveryEfficiency === undefined ? {} : { mentalRecoveryEfficiency: panel.mentalRecoveryEfficiency }),
-            ...Object.fromEntries(numericFields.map(key => [key, panel[key]]))
-          } as Attributes;
+          context.signal.throwIfAborted();
+
+          return project(attributesSchema, panel);
         }
       })
     }

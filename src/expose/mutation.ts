@@ -63,7 +63,7 @@ export function observation<I extends Record<string, unknown>>(
   resultSchema: ExposeValueSchema,
   command: (input: I) => string,
   decode: (data: unknown, input: I, uid: number) => unknown,
-  argumentsFor: (input: I, event: GameEvent) => Record<string, unknown> = input => input,
+  argumentsFor: (input: I, event: GameEvent) => Record<string, unknown> | Promise<Record<string, unknown>> = input => input,
   validateInput?: (input: ExposeReadonly<I>) => void
 ) {
   const action = mutation(description, operation, inputSchema, resultSchema, command, decode, argumentsFor, validateInput, { freshRead: true });
@@ -96,7 +96,7 @@ export function mutation<I extends Record<string, unknown>>(
   resultSchema: ExposeValueSchema,
   command: (input: I) => string,
   decode: (data: unknown, input: I, uid: number) => unknown,
-  argumentsFor: (input: I, event: GameEvent) => Record<string, unknown> = input => input,
+  argumentsFor: (input: I, event: GameEvent) => Record<string, unknown> | Promise<Record<string, unknown>> = input => input,
   validateInput?: (input: ExposeReadonly<I>) => void,
   options: {
     freshRead?: boolean;
@@ -160,7 +160,7 @@ export function mutation<I extends Record<string, unknown>>(
     handler: async (input, context) => {
       const event = authorizedEvent(context) as GameEvent;
       // Stable across retries and property ordering, scoped to the actual message.
-      const prepared = argumentsFor(input, event);
+      const prepared = await argumentsFor(input, event);
       const args = Object.fromEntries(
         Object.keys(prepared)
           .sort()

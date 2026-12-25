@@ -75,7 +75,11 @@ for (const registered of [true, false]) test(`ordinary gameplay respects authori
     const flow = gameGuidance(tools, event.MessageText);
     const prompt = await flow.prepare({ signal: new AbortController().signal });
     assert.match(prompt, /修仙玩法接续资料/);
-    assert.equal((guidanceSession()?.state as any).flow, registered ? 'gameplay' : 'registration');
+    assert.equal(guidanceSession()?.state, undefined);
+    assert.equal(requests.length, 0, 'preparing a conversation must not query player state');
+    const state = await Expose.create().call('xiuxian.player.v1', 'xiuxian-game', 'get_guidance_state', { conversationMode: 'gameplay' });
+    assert.ok(state.ok);
+    assert.equal((state.data as any).flow, registered ? 'gameplay' : 'registration');
   }, 'alemonjs-agent-link');
   assert.deepEqual(run.errors, []);
   assert.equal(requests.length, 1);
