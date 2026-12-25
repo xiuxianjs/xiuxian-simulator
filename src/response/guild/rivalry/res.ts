@@ -80,6 +80,9 @@ const actionsByName = new Map(
     组队拦截: 'teamrob',
     同意协助: 'agree',
     镇宗神兽: 'beast',
+    神兽属性: 'beastStats',
+    血脉图鉴: 'beastBook',
+    血脉重选: 'rebreed',
     照料: 'care',
     血脉: 'breed',
     选定血脉: 'choose',
@@ -171,7 +174,7 @@ export function rivalryCommand(a: string, n = 0) {
     throw Error('入口已失效');
   }
 
-  return '/宗门活动 ' + namesByAction.get(a) + (n ? ' ' + n : '');
+  return '/宗门活动 ' + namesByAction.get(a) + (n || a === 'guard' ? ' ' + n : '');
 }
 // Older servers may still include personal progress on public subpages.
 // Keep the current action cost visible even when hiding the remaining balance.
@@ -185,6 +188,7 @@ function publicLines(title: string, lines: string[]): string[] {
       continue;
     }
     if (
+      (title === '照料完成' && line.startsWith('获得：')) ||
       (title === '宗门押镖' && /^(镖车：.*保底|货物：|奇遇：附带神秘货物)/u.test(line)) ||
       (title === '镖车出发' && /^(品质|预计|货物)：/u.test(line)) ||
       (['神兽进化', '投票成功'].includes(title) && /^(投给|选择)：/u.test(line)) ||
@@ -232,7 +236,33 @@ const privatePages = new Map(
     攻擂补给: 'supply',
     选择补给方式: 'supply',
     战利品收藏: 'trophies',
-    镖箱自选: 'cargoPick'
+    镖箱自选: 'cargoPick',
+    战利品已入袋: 'rewards',
+    补给已入袋: 'rewards'
+  })
+);
+
+const confirmLabels = new Map(
+  Object.entries({
+    踢馆预览: '开始踢馆',
+    攻擂预览: '开始攻擂',
+    神兽切磋: '开始对决',
+    镖车出发: '立即发车',
+    拦截镖车: '开始拦截',
+    同门救援: '出战救援',
+    同门协助: '授权出战',
+    神兽游历: '出发游历',
+    确认血脉: '选定血脉',
+    确认血脉重选: '确认重选',
+    神兽进化: '开启投票',
+    投入灵粮: '确认投入',
+    供养材料: '确认购买',
+    攻擂补给: '领取补给',
+    选择镖旗: '兑换镖旗',
+    续写奇遇: '选定结局',
+    古道探碑: '收录碑文',
+    补录残篇: '确认补录',
+    商店定向到货: '指定商品'
   })
 );
 
@@ -254,6 +284,9 @@ export function rivalryBubble(v: Reply, isPrivate: boolean, bid: string): Bubble
   let defense: BubbleAction | undefined;
 
   for (const b of v.Buttons ?? []) {
+    if (!isPrivate && ((v.Title === '投票成功' && b.Action === 'vote') || (v.Title === '照料完成' && b.Action === 'feed'))) {
+      continue;
+    }
     const button = { label: b.Action === 'peers' ? '推荐对手' : b.Label, command: rivalryCommand(b.Action, b.Target) };
 
     if (kick && b.Action === 'defend' && !b.Target) {
@@ -266,14 +299,30 @@ export function rivalryBubble(v: Reply, isPrivate: boolean, bid: string): Bubble
   }
 
   if (v.Ref) {
-    actions.unshift({ label: '确认', command: '/宗门活动 确认 ' + v.Ref });
+    if (v.Title === '踢馆预览') {
+      actions.push({ label: '换个对手', command: rivalryCommand('peers') });
+    }
+    actions.unshift({ label: confirmLabels.get(v.Title) ?? '确认', command: '/宗门活动 确认 ' + v.Ref });
   }
   const sections: BubbleSection[] = [];
   const lines = isPrivate ? (v.Lines ?? []) : publicLines(v.Title, v.Lines ?? []);
   const pursuit = v.Title === '复仇追镖';
   const prefix = pursuit ? '目标：' : '镖车：';
 
-  if (targets.length) {
+  if (v.Title === '神兽进化' && !v.Ref && lines.filter(line => line.startsWith('效果：')).length === 2) {
+    const first = lines.findIndex(line => line.startsWith('效果：')) - 1;
+
+    sections.push({ lines: lines.slice(0, first) });
+    sections.push({ lines: lines.slice(first, first + 2) });
+    sections.push({ lines: lines.slice(first + 2), actions: actions.splice(0, 3) });
+  } else if (v.Title === '神兽对决' && !v.Ref && lines.some(line => line.startsWith('对手：'))) {
+    const first = lines.findIndex(line => line.startsWith('对手：'));
+
+    sections.push({ lines: lines.slice(0, first) });
+    for (const line of lines.slice(first)) {
+      sections.push({ lines: [line], actions: line.startsWith('对手：') ? actions.splice(0, 1) : [] });
+    }
+  } else if (targets.length) {
     sections.push({ lines, actions: targets.splice(0, 3) });
     while (targets.length) {
       sections.push({ lines: [], actions: targets.splice(0, 3), plain: true });
@@ -333,7 +382,7 @@ export function rivalryBubble(v: Reply, isPrivate: boolean, bid: string): Bubble
     bid,
     isPrivate,
     sections,
-    footer: [...(defense ? [defense] : []), { label: v.Ref ? '取消并返回' : v.Back === 'rankings' ? '返回宗门榜' : '返回', command: rivalryCommand(v.Back) }]
+    footer: [...(defense ? [defense] : []), { label: v.Back === 'rankings' ? '返回宗门榜' : '返回', command: rivalryCommand(v.Back) }]
   };
 
   if (isPrivate && v.Title === '宗门灵晶' && !v.Ref && lines.some(line => line.startsWith('到账：'))) {
@@ -396,6 +445,9 @@ export async function guildActivityAction(e: GameEvent, weekly?: { action: strin
     target = Number(arg ?? 0);
     if (arg !== undefined && action === 'kick') {
       action = 'gate';
+    }
+    if (action === 'guard' && arg === undefined) {
+      action = 'guardList';
     }
     if (arg !== undefined && action === 'defend') {
       action = 'guard';

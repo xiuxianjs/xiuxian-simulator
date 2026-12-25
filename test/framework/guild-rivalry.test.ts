@@ -101,15 +101,15 @@ test('宗门页按服务端真实资格置顶救援，保留灵脉入口',async 
  assert.equal(requests.length,1)
 })
 
-test('铭牌佩戴确认、取消和长度校验',async t=>{
+test('铭牌直接佩戴，其他操作仍校验确认指令长度',async t=>{
  const {app,requests}=await gameFixture(t,req=>businessEnvelope(req.bid,{
- Title:'佩戴铭牌',Lines:['目标：山门先锋'],Back:'badges',Buttons:null,Ref:ref
+ Title:'已佩戴',Lines:['铭牌：山门先锋'],Back:'badges',Buttons:null,Ref:''
  }))
  const send=(text:string)=>app.runHandler(handler,app.events.privateMessage({platform:'qq-bot',text}))
  const first=await send('/宗门活动 佩戴 1')
  const nodes=JSON.stringify(first.messages[0].nodes)
  assert.ok(nodes.includes('/宗门活动 个人铭牌'))
- assert.ok(nodes.includes('/宗门活动 确认 '+ref))
+ assert.doesNotMatch(nodes,/宗门活动 确认|取消并返回/u)
  await send('/宗门活动 确认 '+ref)
  assert.match(JSON.stringify(requests[0].body),/"action":"dress"/)
  assert.ok(JSON.stringify(requests[1].body).includes(ref))
@@ -160,7 +160,7 @@ test('协助请求沿用队伍申请和私聊授权入口',async t=>{
  for(const text of ['/加入队伍 127','/宗门活动 同意协助','/宗门活动 宗门协助'])assert.ok(nodes.includes(text),text)
 })
 
-test('战利品和补给使用既有私聊确认，装备跳转不自算价格', async t => {
+test('战利品和补给使用既有私聊入口，装备跳转不自算价格', async t => {
   const { app, requests } = await gameFixture(t, req =>
     businessEnvelope(req.bid, {
       Title: '宗门战利品', Lines: ['待领取：低级功法残页 ×2 · 精炼石 ×1'], Back: 'home',
@@ -205,6 +205,14 @@ if (samplePath) {
       assert.doesNotMatch(group, /今日：踢馆余|剩余：发车|次数：今日剩余|本周：救援|照料：本期|今日可协助|护镖：已守住|预估：|到账：/u, key);
     }
     const preview = (key: string, priv = false) => JSON.stringify(rivalryBubble(samples[key], priv, '1'));
+    assert.match(preview('care', true), /照料完成.*灵粮.*投入灵粮.*神兽对决/u);
+    assert.doesNotMatch(preview('care'), /贡献|灵粮|本期照料|赐福/u);
+    assert.match(preview('vote', true), /投票成功.*改投碧海青龙/u);
+    assert.doesNotMatch(preview('vote'), /选择：|改投|碧海青龙|苍雷青龙/u);
+    assert.doesNotMatch(preview('claimLoot'), /低级功法残页/u);
+    for (const key of ['care', 'vote', 'claimLoot', 'guard', 'trim', 'inviteRing']) {
+      assert.doesNotMatch(preview(key, true), /宗门活动 确认|r1_|分钟内有效/u, key);
+    }
     assert.match(preview('personalGateList', true), /蓬莱 #3 · 个人场/u);
     assert.match(preview('personalGatePreview', true), /通关升至 2500/u);
     assert.match(preview('personalGatePreview'), /不夺旗、不计榜分与荣誉/u);
@@ -264,7 +272,7 @@ test('旧版子页在群聊隐藏个人进度并保留本次消耗和返回', as
   assert.doesNotMatch(publicNodes, /发车 2|余 1 次|今日可协助/u);
   assert.match(publicNodes, /本次扣 1 次/u);
   assert.ok(publicNodes.includes('/宗门活动 确认 ' + ref));
-  assert.ok(publicNodes.includes('取消并返回'));
+  assert.ok(publicNodes.includes('返回') && !publicNodes.includes('取消并返回'));
   assert.match(JSON.stringify(dm.messages[0].nodes), /剩余：发车 2/u);
 });
 
@@ -302,9 +310,18 @@ if (samplePath) {
       assert.match(choices, /选择守馆弟子.*选#1.*选#3/u);
       assert.ok(choices.includes('/宗门活动 山门布防'));
       const preview = await send('guard', '/宗门活动 调整布防 1', dm);
-      assert.match(preview, /布防预览.*阵容不变.*优先1.*确认.*取消并返回/u);
+      assert.match(preview, /守馆已调整.*阵容不变.*优先1.*继续调整.*恢复默认.*返回/u);
       assert.ok(preview.includes('/宗门活动 山门布防'));
+      assert.ok(preview.includes('/宗门活动 调整布防 0'));
+      assert.doesNotMatch(preview, /确认|r1_|取消并返回/u);
     }
+    const gate = await send('gate', '/宗门活动 挑战山门 2');
+    assert.match(gate, /开始踢馆.*换个对手.*返回/u);
+    assert.ok(gate.includes('/宗门活动 确认 ' + samples.gate.Ref));
+    assert.doesNotMatch(gate, /取消并返回|3 分钟内有效/u);
+    const loot = await send('claimLoot', '/宗门活动 领取战利品', true);
+    assert.match(loot, /战利品已入袋/u);
+    assert.doesNotMatch(loot, /宗门活动 确认|r1_/u);
     const kick = await send('kick', '/宗门活动 踢馆');
     assert.match(kick, /推荐对手.*看交锋.*我的山门.*返回/u);
     assert.ok(!kick.includes('旗鼓相当'));
@@ -315,12 +332,34 @@ if (samplePath) {
     const rescue = await send('rescue', target);
 
     assert.ok(rescue.includes('/宗门活动 确认 ' + samples.rescue.Ref));
-    assert.match(rescue, /取消并返回/u);
+    assert.match(rescue, /出战救援.*返回/u);
     assert.match(rescue, /计入(本周|下周)/u);
     assert.doesNotMatch(rescue, /剩余 [0-9]+ 次/u);
     const beast = await send('beast', '/宗门活动 镇宗神兽');
 
     assert.ok(beast.includes('/宗门活动 照料'));
+    assert.ok(beast.includes('/宗门活动 神兽属性'));
+    assert.ok(beast.includes('/宗门活动 血脉图鉴'));
+    for (const dm of [true, false]) {
+      const stats = await send('beastStats', '/宗门活动 神兽属性', dm);
+      assert.match(stats, /法攻.*法防.*暴击.*闪避.*苍雷破/u);
+      const book = await send('beastBook', '/宗门活动 血脉图鉴', dm);
+      assert.ok(book.includes('/宗门活动 血脉图鉴 6'));
+      const ballot = await send('evolve', '/宗门活动 神兽进化', dm);
+      assert.match(ballot, /苍雷青龙.*九霄雷劫.*碧海青龙.*沧海龙鳞/u);
+      assert.ok(ballot.includes('/宗门活动 进化投票 2'));
+      const phoenix = await send('phoenix', '/宗门活动 神兽属性', dm);
+      assert.match(phoenix, /浴火涅槃.*最多容许溢出/u);
+      assert.ok(phoenix.includes('/宗门活动 血脉重选'));
+      const fox = await send('foxBook', '/宗门活动 血脉图鉴 6', dm);
+      assert.match(fox, /焰尾灵狐.*狐火追魂.*月影灵狐.*镜花水月/u);
+      const menu = await send('rebreed', '/宗门活动 血脉重选', dm);
+      assert.ok(menu.includes('/宗门活动 血脉重选 3'));
+      const reset = await send('rebreedPreview', '/宗门活动 血脉重选 1', dm);
+      assert.match(reset, /确认血脉重选.*不重复发奖.*确认重选.*返回/u);
+      assert.ok(reset.includes('/宗门活动 确认 r1_1_gr_a_aaaaaaaaaaaaaaaaaaaaaaaa'));
+      assert.ok(reset.includes('/宗门活动 血脉重选'));
+    }
     assert.doesNotMatch(beast, /本期 [0-9]+\/4/u);
     const group = await send('weeklyPay', '/宗门活动 宗门灵晶');
     const bill = await send('weeklyPay', '/宗门活动 宗门灵晶', true);
@@ -399,4 +438,33 @@ test('踢馆按目标、榜单与推荐、山门与返回分行', () => {
       assert.equal(rivalryBubble({ ...page, Title: '旗鼓相当', Buttons: [] }, priv, '1').title, '推荐对手');
     }
   }
+});
+
+test('神兽候选按宗门逐行对应切磋按钮，禁止把练习提示当作目标', () => {
+  const targets = [101, 105, 108, 122, 139];
+  const page = {
+    Title: '神兽对决', Lines: ['匹配：全宗共用今日对手', ...targets.map(id => '对手：宗门' + id), '状态：今日首战已用，再战仅练习'],
+    Current: 0, Pages: 0, Count: 0, Ref: '', Back: 'beast',
+    Buttons: targets.map(id => ({ Label: '宗门' + id, Action: 'spar', Target: id }))
+  };
+
+  for (const dm of [false, true]) {
+    const view = rivalryBubble(page, dm, '1');
+
+    assert.deepEqual(view.sections.slice(1, 6).map(row => row.actions?.[0]?.command), targets.map(id => '/宗门活动 切磋 ' + id));
+    assert.equal(view.sections.at(-1)?.actions?.length, 0);
+    assert.equal(view.footer?.flat()[0].command, '/宗门活动 镇宗神兽');
+  }
+});
+
+test('调整布防省略编号打开选人，明确指定零才恢复默认', async t => {
+  const { app, requests } = await gameFixture(t, req => businessEnvelope(req.bid, {
+    Title: '我的山门', Lines: ['状态：自动布防'], Back: 'kick', Buttons: [], Ref: ''
+  }));
+  for (const text of ['/宗门活动 调整布防', '/宗门活动 调整布防 0']) {
+    await app.runHandler(handler, app.events.groupMessage({ platform: 'qq-bot', text }));
+  }
+  assert.match(JSON.stringify(requests[0].body), /"action":"guardList"/u);
+  assert.match(JSON.stringify(requests[1].body), /"action":"guard"/u);
+  assert.match(JSON.stringify(requests[1].body), /"target":0/u);
 });
