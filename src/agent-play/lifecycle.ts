@@ -1,3 +1,4 @@
+import { reviewGoal } from './goal-review';
 import { Expose, getCurrentEvent, type ExposeCallContext, type ExposeProvideConfig } from 'alemonjs';
 import { authorizedEvent } from '../expose/access';
 import { boolean, list, object, text } from '../expose/schema';
@@ -52,6 +53,14 @@ export const conversationLifecycle: ExposeProvideConfig = {
   version: '1.0.0',
   description: '修仙对话生命周期。插件拥有流程、确认和回执；不供模型直接调用。',
   actions: {
+    review_goal: Expose.action<{ request: string; refresh: boolean }, unknown>({
+      description: '本人私聊规划或复盘，仅读取目标对应的有限状态，不执行玩法。',
+      effect: 'read',
+      inputSchema: object({ request: { type: 'string', minLength: 1, maxLength: 240 }, refresh: boolean }),
+      outputSchema: object({ title: text, steps: list(text), summary: text, next: text }),
+      authorize,
+      handler: (input, context) => reviewGoal(input.request, input.refresh, context)
+    }),
     inspect: Expose.action({
       description: '读取临时会话归属',
       effect: 'read',

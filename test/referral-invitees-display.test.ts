@@ -40,6 +40,7 @@ test('real referral handlers render unlimited invitation and actionable paged pr
       assert.ok(resolve);
       resolve([{ code: 2000, message: 'synthetic local receipt', data: null }]);
     });
+    return true;
   });
   t.after(() => setDirectSend(originalSend as Parameters<typeof setDirectSend>[0]));
   const run = async (handler: typeof invitees, text: string) => {

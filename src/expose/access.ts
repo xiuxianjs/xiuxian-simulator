@@ -7,7 +7,7 @@ import { getAppConfig } from '../utils/appConfig';
 import { isGameEventEnabled } from '../utils/eventPolicy';
 
 /** 可选白名单限制框架识别的调用插件；不是模型参数或玩家 UID 授权。 */
-export function authorizedCaller(context: ExposeCallContext) {
+export function authorizedCaller(context: Pick<ExposeCallContext, 'callerApp'>) {
   const config = getAppConfig().expose;
   const allowed = config?.allowed_callers;
 

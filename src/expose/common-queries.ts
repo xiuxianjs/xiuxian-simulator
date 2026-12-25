@@ -7,7 +7,7 @@ import { parseGuildHome } from '../api/bot/guild-home-query';
 import { parseWorldBossInfo } from '../api/bot/world-boss-info-queries';
 import { decodeShopData } from '../api/bot/companion-shop-queries';
 import { decodeStorylineCatalog } from '../api/bot/storyline-catalog-queries';
-import { parseBackendCaveOverview } from '../api/bot/cave-overview-queries';
+import { requireCaveOverview } from '../api/bot/cave-command';
 import { parseMeridianView } from '../api/bot/meridian';
 import { parseSoulPathState } from '../api/bot/soul-path';
 import { parseBackendEquipped } from '../api/bot/equipped-queries';
@@ -264,7 +264,10 @@ const learnedBook = object(
     ...fields(integer, 'id status isHidden upgradeCount proficiency physicalAttack magicAttack physicalDefense magicDefense hp'),
     ...fields(number, 'speed critRate critDamage physicalAttackPercent magicAttackPercent physicalDefensePercent magicDefensePercent hpPercent'),
     ...fields(integer, 'maxPhysicalAttack maxMagicAttack maxPhysicalDefense maxMagicDefense maxHp maxSpeed'),
-    ...fields(number, 'maxPhysicalAttackPercent maxMagicAttackPercent maxPhysicalDefensePercent maxMagicDefensePercent maxHpPercent maxCritRate maxCritDamage antiCritRate maxAntiCritRate critDamageImmunity maxCritDamageImmunity'),
+    ...fields(
+      number,
+      'maxPhysicalAttackPercent maxMagicAttackPercent maxPhysicalDefensePercent maxMagicDefensePercent maxHpPercent maxCritRate maxCritDamage antiCritRate maxAntiCritRate critDamageImmunity maxCritDamageImmunity'
+    ),
     ...fields(boolean, 'canHide canReset'),
     ...fields(text, 'name skillType statusText damageType')
   },
@@ -658,6 +661,6 @@ export const commonQueryActions = {
       ),
     object({ chapterNumber: page })
   ),
-  get_cave: observationQuery('查询洞府灵田、成熟倒计时、照料状态和阵法，不执行种植或收获。', caveSchema, async ({ bid, uid, request }) => parseBackendCaveOverview(await requestBackend(bid, 'get_players_id_cave_view', { path: { id: uid }, ...request }))
+  get_cave: observationQuery('查询洞府灵田、成熟倒计时、照料状态和阵法，不执行种植或收获。', caveSchema, async ({ bid, uid, request }) => requireCaveOverview(await requestBackend(bid, 'get_players_id_cave_view', { path: { id: uid }, ...request }))
   )
 };

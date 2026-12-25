@@ -40,6 +40,7 @@ test('equipped view preserves full frozen info bubbles, identity, fallback, sele
       clearTimeout(actionRequestTimeouts.get(envelope.id)); actionRequestTimeouts.delete(envelope.id); actionRequestResolves.delete(envelope.id);
       done?.([{ code: 2000, message: 'synthetic', data: {} }]); setImmediate(resolve);
     }));
+    return true;
   });
   let serial = 0; const fixtures: any[] = [];
   const event = (privateChat = false, text = '/本命物信息') => ({ name: 'message.create', Platform: 'qq-bot', BotId: 'synthetic-bot', UserId: 'synthetic-one', uid: 1, MessageText: text, MessageId: `synthetic-${++serial}`, isPrivate: privateChat, Target: { scope: privateChat ? 'c2c' : 'group', targetId: 'synthetic-target' } });

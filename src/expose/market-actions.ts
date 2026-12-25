@@ -1,3 +1,4 @@
+import { publishMarketListing } from './market-events';
 import { parseRobotMarketBrowse, parseRobotMarketMessage, parseRobotMarketPurchase } from '../api/bot/market-robot-query';
 import { parseMyMarketListings } from '../api/bot/my-market-listings';
 import { parseRobotMarketSell } from '../api/bot/market-sell-query';
@@ -45,13 +46,17 @@ export const marketActions = {
     (data, _input, uid) => {
       const result = parseRobotMarketSell(data, 'start', 'fish', uid);
 
-      if (result.mode !== 'start' || result.listingId || result.fishConfirmation) { throw new Error('鱼报价回执不匹配'); }
+      if (result.mode !== 'start' || result.listingId || result.fishConfirmation) {
+        throw new Error('鱼报价回执不匹配');
+      }
 
       return { range: result.range };
     },
     input => ({ mode: 'start', category: 'fish', catchId: input.catchId, firstNumber: null, secondNumber: null }),
     input => {
-      if (!/^[A-Za-z0-9_.:-]{1,40}$/.test(input.catchId)) { throw new ExposeError('INVALID_INPUT', '鱼编号格式无效'); }
+      if (!/^[A-Za-z0-9_.:-]{1,40}$/.test(input.catchId)) {
+        throw new ExposeError('INVALID_INPUT', '鱼编号格式无效');
+      }
     }
   ),
   prepare_fish_market_listing: observation<{ catchId: string; unitPrice: number }>(
@@ -64,13 +69,17 @@ export const marketActions = {
       const result = parseRobotMarketSell(data, 'start', 'fish', uid);
       const view = result.mode === 'start' ? result.fishConfirmation : undefined;
 
-      if (!view?.confirmationRef || !view.operationId || !view.expiresAt) { throw new Error('鱼挂牌预览缺少原引用'); }
+      if (!view?.confirmationRef || !view.operationId || !view.expiresAt) {
+        throw new Error('鱼挂牌预览缺少原引用');
+      }
 
       return { ref: view.confirmationRef, operationId: view.operationId, expiresAt: view.expiresAt, viewJson: JSON.stringify(view) };
     },
     input => ({ mode: 'start', category: 'fish', catchId: input.catchId, firstNumber: input.unitPrice, secondNumber: null }),
     input => {
-      if (!/^[A-Za-z0-9_.:-]{1,40}$/.test(input.catchId)) { throw new ExposeError('INVALID_INPUT', '鱼编号格式无效'); }
+      if (!/^[A-Za-z0-9_.:-]{1,40}$/.test(input.catchId)) {
+        throw new ExposeError('INVALID_INPUT', '鱼编号格式无效');
+      }
     }
   ),
   confirm_fish_market_listing: mutation<{ ref: string }>(
@@ -82,13 +91,17 @@ export const marketActions = {
     (data, _input, uid) => {
       const result = parseRobotMarketSell(data, 'confirm', 'fish', uid);
 
-      if (result.mode !== 'confirm') { throw new Error('鱼挂牌原回执不匹配'); }
+      if (result.mode !== 'confirm') {
+        throw new Error('鱼挂牌原回执不匹配');
+      }
 
       return { viewJson: JSON.stringify(result.fishConfirmation) };
     },
     input => ({ mode: 'confirm', reference: input.ref }),
     input => {
-      if (!validFishingReference(input.ref, 'z')) { throw new ExposeError('INVALID_INPUT', '请使用原鱼挂牌预览完整引用'); }
+      if (!validFishingReference(input.ref, 'z')) {
+        throw new ExposeError('INVALID_INPUT', '请使用原鱼挂牌预览完整引用');
+      }
     }
   ),
   browse_market: observation<BrowseInput>(
@@ -255,6 +268,8 @@ export const marketActions = {
       if (result.mode !== 'start' || !result.listingId || !result.message) {
         throw new Error('上架结算回执不完整');
       }
+
+      publishMarketListing(result.listingId, input.category, input.unitPrice, input.quantity);
 
       return { listingId: result.listingId, message: result.message, range: result.range };
     },

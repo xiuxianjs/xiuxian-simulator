@@ -53,6 +53,7 @@ function setup(t: TestContext) {
       // Let SDK bookkeeping and the bot's platform.send span finish before checking logs.
       setImmediate(() => resolve(clean(results)));
     })));
+    return true;
   });
   t.after(() => setDirectSend(original as never));
   return { facts, formats, setMode: (value: string) => { mode = value; }, run: async (handler: typeof current | typeof before, e: GameEvent) => {

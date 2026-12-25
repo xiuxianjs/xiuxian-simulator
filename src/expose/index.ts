@@ -1,3 +1,4 @@
+import { gamePublisher } from './market-events';
 import { Expose } from 'alemonjs';
 import { conversationLifecycle } from '../agent-play/lifecycle';
 import { getBackendAttributePanel } from '../api/bot/attribute-panel';
@@ -72,6 +73,7 @@ import { returnRewardsActions } from './return-rewards-actions';
 import { rewardActions } from './reward-actions';
 import { rivalryActions } from './rivalry-actions';
 import { scarecrowActions } from './scarecrow-actions';
+import { inquiry } from './inquiry';
 import { scheduledHarvest } from './scheduled-harvest';
 import { project } from './schema';
 import { secretRealmActions } from './secret-realm-actions';
@@ -103,9 +105,10 @@ export const GAME_EXPOSE_PROTOCOL = 'xiuxian.player.v1';
 
 const capabilityCard = { displayName: '修仙模拟器', entryCommand: '/修仙帮助' };
 
-export const gameExpose = Expose.create()
+export const gameExpose = gamePublisher
   .provide(conversationLifecycle)
   .provide(scheduledHarvest)
+  .provide(inquiry)
   .provide({
     ...capabilityCard,
     name: GAME_EXPOSE_PROTOCOL,
