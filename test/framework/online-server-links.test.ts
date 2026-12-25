@@ -131,14 +131,18 @@ for (const channelMode of [undefined, false, true]) {
         }
       }
     }
-    assert.equal(urls.length, 4);
+    assert.equal(urls.length, 6);
+    assert.equal(urls[5].origin, 'https://tatian.alemonjs.com');
+    assert.equal(urls[5].pathname, '/loadout');
+    assert.equal(urls[5].search, urls[3].search);
+    assert.equal(urls[5].hash, urls[3].hash);
     for (const url of urls.slice(0, 2)) {
       assert.equal(url.origin, 'https://tatian.alemonjs.com');
       assert.equal(url.pathname, '/');
       assert.equal(url.searchParams.get('nav'), 'encyclopedia');
       assert.equal(url.searchParams.has('server'), false);
     }
-    for (const url of urls.slice(2)) {
+    for (const url of urls.slice(2, 5)) {
       assert.equal(url.origin, 'https://tatian-online.alemonjs.com');
       assert.deepEqual(url.searchParams.getAll('server'), channelMode ? ['channel'] : url.pathname === '/login' ? ['official'] : []);
     }
@@ -147,6 +151,10 @@ for (const channelMode of [undefined, false, true]) {
     assert.equal(urls[1].searchParams.get('entryId'), '123');
     assert.equal(decodeURIComponent(urls[2].pathname), '/components/battle-memory/战斗 /?#');
     assert.equal(urls[2].hash, '');
+    assert.equal(urls[4].pathname, '/login');
+    assert.equal(urls[4].searchParams.get('returnTo'), '/components/daily-helper');
+    assert.equal(urls[4].searchParams.has('temporaryPassword'), false);
+    assert.equal(urls[4].hash, urls[3].hash);
     assert.equal(urls[3].searchParams.has('temporaryPassword'), false);
     assert.deepEqual(Object.fromEntries(new URLSearchParams(urls[3].hash.slice(1))), {
       UID: '123', temporaryPassword: 'MDEyMzQ1Njc4OWFiY2RlZg'

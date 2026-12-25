@@ -54,18 +54,22 @@ test('private login delivers game and portal links with fragment credentials and
   assert.equal(delivery.error, undefined);
   assert.equal(delivery.results[0].data.id, 'receipt-1');
   const buttons = message.nodes.flatMap(node => node.type === 'BT.group' ? node.value.flatMap(group => group.value) : []);
-  const links = buttons.filter(button => button.options?.type === 'link' && ['进入游戏','进入官网'].includes(button.value));
+  const links = buttons.filter(button => button.options?.type === 'link' && ['进入游戏','助手','官网'].includes(button.value));
   if (!row.private) {
    assert.equal(links.length, 0);
    assert.doesNotMatch(JSON.stringify(actual), /temporaryPassword/);
    continue;
   }
-  assert.equal(links.length, 2);
+  assert.equal(links.length, 3);
   const url = new URL(links[0].options.data);
   assert.equal(url.origin, 'https://tatian-online.alemonjs.com');
   assert.equal(url.pathname, '/login');
   assert.equal(url.search, '?server=official');
-  const portal = new URL(links[1].options.data);
+  const helper = new URL(links[1].options.data);
+  assert.equal(helper.searchParams.get('returnTo'), '/components/daily-helper');
+  helper.searchParams.delete('returnTo');
+  assert.equal(helper.href, url.href);
+  const portal = new URL(links[2].options.data);
   assert.equal(portal.origin + portal.pathname, 'https://tatian.alemonjs.com/loadout');
   assert.equal(portal.search + portal.hash, url.search + url.hash);
   const {playerId, temporaryPassword} = row.result.data;
