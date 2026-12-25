@@ -33,7 +33,7 @@ export default async (event: GameEvent, result: RobotMiddlewareResult): Promise<
 
   if (action.action === 'completed' || action.action === 'skipped' || action.action === 'entered') {
     try {
-      if (await startOnboardingAfterPrologue(event, presentation.text)) {
+      if (await startOnboardingAfterPrologue(event, presentation.text, action.action === 'entered')) {
         return false;
       }
     } catch (error) {

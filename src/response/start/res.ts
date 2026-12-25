@@ -1,3 +1,4 @@
+import { guestStep } from '../onboarding/telemetry';
 import { sendTeachingMessage } from '../onboarding/context';
 import { trackFeatureAndResolveIdentity } from '../mwFeatureTrack';
 import { invalidateEventCommandEntry } from '@src/api/bot/command-entry';
@@ -21,6 +22,7 @@ export default onResponse(selects, async e => {
   const [_, parentNext] = useEvent();
 
   const feedback = async (title: string, text: string): Promise<void> => {
+    guestStep('registration', 'operation', 'refused');
     const md = Format.createMarkdown().addText(text);
 
     if (title) {
@@ -92,19 +94,28 @@ export default onResponse(selects, async e => {
 
   if (result.code === 'NEED_GENDER') {
     const name = result.data.playerName;
-    const md = Format.createMarkdown().addText(`道号：${name}`).addNewline().addText('请选择角色性别。道号将在创建时再次核对，此时尚未创建角色。');
+    const lines = [`道号：${name}`, '请选择女修或男修，选定后创建角色。'];
 
-    await message.send(
+    guestStep('name', 'operation', 'accepted');
+    await sendTeachingMessage(
+      e,
       FormatGui({
         isPrivate,
         bid,
-        title: '初入仙途',
-        content: md,
-        bar: [
-          { label: '女修', command: `/我是 ${name} 女` },
-          { label: '男修', command: `/我是 ${name} 男` }
-        ]
-      })
+        title: '确认道号',
+        content: Format.createMarkdown().addText(lines.join('\n')),
+        keyboard: [
+          [
+            { label: '女修', command: `/我是 ${name} 女`, autoEnter: true },
+            { label: '男修', command: `/我是 ${name} 男`, autoEnter: true }
+          ],
+          [{ label: '修改道号', command: '/我是 ', autoEnter: false }]
+        ],
+        bar: false
+      }),
+      ['确认道号', ...lines, `/我是 ${name} 女`, `/我是 ${name} 男`, '修改道号：/我是 新道号'],
+      undefined,
+      'gender'
     );
 
     return;
@@ -112,6 +123,8 @@ export default onResponse(selects, async e => {
 
   // The normal middleware already tracked registration if it returned an authenticated UID.
   const identity = e.uid ? undefined : trackFeatureAndResolveIdentity(e, true);
+
+  guestStep('registration', 'operation', 'created');
   const lines = newcomerArrivalLines(result.data.playerName);
 
   await sendTeachingMessage(

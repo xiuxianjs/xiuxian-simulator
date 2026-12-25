@@ -1,3 +1,4 @@
+import { lessonResult } from './telemetry';
 import { getCommandPrefix, internalCommandText } from '@src/utils/commandPrefix';
 import { onResponse, useEvent, type Next } from 'alemonjs';
 import { selects } from '../config';
@@ -47,6 +48,8 @@ export async function handleOnboardingResponse(event: GameEvent, next: Next): Pr
   }
 
   event.MessageText = internalCommandText(event.MessageText ?? '');
+  let received = false;
+
   try {
     const action = !control && typeof buttonVersion === 'number';
     const result = await runRobotBusiness(
@@ -57,10 +60,15 @@ export async function handleOnboardingResponse(event: GameEvent, next: Next): Pr
       next
     );
 
+    received = true;
+    lessonResult(event.uid, command, result.handled ? undefined : result.data, buttonVersion ?? undefined);
     if (!result.handled) {
       await showOnboarding(event, result.data);
     }
   } catch (error) {
+    if (!received) {
+      lessonResult(event.uid, command, undefined, buttonVersion ?? undefined);
+    }
     await showOnboardingRecovery(event, error);
   }
 }

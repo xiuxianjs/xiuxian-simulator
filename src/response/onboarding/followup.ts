@@ -62,7 +62,7 @@ export async function sendOnboardingFollowup(
   });
 
   if (native) {
-    bubble.format.addButtonGroup(onboardingKeyboard(buttons));
+    bubble.format.addButtonGroup(onboardingKeyboard(buttons, view));
   }
   await sendTeachingMessage(
     event,
@@ -80,7 +80,9 @@ export async function sendOnboardingFollowup(
       ...buttons.flat().map(button => (button.label.includes(button.command) ? button.label : `${button.label} · ${button.command}`))
     ],
     afterDelivery,
-    pending ? 'pending' : view.phase
+    pending ? 'pending' : view.phase,
+    undefined,
+    pending ? undefined : view
   );
 
   return true;

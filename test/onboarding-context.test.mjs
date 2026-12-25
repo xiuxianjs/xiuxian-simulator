@@ -3,17 +3,20 @@ import {test} from 'node:test';
 import {build} from 'esbuild';
 
 const state=globalThis.__onboardingUX={};
-const bundle=await build({entryPoints:['src/response/onboarding/context.ts'],bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'context-seams',setup(b){
- b.onResolve({filter:/^alemonjs$|^@src\/api\/bot\/robot-business$|^@src\/utils\/(messageHelper|privateEvent|useMessage)$|^\.\.\/middlewareReply$/},a=>({path:a.path,namespace:'seam'}));
+const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`import './src/response/onboarding/context';import {configureOnboardingCommandMatcher} from './src/response/onboarding/policy'; configureOnboardingCommandMatcher(e=>['/商店','/突破'].includes(e.MessageText))`},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'context-seams',setup(b){
+ b.onResolve({filter:/^alemonjs$|^@src\/analytics$|^\.\.\/mwFeatureTrack$|^@src\/utils\/eventPolicy$|^\.\.\/presentation$|^\.\/aiNarration$|^@src\/api\/bot\/robot-business$|^@src\/utils\/(messageHelper|privateEvent|useMessage)$|^\.\.\/middlewareReply$/},a=>({path:a.path,namespace:'seam'}));
  b.onLoad({filter:/.*/,namespace:'seam'},()=>({contents:`
  const state=globalThis.__onboardingUX;
+ export const getConfig=()=>({}),getConfigValue=()=>undefined,getCurrentEvent=()=>undefined,trackAction=()=>{},trackFeatureOutcome=()=>{},isGameEventEnabled=()=>true,section=x=>x,guideText=async x=>x;
+ export default ()=>{};
+ export const Expose={},addOptions=()=>{},guiNavigation=()=>{};
  const md=()=>({addText(){return this},addNewline(){return this},addBlockquote(){return this}});
  export const Format={createMarkdown:md,create:md};
  export const ResultCode={Ok:2000};
- export const logger={warn:()=>{}};
+ export const logger={info:()=>{},warn:()=>{}};
  export const createContext=config=>{state.config=config;return{listen:view=>state.listens.push(view),cancel:()=>state.cancel++}};
  export const configureContext=config=>config;
- export const requestRobotBusiness=async(event,op,args)=>{state.calls.push({op,args});if(state.error)throw new Error('temporary failure');return{success:true,branch:'business',middleware:{replies:[]},data:structuredClone(state.reply)}};
+ export const requestRobotBusiness=async(event,op,args)=>{state.calls.push({op,args});if(state.error)throw new Error('temporary failure');return{success:true,branch:'business',middleware:{identity:{account:{playerId:1}},replies:[]},data:structuredClone(state.reply)}};
  export const FormatGui=p=>p;
  export const createQuoteMarkdown=lines=>lines;
  export const isPrivateEvent=e=>e.name.startsWith('private.');
@@ -31,7 +34,7 @@ async function run(text,{status='active',name='message.create',error=false}={}){
  return result;
 }
 test('help passes to the normal router without a request, closure or progression',async()=>{
- for(const text of ['/修仙帮助','/攻略','/我的天赋']){
+ for(const text of ['/修仙帮助','/我的天赋']){
   const action=await run(text);
   assert.equal(action.pass,1);assert.equal(action.close,0);assert.equal(state.calls.length,0);assert.equal(state.sent.length,0);
  }

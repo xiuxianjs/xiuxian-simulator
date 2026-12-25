@@ -122,11 +122,16 @@ export const onboardingChoices = (view: OnboardingView) => [
 ];
 
 export function onboardingFooter(view: OnboardingView): { label: string; command: string }[][] {
+  if (view.status === 'soft' && view.phase === 'rest' && view.outcome === 'success' && view.screen === 'breakthrough_done') {
+    return [[{ label: '查看修行指引', command: '/继续引导' }], [{ label: '查看角色', command: '/我' }]];
+  }
   if (view.branchMenu) {
     return [[{ label: '暂离引导', command: '/退出引导' }]];
   }
   if (view.status === 'active' || view.status === 'soft') {
-    return [...(view.actions.length ? [view.actions] : []), [{ label: '暂离引导', command: '/退出引导' }]];
+    const choices = view.actions.length || !view.blockReason ? view.actions : [{ label: '核对进度', command: '/继续引导' }];
+
+    return [...choices.map(button => [button]), [{ label: view.phase === 'break' ? '稍后再说' : '暂离引导', command: '/退出引导' }]];
   }
   if (view.status === 'completed') {
     if (view.actions.length) {
@@ -136,7 +141,9 @@ export function onboardingFooter(view: OnboardingView): { label: string; command
     return [[{ label: '出关结算 · /出关', command: '/出关' }], [{ label: '任务面板 · /任务面板', command: '/任务面板' }]];
   }
   if (view.status === 'exited') {
-    return [[{ label: '继续引导', command: '/继续引导' }], [{ label: '任务面板', command: '/任务面板' }]];
+    const early = ['checkin', 'chapter', 'explore', 'farm', 'realm', 'break', 'battle', 'rest'].includes(view.phase);
+
+    return [[{ label: '继续引导', command: '/继续引导' }], [early ? { label: '查看角色', command: '/我' } : { label: '任务面板', command: '/任务面板' }]];
   }
 
   return [[{ label: '任务面板 · /任务面板', command: '/任务面板' }]];

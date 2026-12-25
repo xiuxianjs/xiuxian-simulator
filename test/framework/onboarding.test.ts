@@ -574,7 +574,7 @@ test('注册后的引气预览复用一次身份解析，气泡发送失败只�
 
 test('引气后签到与查看首章自动发送，教学指令只上报一次，降级回执分开记录', async t => {
   const checkin = { ...initial, phase: 'checkin', actions: [{ label: '领取今日补给', command: '/签到' }] };
-  const chapter = { ...nextView, phase: 'chapter', actions: [{ label: '查看首章关卡', command: '/查看主线 1' }] };
+  const chapter = { ...nextView, outcome: 'success', screen: 'chapter', phase: 'chapter', actions: [{ label: '查看首章关卡', command: '/查看主线 1' }] };
   let advanced = false;
   const { app, requests } = await gameFixture(t, request => {
     if (request.path.endsWith('action')) advanced = true;
@@ -620,6 +620,7 @@ test('引气后签到与查看首章自动发送，教学指令只上报一次�
   assert.deepEqual(batches.filter(e => e.action).map(e => [e.action, e.category, e.result, e.uid]), [
     ['onboarding_arrival', '教学/entered', 'success', 1],
     ['onboarding_bubble_delivery', '教学/checkin', 'success', 1],
+    ['onboarding_operation', '教学/checkin', 'success', 1],
     ['onboarding_bubble_delivery', '教学/chapter', 'fail', 1],
     ['onboarding_text_delivery', '教学/chapter', 'success', 1],
     ['onboarding_blocked', '教学/chapter', 'fail', 1],
@@ -643,4 +644,91 @@ test('教学自动发送仅允许完整匹配，突破、消耗和参数变体�
   );
   assert.deepEqual(buttons.map(b => b.options?.autoEnter), [true, false, false, false, true]);
   assert.equal(requests.length, 0);
+});
+
+test('V2 注册前提示只记录匿名阶段，填写道号不自动发送，性别平级确认', async t => {
+  const { app } = await gameFixture(t, request => businessEnvelope(request.bid, request.body.messageText === '/踏入仙途'
+    ? { code: 'NEED_NAME' } : { code: 'NEED_GENDER', data: { playerName: '清霜' } }));
+  const info = t.mock.method(logger, 'info', () => {});
+  for (const text of ['/踏入仙途', '/我是 清霜']) {
+    const result = await app.runHandler(startHandler, app.events.groupMessage({ text, platform: 'qq-bot' }));
+    const buttons = result.messages[0].nodes.flatMap(node =>
+      node.type === 'ButtonGroup' || node.type === 'BT.group' ? node.value.flatMap(row => row.value) : []
+    );
+    if (text === '/踏入仙途') {
+      assert.match(result.messages[0].text, /请输入你的道号/);
+      assert.deepEqual(buttons.map(b => b.options?.autoEnter), [false]);
+    } else {
+      assert.deepEqual(buttons.map(b => b.options?.autoEnter), [true, true, false]);
+      assert.deepEqual(buttons.slice(0, 2).map(b => b.options?.data), ['/我是 清霜 女', '/我是 清霜 男']);
+    }
+  }
+  const logs = info.mock.calls.filter(c => c.arguments[0] === '[onboarding] anonymous').map(c => c.arguments[1]);
+  assert.equal(logs.length, 3);
+  assert.doesNotMatch(JSON.stringify(logs), /清霜/);
+});
+
+test('V2 连过三关的真实 QQ 按钮、逐步操作与送达回执', async t => {
+  const commands = ['/签到', '/查看主线 1', '/主线挑战 1-1', '/主线挑战 1-2', '/主线挑战 1-3', '/领取宝箱 1', '/主线扫荡 1-1 5', '/我的境界', '/突破'];
+  const screens = ['checkin', 'chapter', 'explore_0', 'explore_1', 'explore_2', 'explore_3', 'farm', 'realm', 'break', 'breakthrough_done'];
+  const view = (i: number): OnboardingView => ({
+    ...initial, phase: i === 9 ? 'rest' : screens[i].split('_')[0], screen: screens[i],
+    title: i === 9 ? '突破成功' : '引导', version: i + 1, status: i === 9 ? 'soft' : 'active',
+    outcome: i ? 'success' : undefined, stars: i >= 3 && i <= 5 ? 3 : undefined,
+    actions: [{ label: '确认', command: commands[i] ?? '/闭关' }]
+  });
+  let index = 0;
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, view(++index)), 200,
+    { analytics_api_url: 'https://analytics.invalid', analytics_api_key: 'offline-key' });
+  await app.mount({ responseContent: onboardingContent });
+  const batches = captureTeachingEvents(t);
+  const event = (text: string) => Object.assign(app.events.groupMessage({ text, platform: 'qq-bot' }), { BotId: '100017', uid: 1 });
+  const start = event('/引气入体');
+  const opened = await app.invoke(start, () => showOnboarding(start as GameEvent, view(0)));
+  let message = opened.messages[0];
+  for (const command of commands) {
+    const buttons = message.nodes.flatMap(node => node.type === 'ButtonGroup' || node.type === 'BT.group' ? node.value.flatMap(row => row.value) : []);
+    assert.equal(buttons.find(b => b.options?.data === command)?.options?.autoEnter, true, command);
+    const result = await app.dispatch(event(command));
+    assert.equal(result.context.claimed, true, command);
+    message = result.messages[0];
+  }
+  assert.match(message.text, /突破成功/);
+  assert.doesNotMatch(JSON.stringify(message.nodes), /\/闭关/);
+  assert.deepEqual(requests.map(r => r.body.arguments), commands.map((command, i) => ({ version: i + 1, command })));
+  t.mock.timers.tick(8000);
+  await new Promise<void>(resolve => setImmediate(resolve));
+  const operations = batches.filter(e => e.action === 'onboarding_operation');
+  assert.deepEqual(operations.map(e => e.category), ['checkin','chapter','challenge_1','challenge_2','challenge_3','claim','sweep','realm','breakthrough'].map(step => '教学/' + step));
+  assert.equal(JSON.parse(String(operations[6].detail)).times, 5);
+  assert.equal(JSON.parse(String(operations[3].detail)).stars, 3);
+  assert.deepEqual(batches.filter(e => e.action === 'onboarding_bubble_delivery').map(e => JSON.parse(String(e.detail)).screen), screens);
+});
+
+test('V2 拒绝伪造的埋点字段', () => {
+  for (const bad of [{ outcome: 'raw-name' }, { stars: 4 }, { screen: 'private' }, { blockReason: '/我是 清霜' }]) {
+    assert.throws(() => parseOnboarding({ ...initial, ...bad }), /字段不完整/);
+  }
+});
+
+test('V2 旧按钮、战败、部分签到、拒绝和恢复都保留真实操作状态', async t => {
+  const { lessonResult } = await import('../../src/response/onboarding/telemetry');
+  const { app } = await gameFixture(t, () => ({}), 200, { analytics_api_url: 'https://analytics.invalid', analytics_api_key: 'offline-key' });
+  const batches = captureTeachingEvents(t);
+  const event = Object.assign(app.events.groupMessage({ text: '/继续引导', platform: 'qq-bot' }), { BotId: '100017' });
+  await app.invoke(event, async () => {
+    for (const [command, outcome] of [['签到','partial'],['主线挑战 1-1','pending'],['普攻','defeat'],['自动','success'],['领取宝箱 1','stale'],['突破','refused'],['我的境界','unlisted']] as const) {
+      lessonResult(1, command, { ...initial, outcome }, 1);
+    }
+    lessonResult(1, '退出引导', { ...initial, status: 'exited' });
+    lessonResult(1, '继续引导', initial);
+    lessonResult(1, '我是 清霜');
+    lessonResult(1, '主线扫荡 1-1 5 非法参数');
+  });
+  t.mock.timers.tick(8000);
+  await new Promise<void>(resolve => setImmediate(resolve));
+  const ops = batches.filter(e => e.action === 'onboarding_operation');
+  assert.deepEqual(ops.map(e => JSON.parse(String(e.detail)).outcome), ['partial','pending','defeat','success','stale','refused','unlisted','success','success']);
+  assert.deepEqual(ops.map(e=>e.result), ['fail','success','fail','success','fail','fail','fail','success','success']);
+  assert.doesNotMatch(JSON.stringify(batches), /清霜|非法参数/);
 });

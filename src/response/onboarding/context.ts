@@ -1,3 +1,4 @@
+import { guestStep, lessonResult } from './telemetry';
 import { trackAction } from '@src/analytics';
 import trackFeature, { trackFeatureOutcome } from '../mwFeatureTrack';
 import { getCommandPrefix, internalCommandText } from '@src/utils/commandPrefix';
@@ -136,10 +137,13 @@ const onboarding = createContext({
         // Context consumes this command before the normal feature middleware.
         // Refreshes, blocked input and router pass-throughs are not actions.
         if (execute && uid !== null) {
-          trackFeature(gameEvent, result.success && result.branch === 'business', startedAt, uid);
+          const receipt = result.success && result.branch === 'business' ? result.data : undefined;
+
+          lessonResult(uid, command, receipt, buttonVersion ?? state.view.version);
+          trackFeature(gameEvent, Boolean(receipt && (!receipt.outcome || ['success', 'pending'].includes(receipt.outcome))), startedAt, uid);
         }
         if (!execute && uid !== null) {
-          trackAction(uid, 'onboarding_blocked', teachingCategory(state.view.phase), 'fail');
+          trackAction(uid, 'onboarding_blocked', teachingCategory(state.view.phase), 'fail', state.view.version, { flow: 2, screen: state.view.screen });
         }
         if (result.success && result.branch === 'business') {
           if (!execute) {
@@ -153,6 +157,7 @@ const onboarding = createContext({
         }
       } catch (error) {
         if (awaitingAction) {
+          lessonResult(gameEvent.uid, command, undefined, buttonVersion ?? state.view.version);
           trackFeatureOutcome(gameEvent, false, startedAt);
         }
         await showOnboardingRecovery(gameEvent, error);
@@ -200,17 +205,36 @@ export async function sendTeachingMessage(
   lines: string[],
   afterDelivery?: (receipts: TeachingDelivery) => Promise<void>,
   phase = 'unknown',
-  identity?: Promise<number | undefined>
+  identity?: Promise<number | undefined>,
+  view?: OnboardingView
 ): Promise<void> {
   const [message] = useMessage(event);
   const deliveryContext = { platform: event.Platform, isPrivate: isPrivateEvent(event) };
   // A positive transport receipt does not mean the player read the message.
   const report = (format: 'bubble' | 'text', outcome: 'ok' | 'exception' | 'empty' | 'rejected') => {
+    if (phase === 'name' || phase === 'gender') {
+      guestStep(phase, format, outcome);
+
+      return;
+    }
     const record = (uid?: number) => {
       if (!uid || !Number.isSafeInteger(uid) || uid < 1) {
+        if (phase === 'registration' || phase === 'recovery') {
+          guestStep(phase, format, outcome);
+        }
+
         return;
       }
-      trackAction(uid, `onboarding_${format}_delivery`, teachingCategory(phase), outcome === 'ok' ? 'success' : 'fail', 0, { outcome });
+      trackAction(uid, `onboarding_${format}_delivery`, teachingCategory(phase), outcome === 'ok' ? 'success' : 'fail', 0, {
+        flow: 2,
+        outcome,
+        screen: view?.screen ?? phase,
+        version: view?.version,
+        status: view?.status,
+        block: view?.blockReason,
+        operation: view?.outcome,
+        stars: view?.stars
+      });
     };
 
     if (identity) {
@@ -322,7 +346,7 @@ export async function showOnboarding(event: GameEvent, view: OnboardingView, int
   });
 
   if (native) {
-    bubble.format.addButtonGroup(onboardingKeyboard(buttons));
+    bubble.format.addButtonGroup(onboardingKeyboard(buttons, view));
   }
 
   await sendTeachingMessage(
@@ -341,7 +365,9 @@ export async function showOnboarding(event: GameEvent, view: OnboardingView, int
       ...choices
     ],
     undefined,
-    view.phase
+    view.phase,
+    undefined,
+    view
   );
 }
 
@@ -384,7 +410,7 @@ export async function showOnboardingRecovery(event: GameEvent, error: unknown, i
   );
 }
 
-export async function startOnboardingAfterPrologue(event: GameEvent, introduction: string): Promise<boolean> {
+export async function startOnboardingAfterPrologue(event: GameEvent, introduction: string, entered = false): Promise<boolean> {
   const result = await requestRobotBusiness(event, 'onboarding.view', {}, parseOnboarding);
 
   const uid = result.middleware.identity.account.playerId;
@@ -394,7 +420,7 @@ export async function startOnboardingAfterPrologue(event: GameEvent, introductio
   }
   if (result.success && result.branch === 'business') {
     if (result.data.status === 'active' || result.data.status === 'soft') {
-      await showOnboarding(event, result.data, introduction);
+      await showOnboarding(event, entered && result.data.phase === 'checkin' ? { ...result.data, title: '引气成功' } : result.data, introduction);
 
       return true;
     }
