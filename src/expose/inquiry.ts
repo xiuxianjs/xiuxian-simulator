@@ -1,3 +1,4 @@
+import { harvestCycles, harvestRevision, type CaveView } from '../agent-play/harvest-cycles';
 import { compareForecast } from './meditation-forecast';
 import { compareLoadouts } from './loadout-comparison';
 import { taskList } from './goal-schema';
@@ -54,6 +55,36 @@ export const inquiry = {
   version: '1.0.0',
   description: '本人私聊的修炼规划资料',
   actions: {
+    field_status: projection<CaveView>(
+      'get_cave',
+      '洞府成熟灵田采收状态',
+      object(
+        {
+          灵田: text,
+          observationTopic: { type: 'string', enum: ['本批成熟灵田'] },
+          previewRevision: text,
+          previewAction: { type: 'string', enum: ['harvest-mature'] },
+          previewOrder: { type: 'string', enum: ['洞府 24小时'] }
+        },
+        ['previewAction', 'previewOrder', 'previewRevision', 'observationTopic']
+      ),
+      cave => {
+        const cycles = harvestCycles(cave);
+        const summary = { 灵田: '已种植 ' + cave.plantedCount + ' 块，成熟 ' + cave.matureCount + ' 块' };
+
+        const revision = harvestRevision(cycles);
+
+        if (!revision) { return summary; }
+
+        return {
+          ...summary,
+          previewAction: 'harvest-mature',
+          previewOrder: '洞府 24小时',
+          observationTopic: '本批成熟灵田',
+          previewRevision: revision
+        };
+      }
+    ),
     compare_options: compareLoadouts,
     compare_forecast: compareForecast,
     // Reserved for the host. No actor input and no reusable background capability.

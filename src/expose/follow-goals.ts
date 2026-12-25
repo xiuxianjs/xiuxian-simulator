@@ -1,16 +1,18 @@
 import { Expose, getCurrentEvent } from 'alemonjs';
-import { beginPlan, planOptions, begin, currentBinding, evaluate, execute, reconcileHarvest, trusted, waitForState } from '../agent-play/follow';
+import { beginObservation, previewDelegation, beginPlan, planOptions, begin, currentBinding, evaluate, execute, reconcileHarvest, trusted, waitForState } from '../agent-play/follow';
 import { object, text, boolean, integer, list } from './schema';
 import { taskList } from './goal-schema';
 
 const plan = object(
   {
+    benchmark: object({ series: text, start: integer, end: integer, expected: integer, actual: integer, check: text }, ['actual', 'check']),
     resources: object({ scope: text, items: list(text), wallet: text, price: integer, balance: integer }, ['wallet', 'price', 'balance']),
     obstacle: object({ code: text, evidence: text }),
     alternatives: list(object({ item: text, ready: boolean, evidence: text, next: text })),
     nativeCovered: boolean,
     findings: list(text),
     validUntil: integer,
+    contested: boolean,
     wake: text,
     trace: object({ token: text, note: text }),
     tasks: taskList,
@@ -22,7 +24,7 @@ const plan = object(
     opportunity: text,
     preview: object({ label: text, command: text })
   },
-  ['obstacle', 'alternatives', 'preview', 'tasks', 'resources', 'wake', 'trace', 'findings', 'validUntil', 'nativeCovered']
+  ['benchmark', 'obstacle', 'alternatives', 'preview', 'tasks', 'resources', 'wake', 'trace', 'findings', 'validUntil', 'contested', 'nativeCovered']
 );
 
 const help = [
@@ -31,6 +33,7 @@ const help = [
   '/目标跟进 开启 闭关诊断（修为预估、金手指到期、真气上限）',
   '/目标跟进 开启 活动到期（提前一小时内）',
   '以上两项可将开启改为观察，只记记录。',
+  '/目标跟进 观察 打坐复盘 7天（或将打坐换成秘境#1，次日开始，仅记录）',
   '/目标跟进 开启 洞府',
   '/目标跟进 开启 采购 材料 灵草 不超过 5000',
   '采购按完整名称匹配，支持材料或功法。只读跟进 30 天，不自动购买或突破。',
@@ -44,6 +47,22 @@ export const followGoals = {
   version: '1.0.0',
   description: help,
   actions: {
+    begin_observation: Expose.action<{revision:string}, unknown>({
+      description: '本人逐项确认后只观察原批次，不能执行采收。',
+      effect: 'write',
+      inputSchema: object({ revision: text }),
+      outputSchema: object({ authorization: text, binding: text, title: text, slot: text, automatic: boolean, expires: integer, plan }),
+      authorize: (_, ctx) => trusted(ctx) && !!getCurrentEvent()?.IsPrivate,
+      handler: beginObservation
+    }),
+    preview_delegation: Expose.action<Record<string, never>, unknown>({
+      description: '按本人原始私聊指令核对委托范围与时限，不签发授权。',
+      effect: 'read',
+      inputSchema: object({}),
+      outputSchema: object({ binding: text, title: text, action: text, budget: integer, durationMinutes: integer }),
+      authorize: (_, context) => trusted(context) && !!getCurrentEvent()?.IsPrivate,
+      handler: (_, context) => previewDelegation(context)
+    }),
     current_binding: Expose.action<Record<string, never>, unknown>({
       description: '核对本人私聊的当前跟进范围，不授予后台权限。',
       effect: 'read',

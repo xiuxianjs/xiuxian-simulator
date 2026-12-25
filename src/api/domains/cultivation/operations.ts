@@ -9,7 +9,7 @@ export const cultivationOperationDefinitions = {
     responseKind: 'json',
     responseEnvelope: true,
     pathParams: [{ schema: { type: 'integer', minimum: 1 }, name: 'id', required: true, style: 'simple', explode: false }],
-    queryParams: [],
+    queryParams: [{ schema: { type: 'integer', minimum: 1, maximum: 2147483647 }, name: 'dungeonId', required: false, style: 'form', explode: true }],
     headerParams: [{ name: 'X-Request-ID', required: false, style: 'simple', explode: false }]
   },
   post_players_id_seclusion_command: {
@@ -733,7 +733,7 @@ export const cultivationOperationDefinitions = {
     responseEnvelope: true,
     pathParams: [{ schema: { type: 'integer', minimum: 1 }, name: 'id', required: true, style: 'simple', explode: false }],
     queryParams: [
-      { name: 'topic', required: true, style: 'form', explode: true, schema: { type: 'string', enum: ['realm', 'cave', 'market'] } },
+      { name: 'topic', required: true, style: 'form', explode: true, schema: { type: 'string', enum: ['realm', 'cave', 'market', 'review'] } },
       { name: 'after', required: false, style: 'form', explode: true, schema: { type: 'string', pattern: '^[a-f0-9]{64}$' } },
       { name: 'name', required: false, style: 'form', explode: true, schema: { type: 'string', maxLength: 50 } },
       { name: 'category', required: false, style: 'form', explode: true, schema: { type: 'string', enum: ['material', 'skill_book'] } }

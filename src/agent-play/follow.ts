@@ -1,3 +1,5 @@
+import { reviewTarget, startReview, reviewProgress, type ReviewBaseline } from './cultivation-review';
+import { harvestCycles, harvestRevision } from './harvest-cycles';
 import { meditationReport, deadlineReport, type Sample } from './follow-diagnosis';
 import { realmSignals, realmTasks, type RealmTask } from './realm-tasks';
 import { createCipheriv, createDecipheriv, createHmac, createHash, randomBytes } from 'node:crypto';
@@ -12,7 +14,10 @@ import { requireCaveOverview } from '../api/bot/cave-command';
 import { realmProgress, type Realm } from './goal-review';
 
 type Target = {
-  topic: 'realm' | 'cave' | 'market' | 'meditation' | 'deadlines';
+  observationRevision?: string;
+  dungeon?: number;
+  review?: ReviewBaseline;
+  topic: 'review' | 'realm' | 'cave' | 'market' | 'meditation' | 'deadlines';
   category?: 'material' | 'skill_book';
   name?: string;
   limit?: number;
@@ -31,22 +36,25 @@ type Grant = Target & {
   source: string;
 };
 type Projection = {
+  review?: unknown;
   nativeCycles?: string[];
   playerId: number;
   wake?: string;
   openedPrice?: number;
   revisions: Record<string, string>;
-  offer?: { id: number; quantity: number; price: number };
+  offer?: { id: number; quantity: number; price: number; expiresAt?: number };
   affordable: boolean;
   balance?: number;
   lastPurchase?: number;
 };
 type Plan = {
+  benchmark?: { series: string; start: number; end: number; expected: number; actual?: number; check?: string };
   obstacle?: { code: string; evidence: string };
   alternatives?: { item: string; ready: boolean; evidence: string; next: string }[];
   nativeCovered?: boolean;
   findings?: string[];
   validUntil?: number;
+  contested?: boolean;
   wake?: string;
   trace?: { token: string; note: string };
   resources?: { scope: string; items: string[]; wallet?: string; price?: number; balance?: number };
@@ -107,6 +115,9 @@ function open(value: string, purpose = '') {
 }
 
 function target(message: string): Target {
+  const requested = reviewTarget(message);
+
+  if (requested) { return { ...requested, topic: 'review', automatic: false }; }
   if (/^\/目标跟进 (开启|观察) 闭关诊断$/u.test(message)) {
     return { topic: 'meditation', automatic: false, title: '闭关收益与真气上限诊断' };
   }
@@ -145,14 +156,54 @@ export function trusted(context: ExposeCallContext) {
 
   return callers === undefined ? context.callerApp === 'alemonjs-agent-link' : Array.isArray(callers) && callers.includes(context.callerApp!);
 }
+// Both stages require the player's original standalone instruction. No
+// model-supplied provider, scope or duration may replace those in the event.
+function scopedOrder(context: ExposeCallContext, confirmation: boolean) {
+  const e = authorizedEvent(context);
+  const match = /^\/目标跟进 (预览(?: [a-f0-9]{16})?|确认托管 [a-f0-9]{16}) 来源 (\S+) (托管 [^\r\n]+)$/u.exec(e.MessageText?.trim() ?? '');
+
+  if (!trusted(context) || e.name !== 'private.message.create' || !e.IsPrivate || e.IsBot || !e.BotId || !e.MessageId ||
+      e.ReplyId || e.MessageContent?.replyReferenceId || e._ForwardIds?.length || e.MessageMedia?.length ||
+      match?.[2] !== context.provider || (confirmation && !match[1].startsWith('确认托管 '))) {
+    throw new Error('请本人核对委托来源和指令');
+  }
+  const spec = target('/目标跟进 ' + match[3]);
+
+  if (!spec.automatic) {
+    throw new Error('不支持该委托');
+  }
+
+  return spec;
+}
+
+export async function previewDelegation(context: ExposeCallContext) {
+  const spec = scopedOrder(context, false);
+  const { binding } = await currentBinding(context);
+
+  return { binding, title: spec.title, action: 'harvest-mature', budget: 0, durationMinutes: 1440 };
+}
+
+export function beginObservation(input:{revision:string}, context:ExposeCallContext) {
+  const event = authorizedEvent(context);
+  const match = /^\/目标跟进 联合观察 [a-f0-9]{16} ([1-9]|[12]\d|30)天 来源 (\S+) 本批成熟灵田$/u.exec(event.MessageText?.trim() ?? '');
+
+  if (!trusted(context) || match?.[2] !== context.provider || !event.IsPrivate || event.name !== 'private.message.create' || event.IsBot || !event.BotId || !event.MessageId || event.ReplyId || event.MessageContent?.replyReferenceId || event._ForwardIds?.length || event.MessageMedia?.length || !(/^[a-f0-9]{64}$/u.test(input.revision))) { throw Error('仅允许本人确认本批观察'); }
+
+  return issue(context, { topic: 'cave', automatic: false, title: '本批成熟灵田', observationRevision: input.revision }, Date.now() + Number(match[1]) * 86400000);
+}
+
 export function begin(context: ExposeCallContext) {
   const event = authorizedEvent(context);
 
   if (!trusted(context) || event.name !== 'private.message.create' || !event.IsPrivate || event.IsBot || !event.BotId || !event.MessageId) {
     throw new Error('限本人私聊');
   }
-  const spec = target(event.MessageText?.trim() ?? '');
+  const text = event.MessageText?.trim() ?? '';
+  const spec = text.startsWith('/目标跟进 确认托管 ') ? scopedOrder(context, true) : target(text);
 
+  if (spec.topic === 'review' && (event.ReplyId || event.MessageContent?.replyReferenceId || event._ForwardIds?.length || event.MessageMedia?.length)) {
+    throw new Error('复盘必须本人单独发送观察指令');
+  }
   if (spec.automatic && (event.ReplyId || event.MessageContent?.replyReferenceId || event._ForwardIds?.length || event.MessageMedia?.length)) {
     throw new Error('托管必须本人单独发送授权指令');
   }
@@ -242,7 +293,7 @@ async function issue(context: ExposeCallContext, spec: Target, expires: number, 
     binding: roleScope(grant),
     ...(spec.automatic ? { delegation: { action: 'harvest-mature', budget: 0, scope: roleScope(grant) } } : {}),
     title: spec.title,
-    slot: spec.topic === 'market' ? digest([spec.category, spec.name]) : spec.topic,
+    slot: spec.observationRevision ? 'observe-cave-batch' : spec.topic === 'market' ? digest([spec.category, spec.name]) : spec.topic,
     expires: grant.expires,
     automatic: grant.automatic,
     plan
@@ -356,6 +407,22 @@ async function project(g: Grant, signal: AbortSignal, previous: string, cycles?:
   if (state?.playerId !== g.uid || !state.revisions || typeof state.revisions !== 'object') {
     throw new Error('状态身份无效');
   }
+  if (g.topic === 'review') {
+    const revision = state.revisions['cultivation.settled'] ?? '';
+
+    if (!g.review) {
+      if (previous || g.dungeon === undefined) { throw Error('复盘基准缺失'); }
+      const forecast = await requestBackend(g.bid, 'get_players_id_meditation_forecast', { path, query: g.dungeon ? { dungeonId: g.dungeon } : {}, signal });
+      const check = (await requestBackend(g.bid, 'get_players_id_state_events', { path, query, signal })) as Projection;
+
+      if (check.playerId !== g.uid || !check.revisions || (check.revisions['cultivation.settled'] ?? '') !== revision) { throw Error('推演期间发生结算'); }
+      g.review = startReview(forecast, g.dungeon, check.review, revision, Date.now());
+      g.expires = g.review.start + 8 * 86400000;
+    }
+    const report = reviewProgress(g.review, state.review, revision, Date.now());
+
+    return { ...report, cursor: digest(report), wake: state.wake, operation: '', opportunity: '' };
+  }
   const revisions = Object.entries(state.revisions).filter(([name]) => g.topic !== 'realm' || realmSignals.has(name));
   const cursor = digest(revisions.sort());
   const base: Pick<Plan, 'obstacle' | 'wake' | 'trace' | 'cursor' | 'done' | 'operation' | 'opportunity'> = {
@@ -383,7 +450,14 @@ async function project(g: Grant, signal: AbortSignal, previous: string, cycles?:
     if (purchase > Number(g.anchor)) {
       return { ...base, done: true, summary: '已经购入同类同名物品「' + g.name + '」。', next: '采购跟进已结束。' };
     }
-    const item = state.offer;
+    const deadline = state.offer?.expiresAt;
+
+    if (deadline !== undefined && (!Number.isSafeInteger(deadline) || deadline <= 0)) {
+      throw new Error('挂单有效期无效');
+    }
+    // This is only the latest possible close. Another buyer may take the
+    // remaining stock at any point, including during a background recheck.
+    const item = deadline !== undefined && deadline <= Date.now() ? undefined : state.offer;
 
     if (item && (![item.id, item.quantity, item.price].every(n => Number.isSafeInteger(n) && n > 0) || typeof state.affordable !== 'boolean')) {
       throw new Error('挂单数据无效');
@@ -417,6 +491,7 @@ async function project(g: Grant, signal: AbortSignal, previous: string, cycles?:
       summary: '挂单 #' + item.id + ' · ' + item.price + ' 灵晶/件 · 剩余 ' + item.quantity + ' 件',
       next: state.affordable ? '/选购 ' + item.id + ' 查看并核对价格，未购买。' : '当前灵晶不足一件，等待余额变化。',
       ...(state.affordable ? { preview: { label: '预览挂单', command: '/选购 ' + item.id } } : {}),
+      ...(state.affordable && deadline !== undefined ? { validUntil: deadline, contested: true } : {}),
       opportunity: state.affordable ? String(item.id) : ''
     };
   }
@@ -475,10 +550,24 @@ async function project(g: Grant, signal: AbortSignal, previous: string, cycles?:
     };
   }
   const cave = requireCaveOverview(await requestBackend(g.bid, 'get_players_id_cave_view', { path, signal }));
-  const crops = cave.plots
-    .filter(p => p.isMature && p.capabilities.some(a => a.kind === 'harvest'))
-    .sort((a, b) => a.plotIndex - b.plotIndex)
-    .map(p => [p.plotIndex, p.plantedAt, p.matureAt]);
+  const crops = harvestCycles(cave);
+
+  if (g.observationRevision) {
+    const revision = harvestRevision(crops);
+    const current = crops.map(c => digest(c));
+
+    if (!g.anchor) {
+      if (!revision || revision !== g.observationRevision) { throw Error('原批次已变化'); }
+      g.anchor = JSON.stringify(current);
+    }
+    if (crops.length && !revision) { throw Error('批次信息不完整'); }
+    const initial = JSON.parse(g.anchor) as string[];
+    const remaining = initial.filter(id => current.includes(id)).length;
+
+    return { ...base, cursor: digest([cursor, remaining]), done: remaining === 0,
+      summary: remaining ? '本批仍可采收 ' + remaining + ' 块。' : '原批次已不再可采收，未核实采收收益。',
+      next: remaining ? '请查看灵田，自行决定是否采收。' : '本批观察已结束。' };
+  }
   // The maturity transaction may have committed between the initial signal
   // and the cave view. Check the exact planting cycles before notifying.
   let nativeCovered = false;
