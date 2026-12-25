@@ -30,12 +30,12 @@ for (const page of [1, 2, 3]) {
 }
 
 for (const stage of [1, 2, 3]) {
-  test(`旧帮助指令 ${stage} 查看个人进度`, async t => {
+  test(`修仙帮助指令 ${stage} 查看个人进度`, async t => {
     const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, {
       registered: true, moreVisibleCommands: [], foldVisibleCommands: [],
       progress: { realm: '炼气一层', features: ['profile'], signed: false }
     }));
-    const result = await app.runHandler(help, app.events.groupMessage({ text: `/帮助 ${stage}`, platform: 'qq-bot' }));
+    const result = await app.runHandler(help, app.events.groupMessage({ text: `/修仙帮助 ${stage}`, platform: 'qq-bot' }));
     assert.equal(result.messages.length, 1);
     const message = result.messages[0];
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
@@ -43,7 +43,7 @@ for (const stage of [1, 2, 3]) {
     assert.match(text, /修仙帮助 · 炼气一层/);
     assert.match(text, /今天还未完成日常签到/);
     assert.ok(commands.includes('/签到概览'));
-    assert.ok(commands.includes('/帮助 炼气一层'));
+    assert.ok(commands.includes('/修仙帮助 炼气一层'));
     assert.deepEqual(requests[0]?.body.arguments, { topic: 'overview' });
   });
 }

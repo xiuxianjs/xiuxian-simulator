@@ -173,7 +173,7 @@ export function parsePersonalHelp(value: unknown) {
   return { ...access, progress };
 }
 
-const questionButton = (topic: Topic): BubbleAction => ({ label: topics[topic][0], command: '/帮助 ' + topics[topic][0] });
+const questionButton = (topic: Topic): BubbleAction => ({ label: topics[topic][0], command: '/修仙帮助 ' + topics[topic][0] });
 const amount = (value: number) => value.toLocaleString('zh-CN');
 
 function growthAction(growth?: Growth): BubbleAction {
@@ -226,7 +226,7 @@ export function personalHelpBubble(context: { bid?: string; isPrivate: boolean }
       ...context,
       title: '修仙帮助',
       sections: [{ lines: ['状态：个人进度暂时无法读取。'] }],
-      footer: topic === 'overview' ? [[{ label: '重试', command: '/帮助' }, helpDirectory], [backToProfile]] : [backToHelp]
+      footer: topic === 'overview' ? [[{ label: '重试', command: '/修仙帮助' }, helpDirectory], [backToProfile]] : [backToHelp]
     });
   }
 
@@ -303,7 +303,7 @@ export function personalHelpBubble(context: { bid?: string; isPrivate: boolean }
         ...(questions.length ? [{ title: '继续了解', lines: [], actions: questions }] : [])
       ],
       footer: [
-        [...(realm ? [{ label: '本境界怎么玩', command: '/帮助 ' + realm }] : []), helpDirectory, tianshu, { label: '更多玩法', command: '/更多' }],
+        [...(realm ? [{ label: '本境界怎么玩', command: '/修仙帮助 ' + realm }] : []), helpDirectory, tianshu, { label: '更多玩法', command: '/更多' }],
         [backToProfile]
       ]
     });

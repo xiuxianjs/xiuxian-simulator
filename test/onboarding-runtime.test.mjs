@@ -85,7 +85,7 @@ test('real scope isolates users, allows group conversation and keeps help non-co
   await open(event('/继续引导'), view());
   assert.deepEqual(await deliver(event('/我', { UserId: 'another' })), { claimed: false, next: 1 });
   assert.deepEqual(await deliver(event('路过聊天')), { claimed: true, next: 1 });
-  assert.deepEqual(await deliver(event('/帮助')), { claimed: true, next: 1 });
+  assert.deepEqual(await deliver(event('/修仙帮助')), { claimed: true, next: 1 });
   assert.equal(state.calls.length, 0);
   assert.deepEqual(await deliver(event('/我')), { claimed: true, next: 0 });
   assert.equal(state.calls[0].args.version, 1);

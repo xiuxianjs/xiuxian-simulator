@@ -12,7 +12,7 @@ export default onResponse(selects, async e => {
   const context = { isPrivate: e.isPrivate ?? false, bid: e.UserId };
   const argument =
     e.MessageText.trim()
-      .match(/(?:修仙)?帮助(?:\s+(.*))?$/u)?.[1]
+      .match(/修仙帮助(?:\s+(.*))?$/u)?.[1]
       ?.trim() ?? '';
   const realm = helpRealmName(argument);
   const directory = /^境界指引(?:\s+(\d+))?$/u.exec(argument);

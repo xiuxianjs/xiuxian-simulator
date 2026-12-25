@@ -111,7 +111,7 @@ test('new realm lesson attaches its real Context and command choices to the brea
  assert.equal(rows[0].value[0].options.type,'command');
  assert.equal(rows[0].value[0].options.rawData?.id,undefined);
  let next=0;
- const help={...event,MessageText:'/帮助'};
+ const help={...event,MessageText:'/修仙帮助'};
  assert.equal((await app.invoke(help,()=>expendContext(help,help.name,()=>next++,'response'))).value,true);
  assert.equal(next,1);
 });

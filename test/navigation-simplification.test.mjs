@@ -90,12 +90,12 @@ test('category pagination is bounded, has no duplicate entries, and old aliases 
 
 test('default help offers a short actionable path; stage guides remain available', async () => {
   state.access = access(allCommands);
-  const summary = await render(help, '/帮助');
+  const summary = await render(help, '/修仙帮助');
   assert.equal(summary.title, '修仙帮助');
   assert.equal(summary.header.length + summary.footer.flat().length, 9);
-  assert.equal((await render(help, '/帮助 1')).title, '萌新帮助 · 第一阶段');
+  assert.equal((await render(help, '/修仙帮助 1')).title, '萌新帮助 · 第一阶段');
   state.access = { registered: false, moreVisibleCommands: [], foldVisibleCommands: [] };
-  const guest = await render(help, '/帮助');
+  const guest = await render(help, '/修仙帮助');
   assert.equal(guest.header.length, 0);
   assert.equal(guest.footer.flat()[0].command, '/踏入仙途');
 });
@@ -128,7 +128,7 @@ test('home keeps growth shortcuts bounded while actionable notifications remain 
   } };
   const page = await render(home, '/我');
   assert.deepEqual(page.footer.map(row => row.map(button => button.label)), [['宗门','洞府','师门','道侣'],['背包','组队','帮助','更多']]);
-  assert.deepEqual(page.footer.flat().map(button => button.command), ['/我的宗门','/我的洞府','/我的师门','/我的道侣','/储物袋','/我的队伍','/帮助','/更多']);
+  assert.deepEqual(page.footer.flat().map(button => button.command), ['/我的宗门','/我的洞府','/我的师门','/我的道侣','/储物袋','/我的队伍','/修仙帮助','/更多']);
   assert.ok(bodyButtons(page).some(button => button.command === '/队伍申请'));
   assert.ok(!page.header.some(button => /返利/.test(button.command)));
   state.home.data.actions.isNewcomer = true;

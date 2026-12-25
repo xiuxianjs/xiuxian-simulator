@@ -164,7 +164,7 @@ export function createGameRouter() {
     // 旧版资料查询独立于新版注册、结算和引导流程。
     publicXiuxian.use(['继承', '前世'], () => import('@src/response/legacyArchive/res'));
     publicXiuxian.use(
-      ['帮助', '修仙帮助'],
+      '修仙帮助',
       withAccessFacts(['realm'], () => import('@src/response/help'))
     );
 

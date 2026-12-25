@@ -16,7 +16,7 @@ const normalizeRealm = (name: string) => name.replace(/^练气/u, '炼气').repl
 const realmHelp = (name: string) => {
   const realm = helpRealmName(name);
 
-  return realm ? [{ label: '怎么玩', command: `/帮助 ${realm}` }] : [];
+  return realm ? [{ label: '怎么玩', command: `/修仙帮助 ${realm}` }] : [];
 };
 
 // Keep the conditions that change what a player can actually do.
@@ -94,7 +94,7 @@ export default onResponse(selects, async e => {
   const [message] = useMessage();
   const context = { isPrivate: e.isPrivate ?? false, bid: e.UserId };
   const back = { label: '返回天书首页', command: '/天书' };
-  const myHelp = { label: '我的进度', command: '/帮助' };
+  const myHelp = { label: '我的进度', command: '/修仙帮助' };
   const directory = { label: '境界目录', command: '/天书 目录' };
 
   try {

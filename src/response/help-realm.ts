@@ -4,8 +4,8 @@ import { buildBubble } from '@src/response/presentation';
 const stages = ['凡人', '炼气', '筑基', '金丹', '元婴', '化神', '洞虚', '合体', '大乘', '仙', '金仙', '道祖'];
 const stagesPerPage = 4;
 
-export const helpDirectory = { label: '境界指引', command: '/帮助 境界指引' };
-export const backToHelp = { label: '返回帮助首页', command: '/帮助' };
+export const helpDirectory = { label: '境界指引', command: '/修仙帮助 境界指引' };
+export const backToHelp = { label: '返回帮助首页', command: '/修仙帮助' };
 export const backToProfile = { label: '返回我的资料', command: '/我的资料' };
 
 export function realmHelpDirectory(context: { bid?: string; isPrivate: boolean }, requestedPage: number, currentRealm?: string) {
@@ -19,7 +19,7 @@ export function realmHelpDirectory(context: { bid?: string; isPrivate: boolean }
     sections: stages.slice((current - 1) * stagesPerPage, current * stagesPerPage).map(stage => ({
       title: stage,
       lines: stage === currentStage ? [`当前境界：${currentRealm}`] : [],
-      actions: [{ label: '查看指引', command: '/帮助 ' + stage }]
+      actions: [{ label: '查看指引', command: '/修仙帮助 ' + stage }]
     })),
     nav: { current, total, command: `${helpDirectory.command} {page}` },
     footer: [backToHelp]
@@ -195,10 +195,10 @@ export function realmHelpBubble(
     ],
     footer: [
       [
-        ...(guide.topic ? [{ label: guide.topic, command: '/帮助 ' + guide.topic }] : []),
-        ...(stage !== '凡人' ? [{ label: '我离突破还有多远', command: '/帮助 我离突破还有多远' }] : []),
-        ...(next && stage !== '凡人' ? [{ label: '怎么获取资源', command: '/帮助 怎么获取资源' }] : []),
-        ...(next && stage !== '凡人' && (stage !== '炼气' || layer >= 2) ? [{ label: '怎么提升战力', command: '/帮助 怎么提升战力' }] : [])
+        ...(guide.topic ? [{ label: guide.topic, command: '/修仙帮助 ' + guide.topic }] : []),
+        ...(stage !== '凡人' ? [{ label: '我离突破还有多远', command: '/修仙帮助 我离突破还有多远' }] : []),
+        ...(next && stage !== '凡人' ? [{ label: '怎么获取资源', command: '/修仙帮助 怎么获取资源' }] : []),
+        ...(next && stage !== '凡人' && (stage !== '炼气' || layer >= 2) ? [{ label: '怎么提升战力', command: '/修仙帮助 怎么提升战力' }] : [])
       ],
       [
         { label: '查看天书', command: stage === '凡人' ? '/天书' : '/天书 ' + (layer > 0 && layer <= 9 ? realm : stage) },

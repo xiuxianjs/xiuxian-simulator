@@ -100,8 +100,8 @@ test('实际炼气目录逐页压缩并以气泡按钮翻页', async t => {
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
     const view = inspectMessage(message.nodes);
     assert.match(view.text, new RegExp(`第${index + 1}/${layers.length}页`));
-    assert.deepEqual(view.commands.filter(command => command.startsWith('/帮助 炼气') && command.endsWith('层')),
-      expectedLayers.map(layer => '/帮助 ' + layer));
+    assert.deepEqual(view.commands.filter(command => command.startsWith('/修仙帮助 炼气') && command.endsWith('层')),
+      expectedLayers.map(layer => '/修仙帮助 ' + layer));
     assert.equal(view.text.split('\n').filter(line => line.includes('玩法：')).length, expectedLayers.length);
     if (expectedLayers.includes('炼气六层')) {
       assert.match(view.text, /宗门挖矿和宗门主线须先入宗/);

@@ -4339,7 +4339,7 @@ test('task settings route uses one HTTP for credentials, public refusal and all 
 test('public navigation routes use one HTTP and preserve public identity without supplemental APIs',async t=>{
  const output=execFileSync('go',['test','./internal/httpapi','-run','^TestRobotBusinessNavigation','-v','-count=1'],{cwd:fileURLToPath(new URL('../../xiuxian-game-server/',import.meta.url)),encoding:'utf8',maxBuffer:64*1024*1024});
  const rows=[...output.matchAll(/ROBOT_NAVIGATION=(.+)/g)].map(m=>JSON.parse(m[1]));assert.equal(rows.length,26);
- const commands:Record<string,string[]>={'navigation.more':['/更多','/更多 修行','/更多 不存在','/更多 修行 2','/折叠','/扩展'],'navigation.help':['/帮助','/帮助 0','/帮助 1','/帮助 2','/帮助 3','/帮助 99','/help']};
+ const commands:Record<string,string[]>={'navigation.more':['/更多','/更多 修行','/更多 不存在','/更多 修行 2','/折叠','/扩展'],'navigation.help':['/修仙帮助','/修仙帮助 0','/修仙帮助 1','/修仙帮助 2','/修仙帮助 3','/修仙帮助 99','/help']};
  let answer:unknown;const calls=transport(t,()=>response(answer));
  for(const row of rows.filter(r=>!r.fault))for(const command of commands[row.operation])for(const isPrivate of [false,true]){
   answer=row.result;calls.length=0;const e=event(command);e.UserId=row.bid;e.isPrivate=isPrivate;
@@ -4367,7 +4367,7 @@ test('public entries retain their position before QQ guild compatibility middlew
  const books=[...output.matchAll(/ROBOT_BOOKS_RESPONSE=([^|]+)\|([^|]+)\|([^|]+)\|(.+)/g)].map(m=>({operation:m[1],bid:m[3],result:JSON.parse(m[4]).data}));
  const glossary=[...output.matchAll(/ROBOT_GLOSSARY_PUBLIC_RESPONSE=([^|]+)\|([^|]+)\|([^|]+)\|(.+)/g)].map(m=>({bid:m[1],operation:m[2],result:JSON.parse(m[4]).data}));
  const cases=[
-  ...navigation.filter(r=>['guest','muted'].includes(r.state)).map(r=>({...r,command:r.operation==='navigation.more'?'/更多':'/帮助'})),
+  ...navigation.filter(r=>['guest','muted'].includes(r.state)).map(r=>({...r,command:r.operation==='navigation.more'?'/更多':'/修仙帮助'})),
   ...registrations.filter(r=>['guest','muted','existing'].includes(r.state)&&['/踏入仙途','/我是 清风'].includes(r.command)).map(r=>({...r,operation:'account.register'})),
   ...books.filter(r=>r.operation==='tianshu.content').map(r=>({...r,command:'/天书'})),
   ...glossary.map(r=>({...r,command:r.operation==='glossary.query'?'/词典':'/词典分类'}))
