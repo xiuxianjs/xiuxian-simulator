@@ -297,6 +297,9 @@ export function caveRecoveryTips(operation: string, text: string): RecoveryTip[]
 
 /** Command may return a successful envelope containing an acceleration refusal or a partial receipt. */
 export function caveAccelerationReceiptTips(text: string, count: string | null = null, accelerator: string | null = null): RecoveryTip[] {
+  if (accelerator === 'lingfei' && text.includes('未执行：灵肥至少需要')) {
+    return caveRecoveryTips('cave.accelerate', '灵肥不足');
+  }
   const partial = /（(.+)，实际消耗 \d+ 次）$/.exec(text);
 
   if (partial) {
