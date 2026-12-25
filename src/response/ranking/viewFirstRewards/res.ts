@@ -7,8 +7,9 @@ import { parseRobotFirstRewards } from '@src/api/bot/ranking-robot-query';
 import { sendFifthLayerLockedPage } from '@src/response/access/fifthLayer';
 import { selects } from '@src/response/config';
 import type { GuiButton } from '@src/utils/messageHelper';
-import { addOptions, FormatGui } from '@src/utils/messageHelper';
+import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
 const response = onResponse(selects, async e => {
   const [message] = useMessage();
   const [, next] = useEvent();
@@ -49,43 +50,31 @@ const response = onResponse(selects, async e => {
       return;
     }
 
-    const md = Format.createMarkdown();
+    const sections: { title?: string; lines: string[]; actions?: { label: string; command: string }[] }[] = [];
+    const rankingLine = result.data.userRank > result.data.maxRank ? '当前排名：未上榜' : `当前排名：第 ${result.data.userRank} 名`;
 
-    md.addBold('首通排名奖励');
-    md.addNewline();
-
-    // 显示排名
-    if (result.data.userRank > result.data.maxRank) {
-      md.addText('当前排名：未上榜');
-    } else {
-      md.addText(`当前排名：第 ${result.data.userRank} 名`);
-    }
-    md.addNewline();
+    sections.push({ title: '首通排名奖励', lines: [rankingLine] });
 
     for (const reward of result.data.rewards) {
-      md.addText(`【第 ${reward.ranking} 名】 `);
+      const lines = [`【第 ${reward.ranking} 名】`];
+      let actions: { label: string; command: string }[] | undefined;
+
       if (reward.state === 'CLAIMABLE') {
-        addOptions(md, [{ label: '可领取', command: `/领取首通奖励 ${reward.ranking}` }]);
+        actions = [{ label: '可领取', command: `/领取首通奖励 ${reward.ranking}` }];
+      } else if (reward.state === 'CLAIMED') {
+        lines.push('✅ 已领取');
+      } else if (reward.state === 'REACHABLE') {
+        lines.push('🎁 可领取');
       } else {
-        if (reward.state === 'CLAIMED') {
-          md.addText('✅ 已领取');
-        } else if (reward.state === 'REACHABLE') {
-          md.addText('🎁 可领取');
-        } else {
-          md.addText('未达成');
-        }
-        md.addNewline();
+        lines.push('未达成');
       }
-
       if (reward.description) {
-        md.addText(`  ${reward.description}`);
-        md.addNewline();
+        lines.push(reward.description);
       }
-
-      md.addNewline();
+      sections.push({ lines, actions });
     }
 
-    md.addText('💡首次达到对应排名即可领取');
+    sections.push({ lines: ['💡首次达到对应排名即可领取'] });
 
     const footer: GuiButton[] = [];
 
@@ -95,7 +84,7 @@ const response = onResponse(selects, async e => {
     footer.push({ label: '月度奖励', command: '/月度排名奖励' });
     footer.push({ label: '通天塔', command: '/通天塔' });
 
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer }));
+    void message.send(buildBubble({ isPrivate, bid, title: '', sections, footer }));
   } catch {
     const md = Format.createMarkdown();
 

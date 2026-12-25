@@ -9,6 +9,7 @@ import { parseBackendMemories } from '@src/api/bot/queries';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent, logger } from 'alemonjs';
+import { buildBubble, type BubbleSection } from '@src/response/presentation';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -26,30 +27,22 @@ export default onResponse(selects, async e => {
       return;
     }
     const data = loaded.data;
-    const md = Format.createMarkdown();
-
     const { items, totalDays, name } = data;
+    const sections: BubbleSection[] = [{ lines: [`${name}，你已在这片天地走过了 ${totalDays} 天。`] }];
 
-    md.addBlockquote(Format.createMarkdown().addText(`${name}，你已在这片天地走过了 ${totalDays} 天。`));
-
-    items.forEach(item => {
-      md.addText(`【${item.label}】`);
-      md.addNewline();
-      md.addText(item.text);
-      if (item.subtext) {
-        md.addNewline();
-        md.addBlockquote(Format.createMarkdown().addText(item.subtext));
-      }
-      md.addNewline();
-      md.addNewline();
-    });
+    for (const item of items) {
+      sections.push({
+        title: item.label,
+        lines: [item.text, ...(item.subtext ? [item.subtext] : [])]
+      });
+    }
 
     void message.send(
-      FormatGui({
+      buildBubble({
         isPrivate,
         bid,
         title: '我的回忆',
-        content: md,
+        sections,
         footer: data.canShowStoryButton ? [{ label: '我的故事', command: '/我的故事' }] : undefined
       })
     );

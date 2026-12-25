@@ -468,7 +468,7 @@ test('持货后协守需本人确认，反抢确认携带守货阵容', async t 
   assert.deepEqual(requests[2].body.arguments, { convoyId: 81, revision: 13, mainGuardId: 301, reverseConfirmed: true, defenderStamp: stamp });
 });
 
-test('我的状态逐张展示符箓的剩余次数和合计加成', async t => {
+test('我的状态分别展示符箓的倍率和剩余次数', async t => {
   const { app } = await gameFixture(t, request => {
     assert.ok(request.path.endsWith('/status-effects.list'));
     return businessEnvelope(request.bid, { items: [
@@ -487,7 +487,10 @@ test('我的状态逐张展示符箓的剩余次数和合计加成', async t => 
   assert.deepEqual(result.errors, []);
   assert.equal(result.messages.length, 1);
   const card = inspectMessage(result.messages[0].nodes);
-  assert.match(card.text, /闭关基础修为 \+75%/);
+  assert.doesNotMatch(card.text, /闭关基础修为 \+75%/);
+  assert.match(card.text, /闭关基础修为 \+25%/);
+  assert.match(card.text, /闭关基础修为 \+50%/);
+  assert.match(card.text, /每次覆盖 1 个符合条件的闭关小时/);
   assert.match(card.text, /剩 12 次/);
   assert.doesNotMatch(card.text, /到期|预计接续|undefined/);
   assert.match(card.text, /大周天符/);

@@ -33,6 +33,11 @@ export default function trackFeature(event: GameEvent, success = true, startedAt
 
 /** Local commands and completed registration do not return an aggregate player ID. */
 export function trackFeatureWithIdentity(event: GameEvent, success: boolean, startedAt?: number): void {
+  void trackFeatureAndResolveIdentity(event, success, startedAt);
+}
+
+// Registration reuses this lookup for its delivery receipt without delaying the reply.
+export function trackFeatureAndResolveIdentity(event: GameEvent, success: boolean, startedAt?: number): Promise<number | undefined> | undefined {
   const context = featureContext(event);
   const command = event.MessageText ?? '';
 
@@ -41,14 +46,17 @@ export function trackFeatureWithIdentity(event: GameEvent, success: boolean, sta
   }
   const elapsed = featureElapsed(event, startedAt);
 
-  void fetchBackendRobotIdentity(event.UserId)
+  return fetchBackendRobotIdentity(event.UserId)
     .then(({ account }) => {
       if (account.playerId !== null) {
         trackFeatureEvent(event.UserId, account.playerId, command, elapsed, success, context);
+
+        return account.playerId;
       }
     })
     .catch(() => {
       // Identity resolution for analytics must not affect command handling.
+      return undefined;
     });
 }
 

@@ -15,7 +15,7 @@ const bundle = await build({
     builder.onResolve({filter:/^@alemonjs\/qq-bot$/},()=>({path:import.meta.resolve('@alemonjs/qq-bot'),external:true}));
     builder.onResolve({ filter: /^alemonjs$/ }, () => ({ path: pathToFileURL(resolve('node_modules/alemonjs/lib/index.js')).href, external: true }));
     builder.onResolve({ filter: /^@src\/(utils\/useMessage|response\/config|response\/mwFeatureTrack|response\/mwBan|api\/bot\/identity|api\/bot\/robot-business)$/ }, args => ({ path: args.path, namespace: 'seam' }));
-    builder.onResolve({ filter: /^\.\/(mwFeatureTrack|mwBan)$/ }, args => ({ path: args.path, namespace: 'seam' }));
+    builder.onResolve({ filter: /^\.\.?\/(mwFeatureTrack|mwBan)$/ }, args => ({ path: args.path, namespace: 'seam' }));
     builder.onLoad({ filter: /.*/, namespace: 'seam' }, () => ({ contents: `
  export const trackFeatureOutcome = () => {};
  export default ()=>true;export const seedEventBackendRobotIdentity=()=>{};export const isRobotPublicEntry=()=>false;export const requestRobotBusiness=()=>{throw new Error("feedback requested API");};export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];export { useMessage } from 'alemonjs';` }));
@@ -53,7 +53,8 @@ test('guide fallback keeps advice and the cultivation button, and sends each not
   assert.equal(sent.length, 2);
   assert.match(text(sent[0]), /稍后维护/);
   assert.match(text(sent[1]), /引导正文/);
-  for (const command of ['/我', '/跳过引导']) assert.ok(commands(sent[1]).includes(command));
+  for (const command of ['/我', '/引气入体']) assert.ok(commands(sent[1]).includes(command));
+  assert.ok(!commands(sent[1]).includes('/跳过引导'));
   assert.ok(!commands(sent[1]).includes('/继续'));
 });
 

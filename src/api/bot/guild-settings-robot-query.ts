@@ -22,5 +22,5 @@ export function parseRobotGuildSetting(value: unknown, action: 'min-realm' | 're
     throw new Error('宗门设置响应不完整');
   }
 
-  return { outcome: 'result' as const, message: row.message };
+  return { outcome: 'result' as const, message: row.message, receipt };
 }

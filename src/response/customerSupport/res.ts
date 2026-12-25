@@ -1,7 +1,8 @@
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { onResponse, useEvent } from 'alemonjs';
 import { customerSupportCommand, rememberCustomerSupportIdentity, type SupportInput } from '@src/api/bot/customer-support';
 import { useMessage } from '@src/utils/useMessage';
 import { selects } from '@src/response/config';
+import { buildBubble } from '@src/response/presentation';
 
 export default onResponse(selects, async event => {
   const [, next] = useEvent();
@@ -14,12 +15,23 @@ export default onResponse(selects, async event => {
     return;
   }
   const [message] = useMessage();
-  const send = async (value: string) => {
-    await message.send({ format: Format.create().addText(value) });
+  const isPrivate = event.IsPrivate === true || event.isPrivate === true || event.name.startsWith('private.');
+  const send = async (value: string, status: 'done' | 'fail' | 'none' = 'none') => {
+    const lines = value.split('\n').filter(line => line.length > 0);
+
+    await message.send(
+      buildBubble({
+        isPrivate,
+        bid: event.UserId,
+        title: '客服',
+        ...(status === 'none' ? {} : { status }),
+        sections: [{ lines: lines.length ? lines : [value] }]
+      })
+    );
   };
 
-  if (!(event.IsPrivate || event.isPrivate || event.name.startsWith('private.'))) {
-    await send('请私聊机器人使用客服功能。');
+  if (!isPrivate) {
+    await send('请私聊机器人使用客服功能。', 'fail');
 
     return;
   }
@@ -27,7 +39,7 @@ export default onResponse(selects, async event => {
     try {
       await rememberCustomerSupportIdentity(event);
     } catch (error) {
-      await send(error instanceof Error ? error.message : '私聊地址登记失败');
+      await send(error instanceof Error ? error.message : '私聊地址登记失败', 'fail');
 
       return;
     }
@@ -50,7 +62,7 @@ export default onResponse(selects, async event => {
     const args = /^([1-9]\d*)(?:\s+([\s\S]*))?$/.exec(value);
 
     if (!args && match[1] !== '结束客服') {
-      await send('格式：/接待 会话编号 或 /回复 会话编号 内容');
+      await send('格式：/接待 会话编号 或 /回复 会话编号 内容', 'fail');
 
       return;
     }
@@ -71,6 +83,6 @@ export default onResponse(selects, async event => {
       );
     }
   } catch (error) {
-    await send(error instanceof Error ? error.message : '客服请求失败。');
+    await send(error instanceof Error ? error.message : '客服请求失败。', 'fail');
   }
 });

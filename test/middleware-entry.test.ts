@@ -1355,7 +1355,7 @@ test('real master interaction HTTP results decode reward facts, mentions and sto
     const result = parseRobotBusinessEnvelope(JSON.parse(match[3]).data, match[2], value => parseMasterTargetAction(value, actions[match[1]]));
     if (result.success && result.branch === 'business') {
       seen.add(match[1] + ':' + result.data.outcome);
-      if (result.data.outcome === 'result' && match[1] === 'master.teach') assert.match(result.data.message, /基础修为奖励：3/);
+      if (result.data.outcome === 'result' && match[1] === 'master.teach') assert.match(result.data.message, /徒弟修为奖励：3/);
     }
     if (!result.success && result.branch === 'business') failures++;
   }

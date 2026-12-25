@@ -3,63 +3,63 @@ import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseGuildMembers } from '@src/api/bot/queries';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { listBubble } from '@src/response/presentation/presets';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { listBubble } from '@src/response/presentation';
+import { onResponse, useEvent } from 'alemonjs';
+import { guildMemberView, backToGuild } from '../memberView';
+
 export default onResponse(selects, async e => {
   const [message] = useMessage();
-  const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
   const [, next] = useEvent();
-  const text = (e.MessageText ?? '').trim();
-  const match = text.match(/^[!！/#＃]?宗门成员列表(?:\s+(\d+))?$/);
+  const match = (e.MessageText ?? '').trim().match(/^[!！/#＃]?宗门成员列表(?:\s+(\d+))?$/);
   const page = Math.max(1, Number(match?.[1] ?? 1));
+  const refresh = (p: number) => ({ label: '刷新成员', command: '/宗门成员列表 ' + (Number.isSafeInteger(p) && p > 0 ? p : 1) });
+  const view = guildMemberView(e, 'guild.members', '宗门成员', false, [refresh(page)]);
 
-  const loaded = await runRobotBusiness(e, 'guild.members', { page }, parseGuildMembers, next, async reply => {
-    await message.send(FormatGui({ isPrivate, bid, title: '', content: Format.createMarkdown().addText(reply.text) }));
-  });
+  try {
+    const loaded = await runRobotBusiness(e, 'guild.members', { page }, parseGuildMembers, next, view.render, undefined, view.handleError);
 
-  if (loaded.handled) {
-    return;
-  }
-  const userId = e.uid;
-  const { guildName, members, page: currentPage, totalPages, total } = loaded.data;
+    if (loaded.handled) {
+      return;
+    }
+    const d = loaded.data;
 
-  // 列表条目：对象行 + 一行事实 + 行内按钮（DESIGN §6.1）。
-  const items = members.map(member2 => {
-    const role = member2.isDeputy ? '代理宗主' : member2.roleName;
-    const leave = member2.isOnLeave && member2.leaveEndAt ? ` · 请假至${formatGameDate(member2.leaveEndAt)}` : '';
+    if (d.membershipStatus !== 'joined') {
+      await view.send(
+        [{ lines: [d.membershipStatus === 'not_joined' ? '状态：尚未加入宗门。' : '状态：成员列表加载失败。'] }],
+        d.membershipStatus === 'not_joined' ? [[{ label: '查看宗门列表', command: '/宗门列表' }], [backToGuild]] : undefined
+      );
 
-    return {
-      title: `${role} · ${member2.userName}`,
-      id: member2.userId,
-      lines: [`日活：${member2.dailyActivity} · 周活：${member2.weeklyActivity}${leave}`],
+      return;
+    }
+    const items = d.members.map(member => ({
+      title: member.userName,
+      id: member.userId,
+      suffix: '· ' + (member.isDeputy ? '代理宗主' : member.roleName),
+      lines: [
+        '状态：' + (member.userId === e.uid ? '本人' : member.isOnLeave ? '请假中' : '在宗成员'),
+        ...(member.isOnLeave && member.leaveEndAt ? ['请假至：' + formatGameDate(member.leaveEndAt)] : []),
+        '日活：' + member.dailyActivity + ' · 周活：' + member.weeklyActivity,
+        '累计贡献：' + member.contributionTotal
+      ],
       actions:
-        member2.userId !== userId
+        member.userId !== e.uid && member.userId > 0
           ? [
-              { label: '查看', command: `/查看信息 ${member2.userId}` },
-              { label: '飞信', command: `/发飞信 ${member2.userId} ` }
+              { label: '查看', command: '/查看信息 ' + member.userId },
+              { label: '飞信', command: '/发飞信 ' + member.userId + ' ' }
             ]
           : []
-    };
-  });
+    }));
 
-  void message.send(
-    listBubble({
-      isPrivate,
-      bid,
-      title: `宗门成员 · ${guildName}`,
-      items,
-      footer: [
-        { label: '返回', command: '/我的宗门' },
-        { label: '宗门飞信', command: '/飞信 宗门' }
-      ],
-      nav: {
-        current: currentPage,
-        total: totalPages,
-        count: total,
-        command: '/宗门成员列表 {page}'
-      }
-    })
-  );
+    await message.send(
+      listBubble({
+        ...view.frame,
+        title: '宗门成员 · ' + d.guildName,
+        items: [{ plain: true, lines: [d.total ? '状态：共 ' + d.total + ' 位成员。' : '状态：暂无成员记录。'] }, ...items],
+        nav: d.totalPages > 1 ? { current: d.page, total: d.totalPages, count: d.total, command: '/宗门成员列表 {page}' } : undefined,
+        footer: [[refresh(d.page), { label: '宗门飞信', command: '/飞信 宗门' }], [backToGuild]]
+      })
+    );
+  } catch {
+    await view.pending();
+  }
 });

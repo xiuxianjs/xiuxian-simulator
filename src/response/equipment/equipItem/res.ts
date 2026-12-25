@@ -1,4 +1,3 @@
-import { appendRecoveryChanges } from '@src/utils/resourceRecoveryDisplay';
 import { appendMiddlewareAdvice, appendMiddlewareBlocks } from '@src/response/middlewareReply';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
 import { equipmentRecoveryTips } from '@src/response/equipmentRecovery';
@@ -7,6 +6,7 @@ import { parseEquipCommand, parseRobotEquipmentEquip } from '@src/api/bot/equipm
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
+import { buildBubble } from '@src/response/presentation/bubble';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
 
 /**
@@ -47,68 +47,78 @@ export default onResponse(selects, async e => {
     if (result.handled) {
       return;
     }
-    const md = Format.createMarkdown();
+    const sections: { lines: string[] }[] = [];
+    const sectionLines: string[] = [];
 
-    md.addText(`✅ ${result.data.message}`);
-    md.addNewline();
+    sectionLines.push(`✅ ${result.data.message}`);
 
     if (result.data.equipment) {
       const eq = result.data.equipment;
 
-      const card = Format.createMarkdown()
-        .addText(`装备名称：${eq.equipment.name}`)
-        .addNewline()
-        .addText(`品级：${eq.equipment.grade?.name ?? '未知'}`)
-        .addNewline()
-        .addText(`类型：${eq.equipment.equipmentType?.name ?? '未知'}`);
+      const cardLines: string[] = [
+        `装备名称：${eq.equipment.name}`,
+        `品级：${eq.equipment.grade?.name ?? '未知'}`,
+        `类型：${eq.equipment.equipmentType?.name ?? '未知'}`
+      ];
 
       if (eq.physicalAttack && eq.physicalAttack > 0) {
-        card.addNewline().addText(`物理攻击：${eq.physicalAttack}`);
+        cardLines.push(`物理攻击：${eq.physicalAttack}`);
       }
       if (eq.physicalAttackPercent && eq.physicalAttackPercent > 0) {
-        card.addNewline().addText(`物理攻击加成：${+Number(eq.physicalAttackPercent).toFixed(2)}%`);
+        cardLines.push(`物理攻击加成：${+Number(eq.physicalAttackPercent).toFixed(2)}%`);
       }
       if (eq.magicAttack && eq.magicAttack > 0) {
-        card.addNewline().addText(`法术攻击：${eq.magicAttack}`);
+        cardLines.push(`法术攻击：${eq.magicAttack}`);
       }
       if (eq.magicAttackPercent && eq.magicAttackPercent > 0) {
-        card.addNewline().addText(`法术攻击加成：${+Number(eq.magicAttackPercent).toFixed(2)}%`);
+        cardLines.push(`法术攻击加成：${+Number(eq.magicAttackPercent).toFixed(2)}%`);
       }
       if (eq.physicalDefense && eq.physicalDefense > 0) {
-        card.addNewline().addText(`物理防御：${eq.physicalDefense}`);
+        cardLines.push(`物理防御：${eq.physicalDefense}`);
       }
       if (eq.physicalDefensePercent && eq.physicalDefensePercent > 0) {
-        card.addNewline().addText(`物理防御加成：${+Number(eq.physicalDefensePercent).toFixed(2)}%`);
+        cardLines.push(`物理防御加成：${+Number(eq.physicalDefensePercent).toFixed(2)}%`);
       }
       if (eq.magicDefense && eq.magicDefense > 0) {
-        card.addNewline().addText(`法术防御：${eq.magicDefense}`);
+        cardLines.push(`法术防御：${eq.magicDefense}`);
       }
       if (eq.magicDefensePercent && eq.magicDefensePercent > 0) {
-        card.addNewline().addText(`法术防御加成：${+Number(eq.magicDefensePercent).toFixed(2)}%`);
+        cardLines.push(`法术防御加成：${+Number(eq.magicDefensePercent).toFixed(2)}%`);
       }
       if (eq.hp && eq.hp > 0) {
-        card.addNewline().addText(`生命：${eq.hp}`);
+        cardLines.push(`生命：${eq.hp}`);
       }
       if (eq.hpPercent && eq.hpPercent > 0) {
-        card.addNewline().addText(`生命加成：${+Number(eq.hpPercent).toFixed(2)}%`);
+        cardLines.push(`生命加成：${+Number(eq.hpPercent).toFixed(2)}%`);
       }
       if (eq.speed && eq.speed > 0) {
-        card.addNewline().addText(`速度：${eq.speed}`);
+        cardLines.push(`速度：${eq.speed}`);
       }
       if (eq.critRate && eq.critRate > 0) {
-        card.addNewline().addText(`暴击率：${+Number(eq.critRate).toFixed(2)}%`);
+        cardLines.push(`暴击率：${+Number(eq.critRate).toFixed(2)}%`);
       }
       if (eq.critDamage && eq.critDamage > 0) {
-        card.addNewline().addText(`暴击伤害：${+Number(eq.critDamage).toFixed(2)}%`);
+        cardLines.push(`暴击伤害：${+Number(eq.critDamage).toFixed(2)}%`);
       }
-      md.addBlockquote(card);
-      md.addNewline();
+      sections.push({ lines: sectionLines });
+      sections.push({ lines: cardLines });
+    } else {
+      sections.push({ lines: sectionLines });
     }
 
-    md.addNewline();
+    if (result.data.recoveryChanges?.length) {
+      sections.push({ lines: result.data.recoveryChanges });
+    }
 
-    appendRecoveryChanges(md, result.data.recoveryChanges);
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer: [{ label: '我的装备', command: '/我的装备' }] }));
+    void message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '',
+        sections,
+        footer: [{ label: '我的装备', command: '/我的装备' }]
+      })
+    );
   } catch (error) {
     logger.error('装备操作失败:', error);
     const md = Format.createMarkdown();

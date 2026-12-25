@@ -48,9 +48,9 @@ test('guild logs preserve guild title, persisted dates, ordering and paging butt
 test('own applications preserve membership, empty state and quoted cancel controls',async()=>{
  for(const row of receipts.filter(r=>r.op==='guild.my-applications'&&r.result.success)){
   const d=row.result.data,nodes=await render('apps','/我的申请',d),text=textOf(nodes);
-  if(d.hasGuild){assert.ok(text.includes(`您已是【${d.guildNameText}】的成员`));assert.ok(commands(nodes).includes('/我的宗门'));}
-  else if(!d.applications.length){assert.ok(text.includes('您还没有申请加入任何宗门'));assert.ok(commands(nodes).includes('/宗门列表'));}
-  else{assert.ok(text.includes(`待审核：${d.applications.length}条`));for(const app of d.applications){assert.ok(text.includes(`${app.guildNameText} #${app.id} · ${app.statusText}`));assert.ok(text.includes('申请时间：'+handlers.formatGameTime(app.createdAt)));assert.equal(commands(nodes).includes('/取消宗门申请 '+app.id),app.canCancel);}}
+  if(d.hasGuild){assert.ok(text.includes(`宗门：${d.guildNameText}`));assert.ok(commands(nodes).includes('/我的宗门'));}
+  else if(!d.applications.length){assert.ok(text.includes('暂无待审核申请'));assert.ok(commands(nodes).includes('/宗门列表'));}
+  else{assert.ok(text.includes(`待审核 ${d.applications.length} 条`));for(const app of d.applications){assert.ok(text.includes(`${app.guildNameText} #${app.guildId}`));assert.ok(text.includes('状态：'+app.statusText));assert.ok(text.includes('申请编号：'+app.id));assert.ok(text.includes('申请时间：'+handlers.formatGameTime(app.createdAt)));assert.equal(commands(nodes).includes('/取消宗门申请 '+app.id),app.canCancel);}}
  }
 });
 test('guild log failures retain unheaded original feedback without extra API',async()=>{

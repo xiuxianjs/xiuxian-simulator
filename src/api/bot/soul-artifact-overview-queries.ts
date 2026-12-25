@@ -141,12 +141,13 @@ function capability(value: unknown): SoulArtifactOverviewCapability {
     maxLevels: source.maxLevels,
     requiredItemId: source.requiredItemId,
     requiredQuantity: source.requiredQuantity,
-    availableQuantity: source.availableQuantity
+    availableQuantity: source.availableQuantity,
+    synthesisQuantity: source.synthesisQuantity
   })) {
     const parsed = optionalNonNegativeInteger(value, field);
 
     if (parsed !== undefined) {
-      result[field as 'maxLevels' | 'requiredItemId' | 'requiredQuantity' | 'availableQuantity'] = parsed;
+      result[field as 'maxLevels' | 'requiredItemId' | 'requiredQuantity' | 'availableQuantity' | 'synthesisQuantity'] = parsed;
     }
   }
 
@@ -157,7 +158,11 @@ function capability(value: unknown): SoulArtifactOverviewCapability {
   if (needsLevelParameters && missingLevelParameters) {
     throw new Error(`本命物${result.kind === 'upgradeLevel' ? '升级' : '洗涤'}能力字段不完整`);
   }
-  if (result.available && result.kind === 'gradeUpgrade' && (result.requiredQuantity === undefined || result.availableQuantity === undefined)) {
+  if (
+    result.available &&
+    result.kind === 'gradeUpgrade' &&
+    (result.requiredQuantity === undefined || (result.availableQuantity === undefined && result.synthesisQuantity === undefined))
+  ) {
     throw new Error('本命物升品能力字段不完整');
   }
 

@@ -11,6 +11,8 @@ export interface SoulArtifactOverviewCapability {
   requiredItemId?: number;
   requiredQuantity?: number;
   availableQuantity?: number;
+  /** How many missing same-grade materials the server can synthesize from lower-grade copies. */
+  synthesisQuantity?: number;
 }
 
 /** A server-authorized entry point for the complete soul-artifact overview. */

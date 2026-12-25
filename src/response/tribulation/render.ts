@@ -1,18 +1,12 @@
-import { Format } from 'alemonjs';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
+import { buildBubble } from '@src/response/presentation/bubble';
+import type { BubbleSection } from '@src/response/presentation/sections';
 import type { TribulationPanel } from '@src/response-apps/tribulation/app';
 
 export function renderTribulationPanel(panel: TribulationPanel, params: { isPrivate: boolean; bid?: string }) {
-  const content = Format.createMarkdown();
+  const sections: BubbleSection[] =
+    panel.sections.length > 0
+      ? panel.sections.map(section => ({ lines: section.lines, actions: section.buttons }))
+      : [{ plain: true, lines: [panel.emptyText ?? ''] }];
 
-  if (!panel.sections.length && panel.emptyText) {
-    content.addText(panel.emptyText);
-  }
-
-  for (const section of panel.sections) {
-    content.addBlockquote(createQuoteMarkdown(section.lines, section.buttons));
-    content.addNewline();
-  }
-
-  return FormatGui({ ...params, title: panel.title, content, header: panel.header, nav: panel.nav, footer: panel.footer });
+  return buildBubble({ ...params, title: panel.title, header: panel.header, sections, nav: panel.nav, footer: panel.footer });
 }

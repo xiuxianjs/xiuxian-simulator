@@ -33,29 +33,45 @@ release
 
 ### Expose 玩家操作与入口
 
-协议为 `xiuxian.player.v1`，当前版本 `1.325.0`。默认开启；在框架配置中设置 `xiuxian-game.expose.enabled: false` 可关闭。可选的 `allowed_callers` 按插件实际加载名限制调用方，空数组拒绝所有调用。操作取当前 QQ 消息的玩家身份，不能由调用方指定主体 UID；普通业务还会执行服务端准入和结算。完整配置示例见 `alemon.config.example.yaml`。
+协议为 `xiuxian.player.v1`，当前版本 `1.329.0`。默认开启；在框架配置中设置 `xiuxian-game.expose.enabled: false` 可关闭。可选的 `allowed_callers` 按插件实际加载名限制调用方，空数组拒绝所有调用。操作取当前 QQ 消息的玩家身份，不能由调用方指定主体 UID；普通业务还会执行服务端准入和结算。完整配置示例见 `alemon.config.example.yaml`。
+
+`get_attributes` 保留原整数属性。展示暴击率、暴伤和抗暴率时优先使用 `criticalRates`，缺失时读取同名顶层字段。`access.canUseSpiritPet` 表示灵宠入口资格，`spiritPetLifeBonusBps` 为生命加成基点。`resourceRecovery` 包含回灵、回念的合计、生效值、每回合恢复和来源状态。旧服未返回的可选字段会省略，不能按零或未解锁处理。
+
+通过 `get_play_context` 获取玩法目录。传入目录中的 `topic` 和从 1 开始的 `page` 查看能力，每页最多 40 项，按 `totalPages` 翻页。灵宠主题为 `pets`，商运为 `convoy`，宗门活动为 `rivalry`，排行榜为 `rankings`。
 
 常用玩法的查询与操作入口：
 
-| 玩法       | 查询与后续操作                                                                                                                                                                                                       |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 待办       | `get_task_panel` 按分类读取状态和选项；返回的聊天命令只是提示，使用对应 Expose 操作执行。                                                                                                                            |
-| 排行榜     | `get_leaderboard_catalog` 查询目录，再用对应榜单查询读取数据；目录中的聊天命令仅作入口提示。                                                                                                                         |
-| 签到与活跃 | `get_checkin_status` → 对应签到操作；`get_daily_activity` / `get_weekly_activity` 的 `rewards[].requiredPoints` → 对应领取操作。                                                                                     |
-| 主线       | `get_storyline_chapters` 的 `chapterNumber` → `get_storyline_chapter`；章节及关卡编号 → `challenge_storyline` / `sweep_storyline`。                                                                                  |
-| 秘境       | `get_dungeons` 的 `items[].id` → `get_dungeon_detail_by_id` / `challenge_dungeon_by_id` / `sweep_dungeon_by_id` / `start_dungeon_match`。按 ID 查询、挑战或扫荡需先部署配套服务端。                                  |
-| 背包       | `get_inventory` 的 `userItemId` → `consume_inventory_item`；`get_lootboxes` 的 `lootboxId` → `open_lootbox_by_id`。                                                                                                  |
-| 装备与功法 | `get_equipment_bag` 的 `items[].id` → `equip_equipment_by_id`；`get_equipped_detail` 的 `item.id` → `unequip_equipment_by_id`。功法使用对应背包的实例编号。批量分解先准备预览，再使用原引用确认。                    |
-| 商店       | `get_shop_products` 的 `products[].productId` → `preview_shop_purchase` → `confirm_shop_purchase`。                                                                                                                  |
-| 邮件       | `get_emails` 的 `list[]."email.id"` → `get_email_detail` / `claim_email` / `delete_email`；详情查询会标记已读。                                                                                                      |
-| 修行与突破 | `get_meditation_progress` → `start_meditation` / `end_meditation`；`get_realm` → `breakthrough_realm`；`get_meridians` → `pulse_meridian`。以服务端资格和结算为准。                                                  |
-| 灵田       | `get_cave` / `get_cave_plant_options` → `plant_cave_seed`、`water_cave_plots`、`remove_cave_worms`、`remove_cave_weeds`、`harvest_cave_plots`；以地块状态和实际回执为准。                                            |
-| 炼丹与锻造 | `get_alchemy_recipes` → `preview_alchemy` → `confirm_alchemy`；`get_forge_overview` → `preview_forge` → `confirm_forge`。确认使用玩家同意的原预览引用。                                                              |
-| 宗门       | `get_my_guild` / `get_guild_daily` / `get_guild_weekly` → `checkin_guild`、`mine_guild`、`claim_guild_stipend` 等；先核对入宗状态、职位和服务端开放条件。                                                            |
-| 师门与道侣 | `get_master_info`、`get_master_applications`；`get_companion`、`get_companion_tasks` → 传功、签到、双修等对应动作。申请处理使用原申请编号和服务端状态。                                                              |
-| 赠礼       | `get_gift_targets` 按礼物名称查询候选好友 → `get_gift_options` 查看目标的礼物库存和限制 → `send_gift`；以服务端实际结算为准。                                                                                        |
-| 物品转赠   | `get_gift_targets` 可指定类别检查物品 → `send_direct_item` 使用目标 UID、物品名称、类别和数量直接转赠；资格、库存与锁定状态由服务端校验。                                                                            |
-| 神魂与渡劫 | `get_soul_path` → 对应预览及 `confirm_soul_path`；`get_tribulation_preparation` / `promote_realm` → 按事件状态 `open_tribulation`、`preview_tribulation` → `confirm_tribulation`。确认保留原凭据，实际结果重新查询。 |
+| 玩法           | 查询与后续操作                                                                                                                                                                                                       |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 储物袋与图鉴   | `search_inventory` → `continue_inventory_search`，宝物图鉴见 `get_treasure_catalog`。                                                                                                                                |
+| 灵宠           | `get_spirit_pet_encounters` → `claim_spirit_pet_encounters` → `get_spirit_pets` → `get_spirit_pet_detail`，饲养位见 `get_spirit_pet_pasture`，万灵图见 `get_spirit_pet_bestiary`。                                   |
+| 灵宠培养       | `get_spirit_pet_training_options` → `preview_spirit_pet_feed` 或 `preview_spirit_pet_devour` → `confirm_spirit_pet_training`。吞噬材料灵宠不可撤销，越境突破须明确接受无法出战。                                     |
+| 灵宠配装与上架 | `get_spirit_pet_loadout_candidates` → `begin_spirit_pet_loadout`，仅返回原引用时需 `confirm_spirit_pet_loadout`。上架走 `get_sellable_spirit_pets` → `preview_spirit_pet_listing` → `confirm_spirit_pet_listing`。   |
+| 炼体           | `get_body_training` → `preview_body_training_start`、`preview_body_training_materials` 或 `preview_body_training_breakthrough` → `confirm_body_training`，用 `get_body_training_history` 核对。                      |
+| 宗门活动       | `guild_rivalry` 首次传 dashboard，按原选项参与踢馆、押镖、攻擂或神兽活动。需要确认时调用 `confirm_guild_rivalry`，周榜见 `get_guild_rivalry_ranking`。                                                               |
+| 商运           | `get_shop_raid_board` → `preview_shop_raid_fight` → `confirm_shop_raid_fight`，用 `get_shop_raid_attempt` 核对。打劫队见 `get_raid_crews`，状态见 `get_status_effects`。                                             |
+| 奇遇与追击     | `get_pending_encounter` → `claim_online_encounter`，奇遇编号保留字符串。追击走 `get_pursuit_board` → `preview_pursuit_fight` → `confirm_pursuit_fight`。                                                             |
+| 回收           | `get_recyclable_items` → `preview_recycle` → `get_recycle_details` → `confirm_recycle` 或 `cancel_recycle`。只按服务端实际回执判断结算。                                                                             |
+| 公开资料与模拟 | `get_public_player_loadout`、`compare_battle_power`；模拟用 `get_scarecrow_loadout` → `get_scarecrow_candidates` → `save_scarecrow_loadout` → `challenge_scarecrow_loadout`。                                        |
+| 日常           | `get_fate_odds`、`preview_fate`、`resume_fate`、`vitality_activity`。万花坊须开启配置并在私聊调用 `get_wanhuafang`。群主先在目标群调用 `get_group_owner_benefit`，明细和发放仅限私聊。                               |
+| 垂钓与兑换     | `get_fishing_daily_supply` → `claim_fishing_daily_supply`，`renew_fishing_session` 沿用原会话。秘宝商人用 `get_treasure_merchant` 查询价格后按原单价调用 `exchange_treasure_merchant`。                              |
+| 待办           | `get_task_panel` 按分类读取状态和选项；返回的聊天命令只是提示，使用对应 Expose 操作执行。                                                                                                                            |
+| 排行榜         | `get_leaderboard_catalog` 查询目录，再用对应榜单查询读取数据；目录中的聊天命令仅作入口提示。                                                                                                                         |
+| 签到与活跃     | `get_checkin_status` → 对应签到操作；`get_daily_activity` / `get_weekly_activity` 的 `rewards[].requiredPoints` → 对应领取操作。                                                                                     |
+| 主线           | `get_storyline_chapters` 的 `chapterNumber` → `get_storyline_chapter`；章节及关卡编号 → `challenge_storyline` / `sweep_storyline`。                                                                                  |
+| 秘境           | `get_dungeons` 的 `items[].id` → `get_dungeon_detail_by_id` / `challenge_dungeon_by_id` / `sweep_dungeon_by_id` / `start_dungeon_match`。按 ID 查询、挑战或扫荡需先部署配套服务端。                                  |
+| 背包           | `get_inventory` 的 `userItemId` → `consume_inventory_item`；`get_lootboxes` 的 `lootboxId` → `open_lootbox_by_id`。                                                                                                  |
+| 装备与功法     | `get_equipment_bag` 的 `items[].id` → `equip_equipment_by_id`；`get_equipped_detail` 的 `item.id` → `unequip_equipment_by_id`。功法使用对应背包的实例编号。批量分解先准备预览，再使用原引用确认。                    |
+| 商店           | `get_shop_products` 的 `products[].productId` → `preview_shop_purchase` → `confirm_shop_purchase`。                                                                                                                  |
+| 邮件           | `get_emails` 的 `list[]."email.id"` → `get_email_detail` / `claim_email` / `delete_email`；详情查询会标记已读。                                                                                                      |
+| 修行与突破     | `get_meditation_progress` → `start_meditation` / `end_meditation`；`get_realm` → `breakthrough_realm`；`get_meridians` → `pulse_meridian`。以服务端资格和结算为准。                                                  |
+| 灵田           | `get_cave` / `get_cave_plant_options` → `plant_cave_seed`、`water_cave_plots`、`remove_cave_worms`、`remove_cave_weeds`、`harvest_cave_plots`；以地块状态和实际回执为准。                                            |
+| 炼丹与锻造     | `get_alchemy_recipes` → `preview_alchemy` → `confirm_alchemy`；`get_forge_overview` → `preview_forge` → `confirm_forge`。确认使用玩家同意的原预览引用。                                                              |
+| 宗门           | `get_my_guild` / `get_guild_daily` / `get_guild_weekly` → `checkin_guild`、`mine_guild`、`claim_guild_stipend` 等；先核对入宗状态、职位和服务端开放条件。                                                            |
+| 师门与道侣     | `get_master_info`、`get_master_applications`；`get_companion`、`get_companion_tasks` → 传功、签到、双修等对应动作。申请处理使用原申请编号和服务端状态。                                                              |
+| 赠礼           | `get_gift_targets` 按礼物名称查询候选好友 → `get_gift_options` 查看目标的礼物库存和限制 → `send_gift`；以服务端实际结算为准。                                                                                        |
+| 物品转赠       | `get_gift_targets` 可指定类别检查物品 → `send_direct_item` 使用目标 UID、物品名称、类别和数量直接转赠；资格、库存与锁定状态由服务端校验。                                                                            |
+| 神魂与渡劫     | `get_soul_path` → 对应预览及 `confirm_soul_path`；`get_tribulation_preparation` / `promote_realm` → 按事件状态 `open_tribulation`、`preview_tribulation` → `confirm_tribulation`。确认保留原凭据，实际结果重新查询。 |
 
 每次写操作后以服务端回执为准，再重新查询受影响的状态。部分成功、待确认和拒绝不能报告为完整成功；确认操作必须使用用户同意的原预览引用。
 

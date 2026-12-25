@@ -41,7 +41,7 @@ const receipts=[...output.matchAll(/ROBOT_GUILD_ROLE_QUERY_RESPONSE=([^|]+)\|([^
 test('role options retain self exclusion and exact backend-authorized role buttons',async()=>{
  for(const row of receipts.filter(r=>r.op==='guild.role-options'&&r.result.success)){
   const d=row.result.data,nodes=await render('roles','/宗门改职',d),text=textOf(nodes);
-  assert.ok(text.includes('【'+d.guildName+'】职位变更'));assert.ok(text.includes('职位：'+d.roles.map(r=>r.name).join('、')));
+  assert.ok(text.includes('宗门改职'));assert.ok(text.includes('宗门：'+d.guildName));assert.ok(text.includes('职位：'+d.roles.map(r=>r.name).join('、')));
   for(const m of d.members)for(const role of d.roles)assert.equal(commands(nodes).includes(`/设置身份为 ${role.name} ${m.userId}`),m.userId!==1&&m.appointableRoles.some(r=>r.id===role.id));
   assert.ok(commands(nodes).includes('/宗门成员列表'));assert.ok(commands(nodes).includes('/我的宗门'));
  }
@@ -49,9 +49,9 @@ test('role options retain self exclusion and exact backend-authorized role butto
 test('transfer preserves ranked candidates, confirm seconds, and original successful result',async()=>{
  for(const row of receipts.filter(r=>r.op==='guild.leadership-transfer'&&r.result.success)){
   const d=row.result.data,nodes=await render('transfer','/宗主转让 1',d),text=textOf(nodes);
-  if(d.outcome==='candidates'){assert.ok(text.includes('近7天活跃度排行'));for(const m of d.candidates){assert.ok(text.includes(`【${m.index}】${m.name}（${m.roleName}）`));assert.ok(commands(nodes).includes('/宗主转让 '+m.index));}}
-  else if(d.outcome==='confirmation_required'){assert.ok(text.includes('⚠️ '+d.message));assert.ok(text.includes('确认有效期：60秒'));assert.ok(commands(nodes).includes('/宗主转让 1'));}
-  else assert.ok(text.includes('✅ '+d.message));
+  if(d.outcome==='candidates'){assert.ok(text.includes('本周活跃度'));for(const m of d.candidates){assert.ok(text.includes(`${m.name} · 候选序号 ${m.index}`));assert.ok(commands(nodes).includes('/宗主转让 '+m.index));}}
+  else if(d.outcome==='confirmation_required'){assert.ok(text.includes(d.message));assert.ok(text.includes('待确认转让'));assert.ok(text.includes('确认有效期：60秒'));assert.ok(commands(nodes).includes('/宗主转让 1'));}
+  else assert.ok(text.includes(d.message));
  }
 });
 test('role and transfer refusals remain unheaded text without extra requests',async()=>{
@@ -61,7 +61,7 @@ test('role and transfer refusals remain unheaded text without extra requests',as
 });
 test('transport failures send original error and never retry',async()=>{
  state.transportError=true;
- try{for(const name of ['roles','transfer']){const nodes=await render(name,name==='roles'?'/宗门改职':'/宗主转让',{});assert.ok(textOf(nodes).includes('网络超时'));}}
+ try{for(const name of ['roles','transfer']){const nodes=await render(name,name==='roles'?'/宗门改职':'/宗主转让',{});assert.ok(textOf(nodes).includes('列表加载失败'));}}
  finally{state.transportError=false;}
 });
 

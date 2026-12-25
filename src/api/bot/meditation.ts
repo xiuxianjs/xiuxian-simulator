@@ -1,3 +1,4 @@
+import { parseCultivationExperience, type CultivationExperienceBreakdown } from './cultivation-experience';
 import { repeatPresentationHeaders } from './repeat-presentation';
 import { parseNormalExperienceGained, parseTreasureEffects, type TreasureEffectNotice } from './treasure-effects';
 import type { BackendRequestContext } from './context';
@@ -41,6 +42,7 @@ export type BackendMeditationBoost = {
   remainingMinutes?: number;
 };
 export type BackendMeditationStart = BackendMeditationBenefits & {
+  summary?: BackendMeditationSettlementSummary;
   insightChanceText?: string;
   bonusLines?: string[];
   boost?: BackendMeditationBoost;
@@ -60,8 +62,16 @@ export type BackendMeditationStart = BackendMeditationBenefits & {
   bonusLine: string;
 };
 
+type BackendMeditationSettlementSummary = CultivationExperienceBreakdown & {
+  totalQi: number;
+  boostCost: number;
+  effects: string[];
+};
+
 export type BackendMeditationEnd = BackendMeditationBenefits & {
+  summary?: BackendMeditationSettlementSummary;
   treasureEffects?: TreasureEffectNotice[];
+  talismanUses?: { name: string; consumedUses: number; remainingUses: number; experience: number }[];
   normalExperienceGained?: number;
   bonusLines?: string[];
   boost?: BackendMeditationBoost;
@@ -194,6 +204,7 @@ export function parseMeditationStart(value: unknown): BackendMeditationStart {
 
   return {
     ...benefits(row),
+    ...(row.summary === undefined ? {} : { summary: parseMeditationSettlementSummary(row.summary) }),
     ...(row.insightChanceText === undefined ? {} : { insightChanceText: text(row.insightChanceText) }),
     ...(row.bonusLines === undefined ? {} : { bonusLines: parseBonusLines(row.bonusLines) }),
     ...(row.boost === null || row.boost === undefined ? {} : { boost: parseBoost(row.boost) }),
@@ -244,10 +255,41 @@ export async function settleBackendMeditation(
   return parseMeditationEnd(row);
 }
 
-export function parseMeditationEnd(value: unknown): BackendMeditationEnd {
-  const row = record(value);
+function parseMeditationSettlementSummary(value: unknown): BackendMeditationSettlementSummary {
+  const summary = record(value);
 
   return {
+    ...parseCultivationExperience(summary),
+    totalQi: numeric(summary.totalQi, true),
+    boostCost: numeric(summary.boostCost, true),
+    effects: parseBonusLines(summary.effects)
+  };
+}
+
+export function parseMeditationEnd(value: unknown): BackendMeditationEnd {
+  const row = record(value);
+  const talismanUses = row.talismanUses;
+
+  if (talismanUses !== undefined && !Array.isArray(talismanUses)) {
+    throw new Error('闭关符箓结算数据不完整');
+  }
+
+  return {
+    ...(row.summary === undefined ? {} : { summary: parseMeditationSettlementSummary(row.summary) }),
+    ...(talismanUses === undefined
+      ? {}
+      : {
+          talismanUses: talismanUses.map(value => {
+            const item = record(value);
+
+            return {
+              name: text(item.name),
+              consumedUses: numeric(item.consumedUses, true),
+              remainingUses: numeric(item.remainingUses, true),
+              experience: numeric(item.experience, true)
+            };
+          })
+        }),
     ...(row.treasureEffects === undefined ? {} : { treasureEffects: parseTreasureEffects(row.treasureEffects) }),
     ...(row.normalExperienceGained === undefined ? {} : { normalExperienceGained: parseNormalExperienceGained(row.normalExperienceGained) }),
     ...benefits(row),

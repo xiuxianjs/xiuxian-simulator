@@ -122,7 +122,7 @@ export function parseMasterInteraction(value: unknown, action: '传功' | '赐�
   const lines = [`${action}成功。`, typeof raw.discipleMid === 'string' && raw.discipleMid ? `徒弟 MID：${raw.discipleMid}` : `徒弟 UID：${discipleId}`];
 
   if (Number.isSafeInteger(raw.rewardExperience) && (raw.rewardExperience as number) > 0) {
-    lines.push(`基础修为奖励：${raw.rewardExperience}（实际到账受境界修为上限限制）`);
+    lines.push(`徒弟修为奖励：${raw.rewardExperience}`);
   }
   if (Number.isSafeInteger(raw.virtueExperience) && (raw.virtueExperience as number) >= 0) {
     lines.push(`当前师德：${raw.virtueExperience}`);
@@ -249,21 +249,37 @@ export function parseMasterDecision(value: unknown): { outcome: 'list'; received
   throw new Error('师徒审批响应不完整');
 }
 
+function masterBlessingLine(value: unknown): string | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return undefined;
+  }
+
+  const { percent, hours } = value as Record<string, unknown>;
+
+  if (typeof percent !== 'number' || typeof hours !== 'number' || !Number.isSafeInteger(percent) || !Number.isSafeInteger(hours) || percent <= 0 || hours <= 0) {
+    return undefined;
+  }
+
+  return `「师门赐福」修为 +${percent}% · 持续 ${hours} 小时`;
+}
+
 export function parseMasterTargetAction(
   value: unknown,
   action: '传功' | '赐福' | '赐丹' | '逐出师门' | '拜师'
-): { outcome: 'usage' } | { outcome: 'result'; message: string } {
+): { outcome: 'usage'; blessingLine?: string } | { outcome: 'result'; message: string } {
   const data = record(value);
 
+  const blessingLine = action === '赐福' ? masterBlessingLine(data.blessingEffect) : undefined;
+
   if (data.outcome === 'usage') {
-    return { outcome: 'usage' };
+    return { outcome: 'usage', ...(blessingLine ? { blessingLine } : {}) };
   }
   if (data.outcome !== 'result' || !Number.isSafeInteger(data.targetUid) || Number(data.targetUid) <= 0) {
     throw new Error('师徒操作响应不完整');
   }
   const parsed = action === '传功' || action === '赐福' ? parseMasterInteraction(data, action, Number(data.targetUid)) : parseMasterAction(data);
 
-  return { outcome: 'result', message: parsed.message };
+  return { outcome: 'result', message: blessingLine ? `${parsed.message}\n${blessingLine}` : parsed.message };
 }
 
 export function parseMasterClaimTitle(value: unknown): { title: string } {

@@ -1,4 +1,3 @@
-import { appendRecoveryChanges } from '@src/utils/resourceRecoveryDisplay';
 import { withBusinessRecovery } from '@src/response/businessRecovery';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
 import { sendMiddlewareReply } from '@src/response/middlewareReply';
@@ -7,8 +6,8 @@ import { SKILL_TYPE_MAP } from '@src/constants';
 import { parseBackendSkillBookUnequip } from '@src/api/bot/skill-book-unequip';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
 
 /** 创建换下功法指令处理器（战技、被动技、神通）。 */
 const createUnequipHandler = (skillTypeName: string) => {
@@ -62,12 +61,17 @@ const createUnequipHandler = (skillTypeName: string) => {
       }
     };
     const successMessage = ['✅ 换下成功', '', `【${unequipResult.skillBook.name}】`, `类型: ${unequipResult.skillBook.skillType}`].join('\n');
-    const md = Format.createMarkdown();
+    const sections = [{ lines: successMessage.split('\n') }, ...(response.data.recoveryChanges?.length ? [{ lines: response.data.recoveryChanges }] : [])];
 
-    md.addText(successMessage);
-    appendRecoveryChanges(md, response.data.recoveryChanges);
-    md.addNewline();
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer: [{ label: '查看我的功法', command: '/我的功法' }] }));
+    void message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '',
+        sections,
+        footer: [{ label: '查看我的功法', command: '/我的功法' }]
+      })
+    );
   });
 };
 

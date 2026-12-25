@@ -176,6 +176,8 @@ export function createGameRouter() {
 
     // 引导按钮也必须精确匹配并发起 V2 请求；后端准入负责推进/跳过。
     xiuxian.use(['继续', '跳过剧情', '跳过引导', '跳过'], () => import('@src/response/guide/action/res'));
+    // 「引气入体」是独立动作，不再复用旧版的 /跳过引导。
+    xiuxian.use('引气入体', () => import('@src/response/guide/enter/res'));
 
     // 任务链
     xiuxian.use(
@@ -266,6 +268,14 @@ export function createGameRouter() {
     );
 
     // 个人信息链
+    xiuxian.use(
+      '全部资产',
+      withAccessFacts(['resourceSettlement', 'homeOverview'], () => import('@src/response/message/me/assets'))
+    );
+    xiuxian.use(
+      '个人中心',
+      withAccessFacts(['resourceSettlement', 'homeOverview'], () => import('@src/response/message/me/center'))
+    );
     xiuxian.use(
       ['我', '我的信息', '我的资料', '我的编号', '我的控制台', '个人信息', '个人资料', '个人编号', '个人控制台'],
       withAccessFacts(['resourceSettlement', 'homeOverview'], () => measureTransportStage('home.route.import', () => import('@src/response/message/me/res')))
@@ -1296,6 +1306,7 @@ export function createGameRouter() {
           seclusion.use('配置接受队伍邀请', () => import('@src/response/message/config/teamInviteEnabled/res'));
           seclusion.use('配置自动同意队伍邀请', () => import('@src/response/message/config/autoAcceptInvite/res'));
           seclusion.use('配置信息隐藏', () => import('@src/response/message/config/hideProfile/res'));
+          seclusion.use('配置修为溢出确认', () => import('@src/response/message/config/experienceOverflowConfirmation/res'));
           seclusion.use(['配置灵晶确认', '配置道晶确认'], () => import('@src/response/message/config/confirmThreshold/res'));
           seclusion.use('领取宗门俸禄', () => import('@src/response/guild/stipend/res'));
           seclusion.use(['领取宗门日活奖励', '领取宗门周活奖励'], () => import('@src/response/guild/claimMilestone/res'));
@@ -1377,6 +1388,8 @@ export function createGameRouter() {
             meditation.use(['一键挑战', '连续爬塔'], () => import('@src/response/ranking/batchChallenge/res'));
             meditation.use(['扫荡秘境', '扫荡免费秘境'], () => import('@src/response/dungeon/sweep/res'));
             meditation.use('扫荡排名', () => import('@src/response/ranking/sweepLower/res'));
+            meditation.use('确认修为溢出', () => import('@src/response/experienceOverflow/confirm/res'));
+            meditation.use('今日不再提醒修为溢出', () => import('@src/response/experienceOverflow/snooze/res'));
 
             meditation.use(
               [

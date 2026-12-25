@@ -1,5 +1,5 @@
 import { formatDamage } from '@src/utils/formatHelper';
-import { BattleFormatGui } from '@src/utils/battleMemoryMessage';
+import { buildBattleBubble } from '@src/utils/battleMemoryMessage';
 import { useMessage } from '@src/utils/useMessage';
 /**
  * 稻草人伤害测试
@@ -73,73 +73,47 @@ export default onResponse(selects, async e => {
 
   // 格式化伤害统计摘要
   const { summary, logId, rounds, target } = result.data;
-  const md = Format.createMarkdown();
-
-  md.addBold(simulation ? '稻草人 · 配装挑战' : '稻草人伤害测试');
-  md.addNewline();
-  md.addText(`测试回合：${rounds} | 总伤害：${formatDamage(summary.totalDamage)}`);
-  md.addNewline();
-  md.addNewline();
+  const lines: (string | { bold: string })[] = [
+    { bold: simulation ? '稻草人 · 配装挑战' : '稻草人伤害测试' },
+    `测试回合：${rounds} | 总伤害：${formatDamage(summary.totalDamage)}`
+  ];
 
   if (target) {
-    md.addText(`标准靶：${target.realmName}｜生命 ${formatDamage(target.hp)}`);
-    md.addNewline();
-    md.addText(`物防 ${formatDamage(target.physicalDefense)}｜法防 ${formatDamage(target.magicDefense)}`);
-    md.addNewline();
-    md.addText('靶子不行动、不死亡；百分比伤害按上述生命基准计算。');
-    md.addNewline();
-    md.addNewline();
+    lines.push(
+      `标准靶：${target.realmName}｜生命 ${formatDamage(target.hp)}`,
+      `物防 ${formatDamage(target.physicalDefense)}｜法防 ${formatDamage(target.magicDefense)}`,
+      '靶子不行动、不死亡；百分比伤害按上述生命基准计算。'
+    );
   }
-
   if (simulation) {
     const overrides = result.data.overrides ?? [];
 
-    md.addText(
+    lines.push(
       `配装：${overrides.length ? overrides.map(item => item.name + (item.value === undefined ? '' : `（${item.value}）`)).join('、') : '全部沿用当前'}`
     );
-    md.addNewline();
-    md.addNewline();
   }
-
-  // 技能统计
-  md.addBold('技能统计');
-  md.addNewline();
-
+  lines.push({ bold: '技能统计' });
   for (const skill of summary.skills) {
-    md.addText(`${skill.skillName}：${skill.count}次 / ${formatDamage(skill.totalDamage)}伤害 (${skill.damageShareText}%)`);
-    md.addNewline();
+    lines.push(`${skill.skillName}：${skill.count}次 / ${formatDamage(skill.totalDamage)}伤害 (${skill.damageShareText}%)`);
   }
-
-  // Buff 伤害（仅当存在时显示）
   if (summary.buffDamage > 0) {
-    md.addNewline();
-    md.addBold(`Buff伤害：${formatDamage(summary.buffDamage)}`);
-    md.addNewline();
-    md.addText(`持续伤害(DOT)：${formatDamage(summary.buffDamage)}伤害 (${summary.buffDamageShareText}%)`);
-    md.addNewline();
+    lines.push(
+      { bold: `Buff伤害：${formatDamage(summary.buffDamage)}` },
+      `持续伤害(DOT)：${formatDamage(summary.buffDamage)}伤害 (${summary.buffDamageShareText}%)`
+    );
   }
-
-  // 暴击统计
-  md.addNewline();
-  md.addBold('暴击统计');
-  md.addNewline();
-
-  md.addText(`暴击次数：${summary.critCount} / 攻击${summary.totalSkillAttacks}次 / 暴击率：${summary.critRateText}%`);
-  md.addNewline();
-
+  lines.push({ bold: '暴击统计' }, `暴击次数：${summary.critCount} / 攻击${summary.totalSkillAttacks}次 / 暴击率：${summary.critRateText}%`);
   if (summary.maxSingleDamage > 0) {
-    md.addText(`最大单次伤害：${formatDamage(summary.maxSingleDamage)}（回合${summary.maxSingleDamageRound} ${summary.maxSingleDamageSkill}）`);
+    lines.push(`最大单次伤害：${formatDamage(summary.maxSingleDamage)}（回合${summary.maxSingleDamageRound} ${summary.maxSingleDamageSkill}）`);
   }
-
-  // 双平台发送
 
   await message.send(
-    await BattleFormatGui(
+    buildBattleBubble(
       {
         isPrivate,
         bid,
         title: '',
-        content: md,
+        sections: [{ lines }],
         footer: [
           { label: '文字记录', command: `/查看战斗过程 ${logId}` },
           { label: '再次挑战', command: simulation ? `/稻草人配装挑战 ${rounds}` : '/挑战稻草人' },

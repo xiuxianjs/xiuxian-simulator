@@ -94,10 +94,18 @@ export default onResponse(selects, async e => {
         ])
       );
     } else if (category === '修炼') {
+      const overflowConfirmation = config.experienceOverflowConfirmation !== false;
+
       sections.push(
         setting('闭关设置', config.meditationAutoBoost ? '自动加速已开启' : '自动加速已关闭', '在修行静室查看闭关条件及自动加速设置。', [
           { label: '查看洞府', command: '/我的洞府' }
         ]),
+        setting(
+          '修为溢出确认',
+          overflowConfirmation ? '开启' : '关闭',
+          overflowConfirmation ? '修为将超过上限时先确认；确认后仍只入账到上限。' : '修为超过上限时直接按上限入账，不再二次确认。',
+          [{ label: overflowConfirmation ? '关闭' : '开启', command: `/配置修为溢出确认 ${overflowConfirmation ? '关闭' : '开启'}` }]
+        ),
         {
           title: '购置确认',
           lines: [

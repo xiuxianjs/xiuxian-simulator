@@ -1,3 +1,4 @@
+import { roundLines } from './round';
 import { onResponse, useEvent } from 'alemonjs';
 import { parsePKCommandInteger } from '@src/api/bot/pk-management';
 import { selects } from '@src/response/config';
@@ -64,39 +65,6 @@ function ordinarySettlementLines(value: unknown): string[] {
     `修为：${to} +${experience} · ${from} +${victimExperience}`,
     changes.length > 0 ? `财物：${from} → ${to} · ${changes.join('、')}` : '财物：双方无变化'
   ];
-}
-
-function roundLines(data: Record<string, unknown>): string[] {
-  if (!Array.isArray(data.actions)) {
-    throw new Error('商运战报无效');
-  }
-
-  const names = record(data.names);
-  const name = (id: unknown) => (typeof id === 'string' && typeof names[id] === 'string' ? names[id] : undefined);
-  const entries = (value: unknown) => (Array.isArray(value) ? value.map(record) : []);
-
-  return data.actions.map(raw => {
-    const action = record(raw);
-    const effects = [
-      ...entries(action.damageResults).map(hit => hit.dodged === true
-          ? `${name(hit.targetId) ?? '未知目标'}闪避`
-          : `${name(hit.targetId) ?? '未知目标'}受伤 ${hit.actualDamage}${hit.crit === true ? '（暴击）' : ''}${hit.killed === true ? '（倒地）' : ''}${hit.shieldAbsorbed ? `（护盾吸收 ${hit.shieldAbsorbed}）` : ''}`
-      ),
-      ...entries(action.healResults).map(heal => `${name(heal.targetId) ?? '未知目标'}回复 ${heal.actual}`),
-      ...entries(action.tickEffects).map(tick => `${tick.buffName} ${tick.kind === 'heal' ? '回复' : tick.kind === 'damage' ? '伤害' : '生效'} ${tick.amount}`),
-      ...entries(action.appliedBuffs).map(buff => `${buff.targetName}获得「${buff.buffName}」`),
-      ...entries(action.removedBuffs).map(buff => `${buff.targetName}失去「${buff.buffName}」`)
-    ];
-
-    if (typeof action.mpGain === 'number' && action.mpGain > 0) {
-      effects.push(`灵力 +${action.mpGain}`);
-    }
-    if (typeof action.mentalGain === 'number' && action.mentalGain > 0) {
-      effects.push(`念力 +${action.mentalGain}`);
-    }
-
-    return `行动：${name(action.actor) ?? action.actorName ?? '未知'} · ${typeof action.skillName === 'string' && action.skillName ? action.skillName : '行动'}${effects.length ? ` · ${effects.join('、')}` : ''}`;
-  });
 }
 
 function scheduleLines(value: unknown): string[] {
@@ -260,7 +228,7 @@ function statusEffectLines(effect: Record<string, unknown>) {
       return [`升级功法时可选用 · 灵石减 ${rate}% · 单张最多抵 ${quota} 灵石 · 剩 ${uses} 次`, expires, source];
     default:
       return effect.byUse === true
-        ? [`闭关基础修为 +${rate}% · 剩 ${uses} 次`, '每结算 1 小时用 1 次，闲置不消耗。', source]
+        ? [`闭关基础修为 +${rate}% · 剩 ${uses} 次`, '每次覆盖 1 个符合条件的闭关小时', source]
         : [`闭关基础修为 +${rate}% · ${expires}`, source];
   }
 }
@@ -399,12 +367,6 @@ export default onResponse(selects, async event => {
           same.push(effect);
           groups.set(code, same);
         }
-        const total = Math.min(
-          10000,
-          effects
-            .filter(effect => effect.pending !== true && (!effect.code || effect.code === 'yang_yuan' || effect.code === 'da_zhou_tian'))
-            .reduce((sum, effect) => sum + Number(effect.rateBps), 0)
-        );
         const detail = args[0];
         const entries = detail ? [...groups.entries()].filter(([code]) => code === detail) : [...groups.entries()];
         const pageSize = 8;
@@ -453,8 +415,7 @@ export default onResponse(selects, async event => {
         await message.send(
           listBubble({
             ...common,
-            title:
-              detail && entries.length ? `${String(entries[0][1][0].name)}详情` : total > 0 && !detail ? `我的状态｜闭关基础修为 +${total / 100}%` : '我的状态',
+            title: detail && entries.length ? `${String(entries[0][1][0].name)}详情` : '我的状态',
             items: items.length ? items : [{ lines: ['当前没有生效或待续的符箓。'] }],
             nav: detail && pages > 1 ? { current: page, total: pages, count: detailCount, command: `/我的状态 ${detail} {page}` } : undefined,
             footer: [{ label: detail ? '返回我的状态' : '刷新状态', command: '/我的状态' }]

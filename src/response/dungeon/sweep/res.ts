@@ -1,3 +1,4 @@
+import { settledExperienceEffectLines } from '../experienceBonus';
 import { checkEncounterAfterPanel } from '@src/response/onlineEncounter/afterPanel';
 import { useMessage } from '@src/utils/useMessage';
 /**
@@ -13,7 +14,7 @@ import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
 import { withBusinessRecovery } from '@src/response/businessRecovery';
 import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
-import { appendTreasureEffects } from '@src/response/treasureEffects';
+import { appendCompactTreasureEffects } from '@src/response/treasureEffects';
 import { buildBubble, section } from '@src/response/presentation';
 import { freeSweepSections } from './freeView';
 import { spiritPetBatchAction } from './view';
@@ -83,12 +84,17 @@ export default onResponse(selects, async e => {
   // 构建结算展示
   const contentMd = Format.createMarkdown();
 
-  contentMd.addText(`${d.dungeonName} × ${d.times} | 精力 -${d.totalSpiritCost} | 修为 +${d.totalExp}`);
+  contentMd.addText(`${d.dungeonName} × ${d.times} · 精力 -${d.totalSpiritCost}`);
+  contentMd
+    .addNewline()
+    .addText(
+      [
+        `修为：${d.totalExp}`,
+        ...settledExperienceEffectLines(d.experienceBonusText)
+      ].join('\n')
+    );
   if (d.mentalTalismanSaved) {
     contentMd.addNewline().addText(`符箓节省精力 ${d.mentalTalismanSaved} 点`);
-  }
-  if (d.experienceBonusText?.trim()) {
-    contentMd.addNewline().addText('其中：' + d.experienceBonusText);
   }
   contentMd.addNewline();
 
@@ -106,7 +112,7 @@ export default onResponse(selects, async e => {
   if (d.spiritPetBatch) {
     contentMd.addText(`灵宠事件：本批命中 ${d.spiritPetBatch.count} 只 · 收取期限见事件页`).addNewline();
   }
-  appendTreasureEffects(contentMd, d.treasureEffects);
+  appendCompactTreasureEffects(contentMd, d.treasureEffects);
   contentMd.addNewline();
   contentMd.addNewline();
   if (partial) {

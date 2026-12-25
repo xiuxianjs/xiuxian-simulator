@@ -1,5 +1,6 @@
+import { settledExperienceEffectLines } from '@src/response/dungeon/experienceBonus';
 import { useMessage } from '@src/utils/useMessage';
-import { appendTreasureEffects } from '@src/response/treasureEffects';
+import { compactTreasureEffects } from '@src/response/treasureEffects';
 /**
  * 双修指令
  */
@@ -88,21 +89,20 @@ export default onResponse(selects, async e => {
 
       return;
     }
+    const experience = result.experienceBreakdown?.totalExperience ?? result.creditedExperience;
     const lines = [
-      '状态：双修成功（今日次数已使用，1 次／日）。',
-      '条件：灵契达到同心。',
-      '灵息交融，双修已毕。',
-      ...(result.creditedExperience === undefined ? ['你的修为：已结算'] : [`你的修为：+${result.creditedExperience}`]),
-      ...(result.normalExperienceGained === undefined || result.normalExperienceGained === result.creditedExperience
-        ? []
-        : [`基础修为：+${result.normalExperienceGained}`]),
-      result.partnerCreditedExperience === undefined ? '道侣修为：已结算' : `道侣修为：+${result.partnerCreditedExperience}`,
-      `同心值：+${result.tongxinGained}`,
-      '说明：双方收益分别结算至各自账户。'
+      '状态：双修成功 · 今日次数已使用',
+      experience === undefined ? '修为：已结算' : `修为：${experience}`,
+      result.partnerCreditedExperience === undefined ? '道侣修为：已结算' : `道侣修为：${result.partnerCreditedExperience}`,
+      `同心值：+${result.tongxinGained}`
     ];
     const md = Format.createMarkdown().addBlockquote(section({ lines }));
 
-    appendTreasureEffects(md, result.treasureEffects);
+    const effects = [...settledExperienceEffectLines(result.experienceBonusText), ...compactTreasureEffects(result.treasureEffects)];
+
+    if (effects.length) {
+      md.addNewline().addBlockquote(section({ lines: effects }));
+    }
     await message.send(FormatGui({ isPrivate, bid, title: '道侣 · 双修', content: md, footer: [[companionTasks], [backToCompanion]] }));
   } catch {
     await view.pending();

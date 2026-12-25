@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
+import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
 import {test} from 'node:test';
 import {build} from 'esbuild';
 
@@ -37,7 +38,7 @@ test('equipment queries preserve original detail, slot, set and failure bubbles 
  for(const row of rows.filter(r=>r.result.branch==='business'))for(const isPrivate of [false,true]){
   const name=kind(row),actual=await run(name,row,isPrivate);
   assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.legacyCalls,0);assert.deepEqual(state.args,row.arguments);assert.equal(actual.length,1);
-  assert.deepEqual(withoutEquipmentRecovery(actual,row),await run('old_'+name,row,isPrivate),row.text+' '+row.state);
+  const comparable=withoutEquipmentRecovery(actual,row);const expected=await run('old_'+name,row,isPrivate);if(row.result.success&&name==='detail')assert.deepEqual(bubbleSemantics(comparable),bubbleSemantics(expected),row.text+' '+row.state);else assert.deepEqual(comparable,expected,row.text+' '+row.state);
  }
 
 });

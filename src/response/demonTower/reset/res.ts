@@ -8,6 +8,7 @@ import { parseReset } from '@src/api/bot/demon-tower-actions';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -41,18 +42,14 @@ export default onResponse(selects, async e => {
   if (loaded.handled) {
     return;
   }
-  const md = Format.createMarkdown();
-
-  md.addText(loaded.data.message);
-  md.addNewline();
-  md.addNewline();
 
   void message.send(
-    FormatGui({
+    buildBubble({
       isPrivate,
       bid,
-      title: '',
-      content: md,
+      title: '妖塔重置',
+      status: 'done',
+      sections: [{ lines: [loaded.data.message] }],
       footer: [
         { label: '挑战1🌟', command: '/妖塔挑战 1' },
         { label: '挑战2🌟', command: '/妖塔挑战 2' },

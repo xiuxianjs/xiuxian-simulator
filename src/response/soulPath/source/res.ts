@@ -6,20 +6,19 @@ import { useMessage } from '@src/utils/useMessage';
 import { parseSoulPathState } from '@src/api/bot/soul-path';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
-import { addSoulQuote, sendSoulGui } from '@src/response/soulPath/shared';
-import { Format, onResponse, useEvent, logger } from 'alemonjs';
+import { onResponse, useEvent, logger } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
-  const md = Format.createMarkdown();
-
   const [, parentNext] = useEvent();
-  const sendFailure = adviceRenderer(reply => sendMiddlewareReply(
+  const sendFailure = adviceRenderer(reply => {
+    return sendMiddlewareReply(
       e,
       withBusinessRecovery('soul-path.state', withoutSoulConfirmationActions({ ...reply, title: reply.title || '神魂材料来源' })),
       'footer'
-    )
-  );
+    );
+  });
   const panel = await runRobotBusiness(e, 'soul-path.state', {}, parseSoulPathState, parentNext, sendFailure).catch(async error => {
     logger.error('[元婴神魂] 面板加载失败:', error);
     await sendFailure({
@@ -36,30 +35,26 @@ export default onResponse(selects, async e => {
   if (panel.handled) {
     return;
   }
-  md.addBold('持有材料');
-  md.addNewline();
-  md.addText(panel.data.panel.materials.map(material => `${material.name}×${material.quantity}`).join(' · '));
-  md.addNewline();
-  md.addNewline();
-  md.addBold('获取途径');
-  md.addNewline();
-  for (const line of panel.data.panel.materialSourceLines) {
-    addSoulQuote(md, line);
-  }
-  md.addBold('温养规则');
-  md.addNewline();
-  for (const line of panel.data.panel.nurtureRuleLines.slice(0, -1)) {
-    addSoulQuote(md, line);
-  }
-  md.addNewline();
-  addSoulQuote(md, panel.data.panel.nurtureRuleLines.at(-1) ?? '');
+  const materialsLine = panel.data.panel.materials.map(material => `${material.name}×${material.quantity}`).join(' · ');
+  const sections = [
+    { title: '持有材料', lines: [materialsLine] },
+    { title: '获取途径', lines: panel.data.panel.materialSourceLines },
+    { title: '温养规则', lines: panel.data.panel.nurtureRuleLines }
+  ];
+
   await message.send(
-    sendSoulGui(e, '神魂材料来源', md, [
-      { label: '元婴神魂', command: '/元婴神魂' },
-      { label: '元婴道途', command: '/元婴道途' },
-      { label: '万宝楼', command: '/商店 万宝楼' },
-      { label: '神奇商店', command: '/商店 神奇' },
-      { label: '材料背包', command: '/储物袋 材料 道途材料' }
-    ])
+    buildBubble({
+      isPrivate: e.isPrivate ?? e.name?.startsWith('private.') ?? false,
+      bid: e.UserId,
+      title: '神魂材料来源',
+      sections,
+      footer: [
+        { label: '元婴神魂', command: '/元婴神魂' },
+        { label: '元婴道途', command: '/元婴道途' },
+        { label: '万宝楼', command: '/商店 万宝楼' },
+        { label: '神奇商店', command: '/商店 神奇' },
+        { label: '材料背包', command: '/储物袋 材料 道途材料' }
+      ]
+    })
   );
 });

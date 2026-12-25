@@ -5,7 +5,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import type { GameEvent } from '@src/types/event';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
 import { withBusinessRecovery } from '@src/response/businessRecovery';
-import { appendMiddlewareAdvice, sendMiddlewareReply } from '@src/response/middlewareReply';
+import { sendMiddlewareReply } from '@src/response/middlewareReply';
 import { useMessage } from '@src/utils/useMessage';
 /**
  * 一键分解功法指令处理器
@@ -16,8 +16,8 @@ import { useMessage } from '@src/utils/useMessage';
  */
 import { selects } from '@src/response/config';
 import type { GuiButton } from '@src/utils/messageHelper';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useSubscribe, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
+import { onResponse, useSubscribe, useEvent } from 'alemonjs';
 
 const response = onResponse(selects, async e => {
   const [message] = useMessage();
@@ -65,15 +65,15 @@ const response = onResponse(selects, async e => {
         footerRows.push(slice.map(g => ({ label: `${g.name} (${g.count}本)`, command: `/一键分解功法 ${g.name}` })));
       }
 
-      const md = Format.createMarkdown();
-
-      md.addBold('一键分解功法');
-      md.addNewline();
-      md.addText('选择分解范围，每次最多分解300本。');
-      md.addNewline();
-      md.addText('💡 已锁定、已学习、使用中的功法不会被分解');
-
-      void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer: footerRows }));
+      void message.send(
+        buildBubble({
+          isPrivate,
+          bid,
+          title: '',
+          sections: [{ lines: [{ bold: '一键分解功法' }, '选择分解范围，每次最多分解300本。', '💡 已锁定、已学习、使用中的功法不会被分解'] }],
+          footer: footerRows
+        })
+      );
 
       return;
     }
@@ -82,51 +82,30 @@ const response = onResponse(selects, async e => {
     const gradeId = selectedGrade.id === 0 ? null : String(selectedGrade.id);
     const previewResult = { data: { ...query.preview, estimatedItems: query.preview.estimatedItems.map(i => ({ name: i.name, amount: i.quantity })) } };
 
-    const previewMd = Format.createMarkdown();
-
-    previewMd.addBold('⚠️ 分解确认');
-    previewMd.addNewline();
-    previewMd.addText(`分解范围：${selectedGrade.name}`);
-    previewMd.addNewline();
-    previewMd.addText(`待分解总数：${previewResult.data.totalCount} 本`);
-    previewMd.addNewline();
-    previewMd.addNewline();
-    previewMd.addText(`本次分解：${previewResult.data.processCount} 本；剩余：${previewResult.data.remainingCount} 本`);
-    previewMd.addNewline();
-    previewMd.addBold('范围内品级分布：');
-    previewMd.addNewline();
-
-    for (const gb of previewResult.data.gradeBreakdown) {
-      previewMd.addText(`• ${gb.gradeName} ×${gb.count}`);
-      previewMd.addNewline();
-    }
-
-    previewMd.addNewline();
-    previewMd.addText(`预估总经验：${previewResult.data.totalExp}`);
-    previewMd.addNewline();
+    const previewLines: (string | { bold: string })[] = [
+      { bold: '⚠️ 分解确认' },
+      `分解范围：${selectedGrade.name}`,
+      `待分解总数：${previewResult.data.totalCount} 本`,
+      `本次分解：${previewResult.data.processCount} 本；剩余：${previewResult.data.remainingCount} 本`,
+      { bold: '范围内品级分布：' },
+      ...previewResult.data.gradeBreakdown.map(gb => `• ${gb.gradeName} ×${gb.count}`),
+      `预估总经验：${previewResult.data.totalExp}`
+    ];
 
     if (previewResult.data.estimatedItems.length > 0) {
-      previewMd.addNewline();
-      previewMd.addBold('预估获得：');
-      previewMd.addNewline();
-      for (const ei of previewResult.data.estimatedItems) {
-        previewMd.addText(`• ${ei.name} x${ei.amount}`);
-        previewMd.addNewline();
-      }
+      previewLines.push({ bold: '预估获得：' }, ...previewResult.data.estimatedItems.map(ei => `• ${ei.name} x${ei.amount}`));
     }
-
-    previewMd.addNewline();
-    previewMd.addText('确认时重新筛选当前品级范围；要保留的功法请先锁定');
+    previewLines.push(
+      '确认时重新筛选当前品级范围；要保留的功法请先锁定',
+      `请在 60 秒内发送 ${displayCommandText('确认分解')} 或 ${displayCommandText('取消')}。`
+    );
 
     const confirmFooter = [
       { label: '确认分解', command: '确认分解' },
       { label: '取消', command: '取消' }
     ] satisfies GuiButton[];
 
-    previewMd.addNewline().addText(`请在 60 秒内发送 ${displayCommandText('确认分解')} 或 ${displayCommandText('取消')}。`);
-
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: previewMd, footer: [confirmFooter] }));
-
+    void message.send(buildBubble({ isPrivate, bid, title: '', sections: [{ lines: previewLines }], footer: [confirmFooter] }));
     // 进入订阅等待确认
     const sub = subscribe.mount(
       async (event, next) => {
@@ -187,67 +166,62 @@ const response = onResponse(selects, async e => {
             return;
           }
 
-          const okMd = Format.createMarkdown();
+          const okLines: string[] = ['✅ 分解成功', `分解范围：${selectedGrade.name}`];
 
-          okMd.addBold('✅ 分解成功');
-          okMd.addNewline();
-          okMd.addText(`分解范围：${selectedGrade.name}`);
           if (result.data.remainingCount > 0) {
-            okMd.addNewline().addText(`数量过多，本次已分解${result.data.decomposedCount}本，剩余${result.data.remainingCount}本可分解。`);
+            okLines.push(`数量过多，本次已分解${result.data.decomposedCount}本，剩余${result.data.remainingCount}本可分解。`);
           }
-          okMd.addNewline();
-          okMd.addText(`分解数量：${result.data.decomposedCount} 本`);
-          okMd.addNewline();
-          okMd.addText(`总计折算经验：${result.data.totalExp}`);
-          okMd.addNewline();
-
+          okLines.push(`分解数量：${result.data.decomposedCount} 本`, `总计折算经验：${result.data.totalExp}`);
           if (result.data.items.length > 0) {
-            okMd.addText('获得功法残页：');
-            okMd.addNewline();
-
-            for (const item of result.data.items) {
-              okMd.addText(`• ${item.name} x${item.quantity}`);
-              okMd.addNewline();
-            }
+            okLines.push('获得功法残页：', ...result.data.items.map(item => `• ${item.name} x${item.quantity}`));
           }
+          okLines[0] = okLines[0]!;
 
           const okFooter = [
             { label: '继续分解', command: `/一键分解功法 ${argPart}` },
             { label: '查看储物袋', command: '/储物袋 功法' }
           ];
 
-          void msg.send(FormatGui({ isPrivate, bid, title: '', content: okMd, footer: okFooter }));
+          void msg.send(buildBubble({ isPrivate, bid, title: '', sections: [{ lines: [{ bold: '✅ 分解成功' }, ...okLines.slice(1)] }], footer: okFooter }));
 
           return;
         }
 
         if (choice === '取消') {
           clearTimeout(timeout);
-          const cancelMd = Format.createMarkdown();
+          const cancelSections: import('@src/response/presentation/sections').BubbleSection[] = [{ lines: ['已取消分解操作'] }];
+          const cancelAdvice = withBusinessRecovery('skill-books.batch-decompose-query', {
+            title: '',
+            heading: '',
+            text: '已取消分解操作',
+            buttons: [],
+            advice: []
+          }).advice;
 
-          cancelMd.addText('已取消分解操作');
-          appendMiddlewareAdvice(
-            cancelMd,
-            withBusinessRecovery('skill-books.batch-decompose-query', { title: '', heading: '', text: '已取消分解操作', buttons: [], advice: [] }).advice
-          );
-          cancelMd.addNewline();
-          cancelMd.addText('💡 可以先锁定不想分解的功法，再使用一键分解');
+          for (const tip of cancelAdvice) {
+            cancelSections.push({ lines: [tip.description], actions: [{ label: tip.command.replace(/^\//, ''), command: tip.command }] });
+          }
+          cancelSections.push({ plain: true, lines: ['💡 可以先锁定不想分解的功法，再使用一键分解'] });
 
-          void msg.send(FormatGui({ isPrivate, bid, title: '', content: cancelMd, footer: [{ label: '分解预览', command: '/一键分解功法' }] }));
+          void msg.send(buildBubble({ isPrivate, bid, title: '', sections: cancelSections, footer: [{ label: '分解预览', command: '/一键分解功法' }] }));
 
           return;
         }
 
-        const hintMd = Format.createMarkdown();
         const hintFooter = [
           { label: '确认分解', command: '确认分解' },
           { label: '取消', command: '取消' }
         ];
 
-        hintMd.addText(`请回复【${displayCommandText('确认分解')}】或【${displayCommandText('取消')}】`);
-
-        void msg.send(FormatGui({ isPrivate, bid, title: '', content: hintMd, footer: [hintFooter] }));
-
+        void msg.send(
+          buildBubble({
+            isPrivate,
+            bid,
+            title: '',
+            sections: [{ plain: true, lines: [`请回复【${displayCommandText('确认分解')}】或【${displayCommandText('取消')}】`] }],
+            footer: [hintFooter]
+          })
+        );
         next();
       },
       ['UserId']
@@ -256,15 +230,20 @@ const response = onResponse(selects, async e => {
     const timeout = setTimeout(() => {
       try {
         subscribe.cancel(sub);
-        const timeoutMd = Format.createMarkdown();
+        const timeoutSections: import('@src/response/presentation/sections').BubbleSection[] = [{ lines: ['⏰ 确认超时，分解操作已自动取消'] }];
+        const timeoutAdvice = withBusinessRecovery('skill-books.batch-decompose-query', {
+          title: '',
+          heading: '',
+          text: '确认超时',
+          buttons: [],
+          advice: []
+        }).advice;
 
-        timeoutMd.addText('⏰ 确认超时，分解操作已自动取消');
-        appendMiddlewareAdvice(
-          timeoutMd,
-          withBusinessRecovery('skill-books.batch-decompose-query', { title: '', heading: '', text: '确认超时', buttons: [], advice: [] }).advice
-        );
+        for (const tip of timeoutAdvice) {
+          timeoutSections.push({ lines: [tip.description], actions: [{ label: tip.command.replace(/^\//, ''), command: tip.command }] });
+        }
 
-        void message.send(FormatGui({ isPrivate, bid, title: '', content: timeoutMd, footer: [{ label: '分解预览', command: '/一键分解功法' }] }));
+        void message.send(buildBubble({ isPrivate, bid, title: '', sections: timeoutSections, footer: [{ label: '分解预览', command: '/一键分解功法' }] }));
       } catch {
         /* ignore */
       }

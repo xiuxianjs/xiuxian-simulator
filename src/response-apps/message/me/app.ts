@@ -11,6 +11,8 @@ export type MeHomeResource = {
 };
 
 export type MeHomeData = {
+  centerHighlights?: HomeOverviewData['centerHighlights'];
+  centerBalances?: HomeOverviewData['centerBalances'];
   bodyTrainingRealm?: string;
   cultivationVitality?: HomeOverviewData['cultivationVitality'];
   bannerImageUrl?: string;
@@ -97,6 +99,8 @@ export default function App(overview: HomeOverviewData): MeHomeResult {
     return {
       code: 'OK',
       data: {
+        centerHighlights: overview.centerHighlights,
+        centerBalances: overview.centerBalances,
         bodyTrainingRealm: overview.bodyTrainingRealm,
         cultivationVitality: overview.cultivationVitality,
         bannerImageUrl,

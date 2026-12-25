@@ -11,10 +11,10 @@ const bundle = await build({
   bundle: true, write: false, platform: 'node', format: 'esm',
   plugins: [{ name: 'support-business-seams', setup(builder) {
     builder.onResolve({ filter: /^alemonjs$/ }, () => ({ path: pathToFileURL(resolve('node_modules/alemonjs/lib/index.js')).href, external: true }));
-    builder.onResolve({ filter: /^@src\/(api\/bot\/customer-support|utils\/(useMessage|appConfig|commandPrefix)|api\/bot\/config|response\/config)$/ }, args => ({ path: args.path, namespace: 'business' }));
+    builder.onResolve({ filter: /^@src\/(api\/bot\/customer-support|utils\/(useMessage|appConfig)|api\/bot\/config|response\/config)$/ }, args => ({ path: args.path, namespace: 'business' }));
     builder.onLoad({ filter: /.*/, namespace: 'business' }, args => ({ contents: args.path.endsWith('customer-support')
       ? `export async function rememberCustomerSupportIdentity(){};export async function customerSupportCommand(event,input){globalThis.__customerSupportTest.calls.push(input);return {handled:globalThis.__customerSupportTest.handled!==false,conversationId:'42',conversations:[]}}`
-      : args.path.endsWith('appConfig') ? `export const getAppConfig=()=>({support_api_origin:'http://127.0.0.1:19999'})` : args.path.endsWith('commandPrefix') ? `export const hasCommandPrefix=value=>value.startsWith('/')` : args.path.endsWith('/config') && args.path.includes('api/bot') ? `export const getBackendConfig=()=>({channelMode:true})` : args.path.endsWith('useMessage') ? `export {useMessage} from 'alemonjs'` : `export const selects=['message.create','private.message.create'];` }));
+      : args.path.endsWith('appConfig') ? `export const getAppConfig=()=>({support_api_origin:'http://127.0.0.1:19999'})`  : args.path.endsWith('/config') && args.path.includes('api/bot') ? `export const getBackendConfig=()=>({channelMode:true})` : args.path.endsWith('useMessage') ? `export {useMessage} from 'alemonjs'` : `export const selects=['message.create','private.message.create'];` }));
   } }]
 });
 const { default: handler, plain } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));

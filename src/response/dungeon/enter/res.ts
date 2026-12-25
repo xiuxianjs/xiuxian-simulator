@@ -14,8 +14,8 @@ import { Format, onResponse, useEvent } from 'alemonjs';
 import { withBusinessRecovery } from '@src/response/businessRecovery';
 import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
 import { dungeonNoRewardText } from '@src/response/adventureRecovery';
-import { appendTreasureEffects } from '@src/response/treasureEffects';
-import { dungeonExperienceBonusLines } from '@src/response/dungeon/experienceBonus';
+import { appendCompactTreasureEffects } from '@src/response/treasureEffects';
+import { settledExperienceEffectLines } from '@src/response/dungeon/experienceBonus';
 import { section } from '@src/response/presentation';
 
 export default onResponse(selects, async e => {
@@ -74,8 +74,8 @@ export default onResponse(selects, async e => {
       md.addText(`本次参战无收益（${dungeonNoRewardText(ownReward?.noRewardReason)}）`);
     } else {
       md.addNewline();
-      md.addText(`修为 +${ownReward.normalExperienceGained ?? ownReward.experienceGained}`);
-      for (const line of dungeonExperienceBonusLines(ownReward.experienceBonusText)) {
+      md.addText(`修为：${ownReward.experienceGained}`);
+      for (const line of settledExperienceEffectLines(ownReward.experienceBonusText)) {
         md.addNewline().addText(line);
       }
       const rewards = [...ownReward.currency, ...(ownReward.normalItems ?? ownReward.items)];
@@ -93,7 +93,7 @@ export default onResponse(selects, async e => {
       }
     }
   }
-  appendTreasureEffects(md, ownReward?.treasureEffects);
+  appendCompactTreasureEffects(md, ownReward?.treasureEffects);
   if (!data.won || !ownReward?.eligible) {
     const reason = data.won ? (ownReward?.noRewardReason ?? '') : '战斗结果：未获胜';
 

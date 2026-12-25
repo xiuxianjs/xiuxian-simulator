@@ -41,7 +41,10 @@ function policyFrom(content: TianshuContent): Policy {
     ['一键服用 培元丹', '服用'],
     ['一键服用 陪元丹', '服用'],
     ['一键服用 确认', '确认培元丹'],
-    ['一键服用 取消', '取消培元丹']
+    ['一键服用 取消', '取消培元丹'],
+    ['确认修为溢出', '我'],
+    ['今日不再提醒修为溢出', '我'],
+    ['配置修为溢出确认', '我的设置']
   ]) {
     const feature = content.commandFeatures[ordinary];
 
@@ -126,6 +129,11 @@ function featureFor(command: string, policy: Policy): string | undefined {
 
       return featureFor(root ? '灵根' : '天赋', policy);
     }
+  }
+
+  // 个人中心是资料第二页，兼容仅登记了资料入口的天书目录。
+  if (!feature && (text === '个人中心' || text === '全部资产')) {
+    return featureFor('我的资料', policy);
   }
 
   if (!feature && text === '回归活动') {

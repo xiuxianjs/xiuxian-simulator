@@ -9,6 +9,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
 import { addOptions, FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -114,11 +115,15 @@ export default onResponse(selects, async e => {
   }
   if (response.data.mode === 'cancel') {
     const result = response.data.data;
-    const md = Format.createMarkdown();
 
-    md.addText(result.success ? result.message : `❌ ${result.message}`);
-
-    void message.send(FormatGui({ isPrivate, bid, title: '功法换词', content: md }));
+    void message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '功法换词',
+        sections: [{ lines: [result.success ? result.message : `❌ ${result.message}`] }]
+      })
+    );
 
     return;
   }
@@ -126,23 +131,21 @@ export default onResponse(selects, async e => {
   if (response.data.mode === 'confirm') {
     const result = response.data.data;
     const skillBookId = result.pending.userSkillBookId;
-    const md = Format.createMarkdown();
+    const lines = [result.success ? result.message : `❌ ${result.message}`];
 
-    md.addText(result.success ? result.message : `❌ ${result.message}`);
     if (result.success && result.pending) {
-      md.addNewline();
-      md.addNewline();
-      md.addText(`功法：【${result.pending.skillBookName}】【${result.pending.gradeName}】【${result.pending.realmName}】`);
-      md.addNewline();
-      md.addText(`已替换：${result.pending.sourceLabel} -> ${result.pending.targetLabel}`);
+      lines.push(
+        `功法：【${result.pending.skillBookName}】【${result.pending.gradeName}】【${result.pending.realmName}】`,
+        `已替换：${result.pending.sourceLabel} -> ${result.pending.targetLabel}`
+      );
     }
 
     void message.send(
-      FormatGui({
+      buildBubble({
         isPrivate,
         bid,
         title: '功法换词',
-        content: md,
+        sections: [{ lines }],
         footer: result.success ? [{ label: '查看功法', command: `/查看功法 ${skillBookId}` }] : undefined
       })
     );
@@ -152,77 +155,70 @@ export default onResponse(selects, async e => {
 
   const skillBookId = response.data.bookId;
   const result = response.data.data;
-  const md = Format.createMarkdown();
+  const tipSections = (tips: ReturnType<typeof skillRerollRecoveryTips>) => {
+    return tips.map(tip => ({
+      lines: [tip.description],
+      actions: [{ label: tip.command.replace(/^\//, ''), command: tip.command }]
+    }));
+  };
 
   if (result.mode === 'list') {
-    md.addBold('换词');
-    md.addNewline();
-    md.addText(`功法：【${result.skillBook.name}】【${result.skillBook.grade}】【${result.skillBook.realm}】`);
-    md.addNewline();
-    md.addText(`当前持有：换词符 ${result.ownedCount} 张`);
-    md.addNewline();
-    md.addNewline();
-    md.addText('选择词条消耗换词符×1 · 取消不返还');
-    md.addNewline();
-    md.addText('可替换词条');
-    md.addNewline();
+    const sections: { title?: string; lines: string[]; actions?: { label: string; command: string }[]; plain?: boolean }[] = [
+      {
+        title: '换词',
+        lines: [
+          `功法：【${result.skillBook.name}】【${result.skillBook.grade}】【${result.skillBook.realm}】`,
+          `当前持有：换词符 ${result.ownedCount} 张`,
+          '选择词条消耗换词符×1 · 取消不返还',
+          '可替换词条'
+        ]
+      }
+    ];
 
     for (const attr of result.availableAttrs) {
-      md.addBlockquote(
-        addOptions(Format.createMarkdown().addText(`${attr.label}：${attr.currentText} / 上限 ${attr.maxText}`), [
-          { label: attr.label, command: `/换词 ${skillBookId} ${attr.label}` }
-        ])
-      );
-
-      md.addNewline();
+      sections.push({
+        lines: [`${attr.label}：${attr.currentText} / 上限 ${attr.maxText}`],
+        actions: [{ label: attr.label, command: `/换词 ${skillBookId} ${attr.label}` }]
+      });
     }
 
     if (!result.availableAttrs.length) {
-      md.addText('当前没有可选择的词条，请核对当前已学功法与激活词条。');
-      appendMiddlewareAdvice(md, skillRerollRecoveryTips('当前没有可替换的目标词条'));
+      sections.push({ plain: true, lines: ['当前没有可选择的词条，请核对当前已学功法与激活词条。'] });
+      sections.push(...tipSections(skillRerollRecoveryTips('当前没有可替换的目标词条')));
     } else if (result.ownedCount === 0) {
-      appendMiddlewareAdvice(md, skillRerollRecoveryTips('换词符不足'));
+      sections.push(...tipSections(skillRerollRecoveryTips('换词符不足')));
     }
 
-    md.addNewline();
-    md.addBlockquote(Format.createMarkdown().addText('优先从未激活词条池抽取；没有可用未激活词条时才使用已激活词条池。'));
+    sections.push({ lines: ['优先从未激活词条池抽取；没有可用未激活词条时才使用已激活词条池。'] });
 
-    void message.send(FormatGui({ isPrivate, bid, title: '功法换词', content: md }));
+    void message.send(buildBubble({ isPrivate, bid, title: '功法换词', sections }));
 
     return;
   }
 
   const pending = result.pending;
+  const lines = [
+    `功法：【${pending.skillBookName}】【${pending.gradeName}】【${pending.realmName}】`,
+    '消耗：换词符×1（取消不返还）',
+    '预览有效期60秒',
+    `替换词条：${pending.sourceLabel} -> ${pending.targetLabel}`,
+    `目标池：${pending.targetPool === 'zero' ? '未激活词条池' : '已激活词条池'}`
+  ];
 
-  md.addBold('换词预览');
-  md.addNewline();
-  md.addText(`功法：【${pending.skillBookName}】【${pending.gradeName}】【${pending.realmName}】`);
-  md.addNewline();
-  md.addText('消耗：换词符×1（取消不返还）');
-  md.addNewline();
-  md.addText('预览有效期60秒');
-  md.addNewline();
-  md.addNewline();
-  md.addText(`替换词条：${pending.sourceLabel} -> ${pending.targetLabel}`);
-  md.addNewline();
-  md.addText(`目标池：${pending.targetPool === 'zero' ? '未激活词条池' : '已激活词条池'}`);
-  md.addNewline();
   if (pending.targetWasActive) {
-    md.addBlockquote(Format.createMarkdown().addText('注意：目标词条当前已存在，确认后已激活词条数量会减少1条'));
+    lines.push('注意：目标词条当前已存在，确认后已激活词条数量会减少1条');
   }
-  md.addNewline();
-  md.addText(`替换前：${pending.sourceLabel} ${pending.sourceCurrentText} / 上限 ${pending.sourceMaxText}`);
-  md.addNewline();
-  md.addText(`替换后：${pending.targetLabel} ${pending.targetCurrentText} / 上限 ${pending.targetMaxText}`);
-  md.addNewline();
-  md.addNewline();
+  lines.push(
+    `替换前：${pending.sourceLabel} ${pending.sourceCurrentText} / 上限 ${pending.sourceMaxText}`,
+    `替换后：${pending.targetLabel} ${pending.targetCurrentText} / 上限 ${pending.targetMaxText}`
+  );
 
   void message.send(
-    FormatGui({
+    buildBubble({
       isPrivate,
       bid,
       title: '功法换词',
-      content: md,
+      sections: [{ title: '换词预览', lines }],
       footer: [
         { label: '确认', command: `/确认换词 ${skillBookId}` },
         { label: '取消', command: '/取消换词' }

@@ -11,8 +11,9 @@ import { useMessage } from '@src/utils/useMessage';
 import App from '@src/response-apps/peiyuanDan/confirm/app';
 import { createBackendRequestContext } from '@src/api/bot/context';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation';
+import { onResponse } from 'alemonjs';
+
 export default onResponse(selects, async e => {
   const [, next] = useEvent();
   const [message] = useMessage();
@@ -38,33 +39,27 @@ export default onResponse(selects, async e => {
     return;
   }
 
-  const md = Format.createMarkdown();
-
-  md.addText('✅ 培元丹确认已处理');
-  md.addNewline();
-  md.addNewline();
+  const lines: string[] = ['培元丹确认已处理'];
 
   if (result.data.changes.length > 0) {
-    md.addText('原预览变化回执（当前属性以属性面板为准）：').addNewline();
+    lines.push('原预览变化回执（当前属性以属性面板为准）：');
     for (const c of result.data.changes) {
       const sign = c.change >= 0 ? `+${c.change}` : `${c.change}`;
       const icon = c.change > 0 ? '↑' : c.change < 0 ? '↓' : '—';
 
-      md.addText(`${icon} ${c.attributeName}：${c.oldValue} → ${c.newValue}（${sign}）`);
-      md.addNewline();
+      lines.push(`${icon} ${c.attributeName}：${c.oldValue} → ${c.newValue}（${sign}）`);
     }
   } else {
-    md.addText('本次没有属性变化；请核对属性面板，丹药不会因此返还。');
+    lines.push('本次没有属性变化；请核对属性面板，丹药不会因此返还。');
   }
 
-  md.addNewline();
-
   void message.send(
-    FormatGui({
+    buildBubble({
       isPrivate,
       bid,
-      title: '',
-      content: md,
+      title: '培元丹确认',
+      status: 'done',
+      sections: [{ lines }],
       footer: [{ label: '查看属性', command: '/属性面板' }, ...(result.data.changes.length ? [{ label: '继续服用', command: '/服用 培元丹 1' }] : [])]
     })
   );

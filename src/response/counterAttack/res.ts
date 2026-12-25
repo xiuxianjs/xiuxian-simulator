@@ -1,8 +1,8 @@
-import { fishingBlessingNote } from '@src/response/fishing/blessingNote';
+import { compactTreasureEffects } from '@src/response/treasureEffects';
+import { isExperienceEffectNote, settledExperienceEffectLines } from '@src/response/dungeon/experienceBonus';
 import { isPrivateEvent } from '@src/utils/privateEvent';
-import { appendTreasureEffects } from '@src/response/treasureEffects';
 import { pkOwnershipText } from '@src/api/bot/pk-receipt';
-import { BattleFormatGui } from '@src/utils/battleMemoryMessage';
+import { buildBattleBubble } from '@src/utils/battleMemoryMessage';
 import { useMessage } from '@src/utils/useMessage';
 /**
  * 回击
@@ -18,7 +18,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import type { RobotMiddlewareReply } from '@src/api/bot/middleware-entry';
 import { parseBackendCounterAttack } from '@src/api/bot/counter-attack';
 import { selects } from '@src/response/config';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
+import { FormatGui } from '@src/utils/messageHelper';
 import { getCommandErrorMessage } from '@src/utils/commandError';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
 
@@ -82,15 +82,15 @@ export default onResponse(selects, async e => {
     return;
   }
   const d = response.data;
-  const md = Format.createMarkdown();
-
-  md.addBlockquote(
-    createQuoteMarkdown([
-      `${d.targetName} · ${d.isWin ? '反击成功' : '反击失败'}`,
-      `${d.sideA.length}v${d.sideB.length} · ${d.totalRounds}回合`,
-      d.pk ? '免费反击 · 本次机会已使用' : `元力 -${d.counterHpCost} · 不扣次数 · 煞气不变`
-    ])
-  );
+  const sections: { lines: (string | { bold: string })[] }[] = [
+    {
+      lines: [
+        `${d.targetName} · ${d.isWin ? '反击成功' : '反击失败'}`,
+        `${d.sideA.length}v${d.sideB.length} · ${d.totalRounds}回合`,
+        d.pk ? '免费反击 · 本次机会已使用' : `元力 -${d.counterHpCost} · 不扣次数 · 煞气不变`
+      ]
+    }
+  ];
   const rewards: string[] = [];
 
   if (d.pk) {
@@ -106,36 +106,37 @@ export default onResponse(selects, async e => {
       loot.push(`灵晶+${d.crystalReward}`);
     }
     rewards.push(loot.length ? loot.join(' · ') : '未获得货币');
-    if (d.bonusText) {
-      rewards.push(d.bonusText);
+    const otherBonusText = d.bonusText
+      ?.split(' · ')
+      .filter(note => !isExperienceEffectNote(note))
+      .join(' · ');
+
+    if (otherBonusText) {
+      rewards.push(otherBonusText);
     }
     if (d.droppedItem) {
       rewards.push(`掉落：${d.droppedItem.name}×${d.droppedItem.quantity}（${d.droppedItem.category}）`);
     }
   }
-  const experience = d.normalExperienceGained ?? d.expReward;
-  const koiNote = fishingBlessingNote(d.bonusText);
-
-  if (!(d.isWin && !d.pk) && koiNote) { rewards.push('其中：' + koiNote); }
+  const experience = d.expReward;
 
   if (d.normalExperienceGained !== undefined || experience > 0) {
-    rewards.push(`修为 +${experience}`);
+    rewards.push(`修为：${experience}`, ...settledExperienceEffectLines(d.bonusText));
   }
   if (rewards.length) {
-    md.addNewline().addBlockquote(createQuoteMarkdown(rewards));
+    sections.push({ lines: rewards });
+  }
+  for (const line of compactTreasureEffects(d.treasureEffects)) {
+    sections.push({ lines: [line] });
   }
 
-  appendTreasureEffects(md, d.treasureEffects);
-  // 底部按钮
-  md.addNewline();
-
   await message.send(
-    await BattleFormatGui(
+    buildBattleBubble(
       {
         isPrivate,
         bid,
         title: '反击',
-        content: md,
+        sections,
         footer: [
           { label: '文字记录', command: d.pk && reportId ? `/争夺回放 ${reportId} 反击 1` : `/查看战斗过程 ${d.logId}` },
           ...(d.pk && reportId ? [{ label: '原战报', command: `/争夺战报 ${reportId}` }] : []),

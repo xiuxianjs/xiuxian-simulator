@@ -1,9 +1,8 @@
-import { commandText } from '@src/utils/commandPrefix';
-import { markdownButtonLabel } from '@src/utils/buttonLabel';
-import { appendTreasureEffects } from '@src/response/treasureEffects';
+import { cultivationExperienceLines } from '@src/response/presentation/cultivation-experience';
+import { appendCompactTreasureEffects, compactTreasureEffects } from '@src/response/treasureEffects';
 import { loadFinalBusiness } from '@src/response/finalBusiness';
 import { useEvent } from 'alemonjs';
-import { parseMeditationEnd } from '@src/api/bot/meditation';
+import { parseMeditationEnd, type BackendMeditationEnd } from '@src/api/bot/meditation';
 import { useMessage } from '@src/utils/useMessage';
 /**
  * 闭关结束指令处理器
@@ -15,7 +14,7 @@ import { useMessage } from '@src/utils/useMessage';
 import App from '@src/response-apps/meditation/end/app';
 import { createBackendRequestContext } from '@src/api';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
+import { buildBubble, type BubbleSection } from '@src/response/presentation';
 import { Format, onResponse } from 'alemonjs';
 import { sendOnboardingFollowup } from '@src/response/onboarding/followup';
 
@@ -26,11 +25,15 @@ export default onResponse(selects, async e => {
   const isPrivate = e.isPrivate ?? false;
 
   const sendText = async (text: string) => {
-    const md = Format.createMarkdown();
-
-    md.addText(text);
-
-    await message.send(FormatGui({ isPrivate, bid, title: '闭关', content: md }));
+    await message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '闭关',
+        status: 'fail',
+        sections: [{ lines: [text] }]
+      })
+    );
   };
 
   const business = await loadFinalBusiness(e, next, 'meditation.end', {}, parseMeditationEnd);
@@ -50,43 +53,91 @@ export default onResponse(selects, async e => {
   const { data } = result;
 
   if (!data.success) {
-    const repeatMsg = data.message;
-
-    await sendText(`❌ ${repeatMsg}`);
+    await sendText(data.message);
 
     return;
   }
 
-  const quote = Format.createMarkdown();
+  const summary = data.summary;
+  const lines = summary
+    ? [`已修炼 ${data.elapsedText}`, ...cultivationExperienceLines(summary), `累计真气：${summary.totalQi}`, `加速费用：${summary.boostCost} 灵石`]
+    : legacySettlementLines(data);
 
-  quote.addText(`已修炼 ${data.elapsedText}`).addNewline();
-  quote.addText(`本次获得修为：${data.normalExperienceGained ?? data.creditedExperience ?? data.expGained ?? 0}`).addNewline();
-  quote.addText(`本次获得真气：${data.qiGained ?? 0}`);
+  if (summary && data.experienceCapReached) {
+    lines.push('已达到当前境界的修为积累上限。');
+  }
+  if (data.rewardNotice) {
+    lines.push(data.rewardNotice);
+  }
+
+  const receipt = Format.createMarkdown();
+
+  receipt.addText(lines.join('\n'));
+  if (summary?.effects.length) {
+    receipt.addNewline().addNewline().addBold('本轮加成').addNewline().addText(summary.effects.join('\n'));
+  }
+  if (!summary) {
+    appendCompactTreasureEffects(receipt, data.treasureEffects);
+  }
+  if (await sendOnboardingFollowup(e, business, '闭关结束', receipt)) {
+    return;
+  }
+
+  const sections: BubbleSection[] = [{ lines }];
+
+  if (summary?.effects.length) {
+    sections.push({ title: '本轮加成', lines: summary.effects });
+  }
+  if (!summary) {
+    for (const line of compactTreasureEffects(data.treasureEffects)) {
+      sections.push({ lines: [line] });
+    }
+  }
+
+  await message.send(
+    buildBubble({
+      isPrivate,
+      bid,
+      title: '闭关结束',
+      sections,
+      footer: [{ label: '继续闭关', command: '闭关' }]
+    })
+  );
+});
+
+function legacySettlementLines(data: BackendMeditationEnd): string[] {
+  const lines: string[] = [
+    `已修炼 ${data.elapsedText}`,
+    `累计修为：${data.creditedExperience ?? data.expGained}`,
+    `累计真气：${data.qiGained}`
+  ];
+
   if (data.experienceCapReached) {
-    quote.addNewline().addNewline().addText('已达到当前境界的修为积累上限。');
+    lines.push('已达到当前境界的修为积累上限。');
   }
   if (data.boost) {
-    quote.addNewline().addText(`本次加速费用：${data.boost.consumedStone}灵石`);
+    lines.push(`加速费用：${data.boost.consumedStone} 灵石`);
     if (data.boost.refundedStone > 0) {
-      quote.addNewline().addText(`历史预付退回：${data.boost.refundedStone}灵石`);
+      lines.push(`历史预付退回：${data.boost.refundedStone}灵石`);
     }
   }
   if (data.bonusLines?.length) {
-    quote.addNewline().addNewline().addText('本轮加成：');
-    for (const line of data.bonusLines) {
-      quote.addNewline().addText(`· ${line}`);
+    const bonusLines = data.bonusLines.map(line => {
+      const bonus = line
+        .replace(/[（(]已计入\s*(\d+)[）)]/g, ' · 修为 +$1')
+        .replace(/[（(][^（）()]*[）)]/g, '')
+        .trim();
+
+      return `· ${bonus}`;
+    });
+
+    lines.push('**本轮加成**', ...bonusLines);
+  }
+  if (data.talismanUses?.length) {
+    for (const talisman of data.talismanUses) {
+      lines.push(`其中「符箓」${talisman.name}：修为 +${talisman.experience}`);
     }
   }
-  if (data.rewardNotice) {
-    quote.addNewline().addText(data.rewardNotice);
-  }
-  const md = Format.createMarkdown().addBlockquote(quote);
 
-  appendTreasureEffects(md, data.treasureEffects);
-  if (await sendOnboardingFollowup(e, business, '闭关结束', md)) {
-    return;
-  }
-  md.addNewline().addButton(markdownButtonLabel('继续闭关'), { data: commandText('闭关') });
-
-  await message.send(FormatGui({ isPrivate, bid, title: '闭关结束', content: md }));
-});
+  return lines;
+}

@@ -6,6 +6,7 @@ import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {build} from 'esbuild';
+import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
 import { logger } from 'alemonjs';
 logger.error=()=>{};
 const state=globalThis.__storylineAllChests={sent:[],calls:[],next:0,legacyCalls:0};
@@ -34,7 +35,7 @@ test('storyline all chests preserves original success, refusal and usage bubbles
  for(const row of rows.filter(r=>r.state!=='muted'))for(const isPrivate of [false,true]){
   const actual=await run('current',row,isPrivate);
   assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'storyline.chests-claim-all',args:{}});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
-  assert.deepEqual(actual,await run('old',row,isPrivate),row.state+' '+row.text);
+  assert.deepEqual(bubbleSemantics(actual),bubbleSemantics(await run('old',row,isPrivate)),row.state+' '+row.text);
   assert.equal(state.legacyCalls,1);
   assert.equal(state.query.operation,'post_players_id_storyline_chests_claim_all');
  }

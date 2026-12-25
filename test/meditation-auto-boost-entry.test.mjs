@@ -55,7 +55,7 @@ for (const enabled of [false,true]) {
     const page=await render('toggle',`/配置闭关自动加速 ${enabled?'开启':'关闭'}`,!enabled);
     assert.deepEqual(state.calls,[{op:'settings.meditation-auto-boost',args:{value:enabled}}]);
     assert.ok(JSON.stringify(page.content).includes(`闭关自动加速已${enabled?'开启':'关闭'}`));
-    assert.ok(JSON.stringify(page.content).includes('本轮闭关不受影响'));
+    assert.ok(JSON.stringify(page.content).includes(enabled ? '下次入关起启用' : '下次入关起按普通效率修炼'));
     assert.deepEqual(page.footer,[{label:'返回洞府',command:'/我的洞府'}]);
   });
 }

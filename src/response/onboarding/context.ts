@@ -1,3 +1,5 @@
+import { trackAction } from '@src/analytics';
+import trackFeature, { trackFeatureOutcome } from '../mwFeatureTrack';
 import { getCommandPrefix, internalCommandText } from '@src/utils/commandPrefix';
 import { guideText } from './aiNarration';
 import { isGameEventEnabled } from '@src/utils/eventPolicy';
@@ -88,6 +90,9 @@ const onboarding = createContext({
         }
       }
       gameEvent.MessageText = internalCommandText(text);
+      const startedAt = performance.now();
+      let awaitingAction = false;
+
       try {
         // AI or another conversation can advance the UID-owned cursor without
         // updating this local Context. A plain gameplay entry must not be
@@ -112,6 +117,9 @@ const onboarding = createContext({
           }
         }
         const execute = buttonVersion !== null && (choice !== undefined || buttonVersion !== undefined);
+
+        awaitingAction = execute;
+
         const result = await requestRobotBusiness(
           gameEvent,
           execute ? 'onboarding.action' : 'onboarding.view',
@@ -119,6 +127,20 @@ const onboarding = createContext({
           parseOnboarding
         );
 
+        awaitingAction = false;
+        const uid = result.middleware.identity.account.playerId;
+
+        if (uid !== null) {
+          gameEvent.uid = uid;
+        }
+        // Context consumes this command before the normal feature middleware.
+        // Refreshes, blocked input and router pass-throughs are not actions.
+        if (execute && uid !== null) {
+          trackFeature(gameEvent, result.success && result.branch === 'business', startedAt, uid);
+        }
+        if (!execute && uid !== null) {
+          trackAction(uid, 'onboarding_blocked', teachingCategory(state.view.phase), 'fail');
+        }
         if (result.success && result.branch === 'business') {
           if (!execute) {
             result.data.feedback.push('请选择下方操作，或暂离引导后体验其他玩法。');
@@ -130,6 +152,9 @@ const onboarding = createContext({
           }
         }
       } catch (error) {
+        if (awaitingAction) {
+          trackFeatureOutcome(gameEvent, false, startedAt);
+        }
         await showOnboardingRecovery(gameEvent, error);
       } finally {
         gameEvent.MessageText = text;
@@ -165,20 +190,42 @@ function teachingDeliveryError(error: unknown) {
   };
 }
 
+function teachingCategory(phase: string): `教学/${string}` {
+  return `教学/${/^[a-z0-9_.-]{1,60}$/.test(phase) ? phase : 'unknown'}`;
+}
+
 export async function sendTeachingMessage(
   event: GameEvent,
   bubble: TeachingMessage,
   lines: string[],
-  afterDelivery?: (receipts: TeachingDelivery) => Promise<void>
+  afterDelivery?: (receipts: TeachingDelivery) => Promise<void>,
+  phase = 'unknown',
+  identity?: Promise<number | undefined>
 ): Promise<void> {
   const [message] = useMessage(event);
   const deliveryContext = { platform: event.Platform, isPrivate: isPrivateEvent(event) };
+  // A positive transport receipt does not mean the player read the message.
+  const report = (format: 'bubble' | 'text', outcome: 'ok' | 'exception' | 'empty' | 'rejected') => {
+    const record = (uid?: number) => {
+      if (!uid || !Number.isSafeInteger(uid) || uid < 1) {
+        return;
+      }
+      trackAction(uid, `onboarding_${format}_delivery`, teachingCategory(phase), outcome === 'ok' ? 'success' : 'fail', 0, { outcome });
+    };
+
+    if (identity) {
+      void identity.then(record).catch(() => undefined);
+    } else {
+      record(event.uid);
+    }
+  };
   const delivered = async (payload: TeachingMessage, format: 'bubble' | 'text'): Promise<boolean> => {
     let receipts: TeachingDelivery;
 
     try {
       receipts = await message.send(payload);
     } catch (error) {
+      report(format, 'exception');
       logger.warn('[onboarding] 消息发送异常', { ...deliveryContext, format, error: teachingDeliveryError(error) });
 
       return false;
@@ -186,6 +233,7 @@ export async function sendTeachingMessage(
     const failed = receipts.filter(receipt => receipt.code !== ResultCode.Ok);
 
     if (receipts.length === 0 || failed.length > 0) {
+      report(format, receipts.length ? 'rejected' : 'empty');
       logger.warn('[onboarding] 消息未确认送达', {
         ...deliveryContext,
         format,
@@ -195,6 +243,7 @@ export async function sendTeachingMessage(
 
       return false;
     }
+    report(format, 'ok');
     if (afterDelivery) {
       try {
         await afterDelivery(receipts);
@@ -276,18 +325,24 @@ export async function showOnboarding(event: GameEvent, view: OnboardingView, int
     bubble.format.addButtonGroup(onboardingKeyboard(buttons));
   }
 
-  await sendTeachingMessage(event, bubble, [
-    view.title,
-    ...(introduction ? [introduction] : []),
-    ...view.feedback,
-    ...(view.branchMenu
-      ? [...view.branchMenu.lines, ...view.branchMenu.items.map(item => `${item.name}：${item.description} · ${item.command}`)]
-      : onboardingDisplayLines(view)),
-    ...(view.entries ?? []).map(entry => `${entry.label} · ${entry.command}`),
-    ...menuPageFallback(directory),
-    '可选指令：',
-    ...choices
-  ]);
+  await sendTeachingMessage(
+    event,
+    bubble,
+    [
+      view.title,
+      ...(introduction ? [introduction] : []),
+      ...view.feedback,
+      ...(view.branchMenu
+        ? [...view.branchMenu.lines, ...view.branchMenu.items.map(item => `${item.name}：${item.description} · ${item.command}`)]
+        : onboardingDisplayLines(view)),
+      ...(view.entries ?? []).map(entry => `${entry.label} · ${entry.command}`),
+      ...menuPageFallback(directory),
+      '可选指令：',
+      ...choices
+    ],
+    undefined,
+    view.phase
+  );
 }
 
 // Recovery is presentation only. It never repeats a gameplay request, even
@@ -323,13 +378,20 @@ export async function showOnboardingRecovery(event: GameEvent, error: unknown, i
       '可选指令：',
       '核对当前进度 · /继续引导',
       '暂离教学 · /退出引导'
-    ]
+    ],
+    undefined,
+    'recovery'
   );
 }
 
 export async function startOnboardingAfterPrologue(event: GameEvent, introduction: string): Promise<boolean> {
   const result = await requestRobotBusiness(event, 'onboarding.view', {}, parseOnboarding);
 
+  const uid = result.middleware.identity.account.playerId;
+
+  if (uid !== null) {
+    event.uid = uid;
+  }
   if (result.success && result.branch === 'business') {
     if (result.data.status === 'active' || result.data.status === 'soft') {
       await showOnboarding(event, result.data, introduction);

@@ -56,7 +56,7 @@ type Result =
     }
   | {
       code: 'OK';
-      data: { message: string; remainingQuantity?: number; treasureEffects?: TreasureEffectNotice[] };
+      data: { message: string; remainingQuantity?: number; treasureEffects?: TreasureEffectNotice[]; hasExperienceBreakdown?: boolean };
     }
   | {
       code: 'ERROR';
@@ -154,7 +154,12 @@ export default async function App(params: {
 
       return {
         code: 'OK',
-        data: { message: generic.normalMessage ?? generic.message, remainingQuantity: generic.remainingQuantity, treasureEffects: generic.treasureEffects }
+        data: {
+          message: generic.message,
+          remainingQuantity: generic.remainingQuantity,
+          treasureEffects: generic.treasureEffects,
+          ...(generic.experienceBreakdown || generic.normalExperienceGained !== undefined ? { hasExperienceBreakdown: true } : {})
+        }
       };
     }
 
@@ -203,7 +208,12 @@ export default async function App(params: {
 
     return {
       code: 'OK',
-      data: { message: result.normalMessage ?? result.message, remainingQuantity: result.remainingQuantity, treasureEffects: result.treasureEffects }
+      data: {
+        message: result.message,
+        remainingQuantity: result.remainingQuantity,
+        treasureEffects: result.treasureEffects,
+        ...(result.experienceBreakdown || result.normalExperienceGained !== undefined ? { hasExperienceBreakdown: true } : {})
+      }
     };
   } catch (error: any) {
     return {

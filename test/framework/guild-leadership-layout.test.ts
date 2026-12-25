@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import { ResultCode, shutdownLogger } from 'alemonjs';
+import { inspectMessage } from 'alemonjs/testing';
+import { createGameRouter } from '../../src/router';
+import { businessEnvelope, gameFixture, globalNavigationCommands } from './fixture';
+after(() => shutdownLogger());
+const base = { guildId: 12, guildName: '青云门' };
+const candidates = {
+  ...base,
+  outcome: 'candidates',
+  message: '请选择宗主职位的成员',
+  confirmationRequired: false,
+  candidates: [{ index: 1, name: '青竹', roleName: '长老', weeklyActivity: 23, contributionTotal: 120 }]
+};
+const transferPreview = {
+  ...candidates,
+  outcome: 'confirmation_required',
+  message: '确认将宗主职位转让给【青竹】？',
+  confirmationRequired: true,
+  targetName: '青竹',
+  confirmationExpiresInSeconds: 60
+};
+const transferReceipt = {
+  ...base,
+  outcome: 'transferred',
+  message: '宗主转让成功！\n【青竹】已成为【青云门】的新宗主\n您现在是弟子',
+  confirmationRequired: false,
+  targetName: '青竹',
+  targetUserId: 19,
+  roleName: '宗主',
+  candidates: []
+};
+const absenceReceipt = {
+  receipt: {
+    ...base,
+    outcome: 'leave_granted',
+    message: '请假成功，将于2026/12/25结束',
+    confirmationRequired: false,
+    targetName: '青竹',
+    targetUserId: 19,
+    roleName: '长老'
+  },
+  message: '请假成功，将于2026/12/25结束\n代理人：青竹（长老）\n请假期间不会被弹劾'
+};
+const leavePreview = { ...base, outcome: 'confirmation_required', message: '确认退出【青云门】', confirmationRequired: true };
+const leaveReceipt = {
+  ...base,
+  outcome: 'left',
+  message: '您已退出【青云门】\n【青竹】继任为新宗主',
+  confirmationRequired: false,
+  targetName: '青竹',
+  targetUserId: 19,
+  roleName: '宗主',
+  cooldownUntil: '2026-12-23T00:00:00+08:00'
+};
+const dissolvePreview = {
+  ...base,
+  outcome: 'confirmation_required',
+  message: '确认解散【青云门】',
+  confirmationRequired: true,
+  confirmationExpiresInSeconds: 60,
+  memberCount: 0,
+  refundPerMember: 0
+};
+const dissolution = {
+  ...base,
+  outcome: 'dissolved',
+  message: '宗门【青云门】已成功解散\n每位成员获得30灵石补偿',
+  confirmationRequired: false,
+  memberCount: 8,
+  refundPerMember: 30
+};
+const feedback = (text: string, heading = '') => ({ title: '', heading, text, buttons: [], advice: [] });
+test('宗门领导与退宗操作保持服务端规则、确认分支及五键', async t => {
+  let data: unknown;
+  let reply: ReturnType<typeof feedback> | undefined;
+  const { app, requests } = await gameFixture(t, req => businessEnvelope(req.bid, data, reply ? [reply] : []));
+  await app.mount({ responseRouter: app.run(createGameRouter).router });
+  const cases = [
+    { cmd: '/宗主转让', data: candidates, lines: ['青云门 #12', '候选序号 1', '青竹', '本周活跃：23', '累计贡献：120', '冷却7天'], actions: ['/宗主转让 1'] },
+    { cmd: '/宗主转让 1', data: transferPreview, lines: ['待确认转让', '目标：青竹', '确认有效期：60秒', '自己降为弟子'], actions: ['/宗主转让 1'] },
+    { cmd: '/宗主转让 1', data: transferReceipt, lines: ['转让成功', '新宗主：青竹 #19', '你的职位：弟子'], actions: ['/宗门成员列表'] },
+    { cmd: '/宗主转让 1', reply: feedback('宗主转让冷却中，还需等待3天'), lines: ['操作未完成', '还需等待3天'], actions: ['/我的宗门'] },
+    { cmd: '/宗主转让 1', data: {}, lines: ['结果待核对'], actions: ['/宗门成员列表'] },
+    { cmd: '/宗主请假', data: absenceReceipt, lines: ['请假成功', '期限：3天', '代理人：青竹 #19', '2026/12/25', '每周一次'], actions: ['/宗门成员列表'] },
+    { cmd: '/宗主请假', reply: feedback('只有宗主才能请假'), lines: ['操作受限'], actions: [] },
+    { cmd: '/宗主请假', data: {}, lines: ['结果待核对'], actions: ['/宗门成员列表'] },
+    { cmd: '/退出宗门', data: leavePreview, lines: ['待确认退出', '次日零点', '继任', '红包', '确认有效期：60秒'], actions: ['/退出宗门', '/取消退出宗门'] },
+    { cmd: '/退出宗门', data: leaveReceipt, lines: ['退出成功', '继任宗主：青竹 #19', '2026-12-23 00:00:00'], actions: ['/宗门列表'] },
+    { cmd: '/退出宗门', reply: feedback('仍有未回收的宗门红包，请等待领完或过期后回收'), lines: ['操作未完成'], actions: ['/我发的红包'] },
+    { cmd: '/取消退出宗门', data: { deleted: true }, lines: ['已取消退出宗门操作'], actions: [] },
+    { cmd: '/取消退出宗门', data: { deleted: false }, lines: ['暂无待确认的退出操作'], actions: [] },
+    { cmd: '/退出宗门', data: {}, lines: ['结果待核对'], actions: ['/宗门列表'] },
+    {
+      cmd: '/解散宗门',
+      data: dissolvePreview,
+      lines: ['待确认解散', '仅宗主', '所有成员将失去宗门身份', '灵石将平分', '整数份额', '实际金额以结算为准'],
+      actions: ['/解散宗门']
+    },
+    { cmd: '/解散宗门', data: dissolution, lines: ['解散成功', '8 位成员', '每位成员 30 灵石'], actions: ['/宗门列表'] },
+    { cmd: '/解散宗门', reply: feedback('没有执行该操作的权限', '解散失败'), lines: ['操作受限', '解散失败'], actions: [] },
+    { cmd: '/解散宗门', data: {}, lines: ['结果待核对'], actions: ['/宗门列表'] }
+  ];
+  for (const item of cases)
+    for (const priv of [true, false]) {
+      data = item.data;
+      reply = item.reply;
+      const result = await app.dispatch(
+        priv ? app.events.privateMessage({ text: item.cmd, platform: 'qq-bot' }) : app.events.groupMessage({ text: item.cmd, platform: 'qq-bot' })
+      );
+      assert.deepEqual(result.errors, []);
+      assert.equal(result.messages.length, 1, item.cmd);
+      const output = result.messages[0];
+      assert.equal(result.actions[output.actionIndex].results?.[0].code, ResultCode.Ok);
+      const view = inspectMessage(output.nodes);
+      for (const line of item.lines) assert.ok(view.text.includes(line), view.text);
+      for (const action of item.actions) assert.ok(view.commands.includes(action), action + view.text);
+      assert.ok(view.commands.includes('/我的宗门'));
+      assert.deepEqual(view.commands.slice(-5), globalNavigationCommands);
+      assert.ok(view.commands.every(cmd => [...cmd].length <= 80));
+      if (item.lines.includes('结果待核对')) assert.ok(!view.commands.includes(item.cmd));
+    }
+  assert.equal(requests.length, cases.length * 2);
+});

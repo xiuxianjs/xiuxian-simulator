@@ -4,6 +4,7 @@ import { parseRobotNewcomerTaskReward } from '@src/api/bot/newcomer-activity';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation';
 
 /**
  * 新人任务领取指令
@@ -28,8 +29,6 @@ export default onResponse(selects, async e => {
       return;
     }
     const reward = loaded.data;
-    const md = Format.createMarkdown();
-
     const rewardParts: string[] = [];
 
     if (reward.spiritCrystal > 0) {
@@ -42,13 +41,15 @@ export default onResponse(selects, async e => {
 
     const rewardText = rewardParts.join('、') || '无';
 
-    md.addBold('【新人狂欢】');
-    md.addNewline();
-    md.addText('任务里程碑奖励领取成功！');
-    md.addNewline();
-    md.addText(`获得：${rewardText}`);
-
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
+    void message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '新人狂欢',
+        status: 'done',
+        sections: [{ lines: ['任务里程碑奖励领取成功！', `获得：${rewardText}`] }]
+      })
+    );
   } catch (error) {
     logger.error('领取新人任务奖励失败:', error);
     const md = Format.createMarkdown();

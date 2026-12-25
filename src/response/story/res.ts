@@ -9,6 +9,7 @@ import { parseBackendStory } from '@src/api/bot/queries';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent, logger } from 'alemonjs';
+import { buildBubble, type BubbleSection } from '@src/response/presentation';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -26,24 +27,22 @@ export default onResponse(selects, async e => {
       return;
     }
     const data = loaded.data;
-    const md = Format.createMarkdown();
-
     const { items, name, canShowMemoryButton } = data;
+    const sections: BubbleSection[] = [{ lines: [`${name}，这是你的故事。`] }];
 
-    md.addBlockquote(Format.createMarkdown().addText(`${name}，这是你的故事。`));
-
-    items.forEach(item => {
-      md.addText(`【${item.label}】${item.value}`);
-      md.addNewline();
-      md.addBlockquote(Format.createMarkdown().addText(item.flavor));
-    });
+    for (const item of items) {
+      sections.push({
+        title: item.label,
+        lines: [item.value, item.flavor]
+      });
+    }
 
     void message.send(
-      FormatGui({
+      buildBubble({
         isPrivate,
         bid,
         title: '我的故事',
-        content: md,
+        sections,
         footer: canShowMemoryButton ? [{ label: '我的回忆', command: '/我的回忆' }] : undefined
       })
     );

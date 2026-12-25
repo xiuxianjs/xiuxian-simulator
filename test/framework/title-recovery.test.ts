@@ -123,14 +123,14 @@ for (const isPrivate of [false, true]) {
     assert.match(view.text, /到期：2026-12-01/);
     assert.doesNotMatch(view.text, /2026\/12\/1/);
     assert.equal(requests.length, 1);
-    for (const text of ['【1】青云', '原描述', '物攻+8', '2026-12-01']) assert.ok(view.text.includes(text));
+    for (const text of ['青云 #101', '状态：未佩戴', '说明：原描述', '加成：物攻+8', '2026-12-01']) assert.ok(view.text.includes(text), text);
     assert.ok(view.commands.includes('/佩戴称号 101'));
     assert.ok(!view.commands.includes('/佩戴称号 1'));
     const quotes = result.messages[0].nodes.flatMap(node => node.type === 'Markdown' ? node.value.filter(child => child.type === 'MD.blockquote') : []);
     assert.ok(quotes.some(quote => {
       if (quote.type !== 'MD.blockquote' || !Array.isArray(quote.value)) return false;
       const item = inspectMessage([{ type: 'Markdown', value: quote.value }]);
-      return item.text.includes('【1】青云') && item.commands.includes('/佩戴称号 101');
+      return item.text.includes('青云 #101') && item.commands.includes('/佩戴称号 101');
     }));
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   });

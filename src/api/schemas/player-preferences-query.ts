@@ -9,4 +9,6 @@ export interface PlayerPreferencesQueryData {
   confirmDaoCrystal: unknown;
   teamInviteEnabled: unknown;
   teamAutoAcceptInvite: unknown;
+  /** Missing on older servers means the default-on behavior. */
+  experienceOverflowConfirmation?: boolean;
 }

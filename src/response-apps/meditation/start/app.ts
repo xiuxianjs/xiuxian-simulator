@@ -1,34 +1,12 @@
 import { logger } from 'alemonjs';
-import type { BackendMeditationBoost } from '@src/api/bot/meditation';
-import { startBackendMeditation, type BackendMeditationConfig, type BackendRequestContext } from '@src/api';
+import type { BackendMeditationStart } from '@src/api/bot/meditation';
+import { startBackendMeditation, type BackendRequestContext } from '@src/api';
 import { getCommandErrorMessage } from '@src/utils/commandError';
 
 type MeditationStartResult =
   | {
       code: 'OK';
-      data: {
-        insightChanceText?: string;
-        bonusLines?: string[];
-        boost?: BackendMeditationBoost;
-        success: boolean;
-        message: string;
-        button?: string;
-        buttonText?: string;
-        alreadyMeditating?: boolean;
-        elapsedMinutes?: number;
-        qiSoFar?: number;
-        expSoFar?: number;
-        dailyRemaining?: number;
-        hasSeclusionPassBonus?: boolean;
-        maxDurationMinutes?: number;
-        qiBonusRate?: number;
-        expBonusRate?: number;
-        config: BackendMeditationConfig;
-        passPreview: { maxDurationMinutes: number; qiBonusRate: number; expBonusRate: number };
-        maxDurationHours: number;
-        elapsedText: string;
-        bonusLine: string;
-      };
+      data: BackendMeditationStart;
     }
   | { code: 'LOAD_FAILED'; data: { message: string } };
 

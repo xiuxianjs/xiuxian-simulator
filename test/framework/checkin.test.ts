@@ -142,3 +142,29 @@ test('群聊首次签到与重复签到均忽略服务端随附的灵宠', async
   assert.ok(!requests.some(request => request.path.endsWith('/spirit-pet-portraits')));
   assert.equal(requests.filter(request => request.path.endsWith('/checkin.hub')).length, 2);
 });
+
+for (const privateChat of [false, true]) {
+  test(`签到一次展示本人活动和月卡回执，回归异常可单独重试（${privateChat ? '私聊' : '群聊'}）`, async t => {
+    const results = [
+      { name: '半月活动签到', status: 'done', message: '第7天 · 仙玉 ×10、灵晶 ×3000（含全勤 1500）' },
+      { name: '时空活动签到', status: 'skip', message: '今日已签到' },
+      { name: '月卡签到', status: 'done', message: '领取1天 · 灵晶 ×600、精力丹 ×5、元力丹 ×5' },
+      { name: '回归签到', status: 'error', message: '无法取得回归签到锁' }
+    ];
+    const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid,
+      request.path.endsWith('/online-encounter.check')
+        ? { triggered: false, pending: null, nextCheckAt: '2099-01-01T00:00:00Z', nextGameDayAt: '2099-01-01T16:00:00Z', quotaExhausted: false }
+        : { results: [...partial.results, ...results] }
+    ));
+    const event = privateChat
+      ? app.events.privateMessage({ text: '/一键签到', platform: 'qq-bot' })
+      : app.events.groupMessage({ text: '/签到', platform: 'qq-bot' });
+    const result = await app.runHandler(hub, event);
+    assert.equal(requests.filter(r => r.path.endsWith('/checkin.hub')).length, 1);
+    assert.equal(result.messages.length, 1);
+    const message = result.messages[0];
+    for (const row of results) assert.ok(message.text.includes(row.message), message.text);
+    for (const cmd of ['/半月活动', '/时空活动', '/领取回归奖励', '/我']) assert.ok(message.commands.includes(cmd), cmd);
+    assert.ok(message.commands.every(cmd => Array.from(cmd).length <= 80 && !/补签|道侣|月卡签到/.test(cmd)));
+  });
+}

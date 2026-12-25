@@ -1,4 +1,4 @@
-import { CATEGORY_NAMES, SUBCATEGORY_NAMES } from '@src/constants/newStorage';
+import { SUBCATEGORY_NAMES } from '@src/constants/newStorage';
 import { selects } from '@src/response/config';
 import { errorBubble, listBubble } from '@src/response/presentation';
 import { runRobotBusiness } from '@src/response/robotBusiness';
@@ -6,8 +6,8 @@ import { isSearchReference } from '@src/utils/searchReference';
 import { useMessage } from '@src/utils/useMessage';
 import { onResponse, useEvent } from 'alemonjs';
 import { bagSearchButton } from '../tabs';
+import { categories, parseStorageSearch, searchUnavailable } from './contract';
 
-const categories = { ...CATEGORY_NAMES, fish: '渔获' };
 const fishingSubtypes: Record<string, string> = {
   fishing_bait: '鱼饵',
   fishing_chum: '窝料',
@@ -22,16 +22,7 @@ const feedback = {
   name: '请输入 1 至 80 个字符的物品名称',
   page: '请输入有效的页码',
   expired: '搜索已失效，请重新输入关键词',
-  unavailable: '储物袋搜索暂不可用，请稍后重试'
-};
-
-type SearchItem = {
-  id: number;
-  speciesId?: string;
-  name: string;
-  category: keyof typeof categories;
-  subtype: string;
-  quantity: number;
+  unavailable: searchUnavailable
 };
 
 function parseArguments(text: string) {
@@ -59,39 +50,6 @@ function parseArguments(text: string) {
   return validPage(page) ? { page, keyword } : { error: feedback.page };
 }
 
-function parseResult(value: unknown) {
-  const isObject = (data: unknown): data is Record<string, unknown> => typeof data === 'object' && data !== null && !Array.isArray(data);
-  const isCount = (data: unknown): data is number => typeof data === 'number' && Number.isSafeInteger(data) && data >= 0;
-  const isItem = (item: unknown): item is SearchItem => isObject(item) &&
-    typeof item.name === 'string' &&
-    item.name.length > 0 &&
-    typeof item.category === 'string' &&
-    Object.hasOwn(categories, item.category) &&
-    typeof item.subtype === 'string' &&
-    isCount(item.quantity) &&
-    item.quantity > 0 &&
-    isCount(item.id) &&
-    (item.category === 'fish' ? typeof item.speciesId === 'string' && /^[a-z0-9_-]+$/i.test(item.speciesId) : item.id > 0);
-
-  if (
-    !isObject(value) ||
-    !Array.isArray(value.items) ||
-    value.items.length > 5 ||
-    !value.items.every(isItem) ||
-    !isCount(value.page) ||
-    value.page < 1 ||
-    !isCount(value.totalPages) ||
-    value.totalPages < value.page ||
-    !isCount(value.total)
-  ) {
-    throw new Error(feedback.unavailable);
-  }
-
-  const { items, page, totalPages, total, searchReference } = value;
-
-  return { items: items, page, totalPages, total, searchReference: isSearchReference(searchReference) ? searchReference : undefined };
-}
-
 export default onResponse(selects, async event => {
   const [, next] = useEvent();
   const [message] = useMessage();
@@ -111,7 +69,7 @@ export default onResponse(selects, async event => {
     event,
     'storage.search',
     args,
-    parseResult,
+    parseStorageSearch,
     next,
     async reply => {
       await sendError(Object.values(feedback).includes(reply.text) ? reply.text : feedback.unavailable);

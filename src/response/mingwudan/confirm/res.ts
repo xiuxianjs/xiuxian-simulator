@@ -1,17 +1,14 @@
-import { commandText } from '@src/utils/commandPrefix';
-import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { sendMiddlewareReply } from '@src/response/middlewareReply';
 import { loadFinalBusiness } from '@src/response/finalBusiness';
 import { withBusinessRecovery } from '@src/response/businessRecovery';
-import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
 import { useEvent } from 'alemonjs';
 import { useMessage } from '@src/utils/useMessage';
 import { EMPTY_STRING, FIRST_ARG_INDEX, SECOND_ARG_INDEX } from '@src/constants';
 import App from '@src/response-apps/mingwudan/confirm/app';
 import { createBackendRequestContext } from '@src/api/bot/context';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse } from 'alemonjs';
+import { buildBubble, type BubbleSection } from '@src/response/presentation';
+import { onResponse } from 'alemonjs';
 
 /**
  * 确认明悟丹服用指令处理器
@@ -33,7 +30,13 @@ const response = onResponse(selects, async e => {
   const skillBookIdStr = args[FIRST_ARG_INDEX];
   const quantityStr = args[SECOND_ARG_INDEX] ?? '1';
 
-  const failure = (text: string) => sendMiddlewareReply(e, withBusinessRecovery('mingwu.confirm', { title: '明悟丹参悟', heading: '', text, buttons: [], advice: [] }));
+  const failure = (text: string) => {
+    return sendMiddlewareReply(e, withBusinessRecovery('mingwu.confirm', { title: '明悟丹参悟', heading: '', text, buttons: [], advice: [] }));
+  };
+
+  function adviceSections(advice: ReturnType<typeof withBusinessRecovery>['advice']): BubbleSection[] {
+    return advice.map(tip => ({ lines: [tip.description], actions: [{ label: tip.command.replace(/^\//, ''), command: tip.command }] }));
+  }
 
   if (
     args.length > 2 ||
@@ -61,14 +64,16 @@ const response = onResponse(selects, async e => {
   }
 
   if (!skillBookIdStr || skillBookIdStr === EMPTY_STRING) {
-    const md = Format.createMarkdown();
+    const advice = withBusinessRecovery('mingwu.confirm', { title: '', heading: '', text: '参数错误', buttons: [], advice: [] }).advice;
 
-    md.addText('请选择要参悟的功法。')
-      .addNewline()
-      .addButton(markdownButtonLabel('选择功法'), { data: commandText('服用 明悟丹 1') });
-
-    appendMiddlewareAdvice(md, withBusinessRecovery('mingwu.confirm', { title: '', heading: '', text: '参数错误', buttons: [], advice: [] }).advice);
-    void message.send(FormatGui({ isPrivate, bid, title: '明悟丹参悟', content: md }));
+    void message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '明悟丹参悟',
+        sections: [{ lines: ['请选择要参悟的功法。'], actions: [{ label: '选择功法', command: '服用 明悟丹 1' }] }, ...adviceSections(advice)]
+      })
+    );
 
     return;
   }
@@ -77,23 +82,33 @@ const response = onResponse(selects, async e => {
   const quantity = parseInt(quantityStr, 10);
 
   if (isNaN(skillBookId) || skillBookId <= 0) {
-    const md = Format.createMarkdown();
+    const advice = withBusinessRecovery('mingwu.confirm', { title: '', heading: '', text: '参数错误', buttons: [], advice: [] }).advice;
 
-    md.addText('❌ 功法模板ID无效');
-
-    appendMiddlewareAdvice(md, withBusinessRecovery('mingwu.confirm', { title: '', heading: '', text: '参数错误', buttons: [], advice: [] }).advice);
-    void message.send(FormatGui({ isPrivate, bid, title: '明悟丹参悟', content: md }));
+    void message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '明悟丹参悟',
+        status: 'fail',
+        sections: [{ lines: ['功法模板ID无效'] }, ...adviceSections(advice)]
+      })
+    );
 
     return;
   }
 
   if (isNaN(quantity) || quantity < 1) {
-    const md = Format.createMarkdown();
+    const advice = withBusinessRecovery('mingwu.confirm', { title: '', heading: '', text: '参数错误', buttons: [], advice: [] }).advice;
 
-    md.addText('❌ 数量必须是大于0的整数');
-
-    appendMiddlewareAdvice(md, withBusinessRecovery('mingwu.confirm', { title: '', heading: '', text: '参数错误', buttons: [], advice: [] }).advice);
-    void message.send(FormatGui({ isPrivate, bid, title: '明悟丹参悟', content: md }));
+    void message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '明悟丹参悟',
+        status: 'fail',
+        sections: [{ lines: ['数量必须是大于0的整数'] }, ...adviceSections(advice)]
+      })
+    );
 
     return;
   }
@@ -115,11 +130,15 @@ const response = onResponse(selects, async e => {
   });
 
   if (result.code === 'INVALID_USER') {
-    const md = Format.createMarkdown();
-
-    md.addText(result.message);
-
-    void message.send(FormatGui({ isPrivate, bid, title: '明悟丹参悟', content: md }));
+    void message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '明悟丹参悟',
+        status: 'fail',
+        sections: [{ lines: [result.message] }]
+      })
+    );
 
     return;
   }
@@ -131,7 +150,6 @@ const response = onResponse(selects, async e => {
   }
 
   if (result.code === 'INVALID_PARAM' || result.code === 'NOT_FOUND') {
-    const md = Format.createMarkdown();
     const recovery = withBusinessRecovery('mingwu.confirm', {
       title: '明悟丹参悟',
       heading: '',
@@ -140,52 +158,44 @@ const response = onResponse(selects, async e => {
       advice: []
     });
 
-    md.addText(recovery.text);
-    appendMiddlewareAdvice(md, recovery.advice);
-
-    void message.send(FormatGui({ isPrivate, bid, title: '明悟丹参悟', content: md, footer: recovery.buttons.length ? recovery.buttons : undefined }));
+    void message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '明悟丹参悟',
+        status: 'fail',
+        sections: [{ lines: [result.message] }, ...adviceSections(recovery.advice)],
+        footer: recovery.buttons.length ? recovery.buttons : undefined
+      })
+    );
 
     return;
   }
 
   if (result.code === 'OK') {
-    const md = Format.createMarkdown();
     const data = result.data;
+    const lines: string[] = [
+      data.message,
+      `功法：${data.skillBookName}`,
+      `当前熟练度：${data.currentProficiency}%`,
+      `本次消耗：明悟丹×${data.consumedCount}`,
+      `今日剩余：${data.remainingCount}次`,
+      data.guidanceText
+    ];
+    let advice: ReturnType<typeof withBusinessRecovery>['advice'] = [];
 
-    md.addText('💊 明悟丹参悟');
-    md.addNewline();
-    md.addNewline();
-
-    if (data.proficiencyGain > 0) {
-      md.addText(`✨ ${data.message}`);
-    } else if (data.proficiencyGain === 0) {
-      md.addText(`😔 ${data.message}`);
-    } else {
-      md.addText(data.message);
-    }
-
-    md.addNewline();
-    md.addNewline();
-    md.addText(`📖 功法：${data.skillBookName}`);
-    md.addNewline();
-    md.addText(`当前熟练度：${data.currentProficiency}%`);
-    md.addNewline();
-    md.addText(`本次消耗：明悟丹×${data.consumedCount}`);
-    md.addNewline();
-    md.addText(`今日剩余：${data.remainingCount}次`);
-    md.addNewline();
-    md.addText(data.guidanceText);
     if (data.canContinue && (data.currentProficiency >= 60 || data.remainingCount < quantity || data.consumedCount < quantity)) {
-      md.addNewline().addText('本次条件已变化，请先核对熟练度、实际用量和剩余次数，再从当前选择面板决定下一次用量。');
-      appendMiddlewareAdvice(md, withBusinessRecovery('mingwu.confirm', { title: '', heading: '', text: '核对当前选择', buttons: [], advice: [] }).advice);
+      lines.push('本次条件已变化，请先核对熟练度、实际用量和剩余次数，再从当前选择面板决定下一次用量。');
+      advice = withBusinessRecovery('mingwu.confirm', { title: '', heading: '', text: '核对当前选择', buttons: [], advice: [] }).advice;
     }
 
     void message.send(
-      FormatGui({
+      buildBubble({
         isPrivate,
         bid,
         title: '明悟丹参悟',
-        content: md,
+        status: data.proficiencyGain > 0 ? 'done' : 'none',
+        sections: [{ lines }, ...adviceSections(advice)],
         footer:
           data.canContinue && data.currentProficiency < 60 && data.remainingCount >= quantity && data.consumedCount === quantity
             ? [{ label: '继续服用', command: `/确认明悟丹 ${skillBookId} ${quantity}` }]

@@ -69,6 +69,12 @@ export function backendRequestTimeout(operation: OperationId, configured: number
     const path = parameters && typeof parameters === 'object' && 'path' in parameters ? parameters.path : undefined;
     const business = path && typeof path === 'object' && 'operation' in path ? path.operation : undefined;
 
+    // The confirmation re-executes the original sweep or challenge, which can
+    // use a batch-sized settlement budget. Keep that budget even though the
+    // request path is now experience.overflow-confirm.
+    if (business === 'experience.overflow-confirm') {
+      return Math.max(configured, 120_000);
+    }
     if (typeof business === 'string' && fishingWriteOperations.has(business)) {
       return Math.max(configured, 60_000);
     }

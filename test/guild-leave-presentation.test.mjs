@@ -41,14 +41,14 @@ test('leave preserves original confirmation, exit receipt and navigation',async(
  for(const row of receipts.filter(r=>r.op==='guild.leave')){
   const raw=row.result.success?row.result.data:row.result.middleware.replies.at(-1),nodes=await render('leave','/退出宗门',raw,!row.result.success),text=textOf(nodes);
   if(!row.result.success)assert.ok(text.includes(raw.text));
-  else if(raw.outcome==='confirmation_required'){assert.ok(text.includes('⚠️ 退出宗门确认'));assert.ok(text.includes(`您确定要退出【${raw.guildName}】吗`));assert.ok(text.includes('所有待审核的申请将自动撤回'));assert.ok(commands(nodes).includes('/退出宗门'));assert.ok(commands(nodes).includes('/取消退出宗门'));}
-  else{assert.ok(text.includes('✅ 退出成功'));assert.ok(text.includes(raw.message));assert.ok(commands(nodes).includes('/宗门列表'));}
+  else if(raw.outcome==='confirmation_required'){assert.ok(text.includes('待确认退出'));assert.ok(text.includes(raw.guildName+' #'+raw.guildId));assert.ok(text.includes('所有待审核的申请将自动撤回'));assert.ok(commands(nodes).includes('/退出宗门'));assert.ok(commands(nodes).includes('/取消退出宗门'));}
+  else{assert.ok(text.includes('退出成功'));assert.ok(text.includes(raw.message));assert.ok(commands(nodes).includes('/宗门列表'));}
  }
 });
 test('cancel always retains original confirmation text and return footer including failures',async()=>{
  for(const row of receipts.filter(r=>r.op==='guild.leave-cancel')){
   const raw=row.result.success?row.result.data:row.result.middleware.replies.at(-1),nodes=await render('cancel','/取消退出宗门',raw,!row.result.success);
-  assert.ok(textOf(nodes).includes(row.result.success?'✅ 已取消退出宗门操作':raw.text));assert.ok(commands(nodes).includes('/我的宗门'));
+  assert.ok(textOf(nodes).includes(row.result.success?(raw.deleted?'已取消退出宗门操作':'暂无待确认的退出操作'):raw.text));assert.ok(commands(nodes).includes('/我的宗门'));
  }
 });
 test('leader absence retains original result and same-request repeat suffix',async()=>{
@@ -59,6 +59,6 @@ test('leader absence retains original result and same-request repeat suffix',asy
 });
 test('leave transport errors send original error and do not retry game API',async()=>{
  state.transportError=true;
- try{for(const name of ['leave','cancel','absence'])assert.ok(textOf(await render(name,{leave:'/退出宗门',cancel:'/取消退出宗门',absence:'/宗主请假'}[name],{})).includes('网络超时'));}
+ try{for(const name of ['leave','cancel','absence'])assert.ok(textOf(await render(name,{leave:'/退出宗门',cancel:'/取消退出宗门',absence:'/宗主请假'}[name],{})).includes('结果待核对'));}
  finally{state.transportError=false;}
 });

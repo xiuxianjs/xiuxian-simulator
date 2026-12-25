@@ -298,6 +298,7 @@ export function parseRobotBountyChallenge(value: unknown) {
     !nonnegativeInteger(battle.Rounds) ||
     !Array.isArray(battle.SideA) ||
     !Array.isArray(battle.SideB) ||
+    (data.bonusText !== undefined && typeof data.bonusText !== 'string') ||
     (data.logId !== undefined && typeof data.logId !== 'string')
   ) {
     throw new Error('继续接赏响应不完整');
@@ -307,6 +308,7 @@ export function parseRobotBountyChallenge(value: unknown) {
     treasureEffects: parseTreasureEffects(data.treasureEffects),
     normalExperienceGained: parseNormalExperienceGained(data.normalExperienceGained),
     won: data.won,
+    bonusText: typeof data.bonusText === 'string' ? data.bonusText : undefined,
     experienceGained: data.experienceGained,
     rewardAmount: data.rewardAmount,
     qiCost: data.qiCost,

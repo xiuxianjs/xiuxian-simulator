@@ -1,5 +1,5 @@
+import { settledExperienceEffectLines } from '@src/response/dungeon/experienceBonus';
 import { checkEncounterAfterPanel } from '@src/response/onlineEncounter/afterPanel';
-import { fishingBlessingSuffix } from '@src/response/fishing/blessingNote';
 import { useMessage } from '@src/utils/useMessage';
 /**
  * 主线扫荡指令
@@ -14,7 +14,7 @@ import { addOptions, FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
 import type { RobotBusinessFollowup } from '@src/api/bot/robot-business';
 import { sendOnboardingFollowup } from '@src/response/onboarding/followup';
-import { appendTreasureEffects } from '@src/response/treasureEffects';
+import { appendCompactTreasureEffects } from '@src/response/treasureEffects';
 import { errorBubble, section } from '@src/response/presentation';
 
 export default onResponse(selects, async e => {
@@ -78,12 +78,11 @@ export default onResponse(selects, async e => {
   }
   contentMd.addNewline();
 
-  const experienceText =
-    result.data.normalExperienceGained === undefined
-      ? `${result.data.totalExp}${result.data.expBonusText}`
-      : `${result.data.normalExperienceGained}${fishingBlessingSuffix(result.data.expBonusText)}`;
+  const { totalExp, totalBonusExp, expBonusText } = result.data;
 
-  contentMd.addText(`获得修为：+${experienceText}`);
+  contentMd.addText(
+    [`修为：${totalExp + totalBonusExp}`, ...settledExperienceEffectLines(expBonusText)].join('\n')
+  );
   contentMd.addNewline();
   contentMd.addText(`获得灵石：+${result.data.totalSpiritStone}`);
   contentMd.addNewline();
@@ -100,7 +99,7 @@ export default onResponse(selects, async e => {
     }
   }
 
-  appendTreasureEffects(contentMd, result.data.treasureEffects);
+  appendCompactTreasureEffects(contentMd, result.data.treasureEffects);
   const checkAfterDelivery = (receipts: Awaited<ReturnType<typeof message.send>>) => {
     return checkEncounterAfterPanel(e, 'storyline-sweep', message, Promise.resolve(receipts));
   };

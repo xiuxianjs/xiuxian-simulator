@@ -1,5 +1,5 @@
+import { settledExperienceEffectLines } from '@src/response/dungeon/experienceBonus';
 import { checkEncounterAfterPanel } from '@src/response/onlineEncounter/afterPanel';
-import { fishingBlessingSuffix } from '@src/response/fishing/blessingNote';
 import { hasCommandPrefix, internalCommandText } from '@src/utils/commandPrefix';
 import { BattleFormatGui } from '@src/utils/battleMemoryMessage';
 import { useMessage } from '@src/utils/useMessage';
@@ -15,7 +15,7 @@ import { addOptions, FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useSubscribe, useEvent } from 'alemonjs';
 import { withBusinessRecovery } from '@src/response/businessRecovery';
 import { appendMiddlewareAdvice, sendMiddlewareReply } from '@src/response/middlewareReply';
-import { appendTreasureEffects } from '@src/response/treasureEffects';
+import { appendCompactTreasureEffects } from '@src/response/treasureEffects';
 import { parseTreasureEffects } from '@src/api/bot/treasure-effects';
 import { errorBubble, section, type BubbleAction } from '@src/response/presentation';
 
@@ -77,14 +77,9 @@ export default onResponse(selects, async e => {
       const won = state.winner === 'A';
       const stageLabel = typeof settlement.stageLabel === 'string' ? settlement.stageLabel : '';
       const stars = typeof settlement.stars === 'number' ? settlement.stars : 0;
-      const exp =
-        typeof settlement.normalExperienceGained === 'number'
-          ? settlement.normalExperienceGained
-          : typeof settlement.experienceGained === 'number'
-            ? settlement.experienceGained
-            : 0;
+      const baseExperience = typeof settlement.experienceGained === 'number' ? settlement.experienceGained : undefined;
+      const experience = (baseExperience ?? 0) + (typeof settlement.bonusExperienceGained === 'number' ? settlement.bonusExperienceGained : 0);
       const bonusText = typeof settlement.expBonusText === 'string' ? settlement.expBonusText : '';
-      const expBonusText = settlement.normalExperienceGained === undefined ? bonusText : fishingBlessingSuffix(bonusText);
       const stones = typeof settlement.spiritStoneGained === 'number' ? settlement.spiritStoneGained : 0;
       const spiritCost = typeof settlement.spiritCostPaid === 'number' ? settlement.spiritCostPaid : 0;
       const monsterName = typeof settlement.monsterName === 'string' ? settlement.monsterName : '';
@@ -117,7 +112,12 @@ export default onResponse(selects, async e => {
           Format.createMarkdown()
             .addText(`星级评价：${'⭐'.repeat(stars)}${'☆'.repeat(Math.max(0, 3 - stars))}`)
             .addNewline()
-            .addText(`修为获得：+${exp}${expBonusText}`)
+            .addText(
+              [
+                `修为：${experience}`,
+                ...settledExperienceEffectLines(bonusText)
+              ].join('\n')
+            )
         );
         if (stones > 0) {
           md.addBlockquote(Format.createMarkdown().addText(`灵石获得：+${stones}`));
@@ -137,7 +137,7 @@ export default onResponse(selects, async e => {
           }
         }
       }
-      appendTreasureEffects(md, parseTreasureEffects(settlement.treasureEffects));
+      appendCompactTreasureEffects(md, parseTreasureEffects(settlement.treasureEffects));
       if (!won) {
         appendMiddlewareAdvice(
           md,

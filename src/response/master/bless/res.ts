@@ -44,7 +44,9 @@ export default onResponse(selects, async e => {
     md.addNewline();
     md.addText('消耗：元力丹×1');
     md.addNewline();
-    md.addText('效果：为徒弟提供12小时修为加成，并计入1次师门互动');
+    md.addText(data.blessingLine ?? '徒弟获得 12 小时修为加成');
+    md.addNewline();
+    md.addText('师门互动 +1 次');
 
     void message.send(FormatGui({ isPrivate, bid, title: '【赐福】', content: md }));
 

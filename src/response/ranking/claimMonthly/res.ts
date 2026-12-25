@@ -8,6 +8,7 @@ import { rankingClaimArgument, parseRobotMonthlyClaim } from '@src/api/bot/ranki
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
 
 const response = onResponse(selects, async e => {
   const [message] = useMessage();
@@ -52,21 +53,12 @@ const response = onResponse(selects, async e => {
     }
 
     if (result.code === 'BATCH_SUCCESS') {
-      const md = Format.createMarkdown();
-
-      md.addText('✅ 批量领取成功');
-      md.addNewline();
-      md.addNewline();
-      md.addText(`已领取 ${result.data.claimedCount} 个档位：`);
-      md.addNewline();
-      md.addText(result.data.rewardTexts.join('、'));
-
-      void message.send(
-        FormatGui({
+      await message.send(
+        buildBubble({
           isPrivate,
           bid,
           title: '',
-          content: md,
+          sections: [{ lines: ['✅ 批量领取成功', `已领取 ${result.data.claimedCount} 个档位：`, result.data.rewardTexts.join('、')] }],
           footer: [
             { label: '月度奖励', command: '/月度排名奖励' },
             { label: '通天塔', command: '/通天塔' }
@@ -77,16 +69,15 @@ const response = onResponse(selects, async e => {
       return;
     }
 
-    const md = Format.createMarkdown();
-
-    md.addText('✅ 领取成功');
-    md.addNewline();
-    md.addNewline();
-    md.addText('月度奖励已领取：');
-    md.addNewline();
-    md.addText(result.data.rewardTexts.join('、'));
-
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer: [{ label: '通天塔', command: '/通天塔' }] }));
+    await message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '',
+        sections: [{ lines: ['✅ 领取成功', '月度奖励已领取：', result.data.rewardTexts.join('、')] }],
+        footer: [{ label: '通天塔', command: '/通天塔' }]
+      })
+    );
   } catch {
     const md = Format.createMarkdown();
 

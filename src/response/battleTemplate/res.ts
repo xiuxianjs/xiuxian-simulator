@@ -11,6 +11,7 @@ import { EMPTY_STRING } from '@src/constants/common';
 import type { BattleTemplatesQueryData } from '@src/api/schemas/battle-templates-query';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
+import { buildBubble } from '@src/response/presentation/bubble';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
 
 const SLOT_MAX = 5;
@@ -25,26 +26,20 @@ const formatEquipmentSummary = (equipmentNames: string[]) => {
   return equipmentNames.length > 0 ? equipmentNames.join('、') : '未装备';
 };
 
-const buildListMarkdown = (data: BattleTemplatesQueryData) => {
-  const md = Format.createMarkdown();
-
-  md.addBold('当前配置');
-  md.addNewline();
-  md.addText(`装备：${formatEquipmentSummary(data.current.equipmentNames)}`);
-  md.addNewline();
-  md.addText(formatSkillSummary(data.current.skillNames));
-  md.addNewline();
-  md.addNewline();
-  md.addBold('模板槽位');
-  md.addNewline();
+const buildListSections = (data: BattleTemplatesQueryData): import('@src/response/presentation/sections').BubbleSection[] => {
+  const sections: import('@src/response/presentation/sections').BubbleSection[] = [
+    { title: '当前配置', lines: [`装备：${formatEquipmentSummary(data.current.equipmentNames)}`, formatSkillSummary(data.current.skillNames)] },
+    { title: '模板槽位', lines: [] }
+  ];
 
   for (let slot = 1; slot <= SLOT_MAX; slot += 1) {
     const item = data.templates.find(template => template.slot === slot);
 
     if (!item) {
-      md.addText(`【${slot}】空`);
-      md.addButton(markdownButtonLabel('保存'), { data: commandText(`保存战斗模板 ${slot}`) });
-      md.addNewline();
+      sections.push({
+        lines: [`【${slot}】空`],
+        actions: [{ label: markdownButtonLabel('保存'), command: commandText(`保存战斗模板 ${slot}`) }]
+      });
       continue;
     }
 
@@ -53,25 +48,17 @@ const buildListMarkdown = (data: BattleTemplatesQueryData) => {
     if (item.missingEquipmentCount > 0 || item.missingSkillCount > 0) {
       lines.push(`模板异常：缺失装备${item.missingEquipmentCount}件，缺失功法${item.missingSkillCount}本，请重新保存`);
     }
-    const quoteMd = Format.createMarkdown();
-
-    lines.forEach((line, index) => {
-      if (index > 0) {
-        quoteMd.addNewline();
-      }
-      quoteMd.addText(line);
+    sections.push({
+      lines,
+      actions: [
+        { label: markdownButtonLabel(`应用${slot}`), command: commandText(`应用战斗模板 ${slot}`) },
+        { label: markdownButtonLabel(`覆盖${slot}`), command: commandText(`保存战斗模板 ${slot}`) },
+        { label: markdownButtonLabel(`删除${slot}`), command: commandText(`删除战斗模板 ${slot}`) }
+      ]
     });
-    quoteMd.addText(' ');
-    quoteMd.addButton(markdownButtonLabel(`应用${slot}`), { data: commandText(`应用战斗模板 ${slot}`) });
-    quoteMd.addText(' ');
-    quoteMd.addButton(markdownButtonLabel(`覆盖${slot}`), { data: commandText(`保存战斗模板 ${slot}`) });
-    quoteMd.addText(' ');
-    quoteMd.addButton(markdownButtonLabel(`删除${slot}`), { data: commandText(`删除战斗模板 ${slot}`) });
-    md.addBlockquote(quoteMd);
-    md.addNewline();
   }
 
-  return md;
+  return sections;
 };
 
 export default onResponse(selects, async e => {
@@ -124,9 +111,7 @@ export default onResponse(selects, async e => {
       if (response.handled) {
         return;
       }
-      const md = buildListMarkdown(response.data);
-
-      void message.send(FormatGui({ isPrivate, bid, title: '战斗模板', content: md }));
+      void message.send(buildBubble({ isPrivate, bid, title: '战斗模板', sections: buildListSections(response.data) }));
 
       return;
     }
@@ -151,18 +136,24 @@ export default onResponse(selects, async e => {
         return;
       }
       const result = response.data;
-      const md = Format.createMarkdown();
 
-      md.addText(`✅ ${result.created ? '已保存' : '已覆盖'}模板【${result.slot}】${result.name}`);
-      md.addNewline();
-      md.addText(`装备：${formatEquipmentSummary(result.equipmentNames)}`);
-      md.addNewline();
-      md.addText(formatSkillSummary(result.skillNames));
-      md.addNewline();
-      md.addNewline();
-      md.addButton(markdownButtonLabel('查看模板'), { data: commandText('战斗模板') });
-
-      void message.send(FormatGui({ isPrivate, bid, title: '战斗模板', content: md }));
+      void message.send(
+        buildBubble({
+          isPrivate,
+          bid,
+          title: '战斗模板',
+          sections: [
+            {
+              lines: [
+                `✅ ${result.created ? '已保存' : '已覆盖'}模板【${result.slot}】${result.name}`,
+                `装备：${formatEquipmentSummary(result.equipmentNames)}`,
+                formatSkillSummary(result.skillNames)
+              ],
+              actions: [{ label: markdownButtonLabel('查看模板'), command: commandText('战斗模板') }]
+            }
+          ]
+        })
+      );
 
       return;
     }
@@ -186,18 +177,24 @@ export default onResponse(selects, async e => {
         return;
       }
       const result = response.data;
-      const md = Format.createMarkdown();
 
-      md.addText(`✅ 已应用模板【${result.slot}】${result.name}`);
-      md.addNewline();
-      md.addText(`装备：${formatEquipmentSummary(result.equipmentNames)}`);
-      md.addNewline();
-      md.addText(formatSkillSummary(result.skillNames));
-      md.addNewline();
-      md.addNewline();
-      md.addButton(markdownButtonLabel('查看模板'), { data: commandText('战斗模板') });
-
-      void message.send(FormatGui({ isPrivate, bid, title: '战斗模板', content: md }));
+      void message.send(
+        buildBubble({
+          isPrivate,
+          bid,
+          title: '战斗模板',
+          sections: [
+            {
+              lines: [
+                `✅ 已应用模板【${result.slot}】${result.name}`,
+                `装备：${formatEquipmentSummary(result.equipmentNames)}`,
+                formatSkillSummary(result.skillNames)
+              ],
+              actions: [{ label: markdownButtonLabel('查看模板'), command: commandText('战斗模板') }]
+            }
+          ]
+        })
+      );
 
       return;
     }
@@ -217,14 +214,20 @@ export default onResponse(selects, async e => {
         return;
       }
       const { deleted } = response.data;
-      const md = Format.createMarkdown();
 
-      md.addText(deleted ? `✅ 已删除模板槽位【${slot}】` : `❌ 模板槽位【${slot}】为空`);
-      md.addNewline();
-      md.addNewline();
-      md.addButton(markdownButtonLabel('查看模板'), { data: commandText('战斗模板') });
-
-      void message.send(FormatGui({ isPrivate, bid, title: '战斗模板', content: md }));
+      void message.send(
+        buildBubble({
+          isPrivate,
+          bid,
+          title: '战斗模板',
+          sections: [
+            {
+              lines: [deleted ? `✅ 已删除模板槽位【${slot}】` : `❌ 模板槽位【${slot}】为空`],
+              actions: [{ label: markdownButtonLabel('查看模板'), command: commandText('战斗模板') }]
+            }
+          ]
+        })
+      );
     }
   } catch (error) {
     logger.error('战斗模板处理失败:', error);

@@ -43,8 +43,12 @@ export function recycleCommand(text: string): { action: string; category?: 'skil
   return validId(arg) ? { ...category, action: 'quote', id: Number(arg) } : usage;
 }
 
-type Line = { crystal?: boolean; body: boolean; date: string; days: number; rate: number; unit: number; count: number; amount: number };
+type Line = { jadeUnit?: number; crystal?: boolean; body: boolean; date: string; days: number; rate: number; unit: number; count: number; amount: number };
 export type RecycleItem = {
+  jadeBody?: number;
+  jadeMaterials?: number;
+  jadeDao?: number;
+  returned?: boolean;
   book?: boolean;
   id: number;
   name: string;
@@ -89,6 +93,11 @@ function checkItem(i: RecycleItem, full: boolean) {
     typeof i.upgraded !== 'boolean' ||
     !natural(i.wash) ||
     !natural(i.paid) ||
+    (i.jadeBody !== undefined && !positive(i.jadeBody)) ||
+    (i.jadeMaterials !== undefined && !positive(i.jadeMaterials)) ||
+    (i.jadeDao !== undefined && (!positive(i.jadeDao) || i.jadeDao > i.paid)) ||
+    !!i.jadeDao !== !!(i.jadeBody ?? i.jadeMaterials) ||
+    (i.returned !== undefined && (typeof i.returned !== 'boolean' || (i.returned && !i.jadeBody))) ||
     !natural(i.amount) ||
     (i.crystalPaid !== undefined && !natural(i.crystalPaid)) ||
     (i.crystalAmount !== undefined && !natural(i.crystalAmount)) ||
@@ -112,6 +121,7 @@ function checkItem(i: RecycleItem, full: boolean) {
           !positive(l.rate) ||
           l.rate > 9000 ||
           l.rate < 2000 ||
+          (l.jadeUnit !== undefined && (!positive(l.jadeUnit) || l.crystal === true || !i.jadeDao)) ||
           !positive(l.unit) ||
           !positive(l.count) ||
           !natural(l.amount)

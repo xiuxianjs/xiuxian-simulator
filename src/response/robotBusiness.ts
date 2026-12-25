@@ -165,15 +165,25 @@ export async function finishRobotBusiness<T>(
     const shortageReply = (reply.shortages?.length ?? 0) > 0;
 
     const keepsAdvice =
-      businessFeedback && renderFeedback && !immediateAlchemy && !shortageReply && !reply.rawLines && (!reply.advice.length || renderFeedback.preservesAdvice);
+      businessFeedback &&
+      renderFeedback &&
+      !immediateAlchemy &&
+      !shortageReply &&
+      !reply.experienceOverflow &&
+      !reply.rawLines &&
+      (!reply.advice.length || renderFeedback.preservesAdvice);
 
     if (keepsAdvice) {
       await measureTransportStage('middleware.feedback.render', () => renderFeedback(presentMiddlewareReply(reply, true)), event);
     } else {
       await measureTransportStage(
         'middleware.reply.render',
-        () => sendMiddlewareReply(event, reply, businessFeedback && operation.startsWith('spirit-pet.') ? 'footer-only'
-          : immediateAlchemy || businessFeedback ? 'footer' : false, businessFeedback),
+        () => sendMiddlewareReply(
+            event,
+            reply,
+            businessFeedback && operation.startsWith('spirit-pet.') ? 'footer-only' : immediateAlchemy || businessFeedback ? 'footer' : false,
+            businessFeedback
+          ),
         event
       );
     }

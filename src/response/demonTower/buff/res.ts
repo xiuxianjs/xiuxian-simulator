@@ -10,6 +10,7 @@ import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import type { GuiButton } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -55,22 +56,19 @@ export default onResponse(selects, async e => {
     lines.push(`已选择 Buff：${d.buffApplied}`);
   }
 
-  lines.push('');
   lines.push('当前累计 Buff：');
 
   if (d.newBuffs.hp > 0) {
-    lines.push(`  生命 +${d.newBuffs.hp}%`);
+    lines.push(`生命 +${d.newBuffs.hp}%`);
   }
 
   if (d.newBuffs.atk > 0) {
-    lines.push(`  攻击 +${d.newBuffs.atk}%`);
+    lines.push(`攻击 +${d.newBuffs.atk}%`);
   }
 
   if (d.newBuffs.critDmg > 0) {
-    lines.push(`  暴伤 +${d.newBuffs.critDmg}%`);
+    lines.push(`暴伤 +${d.newBuffs.critDmg}%`);
   }
-
-  lines.push('');
 
   if (d.remainingBuffSelections > 0) {
     lines.push(`还需选择 ${d.remainingBuffSelections} 次 Buff`);
@@ -78,26 +76,26 @@ export default onResponse(selects, async e => {
     lines.push('继续挑战下一层吧！');
   }
 
-  const md = Format.createMarkdown();
-
-  md.addBold('【妖塔 Buff】');
-  md.addNewline();
-  md.addText(lines.join('\n'));
-
   const footer: GuiButton[] = [];
 
   if (d.remainingBuffSelections > 0) {
-    md.addNewline();
-
     for (const buff of d.buffOptions) {
       footer.push({ label: `${buff.cnKey}`, command: `/妖塔选buff ${buff.cnKey} 1` });
     }
   } else {
-    md.addNewline();
     footer.push({ label: '挑战1🌟', command: '/妖塔挑战 1' });
     footer.push({ label: '挑战2🌟', command: '/妖塔挑战 2' });
     footer.push({ label: '挑战3🌟', command: '/妖塔挑战 3' });
   }
 
-  void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer }));
+  void message.send(
+    buildBubble({
+      isPrivate,
+      bid,
+      title: '妖塔 Buff',
+      status: 'done',
+      sections: [{ lines }],
+      footer
+    })
+  );
 });

@@ -42,7 +42,14 @@ export function buildPeriodicPackProductPage(data: ReturnType<typeof parseRechar
   const category = data.period === 'weekly' ? '周礼包' : '月礼包';
   const cycle = data.period === 'weekly' ? '每周' : '每月';
   const label = (priceAmount: number) => `${priceAmount / 100}元`;
-  const tierLabel = (product: (typeof data.products)[number]) => product.isBundle ? `${label(product.basePriceAmount)}全包` : data.period === 'monthly' ? product.name : label(product.basePriceAmount);
+  const tierLabel = (product: (typeof data.products)[number]) =>
+    product.sku.includes('.') && data.period === 'monthly'
+      ? product.name
+      : product.isBundle
+        ? `${label(product.basePriceAmount)}全包`
+        : data.period === 'monthly'
+          ? product.name
+          : label(product.basePriceAmount);
   const shortLabels: Record<string, string> = { 夺宝达人礼包: '夺宝达人', 超大大大大灵脉: '超大灵脉' };
 
   if (!data.products.length) {
@@ -55,7 +62,11 @@ export function buildPeriodicPackProductPage(data: ReturnType<typeof parseRechar
         ? data.products.find(product => product.sku === input[0] || tierLabel(product) === input[0] || shortLabels[product.name] === input[0])
         : undefined;
 
+  const series: Record<string, string> = { base: '仙途福泽', treasure: '太古仙藏', craft: '万象天工', farm: '仙圃春秋' };
   for (const product of data.products) {
+    if (product.sku.endsWith('.30') && series[product.sku.split('.')[0]]) {
+      content.addNewline().addBold(series[product.sku.split('.')[0]]).addNewline();
+    }
     content.addButton(markdownButtonLabel(shortLabels[tierLabel(product)] ?? tierLabel(product), product === selected), {
       data: commandText(`充值 ${category} ${tierLabel(product)}`),
       autoEnter: false
@@ -81,7 +92,7 @@ export function buildPeriodicPackProductPage(data: ReturnType<typeof parseRechar
       lines: [
         ...selected.rewardParts.map(reward => `${reward.name} ×${reward.quantity}`),
         ...offerPromotionLines(selected.promotionTexts),
-        ...(selected.isBundle ? ['已成功购买的本期单项按实付抵扣，全包仅补齐剩余权益；有退款或待核对订单时先核账。'] : []),
+        ...(selected.isBundle ? ['本系列已成功购买的本期单项按实付抵扣，全包仅补齐剩余权益；有退款或待核对订单时先核账。'] : []),
         selected.unavailableReason
       ],
       rewardLineCount: selected.rewardParts.length,

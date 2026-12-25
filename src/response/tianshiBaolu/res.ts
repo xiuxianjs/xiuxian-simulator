@@ -9,6 +9,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent, logger } from 'alemonjs';
+import { buildBubble, type BubbleSection } from '@src/response/presentation';
 
 const buildCategoryCommand = (label: string) => `/天师宝录 ${label}`;
 const categoryFooter = [
@@ -24,10 +25,11 @@ export default onResponse(selects, async e => {
   const bid = e?.UserId;
   const [, next] = useEvent();
   const isPrivate = e.isPrivate ?? false;
-  const md = Format.createMarkdown();
   const parsed = parseTianshiBaoluCommand(e.MessageText ?? '');
+  const sendFailure = (text: string) => {
+    return message.send(FormatGui({ isPrivate, bid, title: '天师宝录', content: Format.createMarkdown().addText(text), footer: baseFooter }));
+  };
   let loaded;
-  const sendFailure = (text: string) => message.send(FormatGui({ isPrivate, bid, title: '天师宝录', content: md.addText(text), footer: baseFooter }));
 
   try {
     loaded = await runRobotBusiness(
@@ -55,50 +57,40 @@ export default onResponse(selects, async e => {
   const { rows, totalCount, unlockedCount, newUnlockCount, filteredCount, totalBonusText, page, totalPages } = loaded.data;
   const currentTitle = parsed.category === 'all' ? '天师宝录' : `天师宝录 - ${parsed.categoryLabel}`;
   const totalBonusParts = totalBonusText === '暂无加成' ? [] : totalBonusText.split('、');
-
   const categoryCount = totalPages > 1 ? '' : `（${filteredCount}项）`;
+  const summaryLines = [
+    `总进度：${unlockedCount}/${totalCount}，当前分类：${parsed.categoryLabel}${categoryCount}${newUnlockCount > 0 ? `，本次点亮或恢复 ${newUnlockCount} 项` : ''}`,
+    '已点亮的收藏加成永久保留。',
+    '全宝录累计加成（所有已点亮条目）：',
+    ...(totalBonusParts.length ? [] : ['暂无加成']),
+    ...[]
+  ];
 
-  md.addText(`总进度：${unlockedCount}/${totalCount}，当前分类：${parsed.categoryLabel}${categoryCount}`);
-  if (newUnlockCount > 0) {
-    md.addText(`，本次点亮或恢复 ${newUnlockCount} 项`);
+  for (let i = 0; i < totalBonusParts.length; i += 4) {
+    summaryLines.push(`${totalBonusParts.slice(i, i + 4).join('、')}`);
   }
-  md.addNewline();
-  md.addText('已点亮的收藏加成永久保留。');
-  md.addNewline();
-  md.addText('全宝录累计加成（所有已点亮条目）：');
-  md.addNewline();
-  if (!totalBonusParts.length) {
-    md.addText('暂无加成');
-  } else {
-    for (let i = 0; i < totalBonusParts.length; i += 4) {
-      md.addText(totalBonusParts.slice(i, i + 4).join('、'));
-      md.addNewline();
-    }
-  }
-  md.addNewline();
-  md.addNewline();
+
+  const sections: BubbleSection[] = [{ lines: summaryLines }];
 
   if (!rows.length) {
-    md.addText('当前分类暂无可收录的宝录条目。');
+    sections.push({ lines: ['当前分类暂无可收录的宝录条目。'] });
   } else {
     for (const row of rows) {
-      md.addText(`${row.unlocked ? '✅' : '⬜'}【${row.typeName}】${row.name}`);
-      md.addNewline();
-      md.addBlockquote(
-        Format.createMarkdown()
-          .addText(`条件：${row.condition}`)
-          .addNewline()
-          .addText(`${row.unlocked ? '已点亮加成' : '点亮后增加'}：${row.bonusText}`)
-      );
+      sections.push({
+        title: row.name,
+        suffix: `· ${row.typeName}`,
+        status: row.unlocked ? 'done' : 'none',
+        lines: [`条件：${row.condition}`, `${row.unlocked ? '已点亮加成' : '点亮后增加'}：${row.bonusText}`]
+      });
     }
   }
 
   void message.send(
-    FormatGui({
+    buildBubble({
       isPrivate,
       bid,
       title: currentTitle,
-      content: md,
+      sections,
       footer: baseFooter.map(button => ({ ...button, selected: button.label === parsed.categoryLabel })),
       nav: totalPages > 1 ? { current: page, total: totalPages, count: filteredCount, command: navCommand } : undefined
     })

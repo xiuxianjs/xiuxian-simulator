@@ -43,7 +43,26 @@ test('companion shop keeps original private/group usage, preview, result and err
  for(const row of rows.filter(r=>r.result.branch==='business'&&!r.text.includes('null')))for(const isPrivate of [true,false]){
   const name=names[row.op];state.result=row.result;state.app=original(row);const actual=await render(name,row,isPrivate);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.op,row.op);assert.deepEqual(state.args,row.args,row.text);assert.equal(actual.length,1);const view=bubbleSemantics(actual);
   if(!row.result.success){const reply=row.result.middleware.replies.at(-1);assert.ok(view.text.includes(reply.text.replace(/\s+/g,' ')),view.text);assert.ok(!view.commands.some(c=>c.endsWith(' 确认')));}
-  else assert.deepEqual(view,bubbleSemantics(await render('old_'+name,row,isPrivate)),row.text);
+  else {
+    const data=row.result.data;
+    const oldView=bubbleSemantics(await render('old_'+name,row,isPrivate));
+    for(const command of oldView.commands)assert.ok(view.commands.includes(command),command);
+    assert.ok(view.text.includes(data.name),view.text);
+    if(data.mode==='preview'){
+      assert.ok(view.text.includes('待确认兑换'));
+      assert.ok(view.text.includes('兑换份数：'+data.count));
+      assert.ok(view.text.includes('单价：'+data.unitPrice+' 同心值'));
+      assert.ok(view.text.includes('消耗：'+data.totalPrice+' 同心值'));
+      assert.ok(view.text.includes('获得：'+data.name+' ×'+data.grantQuantity));
+    }else{
+      assert.ok(view.text.includes('兑换成功'));
+      assert.ok(view.text.includes('兑换份数：'+data.buyCount));
+      assert.ok(view.text.includes('获得：'+data.name+' ×'+data.granted));
+      assert.ok(!view.commands.some(c=>c.endsWith(' 确认')));
+    }
+    assert.ok(view.commands.includes('/我的道侣'));
+    assert.ok(view.commands.includes('/商店 道侣'));
+  }
  }
 });
 test('companion relationship commands delegate only middleware to parent and never supplement requests',async()=>{

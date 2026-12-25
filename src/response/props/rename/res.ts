@@ -139,7 +139,7 @@ export default onResponse(selects, async e => {
           ? '签名已清空'
           : isPrivate
             ? `签名已更新为：${data.value}`
-            : `签名已更新，可私聊发送 ${displayCommandText('/我的资料')} 查看。`
+            : `签名已更新，可私聊发送 ${displayCommandText('/个人中心')} 查看。`
         : `性别已更改为：${data.value}`;
 
     md.addText(text);

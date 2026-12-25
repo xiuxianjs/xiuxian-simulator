@@ -39,9 +39,11 @@ test('own profile renders actual root and local action between realm and experie
   for(const node of message.nodes.filter(node=>node.type==='Markdown').flatMap(node=>node.value)){
    if(node.type==='MD.newline') rows.push([]); else rows.at(-1).push(node);
   }
-  const profileRow=rows.find(row=>row.some(button=>button.options?.data==='/改签名 '));
+  const profileRow=rows.find(row=>row.some(button=>button.options?.data==='/个人中心'));
   assert.ok(profileRow,'profile action row missing');
-  assert.deepEqual(profileRow.filter(node=>node.type==='MD.button').map(button=>[button.value,button.options.data]),[['‹改签名›','/改签名 '],['‹改称号›','/我的称号'],['‹设置›','/我的设置 ']]);
+  assert.deepEqual(profileRow.filter(node=>node.type==='MD.button').map(button=>[button.value,button.options.data]),[['‹个人中心›','/个人中心'],['‹充值›','/充值'],['‹设置›','/我的设置']]);
+  assert.ok(rows.some(row=>row.some(button=>button.options?.data==='/充值' && button.value==='‹充值›')));
+  assert.ok(!result.messages[0].commands.some(command=>/^\/(改名|改性|改签名|我的称号)/.test(command)));
   assert.ok(!result.messages[0].commands.includes('/我的主题'));
 
   const text=state.sent[0].filter(n=>n.type==='Markdown').map(n=>createMarkdownText(n.value)).join('\n');

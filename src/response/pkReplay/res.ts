@@ -5,6 +5,7 @@ import { parsePKCommandInteger } from '@src/api/bot/pk-management';
 import { parsePKReplay } from '@src/api/bot/pk-history';
 import { FormatGui } from '@src/utils/messageHelper';
 import { useMessage } from '@src/utils/useMessage';
+import { buildBubble } from '@src/response/presentation/bubble';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -43,17 +44,13 @@ export default onResponse(selects, async e => {
     }
     const data = result.data;
     const label = data.phase === 'ordinary' ? '原战' : '反击';
-    const md = Format.createMarkdown()
-      .addBlockquote(Format.createMarkdown().addText(`结果：${data.summary.resultText} · 反击状态：${data.summary.counterStatusText}`))
-      .addNewline()
-      .addCode(data.text, { language: 'markdown' });
 
     await message.send(
-      FormatGui({
+      buildBubble({
         isPrivate: e.isPrivate ?? false,
         bid: e.UserId,
         title: `战报 #${data.summary.reportId} · ${label}回放`,
-        content: md,
+        sections: [{ lines: [`结果：${data.summary.resultText} · 反击状态：${data.summary.counterStatusText}`] }, { lines: data.text.split('\n') }],
         nav: { current: data.page, total: data.totalPages, count: data.totalActions, command: `/争夺回放 ${data.summary.reportId} ${label} {page}` },
         footer: [{ label: '返回战报', command: `/争夺战报 ${data.summary.reportId}` }]
       })

@@ -46,7 +46,7 @@ export function dungeonDetailView(item: ReturnType<typeof parseBackendDungeonDet
     minPlayers: item.minPlayers,
     limitText,
     freeText,
-    mustGain: `修为+${item.expReward}` + (currencies.length ? `，${currencies.join('、')}` : ''),
+    mustGain: `基础修为 +${item.expReward}` + (currencies.length ? `，${currencies.join('、')}` : ''),
     skillDrops: item.skillDrops,
     materialDrops: item.materialDrops,
     spiritPetDrops: item.spiritPetDrops,

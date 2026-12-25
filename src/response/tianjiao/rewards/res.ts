@@ -5,6 +5,7 @@ import { parseRobotTianjiaoRewards } from '@src/api/bot/tianjiao-robot-query';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -38,35 +39,25 @@ export default onResponse(selects, async e => {
     return;
   }
 
-  md.addText(`🎁 ${result.data.stageName}登天奖励`);
-  md.addNewline();
-  md.addNewline();
-  md.addBold('当前大境界 1-10 名奖励');
-  md.addNewline();
+  const lines: string[] = [`🎁 ${result.data.stageName}登天奖励`, '当前大境界 1-10 名奖励'];
 
   for (const tier of result.data.tiers) {
     const claimedText = tier.claimedAt ? ` · 已于 ${formatGameTime(tier.claimedAt)} 领取` : '';
 
-    md.addText(`第${tier.rank}名：${tier.rewardText}${claimedText}`);
-    md.addNewline();
+    lines.push(`第${tier.rank}名：${tier.rewardText}${claimedText}`);
   }
 
-  md.addNewline();
-  md.addBold('我的领取记录');
-  md.addNewline();
+  lines.push('我的领取记录');
 
   if (result.data.records.length === 0) {
-    md.addText('暂无领取记录');
-    md.addNewline();
+    lines.push('暂无领取记录');
   } else {
     result.data.records.forEach(record => {
-      md.addText(`${record.stageName} 第${record.rank}名：${record.rewardText} · ${formatGameTime(record.claimedAt)}`);
-      md.addNewline();
+      lines.push(`${record.stageName} 第${record.rank}名：${record.rewardText} · ${formatGameTime(record.claimedAt)}`);
     });
 
     if (result.data.recordTotal > result.data.records.length) {
-      md.addText(`仅展示最近20条，共 ${result.data.recordTotal} 条记录`);
-      md.addNewline();
+      lines.push(`仅展示最近20条，共 ${result.data.recordTotal} 条记录`);
     }
   }
 
@@ -76,5 +67,5 @@ export default onResponse(selects, async e => {
     { label: '排行榜', command: '/排行榜' }
   ];
 
-  void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer }));
+  void message.send(buildBubble({ isPrivate, bid, title: '', sections: [{ lines }], footer }));
 });

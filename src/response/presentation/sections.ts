@@ -1,3 +1,5 @@
+import { commandText } from '@src/utils/commandPrefix';
+import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { addOptions } from '@src/utils/messageHelper';
 import { Format, type FormatMarkDown } from 'alemonjs';
 import { STATUS_SYMBOL, type BubbleStatus } from './tokens';
@@ -23,6 +25,8 @@ export type BubbleSection = {
   lineActions?: BubbleAction[][];
   /** 对象级操作，跟随所属对象留在同一引用块内。 */
   actions?: BubbleAction[];
+  /** 导航列表的按钮从行首开始，说明紧随其后。 */
+  actionsFirst?: boolean;
 };
 
 /**
@@ -53,6 +57,15 @@ export const section = (input: BubbleSection): FormatMarkDown => {
     md.addText(symbol);
   }
 
+  if (input.actionsFirst && input.actions?.length) {
+    for (const { label, command, autoEnter } of input.actions) {
+      md.addButton(markdownButtonLabel(label), { data: commandText(command), ...(autoEnter === undefined ? {} : { autoEnter }) });
+    }
+    if (lines.length) {
+      md.addText('——');
+    }
+  }
+
   lines.forEach((line, index) => {
     if (index > 0) {
       md.addNewline();
@@ -63,7 +76,9 @@ export const section = (input: BubbleSection): FormatMarkDown => {
     if (typeof line === 'string') {
       md.addText(prefix + line);
     } else {
-      if (prefix) { md.addText(prefix); }
+      if (prefix) {
+        md.addText(prefix);
+      }
       md.addBold(line.bold);
     }
     const actions = input.lineActions?.[index];
@@ -73,7 +88,7 @@ export const section = (input: BubbleSection): FormatMarkDown => {
     }
   });
 
-  if (input.actions && input.actions.length > 0) {
+  if (!input.actionsFirst && input.actions && input.actions.length > 0) {
     md.addNewline();
     addOptions(md, input.actions);
   }

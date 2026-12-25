@@ -237,6 +237,8 @@ const classificationRules: Array<{
   { pattern: /^(!|！|\/|#|＃)?(查看秘境|秘境列表)/, feature_name: '秘境列表', feature_category: '战斗系统' },
   { pattern: /^(!|！|\/|#|＃)?秘境详情/, feature_name: '秘境详情', feature_category: '战斗系统' },
   { pattern: /^(!|！|\/|#|＃)?秘境/, feature_name: '秘境信息', feature_category: '战斗系统' },
+  { pattern: /^(!|！|\/|#|＃)?普攻$/, feature_name: '普攻', feature_category: '战斗系统' },
+  { pattern: /^(!|！|\/|#|＃)?自动$/, feature_name: '自动', feature_category: '战斗系统' },
   { pattern: /^(!|！|\/|#|＃)?主线挑战/, feature_name: '主线挑战', feature_category: '战斗系统' },
   { pattern: /^(!|！|\/|#|＃)?主线扫荡/, feature_name: '主线扫荡', feature_category: '战斗系统' },
   { pattern: /^(!|！|\/|#|＃)?主线达成奖励/, feature_name: '主线达成奖励', feature_category: '战斗系统' },
@@ -548,7 +550,22 @@ const additionalCommands: ReadonlyArray<readonly [string, readonly string[]]> = 
   ],
   [
     '经济系统',
-    ['信誉分', '我的信誉', '垂钓', '渔获', '钓具', '渔市', '储物袋 渔获', '物品详情 渔获', '锁定 渔获', '解锁 渔获', '出售 渔获', '洞府仓库', '隐藏物品', '设置隐藏']
+    [
+      '信誉分',
+      '我的信誉',
+      '垂钓',
+      '渔获',
+      '钓具',
+      '渔市',
+      '储物袋 渔获',
+      '物品详情 渔获',
+      '锁定 渔获',
+      '解锁 渔获',
+      '出售 渔获',
+      '洞府仓库',
+      '隐藏物品',
+      '设置隐藏'
+    ]
   ],
   [
     '成长系统',
@@ -669,7 +686,7 @@ const additionalCommands: ReadonlyArray<readonly [string, readonly string[]]> = 
       '结束客服'
     ]
   ],
-  ['角色创建', ['继续', '跳过剧情', '跳过引导', '跳过', '继续引导', '退出引导', '引导目录分页']]
+  ['角色创建', ['继续', '跳过剧情', '跳过引导', '跳过', '引气入体', '继续引导', '退出引导', '引导目录分页']]
 ];
 
 const commandAliases: ReadonlyArray<readonly [string, string, string]> = [

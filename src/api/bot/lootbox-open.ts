@@ -16,8 +16,8 @@ export function lootboxTreasureArgument(parts: string[]): number | undefined {
   }
   const treasureId = Number(parts[2]);
 
-  if (parts.length !== 3 || !Number.isSafeInteger(treasureId) || treasureId < 1 || !/^\d+$/.test(parts[2]) || Number(parts[1]) !== 1) {
-    throw new Error('自选宝盒每次只能开启1个，请使用 /开启礼盒 礼盒ID 1 宝物ID');
+  if (parts.length !== 3 || !Number.isSafeInteger(treasureId) || treasureId < 1 || !/^\d+$/.test(parts[2]) || !/^(?:[1-9]|10)$/.test(parts[1])) {
+    throw new Error('请使用 /开启礼盒 礼盒ID 数量 选项ID，宝物限1个，丹药或修行资源可选1至10个');
   }
 
   return treasureId;
@@ -50,8 +50,11 @@ export async function openBackendLootbox(
   if (!bid) {
     throw new Error('操作缺少平台身份');
   }
-  if (treasureId !== undefined && (!Number.isSafeInteger(treasureId) || treasureId < 1 || openCount !== 1)) {
-    throw new Error('自选宝盒每次只能开启1个，宝物ID必须为正整数');
+  if (
+    treasureId !== undefined &&
+    (!Number.isSafeInteger(treasureId) || treasureId < 1 || !Number.isSafeInteger(openCount) || !openCount || openCount < 1 || openCount > 10)
+  ) {
+    throw new Error('自选数量或选项编号无效');
   }
 
   // Reference lookup belongs to Go. This includes the legacy numeric-ID-first,

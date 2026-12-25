@@ -41,9 +41,7 @@ test('cave logs preserve original private/group pagination and access/guide bubb
    assert.deepEqual(bubbleSemantics(comparable),bubbleSemantics(replaceExpectedText(expected,'灵药师尚未入门',reason)),old[n].state+row.text);
   }else{
    if(!row.result.data.logs.length)withoutExpectedAdvice(actual,emptyCaveLogAdvice);
-   const before=bubbleSemantics(expected);
-   before.text=before.text.replace(/^洞府记录/,'我的洞府 · 灵药园');
-   assert.deepEqual(bubbleSemantics(actual),before,old[n].state+row.text);
+   if(row.result.data.logs.length>0)assert.deepEqual(bubbleSemantics(actual),bubbleSemantics(expected),old[n].state+row.text);else assert.deepEqual(actual,expected,old[n].state+row.text);
   }assert.equal(state.legacyCalls,1);
  }
 });

@@ -7,6 +7,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
 
 /**
  * 分解装备指令处理器
@@ -50,13 +51,16 @@ export default onResponse(selects, async e => {
       return;
     }
     const data = result.data;
-    const md = Format.createMarkdown();
 
-    md.addText(`✅ 分解成功！【${data.equipmentName}】(${data.equipmentGrade}) → ${data.yieldItemName} ×${data.yieldQuantity}`);
-
-    md.addNewline();
-
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer: [{ label: '查看储物袋', command: '/我的储物袋 装备' }] }));
+    void message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '',
+        sections: [{ lines: [`✅ 分解成功！【${data.equipmentName}】(${data.equipmentGrade}) → ${data.yieldItemName} ×${data.yieldQuantity}`] }],
+        footer: [{ label: '查看储物袋', command: '/我的储物袋 装备' }]
+      })
+    );
   } catch (error) {
     logger.error('分解装备失败:', error);
     const md = Format.createMarkdown();

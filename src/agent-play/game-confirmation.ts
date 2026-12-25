@@ -17,7 +17,7 @@ export type ConfirmationTarget = {
   bind?: string[];
   inputField?: string;
   kind: string;
-  field: 'token' | 'reference' | 'confirmationReference' | 'confirmationToken' | 'confirmationRef' | 'confirmations';
+  field: 'confirmation' | 'token' | 'reference' | 'confirmationReference' | 'confirmationToken' | 'confirmationRef' | 'confirmations';
 };
 export type ConfirmationTargets = Record<string, ConfirmationTarget>;
 const targets: ConfirmationTargets = {
@@ -183,8 +183,8 @@ export function readConfirmationTargets(value: unknown, actions: Set<string>): C
       !key(item.previewAction) ||
       Object.hasOwn(parsed, item.previewAction) ||
       !label(item.title) ||
-      !/^(?:[a-z]|uuid|chooseUuid)$/u.test(item.kind) ||
-      !['token', 'reference', 'confirmationReference', 'confirmationToken', 'confirmationRef', 'confirmations'].includes(item.field) ||
+      !/^(?:[a-z]|bt|rc|po|pr|st|sl|sa|sm|sp|gr|qb|wh|pp|pf|uuid|chooseUuid)$/u.test(item.kind) ||
+      !['confirmation', 'token', 'reference', 'confirmationReference', 'confirmationToken', 'confirmationRef', 'confirmations'].includes(item.field) ||
       (item.requiresPreview !== undefined && typeof item.requiresPreview !== 'boolean') ||
       (item.retryPolicy !== undefined && !['original', 'lookup'].includes(item.retryPolicy)) ||
       (item.decisionNotice !== undefined && (typeof item.decisionNotice !== 'string' || item.decisionNotice.length > 1000)) ||
@@ -526,6 +526,7 @@ export function rememberConfirmation(action: string, result: unknown, input: Rec
       success?: boolean;
       branch?: string;
       result?: {
+        confirmation?: string;
         confirmationRef?: string;
         token?: string;
         reference?: string;

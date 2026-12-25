@@ -1,6 +1,7 @@
+import { settledExperienceEffectLines } from '@src/response/dungeon/experienceBonus';
 import { commandText } from '@src/utils/commandPrefix';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
-import { appendTreasureEffects } from '@src/response/treasureEffects';
+import { appendCompactTreasureEffects } from '@src/response/treasureEffects';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
 import { appendMiddlewareAdvice, appendMiddlewareBlocks } from '@src/response/middlewareReply';
 import { bountyRecoveryTips } from '@src/response/bountyRecovery';
@@ -87,7 +88,7 @@ export default onResponse(selects, async e => {
   }
 
   const d = result.data;
-  const experience = d.normalExperienceGained ?? d.expReward;
+  const experience = d.expReward;
   const md = Format.createMarkdown();
 
   if (d.battleWon && d.completionId) {
@@ -116,14 +117,11 @@ export default onResponse(selects, async e => {
       resultLines.push(`掉落：${d.droppedItem.name} ×${d.droppedItem.quantity}（${d.droppedItem.category}）`);
     }
     if (d.normalExperienceGained !== undefined || experience > 0) {
-      resultLines.push(`修为：+${experience}`);
+      resultLines.push(`修为：${experience}`, ...settledExperienceEffectLines(d.bonusText));
     }
 
     md.addBlockquote(section({ title: d.targetName ?? '未知', status: 'done', suffix: '· 接赏成功', lines: resultLines }));
 
-    if (d.bonusText) {
-      md.addBlockquote(Format.createMarkdown().addText(d.bonusText));
-    }
 
     md.addNewline();
     md.addBlockquote(
@@ -156,7 +154,7 @@ export default onResponse(selects, async e => {
     );
 
     if (d.normalExperienceGained !== undefined || experience > 0) {
-      md.addText(`📖 获得修为：+${experience}`);
+      md.addText([`修为：${experience}`, ...settledExperienceEffectLines(d.bonusText)].join('\n'));
       md.addNewline();
     }
 
@@ -166,7 +164,7 @@ export default onResponse(selects, async e => {
     }
   }
 
-  appendTreasureEffects(md, d.treasureEffects);
+  appendCompactTreasureEffects(md, d.treasureEffects);
   if (!d.battleWon) {
     appendMiddlewareAdvice(md, bountyRecoveryTips('bounty.accept', '接赏战败'));
   }

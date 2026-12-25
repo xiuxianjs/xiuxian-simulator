@@ -9,20 +9,26 @@ import { useMessage } from '@src/utils/useMessage';
  */
 import App from '@src/response-apps/promotion/perform/app';
 import { selects } from '@src/response/config';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
-import { markdownButtonLabel } from '@src/utils/buttonLabel';
-import { commandText } from '@src/utils/commandPrefix';
+import { buildBubble, type BubbleSection } from '@src/response/presentation';
 import { createBackendRequestContext } from '@src/api/bot/context';
-import { Format, logger, onResponse } from 'alemonjs';
+import { logger, onResponse } from 'alemonjs';
 import { renderTribulationPanel } from '@src/response/tribulation/render';
 import { withBusinessRecovery } from '@src/response/businessRecovery';
-import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
+
+const back = [{ label: '我的境界', command: '/我的境界' }];
 
 export default onResponse(selects, async e => {
   const [, next] = useEvent();
   const [message] = useMessage();
   const bid = e?.UserId;
   const isPrivate = e.isPrivate ?? false;
+
+  function adviceSections(advice: ReturnType<typeof withBusinessRecovery>['advice']): BubbleSection[] {
+    return advice.map(tip => ({
+      lines: [tip.description],
+      actions: [{ label: tip.command.replace(/^\//, ''), command: tip.command }]
+    }));
+  }
 
   try {
     const business = await loadFinalBusiness(e, next, 'realm.promotion', {}, parsePromotionCommand);
@@ -44,137 +50,123 @@ export default onResponse(selects, async e => {
     }
 
     if (result.code === 'CAP_REACHED') {
-      const md = Format.createMarkdown();
-
-      md.addText(`当前最高开放境界为「${result.data.realmName}」`);
-      md.addNewline();
-      md.addText('更高境界尚未开放，请等待后续更新。');
-
-      void message.send(FormatGui({ isPrivate, bid, title: '无法晋级', content: md }));
+      void message.send(
+        buildBubble({
+          isPrivate,
+          bid,
+          title: '无法晋级',
+          sections: [{ lines: [`当前最高开放境界为「${result.data.realmName}」`, '更高境界尚未开放，请等待后续更新。'] }]
+        })
+      );
 
       return;
     }
 
     if (result.code === 'SUCCESS') {
-      const md = Format.createMarkdown();
-
-      md.addText('晋级成功！');
-      md.addNewline();
-      md.addText(result.data.message);
-      md.addNewline();
+      const lines: string[] = ['晋级成功！', result.data.message];
 
       if (result.data.tribulation && result.data.tribulation.totalLayers > 0) {
-        md.addNewline();
-        md.addText(`渡劫：${result.data.tribulation.name}`);
-        md.addNewline();
-        md.addText(`通过 ${result.data.tribulation.passedLayers}/${result.data.tribulation.totalLayers} 层`);
-        md.addNewline();
+        lines.push(`渡劫：${result.data.tribulation.name}`, `通过 ${result.data.tribulation.passedLayers}/${result.data.tribulation.totalLayers} 层`);
       }
 
       if (result.data.newRealm) {
-        md.addNewline();
-        md.addText('=== 新境界属性 ===');
-        md.addNewline();
-        md.addText(`境界名称：${result.data.newRealm.name}`);
-        md.addNewline();
-        md.addText(`灵力：${result.data.newRealm.spiritualPower}`);
-        md.addNewline();
-        md.addText(`速度：${result.data.newRealm.speed}`);
-        md.addNewline();
-        md.addText(`法术攻击：${result.data.newRealm.magicAttack}`);
-        md.addNewline();
-        md.addText(`物理攻击：${result.data.newRealm.physicalAttack}`);
-        md.addNewline();
-        md.addText(`法术防御：${result.data.newRealm.magicDefense}`);
-        md.addNewline();
-        md.addText(`物理防御：${result.data.newRealm.physicalDefense}`);
-        md.addNewline();
-        md.addText(`修为上限：${result.data.newRealm.experienceLimit}`);
-        md.addNewline();
+        lines.push(
+          '=== 新境界属性 ===',
+          `境界名称：${result.data.newRealm.name}`,
+          `灵力：${result.data.newRealm.spiritualPower}`,
+          `速度：${result.data.newRealm.speed}`,
+          `法术攻击：${result.data.newRealm.magicAttack}`,
+          `物理攻击：${result.data.newRealm.physicalAttack}`,
+          `法术防御：${result.data.newRealm.magicDefense}`,
+          `物理防御：${result.data.newRealm.physicalDefense}`,
+          `修为上限：${result.data.newRealm.experienceLimit}`
+        );
       }
 
       if (result.data.unlockedRecipes.length > 0) {
-        md.addNewline();
-        md.addText(`🎉 丹方领悟：${result.data.unlockedRecipes.map(n => `「${n}」`).join('、')}`);
-        md.addNewline();
+        lines.push(`丹方领悟：${result.data.unlockedRecipes.map(n => `「${n}」`).join('、')}`);
       }
 
+      const sections: BubbleSection[] = [{ lines }];
+
       if (result.data.unlockedFeatures.length > 0) {
-        md.addNewline();
-        md.addText('🔓 本次解锁：');
-        result.data.unlockedFeatures.forEach(feature => {
-          md.addNewline();
-          if (feature.command) {
-            md.addButton(markdownButtonLabel(feature.name), { data: commandText(feature.command) });
-          } else {
-            md.addText(feature.name);
-          }
+        sections.push({
+          lines: ['本次解锁：', ...result.data.unlockedFeatures.map(feature => `· ${feature.name}`)],
+          actions: result.data.unlockedFeatures.flatMap(feature => (feature.command ? [{ label: feature.name, command: feature.command }] : []))
         });
       }
 
       if ((result.data.masterStageMessages?.length ?? 0) > 0) {
-        md.addNewline();
-        md.addText('师门反馈：');
-        md.addNewline();
-        result.data.masterStageMessages?.forEach(line => {
-          md.addBlockquote(Format.createMarkdown().addText(line));
-        });
+        sections.push({ lines: ['师门反馈：', ...(result.data.masterStageMessages ?? [])] });
       }
 
-      void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer: [{ label: '我的境界', command: '/我的境界' }] }));
+      void message.send(
+        buildBubble({
+          isPrivate,
+          bid,
+          title: '晋级结果',
+          status: 'done',
+          sections,
+          footer: back
+        })
+      );
 
       return;
     }
 
     if (result.code === 'FAILED') {
-      const md = Format.createMarkdown();
-
       const failMsg = result.data.message;
-
-      md.addText('晋级失败');
-      md.addNewline();
-      md.addText(failMsg);
-      md.addNewline();
+      const lines: string[] = ['晋级失败', failMsg];
 
       if (result.data.requirementLines.length > 0) {
-        md.addBlockquote(createQuoteMarkdown(result.data.requirementLines));
-        md.addNewline();
+        lines.push(...result.data.requirementLines);
       }
 
       if (result.data.tribulation && result.data.tribulation.totalLayers > 0) {
-        md.addNewline();
-        md.addText(`渡劫：${result.data.tribulation.name}`);
-        md.addNewline();
-        md.addText(result.data.tribulation.summary);
-        md.addNewline();
+        lines.push(`渡劫：${result.data.tribulation.name}`, result.data.tribulation.summary);
       }
+      const advice = withBusinessRecovery('realm.promotion', {
+        title: '',
+        heading: '',
+        text: failMsg,
+        buttons: [],
+        advice: []
+      }).advice;
 
-      appendMiddlewareAdvice(
-        md,
-        withBusinessRecovery('realm.promotion', {
-          title: '',
-          heading: '',
-          text: failMsg,
-          buttons: [],
-          advice: []
-        }).advice
+      void message.send(
+        buildBubble({
+          isPrivate,
+          bid,
+          title: '晋级结果',
+          status: 'fail',
+          sections: [{ lines }, ...adviceSections(advice)],
+          footer: back
+        })
       );
-      void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer: [{ label: '我的境界', command: '/我的境界' }] }));
 
       return;
     }
 
-    const md = Format.createMarkdown();
-
-    md.addText('晋级过程中发生未知错误，请稍后再试或联系运营。');
-
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
+    void message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '晋级结果',
+        status: 'fail',
+        sections: [{ lines: ['晋级过程中发生未知错误，请稍后再试或联系运营。'] }]
+      })
+    );
   } catch (error) {
     logger.error('晋级失败:', error);
-    const md = Format.createMarkdown();
 
-    md.addText('晋级过程中发生未知错误，请稍后再试或联系运营。');
-
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
+    void message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '晋级结果',
+        status: 'fail',
+        sections: [{ lines: ['晋级过程中发生未知错误，请稍后再试或联系运营。'] }]
+      })
+    );
   }
 });

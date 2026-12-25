@@ -76,7 +76,7 @@ test('洞府阵法按层展示，替换和我的阵法同去可用阵法', async
   };
   const home = await send('/洞府阵法');
   assert.match(home.text, /我的洞府 · 阵法/);
-  assert.match(home.text, /【隐匿阵】隐息阵 ‹替换›\s*‹移除›\n> 剩余 1小时59分\n> 原实际效果/);
+  assert.match(home.text, /【隐匿阵】隐息阵\s*\n>\s*剩余 1小时59分\s*\n>\s*原实际效果\s*\n>\s*‹替换›\s*‹移除›/);
   assert.match(home.text, /‹返回洞府›\s*‹我的阵法›/);
   const links = home.nodes
     .flatMap(node => (node.type === 'Markdown' ? node.value : []))

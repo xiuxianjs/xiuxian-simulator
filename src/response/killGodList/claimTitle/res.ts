@@ -1,4 +1,4 @@
-import { appendMiddlewareAdvice, sendMiddlewareReply } from '@src/response/middlewareReply';
+import { sendMiddlewareReply } from '@src/response/middlewareReply';
 import { titleRecoveryTips } from '@src/response/titleRecovery';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
 import { useMessage } from '@src/utils/useMessage';
@@ -12,8 +12,20 @@ import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotKillGodTitleClaim } from '@src/api/bot/shaqi-queries';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { buildBubble, type BubbleSection } from '@src/response/presentation';
+import { onResponse, useEvent } from 'alemonjs';
+
+const back = [
+  { label: '杀神榜', command: '/杀神榜' },
+  { label: '我的称号', command: '/我的称号' }
+];
+
+function adviceSections(tips: ReturnType<typeof titleRecoveryTips>): BubbleSection[] {
+  return tips.map(tip => ({
+    lines: [tip.description],
+    actions: [{ label: tip.label, command: tip.command }]
+  }));
+}
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -22,19 +34,14 @@ export default onResponse(selects, async e => {
 
   const [, next] = useEvent();
   const sendFailure = async (text: string) => {
-    const md = Format.createMarkdown().addText(text);
-
-    appendMiddlewareAdvice(md, titleRecoveryTips('pvp.kill-god-title-claim', text));
     await message.send(
-      FormatGui({
+      buildBubble({
         isPrivate,
         bid,
         title: '领取杀神称号',
-        content: md,
-        footer: [
-          { label: '杀神榜', command: '/杀神榜' },
-          { label: '我的称号', command: '/我的称号' }
-        ]
+        status: 'fail',
+        sections: [{ lines: [text] }, ...adviceSections(titleRecoveryTips('pvp.kill-god-title-claim', text))],
+        footer: back
       })
     );
   };
@@ -51,7 +58,7 @@ export default onResponse(selects, async e => {
         await sendMiddlewareReply(e, {
           ...reply,
           title: '领取杀神称号',
-          buttons: [{ label: '杀神榜', command: '/杀神榜' }, { label: '我的称号', command: '/我的称号' }, ...reply.buttons]
+          buttons: [...back, ...reply.buttons]
         });
       })
     );
@@ -63,14 +70,15 @@ export default onResponse(selects, async e => {
   if (result.handled) {
     return;
   }
-  const md = Format.createMarkdown();
 
-  md.addText('已获得称号「杀神」');
-
-  const footer = [
-    { label: '杀神榜', command: '/杀神榜' },
-    { label: '我的称号', command: '/我的称号' }
-  ];
-
-  void message.send(FormatGui({ isPrivate, bid, title: '领取杀神称号', content: md, footer }));
+  void message.send(
+    buildBubble({
+      isPrivate,
+      bid,
+      title: '领取杀神称号',
+      status: 'done',
+      sections: [{ lines: ['已获得称号「杀神」'] }],
+      footer: back
+    })
+  );
 });

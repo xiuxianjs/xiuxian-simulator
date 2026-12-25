@@ -4,6 +4,7 @@ export type TreasureEffectNotice = {
   name: string;
   description: string;
   benefits: string[];
+  experienceBonusBP?: number[];
 };
 
 /** Missing notices keep older services compatible; supplied notices are strict. */
@@ -27,7 +28,16 @@ export function parseTreasureEffects(value: unknown): TreasureEffectNotice[] | u
       throw new Error('宝物增益回执无效');
     }
 
-    return { treasureId: row.treasureId, name: row.name, description: row.description, benefits: [...row.benefits] };
+    const rates = row.experienceBonusBP;
+
+    if (rates !== undefined && (!Array.isArray(rates) || rates.some(rate => !Number.isSafeInteger(rate) || rate <= 0))) {
+      throw new Error('宝物修为加成比例无效');
+    }
+
+    return {
+      treasureId: row.treasureId, name: row.name, description: row.description, benefits: [...row.benefits],
+      ...(rates === undefined ? {} : { experienceBonusBP: [...rates] })
+    };
   });
 }
 

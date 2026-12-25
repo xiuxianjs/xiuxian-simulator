@@ -1,3 +1,4 @@
+import { guildActivityAction, weeklyNames } from '@src/response/guild/rivalry/res';
 import { commandCharacterLength } from '@src/utils/commandPrefix';
 import { mentionsRetiredFeature } from '@src/response/retiredFeatures';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
@@ -109,6 +110,10 @@ const tabs: RankingTab[] = [
         ]
       },
       {
+        title: '宗门周榜',
+        boards: weeklyNames.map((name): Board => ['/排行榜 宗门榜 ' + name, '宗门' + name + '榜'])
+      },
+      {
         title: '宗门竞争',
         boards: [
           ['/宗门活跃榜', '宗门活跃榜'],
@@ -135,6 +140,11 @@ function boardSection(title: string, boards: Board[]) {
 }
 
 export default onResponse(selects, async e => {
+  const weekly = /^[!！/#＃]?排行榜\s+宗门榜\s+(\S+?)(?:\s+(上周))?(?:\s+(\d+))?$/u.exec(e.MessageText?.trim() ?? '');
+
+  if (weekly && weeklyNames.includes(weekly[1])) {
+    return guildActivityAction(e, { action: (weekly[2] ? 'prev' : 'week') + weeklyNames.indexOf(weekly[1]), page: Number(weekly[3] ?? 1) });
+  }
   const [message] = useMessage();
   const bid = e?.UserId;
   const isPrivate = e.isPrivate ?? false;

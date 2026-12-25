@@ -1,4 +1,5 @@
-import { trackFeatureWithIdentity } from '../mwFeatureTrack';
+import { sendTeachingMessage } from '../onboarding/context';
+import { trackFeatureAndResolveIdentity } from '../mwFeatureTrack';
 import { invalidateEventCommandEntry } from '@src/api/bot/command-entry';
 import { invalidateEventBackendRobotIdentity } from '@src/api/bot/identity';
 import { parseBackendRegistration } from '@src/api/bot/registration';
@@ -54,7 +55,6 @@ export default onResponse(selects, async e => {
   if (result.code === 'OK') {
     invalidateEventBackendRobotIdentity(e);
     invalidateEventCommandEntry(e);
-    trackFeatureWithIdentity(e, true);
   }
 
   if (result.code === 'EXISTING_USER') {
@@ -110,13 +110,22 @@ export default onResponse(selects, async e => {
     return;
   }
 
-  await message.send(
+  // The normal middleware already tracked registration if it returned an authenticated UID.
+  const identity = e.uid ? undefined : trackFeatureAndResolveIdentity(e, true);
+  const lines = newcomerArrivalLines(result.data.playerName);
+
+  await sendTeachingMessage(
+    e,
     buildBubble({
       isPrivate,
       bid,
       title: newcomerArrivalTitle,
-      sections: [{ lines: newcomerArrivalLines(result.data.playerName) }],
+      sections: [{ lines }],
       bar: [newcomerArrivalAction]
-    })
+    }),
+    [newcomerArrivalTitle, ...lines, newcomerArrivalAction.command],
+    undefined,
+    'registration',
+    identity
   );
 });

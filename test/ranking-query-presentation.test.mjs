@@ -76,7 +76,7 @@ const challenge={logId:'battle-1',success:true,message:'排名提升',oldRank:20
 
 test('tower challenge preserves battle result, memory links and insufficient-qi potion footer',async()=>{
  const nodes=await render('challenge','/挑战排名 19',challenge);
- for(const part of ['挑战成功！','排名提升','修为 +15','声望 +20','总回合数：1'])assert.ok(textOf(nodes).includes(part),part);
+ for(const part of ['挑战成功！','排名提升','修为：15','声望 +20','总回合数：1'])assert.ok(textOf(nodes).includes(part),part);
  for(const command of ['/查看战斗过程 battle-1','/通天塔','/首通排名奖励','https://tatian-online.alemonjs.com/components/battle-memory/battle-1'])assert.ok(commands(nodes).includes(command),command);
  const failed=await render('challenge','/挑战排名 19',{text:'元力不足',buttons:[{label:'服用元力丹',command:'/服用 元力丹 3'}]},true);assert.ok(commands(failed).includes('/服用 元力丹 3'));
  assert.ok(textOf(await render('challenge','/挑战排名 错误',{outcome:'param_error'})).includes('请输入正确的格式：/挑战排名 [排名]'));
@@ -84,7 +84,7 @@ test('tower challenge preserves battle result, memory links and insufficient-qi 
 
 test('tower batch preserves event feedback, stopped potion action and actual totals',async()=>{
  const nodes=await render('batch','/连续爬塔',{startRank:20,finalRank:19,rounds:[challenge],winCount:1,lossCount:0,experienceGained:15,experienceBonusText:'',reputationGained:20,events:[{index:1,outcome:'completed',message:'排名提升',displayText:'第1次：挑战成功',logId:'battle-1',needPotion:false,challenge},{index:2,outcome:'stopped',message:'元力不足',displayText:'第2次：元力不足',needPotion:true}]});
- for(const part of ['第1次：挑战成功','第2次：元力不足','战绩：1胜 0负','第20名 → 第19名','获得修为：+15','声望：+20'])assert.ok(textOf(nodes).includes(part),part);
+ for(const part of ['第1次：挑战成功','第2次：元力不足','战绩：1胜 0负','第20名 → 第19名','修为：15','声望：+20'])assert.ok(textOf(nodes).includes(part),part);
  assert.ok(commands(nodes).includes('/服用 元力丹 3'));assert.ok(commands(nodes).includes('/查看战斗过程 battle-1'));
 });
 
@@ -93,5 +93,5 @@ test('tower sweep retains list controls, empty state and direct settlement recei
  for(const command of ['/查看信息 7','/扫荡排名 3 1','/扫荡排名 3 10'])assert.ok(commands(list).includes(command),command);
  assert.ok(textOf(await render('sweep','/扫荡排名',{outcome:'list',view:{...view,sweepTargets:[]}})).includes('没有更低排名的对手'));
  const result=await render('sweep','/扫荡排名 3 5',{outcome:'sweep',data:{targetRank:3,sweepCount:5,qiSpent:50,experienceGained:75,baseExperience:75,experienceBonusText:'',reputationGained:100}});
- assert.ok(textOf(result).includes('扫荡次数：5次'));assert.ok(textOf(result).includes('获得修为：+75'));assert.ok(commands(result).includes('/扫荡排名 3 5'));
+ assert.ok(textOf(result).includes('扫荡次数：5次'));assert.ok(textOf(result).includes('修为：75'));assert.ok(commands(result).includes('/扫荡排名 3 5'));
 });

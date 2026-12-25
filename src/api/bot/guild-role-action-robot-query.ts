@@ -26,7 +26,7 @@ export function parseRobotGuildRoleAppoint(value: unknown) {
     throw new Error('宗门职位业务响应不完整');
   }
 
-  return { outcome: 'result' as const, message: row.message };
+  return { outcome: 'result' as const, message: row.message, receipt: data };
 }
 export function parseRobotGuildRoleResign(value: unknown, uid: number) {
   const row = record(value);
@@ -62,5 +62,5 @@ export function parseRobotGuildRoleResign(value: unknown, uid: number) {
     throw new Error('宗门职位业务响应不完整');
   }
 
-  return { outcome: 'result' as const, message: row.message };
+  return { outcome: 'result' as const, message: row.message, receipt: data.result };
 }

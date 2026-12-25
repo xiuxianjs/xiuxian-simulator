@@ -1,3 +1,4 @@
+import { parseCultivationExperience, type CultivationExperienceBreakdown } from './cultivation-experience';
 import { repeatPresentationHeaders } from './repeat-presentation';
 import { parseNormalExperienceGained, parseTreasureEffects, type TreasureEffectNotice } from './treasure-effects';
 import { requestBackend, writeContext } from './client';
@@ -13,6 +14,7 @@ export type BackendDungeonChallenge = {
   battle: { winner: 'A' | 'B' | 'draw'; rounds: number };
   drops: Array<{ category: string; amount: number; currencyCode?: string; itemId?: number }>;
   rewardsByUser: Array<{
+    experienceBreakdown?: CultivationExperienceBreakdown;
     experienceBonusText?: string;
     treasureEffects?: TreasureEffectNotice[];
     normalExperienceGained?: number;
@@ -87,6 +89,7 @@ const rewards = (value: unknown): BackendDungeonChallenge['rewardsByUser'] => {
 
     return {
       ...(spiritPetDrop ? { spiritPetDrop } : {}),
+      ...(row.experienceBreakdown === undefined ? {} : { experienceBreakdown: parseCultivationExperience(row.experienceBreakdown) }),
       treasureEffects: parseTreasureEffects(row.treasureEffects),
       normalExperienceGained: parseNormalExperienceGained(row.normalExperienceGained),
       normalItems: row.normalItems === undefined ? undefined : rewardList(row.normalItems),

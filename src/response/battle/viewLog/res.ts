@@ -8,7 +8,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotBattleLog } from '@src/api/bot/battle-log-query';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
-import { BattleFormatGui } from '@src/utils/battleMemoryMessage';
+import { buildBattleBubble } from '@src/utils/battleMemoryMessage';
 import { Format, onResponse, useEvent } from 'alemonjs';
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -43,14 +43,20 @@ export default onResponse(selects, async e => {
   if (response.handled) {
     return;
   }
-  const md = Format.createMarkdown();
-
   if (!response.data.text && response.data.memoryShare) {
-    md.addText('此记录可在战斗回忆中查看。');
-    void message.send(await BattleFormatGui({ isPrivate, bid, title: '战斗回忆', content: md }, [{ id: logId }]));
+    void message.send(buildBattleBubble({ isPrivate, bid, title: '战斗回忆', sections: [{ lines: ['此记录可在战斗回忆中查看。'] }] }, [{ id: logId }]));
 
     return;
   }
-  md.addCode(response.data.text, { language: 'markdown' });
-  void message.send(await BattleFormatGui({ isPrivate, bid, title: '战斗过程', content: md }, [{ id: logId }]));
+  void message.send(
+    buildBattleBubble(
+      {
+        isPrivate,
+        bid,
+        title: '战斗过程',
+        sections: [{ lines: response.data.text ? response.data.text.split('\n') : [''] }]
+      },
+      [{ id: logId }]
+    )
+  );
 });

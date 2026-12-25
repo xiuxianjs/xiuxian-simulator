@@ -10,6 +10,7 @@ import { businessInputFromEvent, capturePrivateTargetRecovery, parseRobotMiddlew
 import { seedPresentationAccess } from './presentation-access-state';
 import { validateHomeOverview } from './player-overview';
 import { logger } from 'alemonjs';
+import { trackTeachingReceipt } from '@src/analytics';
 import { parseOnboarding, type OnboardingView } from './onboarding';
 
 export type RobotBusinessFollowup = { onboarding?: OnboardingView; onboardingPending?: boolean };
@@ -24,6 +25,8 @@ export type RobotBusinessResult<T = unknown> =
   | ({ success: true; branch: 'business'; middleware: RobotMiddlewareResult; data: T } & RobotBusinessFollowup);
 
 export type RobotBusinessOperation =
+  | 'experience.overflow-confirm'
+  | 'experience.overflow-snooze'
   | 'wanhuafang.command'
   | 'bodyTraining.overview'
   | 'bodyTraining.history'
@@ -114,6 +117,7 @@ export type RobotBusinessOperation =
   | 'spirit-root.promote'
   | 'guide.continue'
   | 'guide.skip'
+  | 'guide.enter'
   | 'tasks.continue'
   | 'navigation.strategy'
   | 'navigation.more'
@@ -194,6 +198,8 @@ export type RobotBusinessOperation =
   | 'soul-artifacts.info'
   | 'soul-artifacts.upgrade'
   | 'soul-artifacts.grade-upgrade'
+  | 'soul-artifacts.grade-synthesis-preview'
+  | 'soul-artifacts.grade-synthesis-confirm'
   | 'recycle.command'
   | 'soul-artifacts.unequip'
   | 'soul-artifacts.separation-preview'
@@ -261,6 +267,7 @@ export type RobotBusinessOperation =
   | 'settings.team-auto-accept-invite'
   | 'settings.spirit-crystal-confirmation'
   | 'settings.dao-crystal-confirmation'
+  | 'settings.experience-overflow-confirmation'
   | 'themes.overview'
   | 'themes.activate'
   | 'themes.deactivate'
@@ -524,6 +531,7 @@ export type RobotBusinessOperation =
   | 'guild.training-overview'
   | 'guild.training-upgrade'
   | 'guild.home'
+  | 'guild.rivalry'
   | 'guild.list'
   | 'guild.shop'
   | 'guild.shop-refresh'
@@ -719,6 +727,7 @@ export async function requestRobotBusiness<T>(
   const parse = (value: unknown, recovery: ReturnType<typeof capturePrivateTargetRecovery>) => {
     const parsed = parseRobotBusinessEnvelope(value, event.UserId, decode, isRobotPublicEntry(operation));
 
+    trackTeachingReceipt(value, parsed.middleware.identity.account.playerId);
     recovery?.record(parsed.middleware);
 
     return parsed;
@@ -872,6 +881,7 @@ export async function getRobotHomeOverview(event: GameEvent): Promise<RobotBusin
   const result = await requestBackend(bid, 'post_v2_robot_home_overview', input);
   const parsed = measureTransportStageSync('home.response.validate', () => parseRobotBusinessResult(result, bid), event);
 
+  trackTeachingReceipt(result, parsed.middleware.identity.account.playerId);
   recovery?.record(parsed.middleware);
   if (parsed.success && parsed.branch === 'business' && parsed.data.presentationAccess) {
     seedPresentationAccess(event, bid, parsed.data.presentationAccess.features);

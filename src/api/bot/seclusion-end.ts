@@ -1,3 +1,4 @@
+import { parseCultivationExperience } from './cultivation-experience';
 import type { SeclusionContinuePlan, SeclusionEndData } from '../schemas/seclusion-end';
 import { parseNormalExperienceGained, parseTreasureEffects } from './treasure-effects';
 import { requestBackend, writeContext } from './client';
@@ -121,6 +122,9 @@ export function parseSeclusionEnd(data: any): SeclusionEndData {
 
   if (data.continue !== undefined) {
     parseSeclusionContinuePlan(data.continue);
+  }
+  if (data.experienceBreakdown !== undefined) {
+    parseCultivationExperience(data.experienceBreakdown);
   }
   parseTreasureEffects(data.treasureEffects);
   parseNormalExperienceGained(data.normalExperienceGained);

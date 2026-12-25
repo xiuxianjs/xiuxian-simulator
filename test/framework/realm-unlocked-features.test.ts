@@ -72,7 +72,7 @@ function markdownButtons(nodes: unknown[]): DataMarkdownButton[] {
 
       if (node.type === 'MD.button') {
         buttons.push(raw as DataMarkdownButton);
-      } else if (node.type === 'Markdown' && Array.isArray(node.value)) {
+      } else if (Array.isArray(node.value)) {
         walk(node.value);
       }
     }

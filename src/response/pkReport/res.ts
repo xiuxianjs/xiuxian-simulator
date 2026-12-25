@@ -4,7 +4,8 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parsePKCommandInteger } from '@src/api/bot/pk-management';
 import { parsePKReport } from '@src/api/bot/pk-history';
 import { formatGameTime } from '@src/utils/gameTime';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
+import { FormatGui } from '@src/utils/messageHelper';
+import { buildBubble } from '@src/response/presentation/bubble';
 import { useMessage } from '@src/utils/useMessage';
 
 export default onResponse(selects, async e => {
@@ -96,14 +97,12 @@ export default onResponse(selects, async e => {
     if (data.hasCounterReplay) {
       actions.push({ label: '反击回放', command: `/争夺回放 ${row.reportId} 反击 1` });
     }
-    const md = Format.createMarkdown().addBlockquote(createQuoteMarkdown(lines, actions));
-
     await message.send(
-      FormatGui({
+      buildBubble({
         isPrivate: e.isPrivate ?? false,
         bid: e.UserId,
         title: `战报 #${row.reportId}`,
-        content: md,
+        sections: [{ lines, actions }],
         footer: [
           { label: '刷新战报', command: `/争夺战报 ${row.reportId}` },
           { label: '争夺历史', command: '/争夺历史' }

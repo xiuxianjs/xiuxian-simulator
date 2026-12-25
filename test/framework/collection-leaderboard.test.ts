@@ -119,8 +119,9 @@ for (const [currency, operation] of [
 }
 
 const guildBoards = [['宗门实力榜','guild-power'],['宗门天骄榜','guild-elite'],['宗门等级榜','guild-level'],['宗门声望榜','guild-prestige'],['宗门财富榜','guild-wealth'],['宗门灵脉榜','guild-vein'],['宗门活跃榜','guild-activity'],['宗门成长榜','guild-growth'],['宗门主线榜','guild-story'],['灵脉宗门榜','spirit-war']];
-test('guild tab exposes all ten boards together',async t=>{
- const {app}=await gameFixture(t,request=>businessEnvelope(request.bid,guildBoards.map(([title],i)=>({
+const weeklyBoards = ['踢馆','押镖','擂台','神兽','综合'];
+test('guild tab exposes all fifteen boards together',async t=>{
+ const {app}=await gameFixture(t,request=>businessEnvelope(request.bid,[...guildBoards,...weeklyBoards.map(n=>["排行榜 宗门榜 "+n])].map(([title],i)=>({
  ...(i===0?{menuHint:'榜单说明'}:{}),menu:{group:'宗门榜',label:title,command:'/'+title,description:title}
  }))));
  const router=app.run(createGameRouter);
@@ -129,6 +130,7 @@ test('guild tab exposes all ten boards together',async t=>{
  const result=await app.dispatch(app.events.groupMessage({text,platform:'qq-bot'}));
  assert.deepEqual(result.errors,[]);
  const view=inspectMessage(result.messages[0].nodes);
+ for(const name of weeklyBoards)assert.ok(view.commands.includes('/排行榜 宗门榜 '+name));
  for(const [name] of guildBoards)assert.ok(view.commands.includes('/'+name),view.commands.join(','));
  assert.ok(view.commands.includes('/我的宗门'));
  assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code,ResultCode.Ok);
@@ -147,4 +149,29 @@ for(const [title,id] of guildBoards.slice(0,8))test(title+' renders my guild, ch
  for(const fact of ['玄天宗','第 66 名','↑2','距上一名：3 战力','9,007,199,254,740,993'])assert.ok(view.text.includes(fact),view.text);
  assert.ok(view.commands.includes('/排行榜 宗门榜'));
  assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code,ResultCode.Ok);
+});
+
+test('宗门周榜五项切换、上周、翻页和返回',async t=>{
+ let board=0;
+ let previous=false;
+ const {app,requests}=await gameFixture(t,req=>businessEnvelope(req.bid,{
+ Title:'宗门'+weeklyBoards[board]+'榜 · '+(previous?'上周':'本周'),Lines:['本宗：第 2 名 · 4 分'],Back:'rankings',Ref:'',
+ Buttons:[{Label:previous?'本周榜单':'上周榜单',Action:(previous?'week':'prev')+board,Target:0}],List:(previous?'prev':'week')+board,Current:2,Pages:2,Count:8
+ }));
+ const router=app.run(createGameRouter);
+ await app.mount({responseRouter:router.router});
+ for(const [index,name] of weeklyBoards.entries()){
+ for(const prev of [true,false]){
+ board=index; previous=prev;
+ const text='/排行榜 宗门榜 '+name+(prev?' 上周':'')+' 2';
+ const result=await app.dispatch(app.events.groupMessage({text,platform:'qq-bot'}));
+ assert.deepEqual(result.errors,[]);
+ const request=requests.at(-1)!;
+ assert.ok(request.path.endsWith('/guild.rivalry'));
+ assert.ok(JSON.stringify(request.body).includes('"action":"'+(prev?'prev':'week')+index+'"'));
+ assert.ok(JSON.stringify(request.body).includes('"target":2'));
+ const view=inspectMessage(result.messages[0].nodes);
+ for(const cmd of ['/排行榜 宗门榜','/排行榜 宗门榜 '+name+(prev?'':' 上周'),'/排行榜 宗门榜 '+name+(prev?' 上周':'')+' 1'])assert.ok(view.commands.includes(cmd),view.commands.join(','));
+ }
+ }
 });

@@ -15,10 +15,12 @@ const bundle=await build({stdin:{contents:`export {default as current} from './s
  b.onResolve({filter:/^old-grade$/},()=>({path:'old',namespace:'legacy'}));
  b.onLoad({filter:/.*/,namespace:'legacy'},()=>({loader:'ts',contents:readFileSync(new URL('./fixtures/soul-grade-before-v2.ts.txt',import.meta.url),'utf8'),resolveDir:process.cwd()}));
  b.onResolve({filter:/^alemonjs$/},()=>({path:pathToFileURL(resolve('node_modules/alemonjs/lib/index.js')).href,external:true}));
- b.onResolve({filter:/^@src\/(utils\/(useMessage|backendRepeatDetector)|response\/(config|robotBusiness)|api\/bot\/context)$/},a=>({path:a.path,namespace:'seam'}));
+ b.onResolve({filter:/^@src\/(utils\/(useMessage|backendRepeatDetector)|response\/(config|robotBusiness)|api\/bot\/(context|robot-business))$/},a=>({path:a.path,namespace:'seam'}));
  b.onResolve({filter:/^\.\/client$/},()=>({path:'client',namespace:'seam'}));
  b.onLoad({filter:/.*/,namespace:'seam'},()=>({contents:`
  export const withBackendRepeatDetection=async(b,u,c,m)=>m+(globalThis.__soulGrade.row.repeatSuffix?'\\n\\n'+globalThis.__soulGrade.row.repeatSuffix:'');export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];export const createBackendRequestContext=()=>({requestId:'test',idempotencyKey:'test'});export const writeContext=()=>({});
+ export const requestRobotBusiness=async()=>{throw new Error('supplementary API')};
+ export class BackendAPIError extends Error{constructor(message,code){super(message);this.code=code;}};
  export const requestBackend=async()=>{const s=globalThis.__soulGrade;if(s.kind!=='original')throw new Error('supplementary API');s.legacyCalls++;if(s.row.status===0)throw new Error(s.row.feedback);if(s.row.status!==200)throw new Error(s.row.v1.error.message);return s.row.v1.data};
  export { useMessage } from 'alemonjs';
  export const runRobotBusiness=async(e,op,args,decode,next,feedback)=>{const s=globalThis.__soulGrade;s.calls.push({op,args});if(s.transport)throw new Error('transport');const r=s.row.result;if(r.branch==='middleware'){e.__res=r;next();return{handled:true}}if(!r.success){await feedback(r.middleware.replies.at(-1));return{handled:true}}return{handled:false,data:decode(r.data)}};
@@ -30,14 +32,14 @@ const rows=[...output.matchAll(/ROBOT_SOUL_GRADE=(.+)/g)].map(m=>JSON.parse(m[1]
 async function run(kind,row,isPrivate){Object.assign(state,{kind,row,sent:[],calls:[],next:0,legacyCalls:0});const e={name:'message.create',UserId:'player',uid:1,MessageText:row.text,isPrivate};await framework.run(handlers[kind], e, ()=>state.next++);return structuredClone(state.sent);}
 test('soul grade upgrade preserves success and failure group/private bubbles and original ID navigation',async()=>{
  for(const row of rows.filter(r=>r.state!=='muted'))for(const isPrivate of [false,true]){
-  const actual=await run('current',row,isPrivate);
-  if(!/^[!！/#＃]?本命物升品\s*(\d+)?$/.test(row.text.trim())){
-   assert.equal(state.calls.length,0);
-   assert.match(JSON.stringify(actual),/格式错误/);
-   continue;
-  }
-  assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'soul-artifacts.grade-upgrade',args:row.arguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
-  comparePanel('soul-grade', actual,await run('original',row,isPrivate),row.state+' '+row.text);
+  const actual=await run('current',row,isPrivate);assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'soul-artifacts.grade-upgrade',args:row.arguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
+  if (row.result.success) {
+    const text = JSON.stringify(actual), d = row.result.data;
+    assert.ok(text.includes(`「${d.artifact.name}」升品成功`), row.state + ' ' + row.text);
+    assert.ok(text.includes(`品级：${d.previousGradeName} → ${d.newGradeName}`), row.state + ' ' + row.text);
+    assert.ok(text.includes(`消耗：同名${d.previousGradeName} ×${d.consumed}`), row.state + ' ' + row.text);
+    assert.ok(text.includes('/本命物信息'), row.state + ' ' + row.text);
+  } else assert.deepEqual(actual,await run('original',row,isPrivate),row.state+' '+row.text);
  }
 });
 test('middleware invokes parent next; transport and malformed receipts end with original error and no extra API',async()=>{

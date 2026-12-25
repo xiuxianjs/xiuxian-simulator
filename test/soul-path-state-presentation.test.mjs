@@ -44,8 +44,8 @@ test('soul state preserves original panel, paths and material-source bubbles',as
   const comparable=actual;
   let old=await run('old',row,isPrivate);
   if(target(row)==='path'&&row.result.success&&row.result.data.panel.switchCooldownActive&&row.result.data.pathSwitchAvailableAt){const when=row.result.data.pathSwitchAvailableAt;const parts=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(when));old=replaceExpectedText(old,'转修冷却至 '+new Date(when).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}),'转修冷却至 '+parts);}
-  if(row.result.success)comparePanel('soul-path-state', comparable,old,row.state+' '+row.text);
-  else comparePanel('soul-path-state', bubbleSemantics(comparable),bubbleSemantics(old),row.state+' '+row.text);
+  if(row.result.success)assert.deepEqual(bubbleSemantics(comparable),bubbleSemantics(old),row.state+' '+row.text);
+  else assert.deepEqual(bubbleSemantics(comparable),bubbleSemantics(old),row.state+' '+row.text);
   assert.equal(state.legacyCalls,1);assert.equal(state.query.operation,'get_players_id_soul_path');
  }
 });

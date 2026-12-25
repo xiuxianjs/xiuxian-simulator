@@ -141,7 +141,7 @@ test('排行榜隐藏服务端返回的小店入口及文案，保留其他排�
   assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
   const view = inspectMessage(message.nodes);
   assert.ok(view.commands.includes('/境界排行榜'));
-  assert.match(view.text, /综合榜[\s\S]*玩法榜[\s\S]*境界榜 #1/);
+  assert.match(view.text, /综合榜[\s\S]*玩法榜[\s\S]*宗门榜[\s\S]*‹境界榜›/);
   assert.doesNotMatch(JSON.stringify(message.nodes), /小店|修仙百业/);
 });
 

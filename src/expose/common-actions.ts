@@ -143,7 +143,7 @@ export const commonActions = {
     { taskInput: input => input.taskInput }
   ),
   checkin_all: mutation<{ taskInput?: string; intentId?: string }>(
-    '执行一键签到；逐项返回 done、skip、error，整体回执不代表每项成功。连锁任务当前步骤为签到时可传入原 taskInput，服务端先推进任务再执行签到；查看 taskContinuation 和业务结果。相同消息中新操作使用新 intentId，重试沿用原编号。',
+    '执行一键签到，含本人可领月卡、回归签到及半月、时空活动当日免费签到。不会付费补签、开礼盒或代道侣领取。逐项返回 done、skip、error，整体回执不代表每项成功。连锁任务当前步骤为签到时可传入原 taskInput，服务端先推进任务再执行签到；查看 taskContinuation 和业务结果。相同消息中新操作使用新 intentId，重试沿用原编号。',
     'checkin.hub',
     object({ taskInput: { type: 'string', minLength: 1, maxLength: 200 }, intentId: intentIdSchema }, ['taskInput', 'intentId']),
     list(object({ name: text, status: { type: 'string', enum: ['done', 'skip', 'error'] }, message: text })),

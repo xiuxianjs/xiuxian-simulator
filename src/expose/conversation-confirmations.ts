@@ -1,5 +1,178 @@
 // Provider-owned preview/decision relationships. No authoritative previews live here.
 const targets = {
+  preview_body_training_start: {
+    action: 'confirm_body_training',
+    title: '确认开始炼体',
+    kind: 'bt',
+    field: 'confirmationRef',
+    inputField: 'confirmationRef',
+    requiresPreview: true
+  },
+  preview_body_training_breakthrough: {
+    action: 'confirm_body_training',
+    title: '确认炼体突破',
+    kind: 'bt',
+    field: 'confirmationRef',
+    inputField: 'confirmationRef',
+    requiresPreview: true
+  },
+  preview_body_training_materials: {
+    action: 'confirm_body_training',
+    title: '确认炼体材料操作',
+    kind: 'bt',
+    field: 'confirmationRef',
+    inputField: 'confirmationRef',
+    requiresPreview: true
+  },
+  preview_spirit_pet_move_out: {
+    action: 'confirm_spirit_pet_move_out',
+    title: '确认移出灵宠',
+    kind: 'po',
+    field: 'confirmationRef',
+    inputField: 'confirmationRef',
+    requiresPreview: true
+  },
+  preview_spirit_pet_replacement: {
+    action: 'confirm_spirit_pet_replacement',
+    title: '确认灵宠山替换',
+    kind: 'pr',
+    field: 'confirmationRef',
+    inputField: 'confirmationRef',
+    requiresPreview: true
+  },
+  preview_spirit_pet_listing: {
+    action: 'confirm_spirit_pet_listing',
+    title: '确认灵宠上架',
+    kind: 'sm',
+    field: 'confirmationRef',
+    inputField: 'confirmationRef',
+    requiresPreview: true
+  },
+  preview_spirit_pet_growth: {
+    action: 'confirm_spirit_pet_growth',
+    title: '确认灵宠养成',
+    kind: 'sp',
+    field: 'confirmationRef',
+    inputField: 'confirmationRef',
+    requiresPreview: true
+  },
+  begin_spirit_pet_loadout: {
+    action: 'confirm_spirit_pet_loadout',
+    title: '确认灵宠配装',
+    kind: 'sl',
+    field: 'confirmationRef',
+    inputField: 'confirmationRef',
+    requiresPreview: true
+  },
+  preview_spirit_pet_feed: {
+    action: 'confirm_spirit_pet_training',
+    title: '确认灵宠喂养',
+    kind: 'st',
+    field: 'confirmationRef',
+    inputField: 'confirmationRef',
+    requiresPreview: true
+  },
+  preview_spirit_pet_feed_plan: {
+    action: 'confirm_spirit_pet_training',
+    title: '确认灵宠按方案喂养',
+    kind: 'st',
+    field: 'confirmationRef',
+    inputField: 'confirmationRef',
+    requiresPreview: true
+  },
+  preview_spirit_pet_devour: {
+    action: 'confirm_spirit_pet_training',
+    title: '确认灵宠吞噬',
+    kind: 'st',
+    field: 'confirmationRef',
+    inputField: 'confirmationRef',
+    requiresPreview: true
+  },
+  preview_spirit_pet_breakthrough: {
+    action: 'confirm_spirit_pet_training',
+    title: '确认灵宠突破',
+    kind: 'st',
+    field: 'confirmationRef',
+    inputField: 'confirmationRef',
+    requiresPreview: true
+  },
+  preview_spirit_pet_expansion: {
+    action: 'confirm_spirit_pet_training',
+    title: '确认灵宠山扩建',
+    kind: 'st',
+    field: 'confirmationRef',
+    inputField: 'confirmationRef',
+    requiresPreview: true
+  },
+  preview_abandon_spirit_pets: {
+    action: 'confirm_abandon_spirit_pets',
+    title: '确认放弃灵宠事件',
+    kind: 'sa',
+    field: 'confirmationRef',
+    inputField: 'confirmationRef',
+    requiresPreview: true
+  },
+  guild_rivalry: {
+    action: 'confirm_guild_rivalry',
+    title: '确认宗门活动',
+    kind: 'gr',
+    field: 'confirmationRef',
+    inputField: 'confirmationRef',
+    requiresPreview: true
+  },
+  preview_group_benefit: {
+    action: 'confirm_group_benefit',
+    title: '确认赠送月卡',
+    kind: 'qb',
+    field: 'reference',
+    inputField: 'reference',
+    requiresPreview: true
+  },
+  preview_periodic_pack_reset: {
+    action: 'confirm_periodic_pack_reset',
+    title: '确认重置礼包额度',
+    kind: 'q',
+    field: 'reference',
+    inputField: 'reference',
+    requiresPreview: true,
+    bind: ['period']
+  },
+  preview_wanhuafang: {
+    action: 'confirm_wanhuafang',
+    title: '确认万花坊',
+    kind: 'wh',
+    field: 'reference',
+    inputField: 'reference',
+    requiresPreview: true,
+    cancelAction: 'cancel_wanhuafang',
+    cancelTitle: '取消万花坊'
+  },
+  preview_recycle: {
+    action: 'confirm_recycle',
+    title: '确认永久回收',
+    kind: 'rc',
+    field: 'reference',
+    inputField: 'reference',
+    requiresPreview: true,
+    cancelAction: 'cancel_recycle',
+    cancelTitle: '取消回收'
+  },
+  preview_pursuit_publish: {
+    action: 'confirm_pursuit_publish',
+    title: '确认委托追回',
+    kind: 'pp',
+    field: 'confirmation',
+    inputField: 'confirmation',
+    requiresPreview: true
+  },
+  preview_pursuit_fight: {
+    action: 'confirm_pursuit_fight',
+    title: '确认追击',
+    kind: 'pf',
+    field: 'confirmation',
+    inputField: 'confirmation',
+    requiresPreview: true
+  },
   get_peiyuan_confirmation: {
     cancelRequiresDecision: true,
     decisionNotice: '原随机结果已消耗物品；有效期为生成后的60秒，放弃不会返还已消耗的物品。',

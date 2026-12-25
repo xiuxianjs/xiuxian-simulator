@@ -55,7 +55,9 @@ test('更多和指令大全沿用统一入口和常用指令，兼容旧入口�
   };
 
   const home = await send('/更多');
-  assert.ok(home.buttons.includes('/指令大全'));
+  assert.deepEqual(home.buttons.slice(0, 3), ['/指令大全', '/天书', '/修仙帮助']);
+  assert.equal(home.buttons.filter(command => command === '/指令大全').length, 1);
+  assert.deepEqual(home.buttons.slice(-5), ['/我的资料', '/安全中心', '/登录', '/任务设置', '/我的设置']);
   assert.ok(!home.buttons.includes('/更多 指令大全'));
   assert.deepEqual(await send('/折叠 2'), home);
   const trade = await send('/更多 交易');

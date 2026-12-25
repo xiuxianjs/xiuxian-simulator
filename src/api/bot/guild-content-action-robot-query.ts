@@ -24,5 +24,5 @@ export function parseRobotGuildContentAction(value: unknown, action: GuildConten
     throw new Error('宗门业务响应不完整');
   }
 
-  return { outcome: 'result' as const, message: row.message };
+  return { outcome: 'result' as const, message: row.message, receipt };
 }

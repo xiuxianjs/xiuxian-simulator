@@ -11,7 +11,7 @@ export type NewcomerGuideProgress = {
 // The authoritative server action result. The robot selects only the matching
 // presentation for action; guide state and game effects have already been
 // decided and committed by Go.
-export type NewcomerGuideAction = 'step-3' | 'step-4' | 'step-5' | 'promotion-failed' | 'completed' | 'skipped' | 'cleared';
+export type NewcomerGuideAction = 'step-3' | 'step-4' | 'step-5' | 'promotion-failed' | 'completed' | 'skipped' | 'entered' | 'cleared';
 
 export type NewcomerGuideActionResult = {
   action: NewcomerGuideAction;

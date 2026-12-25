@@ -1,14 +1,14 @@
 import { withBusinessRecovery } from '@src/response/businessRecovery';
 import { skillInventoryRecoveryTips } from '@src/response/skillInventoryRecovery';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
-import { appendMiddlewareAdvice, sendMiddlewareReply } from '@src/response/middlewareReply';
+import { sendMiddlewareReply } from '@src/response/middlewareReply';
 import { parseWudaoOptions, parseWudaoResult } from '@src/api/bot/skill-book-wudao';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { useMessage } from '@src/utils/useMessage';
 import { selects } from '@src/response/config';
 import type { GuiButton } from '@src/utils/messageHelper';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation/bubble';
 
 /**
  * 构建悟道属性选择按钮（用于提示阶段）。
@@ -153,30 +153,19 @@ export default onResponse(selects, async e => {
 
   // 未选择属性 → 展示提示 + 属性按钮
   if (!chosenLabel) {
-    const md = Format.createMarkdown();
-
-    md.addBold('悟道');
-    md.addNewline();
-    md.addText(`目标功法：【${skillBookName}】`);
-    md.addNewline();
-    md.addText(`将消耗：悟道石 x1（当前拥有：${ownedQty}）`);
-    md.addNewline().addText('选择属性后消耗悟道石×1');
-    md.addNewline();
-    md.addNewline();
-
-    md.addNewline();
-    md.addNewline();
-    md.addText('可选"上限属性"：');
-    md.addNewline();
-
-    available.forEach(cfg => {
+    const suffixLines = available.map(cfg => {
       const suffix = cfg.isPercent ? '%' : '';
 
-      md.addText(`• ${cfg.label}：${cfg.currentMaxText}${suffix} / ${cfg.templateMaxText}${suffix}`);
-      md.addNewline();
+      return `• ${cfg.label}：${cfg.currentMaxText}${suffix} / ${cfg.templateMaxText}${suffix}`;
     });
+    const sections = [
+      {
+        title: '悟道',
+        lines: [`目标功法：【${skillBookName}】`, `将消耗：悟道石 x1（当前拥有：${ownedQty}）`, '选择属性后消耗悟道石×1', '可选"上限属性"：', ...suffixLines]
+      }
+    ];
 
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer: buildAttrButtons(userSkillBookId, labels) }));
+    void message.send(buildBubble({ isPrivate, bid, title: '', sections, footer: buildAttrButtons(userSkillBookId, labels) }));
 
     return;
   }
@@ -186,27 +175,25 @@ export default onResponse(selects, async e => {
   const growthText = data.growthText;
   const newMaxText = data.newMaxText;
   const templateMaxText = data.templateMaxText;
-
-  const md = Format.createMarkdown();
-
-  md.addBold('悟道成功');
-  md.addNewline();
-  md.addText(`功法：【${data.skillBookName}】`);
-  md.addNewline();
-  md.addText(`属性：${data.label}`);
-  md.addNewline();
-  md.addText(`上限提升：+${growthText}${suffix}`);
-  md.addNewline();
-  md.addText(`当前上限：${newMaxText}${suffix} / ${templateMaxText}${suffix}`);
-  md.addNewline();
-  md.addNewline();
-  md.addText(`剩余悟道石：${data.remaining}`);
-  md.addNewline();
+  const lines: string[] = [
+    `功法：【${data.skillBookName}】`,
+    `属性：${data.label}`,
+    `上限提升：+${growthText}${suffix}`,
+    `当前上限：${newMaxText}${suffix} / ${templateMaxText}${suffix}`,
+    `剩余悟道石：${data.remaining}`
+  ];
+  const sections: { title?: string; lines: string[]; actions?: { label: string; command: string }[] }[] = [{ title: '悟道成功', lines }];
+  const tipSections = (tips: ReturnType<typeof skillInventoryRecoveryTips>) => {
+    return tips.map(tip => ({
+      lines: [tip.description],
+      actions: [{ label: tip.command.replace(/^\//, ''), command: tip.command }]
+    }));
+  };
 
   if (data.remaining === 0) {
-    appendMiddlewareAdvice(md, skillInventoryRecoveryTips('skill-books.wudao', '悟道石不足'));
+    sections.push(...tipSections(skillInventoryRecoveryTips('skill-books.wudao', '悟道石不足')));
   } else if (data.newMax === data.templateMax) {
-    appendMiddlewareAdvice(md, skillInventoryRecoveryTips('skill-books.wudao', '该属性已达到模板约定上限'));
+    sections.push(...tipSections(skillInventoryRecoveryTips('skill-books.wudao', '该属性已达到模板约定上限')));
   }
 
   const successFooter = [
@@ -214,5 +201,5 @@ export default onResponse(selects, async e => {
     { label: '查看功法', command: `/查看功法 ${userSkillBookId}` }
   ];
 
-  void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer: successFooter }));
+  void message.send(buildBubble({ isPrivate, bid, title: '', sections, footer: successFooter }));
 });

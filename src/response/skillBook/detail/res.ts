@@ -8,7 +8,8 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
 import { extractArgs } from '@src/utils/commandParser';
 import { FormatGui } from '@src/utils/messageHelper';
-import { recoveryEffectsMarkdown } from '@src/utils/resourceRecoveryDisplay';
+import { recoveryEffectText } from '@src/api/schemas/resource-recovery';
+import { buildBubble } from '@src/response/presentation/bubble';
 import { formatSkillBookDetail } from '@src/utils/skillBookHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
 
@@ -46,10 +47,14 @@ const response = onResponse(selects, async e => {
       return;
     }
     const result = { data: response.data };
-    const md = formatSkillBookDetail(result.data.skillBook, result.data.skillBookId, result.data.proficiencyPoints);
+    const detail = formatSkillBookDetail(result.data.skillBook, result.data.skillBookId, result.data.proficiencyPoints);
+    const sections: { lines: (string | { bold: string })[]; lineActions?: { label: string; command: string }[][] }[] = [detail];
+    const recoveryEffects = result.data.skillBook.recoveryEffects;
 
-    if (result.data.skillBook.recoveryEffects?.length) {
-      md.addBlockquote(recoveryEffectsMarkdown(result.data.skillBook.recoveryEffects));
+    if (recoveryEffects?.length) {
+      sections.push({
+        lines: ['资源恢复固有效果', ...recoveryEffects.flatMap(effect => [recoveryEffectText(effect), effect.conditionText])]
+      });
     }
     const view = result.data.skillBook.detailDisplay;
     const visibilityCommands = { SHOW: '/显示功法', HIDE: '/隐藏功法' } as const;
@@ -69,7 +74,7 @@ const response = onResponse(selects, async e => {
       ...(view.canReset ? [{ label: '重制', command: `/重制功法 ${result.data.skillBookId}` }] : [])
     ];
 
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer }));
+    void message.send(buildBubble({ isPrivate, bid, title: '', sections, footer }));
   } catch {
     const md = Format.createMarkdown();
 

@@ -1,26 +1,25 @@
 import { trackFeatureOutcome } from '@src/response/mwFeatureTrack';
-import { commandText } from '@src/utils/commandPrefix';
-import { markdownButtonLabel } from '@src/utils/buttonLabel';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { onResponse, useEvent } from 'alemonjs';
 import { configureDailyFortune, dailyFortuneTarget, parseDailyFortune } from '@src/api/bot/daily-fortune';
 import { getCommandErrorMessage } from '@src/utils/commandError';
-import { FormatGui } from '@src/utils/messageHelper';
 import { useMessage } from '@src/utils/useMessage';
 import { selects } from '@src/response/config';
 import { runRobotBusiness } from '@src/response/robotBusiness';
-import { dailyFortuneContent } from './view';
+import { buildBubble } from '@src/response/presentation';
+import { dailyFortuneLines } from './view';
 
 export default onResponse(selects, async event => {
   const [message] = useMessage();
   const [, next] = useEvent();
+  const isPrivate = event.isPrivate ?? false;
   const sendText = async (text: string, canDraw = false) => {
-    const quote = Format.createMarkdown().addText(text);
-
-    if (canDraw) {
-      quote.addNewline().addButton(markdownButtonLabel('抽取今日机缘'), { data: commandText('每日机缘') });
-    }
     await message.send(
-      FormatGui({ bid: event.UserId, isPrivate: event.isPrivate ?? false, title: '每日机缘', content: Format.createMarkdown().addBlockquote(quote) })
+      buildBubble({
+        bid: event.UserId,
+        isPrivate,
+        title: '每日机缘',
+        sections: [{ lines: [text], actions: canDraw ? [{ label: '抽取今日机缘', command: '/每日机缘' }] : undefined }]
+      })
     );
   };
 
@@ -48,7 +47,14 @@ export default onResponse(selects, async event => {
     if (loaded.handled) {
       return;
     }
-    await message.send(FormatGui({ bid: event.UserId, isPrivate: false, title: `每日机缘 · ${loaded.data.tier}`, content: dailyFortuneContent(loaded.data) }));
+    await message.send(
+      buildBubble({
+        bid: event.UserId,
+        isPrivate: false,
+        title: `每日机缘 · ${loaded.data.tier}`,
+        sections: [{ lines: dailyFortuneLines(loaded.data) }]
+      })
+    );
   } catch (error) {
     await sendText(getCommandErrorMessage(error));
   } finally {

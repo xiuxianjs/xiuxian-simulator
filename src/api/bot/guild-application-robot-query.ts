@@ -17,7 +17,14 @@ export function parseRobotGuildApplicationCancel(value: unknown) {
 
     return {
       outcome: 'list' as const,
-      pendingApps: data.applications.map(app => ({ id: app.id, guildId: app.guildId, guildName: app.guildNameText, status: app.statusText }))
+      pendingApps: data.applications.map(app => ({
+        id: app.id,
+        guildId: app.guildId,
+        guildName: app.guildNameText,
+        status: app.statusText,
+        createdDateText: app.createdDateText,
+        canCancel: app.canCancel
+      }))
     };
   }
   if (row.outcome !== 'result' || typeof row.message !== 'string') {
@@ -29,7 +36,7 @@ export function parseRobotGuildApplicationCancel(value: unknown) {
     throw new Error('宗门申请业务响应不完整');
   }
 
-  return { outcome: 'result' as const, message: row.message };
+  return { outcome: 'result' as const, message: row.message, receipt };
 }
 export function parseRobotGuildApplicationDecision(value: unknown) {
   const row = record(value);
@@ -46,5 +53,5 @@ export function parseRobotGuildApplicationDecision(value: unknown) {
     throw new Error('宗门申请业务响应不完整');
   }
 
-  return { outcome: 'result' as const, message: row.message };
+  return { outcome: 'result' as const, message: row.message, receipt };
 }

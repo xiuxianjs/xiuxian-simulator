@@ -13,6 +13,8 @@ export type MasterInfoGraduation = {
   requiredActiveDays: number;
   interactionCount: number;
   requiredInteractionCount: number;
+  targetRealm?: string;
+  targetReached?: boolean;
   reachedGoldenCore: boolean;
   breakthroughRewarded: boolean;
   canGraduate: boolean;

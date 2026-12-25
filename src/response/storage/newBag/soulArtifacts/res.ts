@@ -17,6 +17,7 @@ import { parseSoulArtifactBag } from '@src/api/bot/queries';
 import { selects } from '@src/response/config';
 import { formatSoulArtifactItem } from '@src/response/storage/newBag/soulArtifacts/formatter';
 import { FormatGui } from '@src/utils/messageHelper';
+import { buildBubble } from '@src/response/presentation/bubble';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
 const header = [{ label: '回收', command: '/回收 本命物' }];
 
@@ -67,45 +68,46 @@ const response = onResponse(selects, async e => {
     }
     const result = { data: response.data };
     const page = response.data.page;
-
-    const md = Format.createMarkdown();
+    const sections: import('@src/response/presentation/sections').BubbleSection[] = [];
+    const tipSections = (tips: ReturnType<typeof storageBagRecoveryTips>) => {
+      return tips.map(tip => ({
+        lines: [tip.description],
+        actions: [{ label: tip.command.replace(/^\//, ''), command: tip.command }]
+      }));
+    };
 
     if (result.data.total === 0) {
-      md.addText('暂无本命物');
-      appendMiddlewareAdvice(md, storageBagRecoveryTips('storage.soul-artifacts', '暂无本命物'));
-      md.addNewline();
-
-      void message.send(FormatGui({ isPrivate, bid, title: '储物袋 · 本命', header, content: md }));
+      sections.push({ plain: true, lines: ['暂无本命物'] });
+      sections.push(...tipSections(storageBagRecoveryTips('storage.soul-artifacts', '暂无本命物')));
+      await message.send(buildBubble({ isPrivate, bid, title: '储物袋 · 本命', header, sections }));
 
       return;
     }
 
     if (!result.data.items.length) {
-      md.addText(`本页暂无本命物，当前背包共 ${result.data.total} 件`);
-      appendMiddlewareAdvice(md, storageBagRecoveryTips('storage.soul-artifacts', '当前页无记录'));
+      sections.push({ plain: true, lines: [`本页暂无本命物，当前背包共 ${result.data.total} 件`] });
+      sections.push(...tipSections(storageBagRecoveryTips('storage.soul-artifacts', '当前页无记录')));
     }
     let hasUnavailableRefine = false;
 
     for (const item of result.data.items) {
-      formatSoulArtifactItem(item, md);
+      sections.push(formatSoulArtifactItem(item));
       if (!item.canRefine) {
-        md.addText('当前未提供炼化入口，请核对实例详情与当前本命物');
+        sections.push({ plain: true, lines: ['当前未提供炼化入口，请核对实例详情与当前本命物'] });
         hasUnavailableRefine = true;
       }
-      md.addNewline();
     }
     if (hasUnavailableRefine) {
-      appendMiddlewareAdvice(md, storageBagRecoveryTips('storage.soul-artifacts', '未提供炼化入口'));
+      sections.push(...tipSections(storageBagRecoveryTips('storage.soul-artifacts', '未提供炼化入口')));
     }
-    md.addNewline();
 
-    void message.send(
-      FormatGui({
+    await message.send(
+      buildBubble({
         isPrivate,
         bid,
         title: '储物袋 · 本命',
         header,
-        content: md,
+        sections,
         nav: {
           current: page,
           total: Math.ceil(result.data.total / result.data.pageSize),

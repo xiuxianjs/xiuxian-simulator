@@ -45,7 +45,7 @@ export function parseBackendCompanionShopPreview(data: unknown): CompanionShopPu
     !record(data) ||
     !positiveInteger(data.productId) ||
     typeof data.name !== 'string' ||
-    ![data.unitPrice, data.totalPrice].every(integer) ||
+    ![data.unitPrice, data.totalPrice].every(value => integer(value) && value >= 0) ||
     !positiveInteger(data.grantQuantity) ||
     !positiveInteger(data.count)
   ) {

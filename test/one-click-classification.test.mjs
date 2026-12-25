@@ -47,3 +47,13 @@ test('new commands and subcommands match before older wildcard rules', () => {
   }
   assert.equal(classifyFeature('/任务外的文字'), null);
 });
+
+test('opening lesson actions are classified without matching arbitrary arguments', () => {
+  for (const [command, name] of [
+    ['/引气入体', '引气入体'], ['/签到', '签到'], ['/查看主线 1', '主线信息'], ['/主线挑战 1-1', '主线挑战'],
+    ['/普攻', '普攻'], ['/自动', '自动'], ['/我的境界', '我的境界'], ['/突破', '突破']
+  ]) {
+    assert.equal(classifyFeature(command)?.feature_name, name);
+  }
+  assert.equal(classifyFeature('/自动 其他参数'), null);
+});

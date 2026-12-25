@@ -34,9 +34,18 @@ test('actual unified check-in preserves partial success and repeated receipts th
       payload = fixtures[name];
       const result = await postBackendCheckInHub('player', 1, request);
       assert.deepEqual(result, fixtures[name].results.map(({ name, status, message }) => ({ name, status, message })));
+      assert.deepEqual(result.map(row => row.name), ['日常签到', '新人签到', '登仙台签到', '宗门签到', '新人狂欢签到']);
       assert.deepEqual(result.map(row => row.status), name === 'partial'
-        ? ['error', 'error', 'done', 'error', 'skip', 'done']
-        : ['error', 'error', 'skip', 'error', 'skip', 'skip']);
+        ? ['error', 'error', 'done', 'skip', 'done']
+        : ['error', 'error', 'skip', 'skip', 'skip']);
+    }
+    for (const name of ['halfMonth', 'halfMonthRepeat']) {
+      payload = fixtures[name];
+      const result = await postBackendCheckInHub('player', 1, request);
+      assert.equal(result.length, 6);
+      assert.equal(result[5].name, '半月活动签到');
+      assert.equal(result[5].status, name === 'halfMonth' ? 'done' : 'skip');
+      assert.match(result[5].message, name === 'halfMonth' ? /第7天 · 仙玉 ×/ : /^今日已签到$/);
     }
     for (const invalid of [undefined, null, [], {}, false, 1, 'text']) {
       payload = invalid;

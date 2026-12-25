@@ -210,8 +210,9 @@ export default onResponse(selects, async e => {
         ...(option.duration === status.recommendedDuration ? { suffix: '推荐' } : {}),
         lines: [
           `消耗：精力 ${option.spiritCost}`,
-          `预计收益：修为 +${preview.projectedCreditedExperience ?? preview.experience} · 灵石 +${preview.spiritStone}`,
-          '掉落：丹药与材料随探索寻获',
+          `预计修为：${preview.experienceBreakdown?.totalExperience ?? preview.projectedCreditedExperience ?? preview.experience}`,
+          `预计灵石：+${preview.spiritStone}`,
+          '可能掉落：丹药、材料',
           ...(preview.experienceCapWarning ? ['提示：修为将满'] : [])
         ],
         actions: status.startAvailable ? [{ label: '出发', command: `/探索秘境 ${dungeon.name} ${option.duration}` }] : []
