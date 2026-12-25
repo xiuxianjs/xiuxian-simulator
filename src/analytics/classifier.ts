@@ -690,7 +690,6 @@ const additionalCommands: ReadonlyArray<readonly [string, readonly string[]]> = 
 ];
 
 const commandAliases: ReadonlyArray<readonly [string, string, string]> = [
-  ['帮助', '帮助', '信息系统'],
   ['扩展', '更多', '信息系统'],
   ['我是', '创建角色', '角色创建'],
   ['联盟签到', '宗门签到', '社交系统'],

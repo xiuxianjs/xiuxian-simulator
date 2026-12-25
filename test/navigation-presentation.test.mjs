@@ -47,7 +47,7 @@ async function run(mode,row,command,isPrivate=false){
 }
 export const commands={
  'navigation.more':['/更多','/更多 修行','/更多 不存在','/更多 修行 2','/折叠','/扩展'],
- 'navigation.help':['/帮助']
+ 'navigation.help':['/修仙帮助']
 };
 test('public more retains server-visible commands and reachable categories for guests and registered players',async()=>{
  for(const row of rows.filter(r=>!r.fault&&r.operation==='navigation.more'))for(const command of commands[row.operation])for(const isPrivate of [false,true]){

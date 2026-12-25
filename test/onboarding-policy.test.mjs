@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {build} from 'esbuild';
-
-const bundled=await build({entryPoints:['src/response/onboarding/policy.ts'],bundle:true,write:false,platform:'node',format:'esm'});
-const {canonicalOnboardingCommand:canonical,isOnboardingHelp,onboardingFooter,onboardingButtonId,onboardingButtonVersion}=await import('data:text/javascript;base64,'+Buffer.from(bundled.outputFiles[0].text).toString('base64'));
+import { tsImport } from 'tsx/esm/api';
+const {canonicalOnboardingCommand:canonical,isOnboardingHelp,onboardingFooter,onboardingButtonId,onboardingButtonVersion}=await tsImport('../src/response/onboarding/policy.ts',import.meta.url);
 const view={status:'active',phase:'explore',version:1,title:'宋玉',lines:[],feedback:[],actions:[{label:'挑战关卡 · /主线挑战 1-2',command:'/主线挑战 1-2'},{label:'领取宝箱 · /领取宝箱 1',command:'/领取宝箱 1'}]};
 
 test('onboarding passes exact help reads without permitting arbitrary commands',()=>{
- for(const command of ['/帮助','＃攻略','/我的天赋','/help','/菜单'])assert.equal(isOnboardingHelp(canonical(command)),true,command);
- for(const command of ['/帮助 突破','/攻略 /突破','/我的天赋 重置','/突破','/主线挑战 1-4'])assert.equal(isOnboardingHelp(canonical(command)),false,command);
+ for(const command of ['/修仙帮助','/我的天赋'])assert.equal(isOnboardingHelp(canonical(command)),true,command);
+ for(const command of ['/帮助','/帮助 突破','＃攻略','/help','/菜单','/修仙帮助 突破','/攻略 /突破','/我的天赋 重置','/突破','/主线挑战 1-4'])assert.equal(isOnboardingHelp(canonical(command)),false,command);
  assert.equal(canonical('  /主线扫荡  1-1   7  '),'主线扫荡 1-1 7');
 });
 test('long choices have individual rows and do not mutate allowed actions',()=>{

@@ -31,7 +31,7 @@ async function run(text,{status='active',name='message.create',error=false}={}){
  return result;
 }
 test('help passes to the normal router without a request, closure or progression',async()=>{
- for(const text of ['/帮助','/攻略','/我的天赋']){
+ for(const text of ['/修仙帮助','/攻略','/我的天赋']){
   const action=await run(text);
   assert.equal(action.pass,1);assert.equal(action.close,0);assert.equal(state.calls.length,0);assert.equal(state.sent.length,0);
  }

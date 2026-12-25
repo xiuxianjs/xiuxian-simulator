@@ -20,7 +20,7 @@ const normal = { identity: { bid: 'player', account: { status: 'registered', pla
 
 test('real route matching distinguishes queries, public routes, operations and global task handlers', () => {
   assert.deepEqual(resolveCommandTransportProfile(event()), { checkMute: true, playerEntry: true, trackOperation: false });
-  assert.deepEqual(resolveCommandTransportProfile(event('/帮助')), { checkMute: true, playerEntry: false, trackOperation: false, accessFacts: ['realm'] });
+  assert.deepEqual(resolveCommandTransportProfile(event('/修仙帮助')), { checkMute: true, playerEntry: false, trackOperation: false, accessFacts: ['realm'] });
   assert.deepEqual(resolveCommandTransportProfile(event('/突破')), { checkMute: true, playerEntry: true, trackOperation: true });
   assert.deepEqual(resolveCommandTransportProfile(event('/主线扫荡 31-4 10')), { checkMute: true, playerEntry: true, trackOperation: true, guards: ['teamMatch', 'seclusion', 'meditation'] });
   for (const text of ['/任务 扫荡', '/任务面板', '/不存在的指令']) {
@@ -175,7 +175,7 @@ test('actual Go aggregate JSON is accepted by the robot SDK and public-route ada
   assert.ok(fixture);
   mockBackendConfig(t, { api_url: 'https://go-fixture.test', robot_auth_token: 'test-token' });
   t.mock.method(axios, 'create', () => ({ request: async () => ({status: 200, headers: {}, data: fixture}) }));
-  const e=event('/帮助');
+  const e=event('/修仙帮助');
   const result=await getEventCommandEntry(e,resolveCommandTransportProfile(e));
   assert.equal(result?.identity.account.status,'registered');
   assert.equal(result?.captcha?.outcome,'not_pending');
