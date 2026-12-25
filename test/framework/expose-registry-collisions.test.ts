@@ -1,3 +1,4 @@
+import { Expose } from 'alemonjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -71,6 +72,20 @@ test('所有 Expose 模块动作不发生同名覆盖，注册目录与源码一
     ['agent.conversation.v1', auditActions(lifecycleActions.initializer, '../agent-play/lifecycle.ts')],
     ['agent.scheduled-action.v1', auditActions(scheduledActions.initializer, 'scheduled-harvest.ts')]
   ]);
+  const follow = findObject(source('follow-goals.ts'), 'followGoals');
+  const followActions = follow?.properties.find(entry => ts.isPropertyAssignment(entry) && ts.isIdentifier(entry.name) && entry.name.text === 'actions');
+  assert.ok(followActions && ts.isPropertyAssignment(followActions) && ts.isObjectLiteralExpression(followActions.initializer));
+  expected.set('agent.goal.v1', auditActions(followActions.initializer, 'follow-goals.ts'));
+  const inquiry = findObject(source('inquiry.ts'), 'inquiry');
+  const inquiryActions = inquiry?.properties.find(entry => ts.isPropertyAssignment(entry) && ts.isIdentifier(entry.name) && entry.name.text === 'actions');
+  assert.ok(inquiryActions && ts.isPropertyAssignment(inquiryActions) && ts.isObjectLiteralExpression(inquiryActions.initializer));
+  expected.set('agent.inquiry.v1', auditActions(inquiryActions.initializer, 'inquiry.ts'));
+  if ('emit' in Expose.create()) {
+    const alerts = findObject(source('market-events.ts'), 'definition');
+    const actions = alerts?.properties.find(entry => ts.isPropertyAssignment(entry) && ts.isIdentifier(entry.name) && entry.name.text === 'actions');
+    assert.ok(actions && ts.isPropertyAssignment(actions) && ts.isObjectLiteralExpression(actions.initializer));
+    expected.set('agent.public-alert.v1', auditActions(actions.initializer, 'market-events.ts'));
+  }
   const configs = gameExpose.getConfigs();
   assert.deepEqual(configs.map(config => config.name).sort(), [...expected.keys()].sort());
   for (const config of configs) {

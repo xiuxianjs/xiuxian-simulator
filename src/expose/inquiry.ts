@@ -1,3 +1,8 @@
+import { compareForecast } from './meditation-forecast';
+import { compareLoadouts } from './loadout-comparison';
+import { taskList } from './goal-schema';
+import { realmTasks } from '../agent-play/realm-tasks';
+import type { Realm } from '../agent-play/goal-review';
 import { createHmac } from 'node:crypto';
 import { getBackendConfig } from '../api/bot/config';
 import { Expose, ExposeError, type ExposeCallContext, type ExposeValueSchema } from 'alemonjs';
@@ -49,6 +54,8 @@ export const inquiry = {
   version: '1.0.0',
   description: '本人私聊的修炼规划资料',
   actions: {
+    compare_options: compareLoadouts,
+    compare_forecast: compareForecast,
     // Reserved for the host. No actor input and no reusable background capability.
     memory_scope: Expose.action<Record<string, never>, unknown>({
       description: '核对当前私聊的角色记忆归属，不授予执行权限',
@@ -74,6 +81,12 @@ export const inquiry = {
         return { binding };
       }
     }),
+    preparation: projection<Realm>(
+      'get_realm',
+      '调查境界突破或晋升任务，拆解修为、材料缺口、资格依赖和后续关注条件',
+      object({ topic: text, tasks: taskList }),
+      data => ({ topic: '突破', tasks: realmTasks(data) })
+    ),
     character: projection<{ realm: { name: string }; experience: number; breakthrough: { canBreak: boolean }; promotion: { canPromote: boolean } }>(
       'get_realm',
       '核对境界、当前修为、突破和晋升资格',

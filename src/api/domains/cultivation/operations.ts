@@ -1,5 +1,17 @@
 // HTTP metadata aligned with Go docs/openapi.yaml; verify with test/query-registration-contract.test.ts.
 export const cultivationOperationDefinitions = {
+  get_players_id_meditation_forecast: {
+    method: 'GET',
+    path: '/api/v1/players/{id}/meditation/forecast',
+    security: [{ RobotBearer: [], RobotBid: [] }, { UserBearer: [] }],
+    requestContentType: null,
+    bodyRequired: false,
+    responseKind: 'json',
+    responseEnvelope: true,
+    pathParams: [{ schema: { type: 'integer', minimum: 1 }, name: 'id', required: true, style: 'simple', explode: false }],
+    queryParams: [],
+    headerParams: [{ name: 'X-Request-ID', required: false, style: 'simple', explode: false }]
+  },
   post_players_id_seclusion_command: {
     method: 'POST',
     path: '/api/v1/players/{id}/seclusion/command',
@@ -709,6 +721,23 @@ export const cultivationOperationDefinitions = {
     responseEnvelope: true,
     pathParams: [{ schema: { type: 'integer', minimum: 1 }, name: 'id', required: true, style: 'simple', explode: false }],
     queryParams: [],
+    headerParams: [{ name: 'X-Request-ID', required: false, style: 'simple', explode: false }]
+  },
+  get_players_id_state_events: {
+    method: 'GET',
+    path: '/api/v1/players/{id}/state-events',
+    security: [{ RobotBearer: [], RobotBid: [] }, { UserBearer: [] }],
+    requestContentType: null,
+    bodyRequired: false,
+    responseKind: 'json',
+    responseEnvelope: true,
+    pathParams: [{ schema: { type: 'integer', minimum: 1 }, name: 'id', required: true, style: 'simple', explode: false }],
+    queryParams: [
+      { name: 'topic', required: true, style: 'form', explode: true, schema: { type: 'string', enum: ['realm', 'cave', 'market'] } },
+      { name: 'after', required: false, style: 'form', explode: true, schema: { type: 'string', pattern: '^[a-f0-9]{64}$' } },
+      { name: 'name', required: false, style: 'form', explode: true, schema: { type: 'string', maxLength: 50 } },
+      { name: 'category', required: false, style: 'form', explode: true, schema: { type: 'string', enum: ['material', 'skill_book'] } }
+    ],
     headerParams: [{ name: 'X-Request-ID', required: false, style: 'simple', explode: false }]
   },
   get_players_id_realm_overview: {

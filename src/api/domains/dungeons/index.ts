@@ -44,6 +44,9 @@ export function createDungeonsApi(client: APIClient) {
     get_world_bosses: (...args: RequestArguments<'get_world_bosses'>) => {
       return client.request('get_world_bosses', ...args);
     },
+    get_players_id_scarecrow_comparison: (...args: RequestArguments<'get_players_id_scarecrow_comparison'>) => {
+      return client.request('get_players_id_scarecrow_comparison', ...args);
+    },
     post_players_id_scarecrow_challenge: (...args: RequestArguments<'post_players_id_scarecrow_challenge'>) => {
       return client.request('post_players_id_scarecrow_challenge', ...args);
     },

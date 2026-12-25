@@ -110,6 +110,20 @@ export interface HousingOperations {
     body: { action: string; plotIndex: number };
     response: unknown;
   };
+  post_players_id_cave_plots_delegated_harvest: {
+    path: { id: number };
+    query: never;
+    headers: { 'Idempotency-Key': string; 'X-Request-ID'?: string };
+    body: { operation: string; expires: number; cycles: string[]; budget: 0 };
+    response: unknown;
+  };
+  get_players_id_cave_plots_delegated_harvest_operation: {
+    path: { id: number; operation: string };
+    query: never;
+    headers: { 'X-Request-ID'?: string };
+    body: never;
+    response: unknown;
+  };
   post_players_id_cave_plots_harvest: {
     path: { id: number };
     query: never;

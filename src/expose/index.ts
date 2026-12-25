@@ -1,3 +1,4 @@
+import { followGoals } from './follow-goals';
 import { gamePublisher } from './market-events';
 import { Expose } from 'alemonjs';
 import { conversationLifecycle } from '../agent-play/lifecycle';
@@ -108,6 +109,7 @@ const capabilityCard = { displayName: '修仙模拟器', entryCommand: '/修仙�
 export const gameExpose = gamePublisher
   .provide(conversationLifecycle)
   .provide(scheduledHarvest)
+  .provide(followGoals)
   .provide(inquiry)
   .provide({
     ...capabilityCard,

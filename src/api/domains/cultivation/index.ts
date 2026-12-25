@@ -6,6 +6,9 @@ export { cultivationOperationDefinitions } from './operations.js';
 
 export function createCultivationApi(client: APIClient) {
   return {
+    get_players_id_meditation_forecast: (...args: RequestArguments<'get_players_id_meditation_forecast'>) => {
+      return client.request('get_players_id_meditation_forecast', ...args);
+    },
     post_players_id_seclusion_command: (...args: RequestArguments<'post_players_id_seclusion_command'>) => client.request('post_players_id_seclusion_command', ...args),
     post_players_id_tribulation_events_eventId_confirmation_query: (
       ...args: RequestArguments<'post_players_id_tribulation_events_eventId_confirmation_query'>
