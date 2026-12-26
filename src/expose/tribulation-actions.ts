@@ -202,13 +202,14 @@ export const tribulationActions = {
           grade,
           attackMultiplier: number,
           rewardScope: { type: 'string', enum: ['current', 'cumulative'] },
+          failureRecoveryHours: integer,
           ...fields(number, 'experienceBefore successExperienceCost failureExperienceAfter'),
           progress,
           materials: list(object({ itemId: integer, quantity: integer })),
           battle: object({ mode: text, name: text, player: unit, layers: list(object({ layer: integer, enemies: list(unit) })) }, ['mode']),
           ...conditions
         },
-        Object.keys(conditions)
+        [...Object.keys(conditions), 'failureRecoveryHours']
       ),
       materialNames: list(object({ itemId: integer, name: text }))
     }),

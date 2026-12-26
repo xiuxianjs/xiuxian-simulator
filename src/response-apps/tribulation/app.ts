@@ -231,7 +231,8 @@ export function tribulationConfirmationPanel(c: TribulationConfirmation, materia
     '失败按落雷时修为保留90%；等待期间新增修为也计入。',
     `连续${c.battle.layers.length}层 · 生命、灵力与复活次数不重置`,
     '确认开始即扣材料 · 30分钟后落雷 · 系统取消返还',
-    '本次成功或失败后6小时可再次获得开启资格，届时仍需满足资格。'
+    c.failureRecoveryHours ? `失败后恢复${c.failureRecoveryHours}小时，届时修为仍需达标。` : '失败后恢复时间以结算回执为准。',
+    ...(c.progress.successful + 1 < c.progress.requiredAttempts ? ['本场成功后，下一场需间隔6小时。'] : [])
   ];
   const lines: string[] = [];
 
@@ -555,7 +556,12 @@ export async function runTribulationCommand(
 
       return {
         title: '渡劫感悟 · 已参与观望',
-        sections: [{ lines: participationRewardLines(r.reward), buttons: [{ label: '劫云榜', command: '/劫云榜' }, ...(r.reward.reason === 'proficiency' ? [{ label: '我的功法', command: '/我的功法' }] : [])] }]
+        sections: [
+          {
+            lines: participationRewardLines(r.reward),
+            buttons: [{ label: '劫云榜', command: '/劫云榜' }, ...(r.reward.reason === 'proficiency' ? [{ label: '我的功法', command: '/我的功法' }] : [])]
+          }
+        ]
       };
     }
     if (command.kind === 'disrupt') {
@@ -571,7 +577,10 @@ export async function runTribulationCommand(
               `累计${result.summary.count}人捣乱 · 捣乱来源增幅 +${result.summary.attackBonusPercent}%（来源上限10%）`,
               '劫主品质奖励不变'
             ],
-            buttons: [{ label: '劫云榜', command: '/劫云榜' }, ...(result.reward?.reason === 'proficiency' ? [{ label: '我的功法', command: '/我的功法' }] : [])]
+            buttons: [
+              { label: '劫云榜', command: '/劫云榜' },
+              ...(result.reward?.reason === 'proficiency' ? [{ label: '我的功法', command: '/我的功法' }] : [])
+            ]
           }
         ]
       };

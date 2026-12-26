@@ -22,7 +22,7 @@ const preparation = {
 const confirmation = {
   eventId: Number.MAX_SAFE_INTEGER, grade: 'high', attackMultiplier: 1.23456789012345,
   conditionVersion: 'a'.repeat(64), rewardScope: 'current', experienceBefore: 100, successExperienceCost: 0,
-  failureExperienceAfter: 90, progress, materials: [{ itemId: 10, quantity: 1 }],
+  failureExperienceAfter: 90, failureRecoveryHours: 3, progress, materials: [{ itemId: 10, quantity: 1 }],
   battle: { mode: 'continuous_layers_v1', name: '四九雷劫', player: { ...unit, Name: '修士' }, layers: [1, 2, 3].map(layer => ({ layer, enemies: [unit] })) }
 };
 function cards(nodes: NonNullable<Parameters<typeof inspectMessage>[0]>) {
@@ -86,7 +86,7 @@ for (const privateChat of [false, true]) {
     assert.doesNotMatch(first.view.text, /当前配装|雷兵|第1层/);
     const costs = first.cards.find(card => card.commands.includes('/渡劫开劫 ' + reference));
     assert.ok(costs);
-    for (const fact of ['渡劫石 ×1', '失败后剩余：90', '落雷时修为保留90%', '新增修为也计入', '复活次数不重置', '确认开始即扣材料', '30分钟后落雷', '系统取消返还', '6小时']) assert.ok(costs.text.includes(fact), fact);
+    for (const fact of ['渡劫石 ×1', '失败后剩余：90', '落雷时修为保留90%', '新增修为也计入', '复活次数不重置', '确认开始即扣材料', '30分钟后落雷', '系统取消返还', '失败后恢复3小时']) assert.ok(costs.text.includes(fact), fact);
     assert.ok(costs.commands.includes('/我的渡劫'));
     assert.match(first.view.text, /1.23456789012345/);
     const detailCommand = first.view.commands.find(command => command === base + ' 详情');

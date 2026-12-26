@@ -221,6 +221,7 @@ export type TribulationConfirmation = TribulationInput & {
   experienceBefore: number;
   successExperienceCost: number;
   failureExperienceAfter: number;
+  failureRecoveryHours?: number;
   progress: TribulationProgress;
   materials: { itemId: number; quantity: number }[];
   battle: { mode?: string; name: string; player: TribulationUnit; layers: { layer: number; enemies: TribulationUnit[] }[] };
@@ -419,6 +420,7 @@ export function parseTribulationConfirmation(value: unknown): TribulationConfirm
   requireValue(
     typeof c.rewardScope === 'string' &&
       ['current', 'cumulative'].includes(c.rewardScope) &&
+      (c.failureRecoveryHours === undefined || id(c.failureRecoveryHours)) &&
       ['experienceBefore', 'successExperienceCost', 'failureExperienceAfter'].every(key => numeric(c[key]))
   );
   progress(c.progress);
