@@ -40,9 +40,12 @@ test('宗门升级与刷新保留实际消耗和页面失败边界', async t => 
       envelope.data.data.page = null;
       const partial = await call(); assert.equal(partial.value.ok, true);
       if (partial.value.ok) assert.match((partial.value.data as any).result.pageError, /刷新已完成/);
-      envelope = structuredClone(shops.find(row => row.op === op && !row.envelope.data.success && JSON.stringify(row.envelope).includes('page unavailable'))!.envelope);
+      // The Go fixture emits two public internal-error replies in order: failed insert, then committed refresh with failed page read.
+      const internalFailures = shops.filter(row => row.op === op && !row.envelope.data.success && row.envelope.data.middleware.replies.at(-1)?.text === '游戏服务暂时不可用，请稍后重试。');
+      assert.equal(internalFailures.length, 2);
+      envelope = structuredClone(internalFailures[1].envelope);
       const ambiguous = await call(); assert.equal(ambiguous.value.ok, true);
-      if (ambiguous.value.ok) { assert.equal((ambiguous.value.data as any).success, false); assert.match(JSON.stringify((ambiguous.value.data as any).replies), /page unavailable/); }
+      if (ambiguous.value.ok) { assert.equal((ambiguous.value.data as any).success, false); assert.match(JSON.stringify((ambiguous.value.data as any).replies), /游戏服务暂时不可用/); assert.doesNotMatch(JSON.stringify((ambiguous.value.data as any).replies), /page unavailable/); }
     }
   }
 });

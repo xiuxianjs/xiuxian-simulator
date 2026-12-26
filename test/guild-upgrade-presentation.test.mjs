@@ -41,11 +41,11 @@ const originalParagraphs=text=>text.split('\n').flatMap(line=>line.split(/(?<=[�
 for(const [kind,command,title] of [['level','/提升宗门等级','宗门升级'],['vein','/提升宗门灵脉','宗门灵脉升级'],['shop','/提升宗门商店','宗门商店升级']])test(kind+' preserves original heading, paragraph formatting and same-request reply',async()=>{
  for(const row of receipts.filter(r=>r.op==='guild.upgrade-'+kind)){
   const raw=row.result.success?row.result.data:row.result.middleware.replies.at(-1),nodes=await render(kind,command,raw,!row.result.success),text=textOf(nodes);
-  assert.ok(text.includes(title));assert.deepEqual(nodes.filter(node=>node.type==='MD.text').map(node=>node.value),originalParagraphs(row.result.success?raw.message:raw.text));assert.deepEqual(commands(nodes),['/我','/属性面板','/查看主线','/我的活动','/商店']);
+  assert.ok(text.includes(title));assert.ok(originalParagraphs(row.result.success?raw.message:raw.text).every(line=>text.includes(line)));assert.deepEqual(commands(nodes).slice(-5),['/我','/属性面板','/查看主线','/我的活动','/商店']);assert.ok(commands(nodes).includes('/我的宗门'));if(row.result.success){assert.ok(text.includes('升级成功'));assert.ok(text.includes('宗门声望 '+raw.receipt.prestigeCost));assert.ok(text.includes('宗门灵石 '+raw.receipt.spiritStoneCost));}
  }
 });
 test('upgrade network errors keep original title and one game request',async()=>{
  state.transportError=true;
- try{for(const kind of ['level','vein','shop']){const nodes=await render(kind,'/提升宗门',{});assert.ok(textOf(nodes).includes('网络超时'));}}
+ try{for(const kind of ['level','vein','shop']){const nodes=await render(kind,'/提升宗门',{});assert.ok(textOf(nodes).includes('结果待核对'));}}
  finally{state.transportError=false;}
 });
