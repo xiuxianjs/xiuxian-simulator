@@ -21,7 +21,7 @@ for (const [title, action] of Object.entries({
 })) {
   test(title, async t => {
     const { app, requests } = await gameFixture(t, req =>
-      businessEnvelope(req.bid, { Title: title, Lines: ['状态：可参与'], Back: 'home', Buttons: [{ Label: '看交锋', Action: 'news', Target: 0 }], Ref: ref })
+      businessEnvelope(req.bid, { Title: title, Lines: ['状态：可参与'], Back: 'home', Buttons: [{ Label: '看交锋', Action: 'news', Target: 0 }], Ref: '' })
     );
     const event = { text: '/宗门活动 ' + title, platform: 'qq-bot' };
     const run = await app.runHandler(handler, action === 'weeklyPay' ? app.events.privateMessage(event) : app.events.groupMessage(event));
@@ -29,7 +29,8 @@ for (const [title, action] of Object.entries({
     assert.match(JSON.stringify(requests[0].body), new RegExp('"action":"' + action + '"'));
     assert.ok(JSON.stringify(requests[0].body).includes('"private":' + (action === 'weeklyPay')));
     const nodes = JSON.stringify(run.messages[0].nodes);
-    assert.ok(nodes.includes('/宗门活动 确认 ' + ref), run.messages[0].text);
+    assert.doesNotMatch(nodes, /宗门活动 确认|r1_/u);
+    assert.equal(requests.length, 1);
     assert.ok(nodes.includes('/宗门活动 宗门战报'));
   });
 }
@@ -44,14 +45,14 @@ test('过期格式和非法参数不发请求', async t => {
   assert.equal(requests.length, 0);
 });
 
-test('宗门活动内选择、确认和返回共用既有活动入口', async t => {
+test('选择山门后直接返回战报，沿用同一目标且不发送确认按钮', async t => {
   const { app, requests } = await gameFixture(t, req =>
     businessEnvelope(req.bid, {
-      Title: '宗门踢馆',
+      Title: JSON.stringify(req.body).includes(ref) ? '踢馆战报' : '宗门踢馆',
       Lines: ['状态：可挑战'],
       Back: 'home',
       Buttons: [{ Label: '看第一宗', Action: 'gate', Target: 26 }],
-      Ref: ref
+      Ref: JSON.stringify(req.body).includes('"action":"gate"') ? ref : ''
     })
   );
   const send = (text: string) => app.runHandler(handler, app.events.groupMessage({ platform: 'qq-bot', text }));
@@ -59,8 +60,10 @@ test('宗门活动内选择、确认和返回共用既有活动入口', async t 
   const nodes = JSON.stringify(first.messages[0].nodes);
   assert.ok(nodes.includes('/宗门活动 挑战山门 26'));
   assert.ok(nodes.includes('"/宗门活动"'));
-  await send('/宗门活动 挑战山门 26');
-  await send('/宗门活动 确认 ' + ref);
+  const result = await send('/宗门活动 挑战山门 26');
+  assert.equal(requests.length, 3);
+  assert.match(JSON.stringify(result.messages[0].nodes), /踢馆战报/u);
+  assert.doesNotMatch(JSON.stringify(result.messages), /宗门活动 确认|r1_/u);
   assert.match(JSON.stringify(requests[1].body), /"action":"gate"/);
   assert.match(JSON.stringify(requests[1].body), /"target":26/);
   assert.ok(JSON.stringify(requests[2].body).includes('"ref":"' + ref + '"'));
@@ -139,7 +142,7 @@ test('同心活动可追讨、参加庆典、选择神兽路线，保留服务�
  assert.ok(nodes.includes('"/宗门活动"'))
 })
 
-test('押镖对阵保留对手、排行榜和返回入口',async t=>{
+test('押镖对阵保留对手、排行榜并返回押镖战报',async t=>{
  const {app,requests}=await gameFixture(t,req=>businessEnvelope(req.bid,{
  Title:'押镖对阵',Lines:['对手：玄剑宗 · 1胜1负 · 再胜可破冠'],Back:'escort',Ref:'',
  Buttons:[{Label:'查看玄剑宗',Action:'rivals',Target:23},{Label:'押镖榜',Action:'week1',Target:0}]
@@ -147,7 +150,7 @@ test('押镖对阵保留对手、排行榜和返回入口',async t=>{
  const result=await app.runHandler(handler,app.events.groupMessage({platform:'qq-bot',text:'/宗门活动 押镖对阵'}))
  assert.ok(JSON.stringify(requests.at(-1)?.body).includes('"action":"matchups"'))
  const nodes=JSON.stringify(result.messages[0].nodes)
- for(const text of ['再胜可破冠','/宗门活动 宗门恩怨 23','/排行榜 宗门榜 押镖','/宗门活动 押镖'])assert.ok(nodes.includes(text),text)
+ for(const text of ['再胜可破冠','/宗门活动 宗门恩怨 23','/排行榜 宗门榜 押镖','/宗门活动 押镖战报'])assert.ok(nodes.includes(text),text)
 })
 
 test('协助请求沿用队伍申请和私聊授权入口',async t=>{
@@ -196,7 +199,7 @@ test('宗门矿石按服务端实付展示，兼容旧装备回执', async () =>
 
 const samplePath = process.env.GR_SAMPLE_OUTPUT;
 if (samplePath) {
-  test('服务端宗门气泡样本可渲染，周榜与账单双向跳转', () => {
+  test('服务端宗门气泡样本可渲染，周榜仅切榜期，账单可进入综合榜', () => {
     const samples: Record<string, Parameters<typeof rivalryBubble>[0]> = JSON.parse(readFileSync(samplePath, 'utf8'));
     for (const [key, reply] of Object.entries(samples)) {
       assert.doesNotThrow(() => rivalryBubble(reply, true, '1'), key);
@@ -205,7 +208,8 @@ if (samplePath) {
       assert.doesNotMatch(group, /今日：踢馆余|剩余：发车|次数：今日剩余|本周：救援|照料：本期|今日可协助|护镖：已守住|预估：|到账：/u, key);
     }
     const preview = (key: string, priv = false) => JSON.stringify(rivalryBubble(samples[key], priv, '1'));
-    assert.match(preview('care', true), /照料完成.*灵粮.*投入灵粮.*神兽对决/u);
+    assert.match(preview('care', true), /照料完成.*灵粮.*返回/u);
+    assert.doesNotMatch(preview('care', true), /投入灵粮|神兽对决|战利品/u);
     assert.doesNotMatch(preview('care'), /贡献|灵粮|本期照料|赐福/u);
     assert.match(preview('vote', true), /投票成功.*改投碧海青龙/u);
     assert.doesNotMatch(preview('vote'), /选择：|改投|碧海青龙|苍雷青龙/u);
@@ -228,7 +232,7 @@ if (samplePath) {
     const current = JSON.stringify(rivalryBubble(samples.week4, false, '1'));
     const past = JSON.stringify(rivalryBubble(samples.prev4, false, '1'));
     const bill = JSON.stringify(rivalryBubble(samples.weeklyPay, true, '1'));
-    assert.ok(current.includes('/排行榜 宗门榜 综合 上周') && current.includes('/宗门活动 宗门灵晶'));
+    assert.ok(current.includes('/排行榜 宗门榜 综合 上周') && !current.includes('/宗门活动 宗门灵晶'));
     assert.ok(past.includes('/排行榜 宗门榜 综合') && bill.includes('/排行榜 宗门榜 综合'));
     assert.doesNotMatch(current + past, /到账：|护援补差|本周：.*有效护援/);
   });
@@ -262,7 +266,7 @@ test('同门救援按车展示，真实翻页和救援按钮回传原编号', as
 test('旧版子页在群聊隐藏个人进度并保留本次消耗和返回', async t => {
   const { app } = await gameFixture(t, req => businessEnvelope(req.bid, {
     Title: '宗门押镖', Lines: ['剩余：发车 2/2', '次数：本次扣 1 次，余 1 次', '队员：#31 · 今日可协助 2 次'],
-    Back: 'home', Buttons: [], Ref: ref
+    Back: 'home', Buttons: [], Ref: ''
   }));
   const data = { platform: 'qq-bot', text: '/宗门活动 押镖' };
   const group = await app.runHandler(handler, app.events.groupMessage(data));
@@ -271,7 +275,7 @@ test('旧版子页在群聊隐藏个人进度并保留本次消耗和返回', as
 
   assert.doesNotMatch(publicNodes, /发车 2|余 1 次|今日可协助/u);
   assert.match(publicNodes, /本次扣 1 次/u);
-  assert.ok(publicNodes.includes('/宗门活动 确认 ' + ref));
+  assert.doesNotMatch(publicNodes, /宗门活动 确认|r1_/u);
   assert.ok(publicNodes.includes('返回') && !publicNodes.includes('取消并返回'));
   assert.match(JSON.stringify(dm.messages[0].nodes), /剩余：发车 2/u);
 });
@@ -293,7 +297,10 @@ if (samplePath) {
   test('服务端样例经 QQ 处理器生成救援、照料和周奖按钮，群内不展示账单', async t => {
     const samples: Record<string, Parameters<typeof rivalryBubble>[0]> = JSON.parse(readFileSync(samplePath, 'utf8'));
     let current = samples.helpList;
-    const { app } = await gameFixture(t, req => businessEnvelope(req.bid, current));
+    const { app } = await gameFixture(t, req => businessEnvelope(req.bid,
+      current.Ref && JSON.stringify(req.body).includes(current.Ref)
+        ? { ...current, Ref: '', Title: '结算回执', Lines: ['结果：已结算'], Buttons: [] }
+        : current));
     const send = async (key: string, text: string, dm = false) => {
       current = samples[key];
       const msg = { platform: 'qq-bot', text };
@@ -304,26 +311,25 @@ if (samplePath) {
     };
     for (const dm of [false, true]) {
       const home = await send('defend', '/宗门活动 山门布防', dm);
-      assert.match(home, /优先#3.*优先#1.*选择弟子/u);
+      assert.match(home, /守馆：.*选择弟子.*第1关：#3.*优先#3.*第2关：#1.*优先#1/u);
       assert.ok(home.includes('/宗门活动 调整布防 1'));
       const choices = await send('guardList', '/宗门活动 选择弟子', dm);
       assert.match(choices, /选择守馆弟子.*选#1.*选#3/u);
       assert.ok(choices.includes('/宗门活动 山门布防'));
       const preview = await send('guard', '/宗门活动 调整布防 1', dm);
-      assert.match(preview, /守馆已调整.*阵容不变.*优先1.*继续调整.*恢复默认.*返回/u);
+      assert.match(preview, /守馆已调整.*阵容不变.*优先1.*返回/u);
       assert.ok(preview.includes('/宗门活动 山门布防'));
-      assert.ok(preview.includes('/宗门活动 调整布防 0'));
+      assert.doesNotMatch(preview, /继续调整|恢复默认/u);
       assert.doesNotMatch(preview, /确认|r1_|取消并返回/u);
     }
     const gate = await send('gate', '/宗门活动 挑战山门 2');
-    assert.match(gate, /开始踢馆.*换个对手.*返回/u);
-    assert.ok(gate.includes('/宗门活动 确认 ' + samples.gate.Ref));
-    assert.doesNotMatch(gate, /取消并返回|3 分钟内有效/u);
+    assert.match(gate, /结算回执.*已结算/u);
+    assert.doesNotMatch(gate, /宗门活动 确认|r1_/u);
     const loot = await send('claimLoot', '/宗门活动 领取战利品', true);
     assert.match(loot, /战利品已入袋/u);
     assert.doesNotMatch(loot, /宗门活动 确认|r1_/u);
     const kick = await send('kick', '/宗门活动 踢馆');
-    assert.match(kick, /推荐对手.*看交锋.*我的山门.*返回/u);
+    assert.match(kick, /推荐对手.*我的山门.*返回/u);
     assert.ok(!kick.includes('旗鼓相当'));
     const list = await send('helpList', '/宗门活动 同门救援');
     const target = list.match(/\/宗门活动 救援 [0-9]+/u)?.[0];
@@ -331,9 +337,8 @@ if (samplePath) {
     assert.ok(target);
     const rescue = await send('rescue', target);
 
-    assert.ok(rescue.includes('/宗门活动 确认 ' + samples.rescue.Ref));
-    assert.match(rescue, /出战救援.*返回/u);
-    assert.match(rescue, /计入(本周|下周)/u);
+    assert.match(rescue, /结算回执.*已结算/u);
+    assert.doesNotMatch(rescue, /宗门活动 确认|r1_/u);
     assert.doesNotMatch(rescue, /剩余 [0-9]+ 次/u);
     const beast = await send('beast', '/宗门活动 镇宗神兽');
 
@@ -350,15 +355,14 @@ if (samplePath) {
       assert.ok(ballot.includes('/宗门活动 进化投票 2'));
       const phoenix = await send('phoenix', '/宗门活动 神兽属性', dm);
       assert.match(phoenix, /浴火涅槃.*最多容许溢出/u);
-      assert.ok(phoenix.includes('/宗门活动 血脉重选'));
+      assert.doesNotMatch(phoenix, /宗门活动 (血脉重选|神兽对决|神兽进化)/u);
       const fox = await send('foxBook', '/宗门活动 血脉图鉴 6', dm);
       assert.match(fox, /焰尾灵狐.*狐火追魂.*月影灵狐.*镜花水月/u);
       const menu = await send('rebreed', '/宗门活动 血脉重选', dm);
       assert.ok(menu.includes('/宗门活动 血脉重选 3'));
       const reset = await send('rebreedPreview', '/宗门活动 血脉重选 1', dm);
-      assert.match(reset, /确认血脉重选.*不重复发奖.*确认重选.*返回/u);
-      assert.ok(reset.includes('/宗门活动 确认 r1_1_gr_a_aaaaaaaaaaaaaaaaaaaaaaaa'));
-      assert.ok(reset.includes('/宗门活动 血脉重选'));
+      assert.match(reset, /结算回执.*已结算/u);
+      assert.doesNotMatch(reset, /宗门活动 确认|r1_/u);
     }
     assert.doesNotMatch(beast, /本期 [0-9]+\/4/u);
     const group = await send('weeklyPay', '/宗门活动 宗门灵晶');
@@ -395,7 +399,7 @@ test('群聊隐藏收藏、待发货物、个人选票和次数，保留全宗�
   assert.doesNotMatch(ballot, /投给/u);
 });
 
-test('宗门经营复用商店、战备和确认返回，保留目录编号', async t => {
+test('宗门经营只保留到货操作与返回，保留目录编号', async t => {
   const { app, requests } = await gameFixture(t, req => businessEnvelope(req.bid, {
     Title: '宗门经营', Lines: ['荣誉：天下第一宗', '战阵：灵石减免 30% · 已省 0 · 还可省 50000'],
     Back: 'dashboard', Ref: '', Buttons: [
@@ -407,7 +411,8 @@ test('宗门经营复用商店、战备和确认返回，保留目录编号', as
   const send = (text: string) => app.runHandler(handler, app.events.groupMessage({ platform: 'qq-bot', text }));
   const reply = await send('/宗门活动 宗门经营');
   const nodes = JSON.stringify(reply.messages[0].nodes);
-  for (const cmd of ['/宗门活动 到货商品', '/宗门商店', '/宗门战备', '/宗门活动 宗门动态']) {
+  assert.doesNotMatch(nodes, /宗门商店|宗门战备/u);
+  for (const cmd of ['/宗门活动 到货商品', '/宗门活动 宗门动态']) {
     assert.ok(nodes.includes(cmd), cmd);
   }
   await send('/宗门活动 到货商品 2');
@@ -431,7 +436,7 @@ test('踢馆按目标、榜单与推荐、山门与返回分行', () => {
           { Label: '我的山门', Action: 'defend', Target: 0 }, { Label: '看交锋', Action: 'news', Target: 0 }] };
       const view = rivalryBubble(page, priv, '1');
       const rows = view.sections.map(row => row.actions?.map(button => button.label));
-      assert.deepEqual(rows, [...(count ? [gates.map(g => g.Label)] : []), ['破阵榜', '推荐对手', '看交锋']]);
+      assert.deepEqual(rows, [...(count ? [gates.map(g => g.Label)] : []), ['破阵榜', '推荐对手']]);
       assert.deepEqual(view.footer?.flat().map(button => button.label), ['我的山门', '返回']);
       assert.equal(view.footer?.flat()[0].command, '/宗门活动 山门布防');
       assert.equal(view.sections.at(-1)?.actions?.[1].command, '/宗门活动 推荐对手');
@@ -451,7 +456,7 @@ test('神兽候选按宗门逐行对应切磋按钮，禁止把练习提示当�
   for (const dm of [false, true]) {
     const view = rivalryBubble(page, dm, '1');
 
-    assert.deepEqual(view.sections.slice(1, 6).map(row => row.actions?.[0]?.command), targets.map(id => '/宗门活动 切磋 ' + id));
+    assert.deepEqual(view.sections.slice(1, 6).map(row => row.lineActions?.[0]?.[0]?.command), targets.map(id => '/宗门活动 切磋 ' + id));
     assert.equal(view.sections.at(-1)?.actions?.length, 0);
     assert.equal(view.footer?.flat()[0].command, '/宗门活动 镇宗神兽');
   }
@@ -468,3 +473,127 @@ test('调整布防省略编号打开选人，明确指定零才恢复默认', as
   assert.match(JSON.stringify(requests[1].body), /"action":"guard"/u);
   assert.match(JSON.stringify(requests[1].body), /"target":0/u);
 });
+
+test('擂台按擂名匹配请战和接手，保留第一擂零编号与邀请编号', () => {
+  const view = rivalryBubble({
+    Title: '天下擂台', Lines: ['规则：守擂', '天下第一擂：空擂', '状态：可攻擂', '群雄擂：青云宗', '对阵：今日交锋'],
+    Back: 'home', Ref: '', Current: 0, Pages: 0, Count: 0,
+    Buttons: [
+      { Label: '擂台对阵', Action: 'arenaPairs', Target: 0 },
+      { Label: '看天下第一擂', Action: 'arena', Target: 0 },
+      { Label: '接手天下第一擂', Action: 'answerRing', Target: 77 },
+      { Label: '看群雄擂', Action: 'arena', Target: 2 },
+      { Label: '请战群雄擂', Action: 'inviteRing', Target: 2 },
+      { Label: '战绩与助威', Action: 'hall', Target: 0 }
+    ]
+  }, false, '1');
+  assert.deepEqual(view.sections[1].actions?.map(b => b.command), ['/宗门活动 攻擂', '/宗门活动 接手攻擂 77']);
+  assert.deepEqual(view.sections[2].actions?.map(b => b.command), ['/宗门活动 攻擂 2', '/宗门活动 发起请战 2']);
+  assert.deepEqual(view.sections[3].actions?.map(b => b.label), ['擂台对阵', '战绩与助威']);
+  assert.ok([...view.sections.flatMap(s => s.actions ?? []), ...view.footer!.flat()].every(b => b.autoEnter === false));
+});
+
+test('镖车按钮按车号配对，缺少组队入口不串车', () => {
+  const view = rivalryBubble({
+    Title: '天下镖行', Lines: ['镖车：青云 #21', '镖旗：青龙', '镖车：玄剑 #22', '单人：势均力敌'],
+    Back: 'escort', Ref: '', Current: 0, Pages: 0, Count: 0,
+    Buttons: [
+      { Label: '独自拦#22', Action: 'rob', Target: 22 },
+      { Label: '独自拦#21', Action: 'rob', Target: 21 },
+      { Label: '组队拦#22', Action: 'teamrob', Target: 22 }
+    ]
+  }, true, '1');
+  assert.deepEqual(view.sections.map(s => s.actions?.map(b => b.label)), [['独自拦#21'], ['独自拦#22', '组队拦#22']]);
+});
+
+test('免费照料与投粮分开，群聊隐藏个人消耗与库存', () => {
+  const page = { Title: '镇宗神兽', Lines: ['神兽：青龙'], Back: 'home', Ref: '', Current: 0, Pages: 0, Count: 0,
+    Buttons: [{ Label: '免费照料', Action: 'care', Target: 0 }] };
+  const view = rivalryBubble(page, false, '1');
+  assert.deepEqual(view.sections[0].actions, [{ label: '免费照料', command: '/宗门活动 照料', autoEnter: false }]);
+  const done = { ...page, Title: '投入成功', Lines: ['成长：10', '投粮：投入 2 份 · 剩余 38 份'], Buttons: [] };
+  assert.doesNotMatch(JSON.stringify(rivalryBubble(done, false, '1')), /剩余 38/u);
+  assert.match(JSON.stringify(rivalryBubble(done, true, '1')), /剩余 38/u);
+});
+
+test('押镖的追镖与对阵只在战报，组队协助只在救援，返回对应上级', () => {
+  const render = (Title: string, Back: string, keys: string[]) => rivalryBubble({
+    Title, Back, Ref: '', Current: 0, Pages: 0, Count: 0, Lines: ['规则：测试'],
+    Buttons: keys.map(Action => ({ Label: Action, Action, Target: 0 }))
+  }, true, '1');
+  const labels = (v: ReturnType<typeof render>) => v.sections.flatMap(s => s.actions?.map(b => b.label) ?? []);
+
+  assert.deepEqual(labels(render('宗门押镖', 'home', ['cars', 'helpList', 'escortLog', 'pursuit'])), ['cars', 'helpList', 'escortLog']);
+  assert.deepEqual(labels(render('天下镖行', 'escort', ['cars', 'requests', 'matchups', 'pursuit'])), ['cars']);
+  assert.deepEqual(labels(render('押镖战报', 'escort', ['pursuit', 'matchups', 'pursuit', 'records', 'flags'])), ['pursuit', 'matchups']);
+  const help = render('同门救援', 'escort', ['requests']);
+  assert.deepEqual(labels(help), []);
+  assert.deepEqual(help.sections[0].lineActions?.[0], [
+    { label: 'requests', command: '/宗门活动 宗门协助', autoEnter: false }
+  ]);
+  assert.equal(render('宗门协助', 'escort', ['helpList']).footer?.flat()[0].command, '/宗门活动 同门救援');
+  assert.equal(render('宗门协助', 'requests', ['team']).footer?.flat()[0].command, '/宗门活动 宗门协助');
+  assert.equal(render('复仇追镖', 'escort', []).footer?.flat()[0].command, '/宗门活动 押镖战报');
+});
+
+test('神兽主页保留供养、对决与重选，子页和回执不重复入口', () => {
+  const render = (Title: string, actions: string[]) => rivalryBubble({
+    Title, Back: 'beast', Ref: '', Current: 0, Pages: 0, Count: 0, Lines: ['神兽：青龙'],
+    Buttons: actions.map(Action => ({ Label: Action, Action, Target: 0 }))
+  }, true, '1').sections.flatMap(s => s.actions?.map(b => b.label) ?? []);
+
+  assert.deepEqual(render('镇宗神兽', ['feed', 'duel', 'rebreed', 'memories']), ['feed', 'duel', 'rebreed']);
+  assert.deepEqual(render('成长记忆', ['journey', 'skin', 'evolve', 'album', 'weeklyPay']), ['journey', 'skin']);
+  assert.deepEqual(render('照料完成', ['feed', 'duel', 'rewards']), []);
+  assert.deepEqual(render('神兽属性', ['duel', 'evolve', 'beastBook', 'rebreed']), []);
+});
+
+test('神兽详情、成长供养和照料紧随对应文本，群聊隐藏进度后仍能免费照料', async t => {
+  const { app } = await gameFixture(t, req => businessEnvelope(req.bid, {
+    Title: '镇宗神兽', Lines: ['神兽：青龙 · 灵兽', '成长：9000 / 15000', '照料：本期 1/4 天', '今日：免费照料得 5 灵粮'],
+    Back: 'home', Ref: '', Buttons: [
+      { Label: '免费照料', Action: 'care', Target: 0 },
+      { Label: '供养', Action: 'feed', Target: 0 },
+      { Label: '神兽详情', Action: 'memories', Target: 0 }
+    ]
+  }));
+  for (const dm of [false, true]) {
+    const input = { platform: 'qq-bot', text: '/宗门活动 镇宗神兽' };
+    const run = await app.runHandler(handler, dm ? app.events.privateMessage(input) : app.events.groupMessage(input));
+    assert.deepEqual(run.errors, []);
+    const text = JSON.stringify(run.messages[0].nodes);
+    assert.ok(text.includes('"value":"神兽：青龙 · 灵兽"},{"type":"MD.button","value":"‹神兽详情›"'));
+    assert.ok(text.includes('"value":"成长：9000 / 15000"},{"type":"MD.button","value":"‹供养›"'));
+    assert.equal(text.split('/宗门活动 成长记忆').length, 2);
+    assert.equal(text.split('/宗门活动 照料').length, 2);
+    assert.equal(text.includes('本期 1/4 天'), dm);
+    const care = dm ? '照料：本期 1/4 天' : '今日：免费照料得 5 灵粮';
+    assert.ok(text.includes(care + '"},{"type":"MD.button","value":"‹免费照料›"'));
+    assert.doesNotMatch(text, /"autoEnter":true/u);
+  }
+});
+
+for (const [command, title] of [
+  ['指定到货 1', '已指定到货'],
+  ['挑战山门 1', '踢馆战报'],
+  ['独自出发', '镖车出发'],
+  ['攻擂 1', '天下擂台'],
+  ['灵石供养', '供养完成']
+]) {
+  test(command + ' 只回复最终结算', async t => {
+    const { app, requests } = await gameFixture(t, req => {
+      const finished = JSON.stringify(req.body).includes(ref);
+      return businessEnvelope(req.bid, {
+        Title: finished ? title : '预览', Lines: [finished ? '结果：本次结算' : '消耗：一次'],
+        Back: 'home', Buttons: [], Ref: finished ? '' : ref
+      });
+    });
+    const run = await app.runHandler(handler, app.events.privateMessage({ text: '/宗门活动 ' + command, platform: 'qq-bot' }));
+    assert.deepEqual(run.errors, []);
+    assert.equal(requests.length, 2);
+    assert.equal(run.messages.length, 1);
+    const nodes = JSON.stringify(run.messages[0].nodes);
+    assert.ok(nodes.includes(title));
+    assert.doesNotMatch(nodes, /预览|宗门活动 确认|r1_/u);
+  });
+}

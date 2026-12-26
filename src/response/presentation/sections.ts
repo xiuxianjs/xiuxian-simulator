@@ -23,6 +23,8 @@ export type BubbleSection = {
   lines: (string | { bold: string })[];
   /** 按事实行索引放置同行操作。 */
   lineActions?: BubbleAction[][];
+  /** 单个行内操作紧接事实文本。 */
+  tightLineAction?: boolean;
   /** 对象级操作，跟随所属对象留在同一引用块内。 */
   actions?: BubbleAction[];
   /** 导航列表的按钮从行首开始，说明紧随其后。 */
@@ -83,7 +85,11 @@ export const section = (input: BubbleSection): FormatMarkDown => {
     }
     const actions = input.lineActions?.[index];
 
-    if (actions?.length) {
+    if (input.tightLineAction && actions?.length === 1) {
+      const { label, command, autoEnter } = actions[0];
+
+      md.addButton(markdownButtonLabel(label), { data: commandText(command), ...(autoEnter === undefined ? {} : { autoEnter }) });
+    } else if (actions?.length) {
       addOptions(md, actions, undefined, false);
     }
   });

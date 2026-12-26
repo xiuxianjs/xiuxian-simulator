@@ -36,21 +36,26 @@ test('首页优先求援、请战和追平机会，群内不透露个人奖励',
   assert.deepEqual(run.errors, []);
   const nodes = JSON.stringify(run.messages[0].nodes);
   for (const s of ['宗门风云 · 同门共荣', '达标：本宗 2 人 · 还差 1 人', '周奖：每人最高 24000 灵晶', '/排行榜 宗门榜 综合', '求援：天品', '请战：天下第一擂', '追平玄剑宗', '/宗门活动 接手攻擂 51']) assert.ok(nodes.includes(s), s);
+  assert.equal(nodes.split('追平玄剑宗').length - 1, 1);
+  assert.ok(nodes.indexOf('追平玄剑宗') > nodes.indexOf('‹宗门踢馆›'));
+  assert.ok(nodes.includes('"value":"请战：天下第一擂"},{"type":"MD.button","value":"‹接手攻擂›"'));
   assert.doesNotMatch(nodes, /个人残页|今夜截止|今日可照料/u);
 });
 
-test('投粮从私聊走服务端报价与原确认入口', async t => {
+test('旧服务端投粮报价自动提交，直接展示回执', async t => {
   const ref = 'r1_1_gr_a_' + 'a'.repeat(24);
   const { app, requests } = await gameFixture(t, req => businessEnvelope(req.bid, {
-    Title: '投粮', Lines: ['数量：投入 10 灵粮 · 余额 20 → 10', '成长：投入 10 份灵粮，5993.75 → 6000'],
-    Ref: ref, Back: 'feed', Buttons: []
+    Title: JSON.stringify(req.body).includes(ref) ? '投入成功' : '投粮', Lines: ['数量：投入 10 灵粮 · 余额 20 → 10', '成长：投入 10 份灵粮，5993.75 → 6000'],
+    Ref: JSON.stringify(req.body).includes(ref) ? '' : ref, Back: 'feed', Buttons: []
   }));
   const run = await app.runHandler(handler, app.events.privateMessage({ text: '/宗门活动 投粮 10', platform: 'qq-bot' }));
   assert.deepEqual(run.errors, []);
-  assert.equal(requests.length, 1);
+  assert.equal(requests.length, 2);
+  assert.ok(JSON.stringify(requests[1].body).includes(ref));
   assert.match(JSON.stringify(requests[0].body), /"action":"give"/u);
   const nodes = JSON.stringify(run.messages[0].nodes);
-  for (const s of ['5993.75 → 6000', '/宗门活动 确认 ' + ref, '/宗门活动 供养']) assert.ok(nodes.includes(s), s);
+  assert.doesNotMatch(nodes, /宗门活动 确认|r1_/u);
+  for (const s of ['5993.75 → 6000', '投入成功', '/宗门活动 供养']) assert.ok(nodes.includes(s), s);
 });
 
 test('铭牌页保留佩戴操作，返回我的战绩', async t => {
@@ -113,7 +118,7 @@ test('战斗回忆优先展示服务端复盘，装备与功法跳转不直接�
   for (const s of ['对方闪过攻击 1 次', '/我的装备', '/我的功法']) assert.ok(nodes.includes(s), s);
 });
 
-test('灵晶周结显示补差与总额，救援按钮沿用宗门活动', async t => {
+test('灵晶周结显示补差与总额，不重复照料和救援入口', async t => {
   const { app } = await gameFixture(t, req => businessEnvelope(req.bid, {
     Title: '宗门灵晶', Lines: ['本周：3 天 · 2 类', '建议：免费照料，达标后最高再计 100 灵晶', '护援：首次有效护援 5000，个人胜两宗 2000，取高不叠加', '上周：踢馆 1500', '到账：10800 灵晶 · 含护援补差 800'], Back: 'home',
     Buttons: [{ Label: '免费照料', Action: 'care', Target: 0 }, { Label: '同门救援', Action: 'helpList', Target: 0 }]
@@ -121,7 +126,8 @@ test('灵晶周结显示补差与总额，救援按钮沿用宗门活动', async
   const result = await app.runHandler(handler, app.events.privateMessage({ text: '/宗门活动 宗门灵晶', platform: 'qq-bot' }));
   assert.deepEqual(result.errors, []);
   const nodes = JSON.stringify(result.messages[0].nodes);
-  for (const value of ['最高再计 100 灵晶', '/宗门活动 照料', '10800 灵晶', '护援补差 800', '/宗门活动 同门救援', '/上古遗珍', '/时空活动 商店']) assert.ok(nodes.includes(value), value);
+  assert.doesNotMatch(nodes, /宗门活动 照料|宗门活动 同门救援/u);
+  for (const value of ['最高再计 100 灵晶', '10800 灵晶', '护援补差 800', '/上古遗珍', '/时空活动 商店']) assert.ok(nodes.includes(value), value);
   assert.doesNotMatch(nodes, /功勋|确认 /u);
 });
 
@@ -139,7 +145,7 @@ test('我的活动只显示待救镖车和救援按钮', async t => {
   assert.ok(!nodes.includes('到账：24000'));
 });
 
-test('私聊显示两宗胜升档差额，未到账时保留救援入口', async t => {
+test('私聊显示两宗胜升档差额，未到账时不重复救援入口', async t => {
   const { app } = await gameFixture(t, req => businessEnvelope(req.bid, {
     Title: '宗门灵晶',
     Lines: [
@@ -154,8 +160,8 @@ test('私聊显示两宗胜升档差额，未到账时保留救援入口', async
   const result = await app.runHandler(handler, app.events.privateMessage({ text: '/宗门活动 宗门灵晶', platform: 'qq-bot' }));
   assert.deepEqual(result.errors, []);
   const nodes = JSON.stringify(result.messages[0].nodes);
-  for (const value of ['首次有效护援还可补 3000', '个人胜两宗 2000', '/宗门活动 同门救援']) assert.ok(nodes.includes(value), value);
-  assert.doesNotMatch(nodes, /上古遗珍|时空商店/u);
+  for (const value of ['首次有效护援还可补 3000', '个人胜两宗 2000']) assert.ok(nodes.includes(value), value);
+  assert.doesNotMatch(nodes, /上古遗珍|时空商店|宗门活动 同门救援/u);
 });
 
 test('群聊收到错误账单也只显示私聊入口', async t => {
@@ -201,4 +207,32 @@ test('宗门活动仅在私聊请求个人待领与次数', async t => {
     assert.equal(JSON.stringify(request.body).includes('"private":true'), privateChat);
     assert.equal(JSON.stringify(result.messages[0].nodes).includes('待领取：残页'), privateChat);
   }
+});
+
+test('私聊手动投粮直接展示投入回执，不再请求确认', async t => {
+  const { app, requests } = await gameFixture(t, req => businessEnvelope(req.bid, {
+    Title: '投入成功', Lines: ['成长：9012', '投粮：投入 12 份 · 成长 +12 · 剩余 0 份'],
+    Ref: '', Back: 'beast', Buttons: []
+  }));
+  const run = await app.runHandler(handler, app.events.privateMessage({ text: '/宗门活动 投粮 12', platform: 'qq-bot' }));
+  assert.deepEqual(run.errors, []);
+  assert.equal(requests.length, 1);
+  assert.match(JSON.stringify(requests[0].body), /"action":"give"/u);
+  assert.match(JSON.stringify(requests[0].body), /"target":12/u);
+  const nodes = JSON.stringify(run.messages[0].nodes);
+  assert.match(nodes, /投入成功.*投入 12 份.*剩余 0 份/u);
+  assert.doesNotMatch(nodes, /确认投入|宗门活动 确认/u);
+});
+
+test('战报不重复个人次数，纪念册只出现一次，保留不同战斗记录', async t => {
+  const { app } = await gameFixture(t, req => businessEnvelope(req.bid, {
+    Title: '宗门交锋', Lines: ['今日：踢馆余 1 · 押镖余 2', '记录：夺旗', '记录：守擂'], Back: 'home',
+    Buttons: [{ Label: '纪念册', Action: 'historyBook', Target: 0 }, { Label: '纪念册', Action: 'historyBook', Target: 0 }]
+  }));
+  const result = await app.runHandler(handler, app.events.privateMessage({ text: '/宗门活动 宗门战报', platform: 'qq-bot' }));
+  assert.deepEqual(result.errors, []);
+  const nodes = JSON.stringify(result.messages[0].nodes);
+  assert.match(nodes, /记录：夺旗.*记录：守擂/u);
+  assert.doesNotMatch(nodes, /踢馆余/u);
+  assert.equal(nodes.split('/宗门活动 宗门纪念册').length - 1, 1);
 });
