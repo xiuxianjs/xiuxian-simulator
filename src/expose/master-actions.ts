@@ -398,7 +398,7 @@ export const masterActions = {
     parseMasterAction
   ),
   claim_master_title: mutation<{ intentId?: string; taskInput?: string }>(
-    '领取符合服务端条件的师门称号；资格和重复领取由服务端校验。',
+    '旧版师门称号入口，已迁移至「成就 师门」，请通过成就领取。',
     'master.title-claim',
     object({ intentId: intentIdSchema, taskInput: taskInputSchema }, ['intentId', 'taskInput']),
     object({ title: text }),

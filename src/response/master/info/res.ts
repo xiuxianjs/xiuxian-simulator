@@ -107,7 +107,7 @@ export default onResponse(selects, async e => {
         `师门称号 · ${reward.displayTitleName}`,
         `累计出师 ${count}/${reward.requiredGraduatedCount} 人 · ${reward.owned ? '已获得' : reward.canClaim ? '可领取' : '未达成'}`
       ],
-      reward.canClaim ? [{ label: '领取称号', command: '/领取师门称号' }] : []
+      [{ label: '师门成就', command: '/成就 师门' }]
     );
   };
 
