@@ -65,5 +65,5 @@ export function parseRobotGuildMining(value: unknown) {
     throw new Error('宗门采矿响应不完整');
   }
 
-  return { message: row.message, outcome: receipt.outcome };
+  return { message: row.message, outcome: receipt.outcome, receipt };
 }

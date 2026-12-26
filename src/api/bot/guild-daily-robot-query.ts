@@ -7,12 +7,13 @@ export function parseRobotGuildCheckin(value: unknown) {
   }
   const row = value as Record<string, unknown>;
 
-  parseGuildCheckin(row.receipt);
+  const receipt = parseGuildCheckin(row.receipt);
+
   if (typeof row.message !== 'string' || !row.message) {
     throw new Error('宗门签到响应不完整');
   }
 
-  return { code: 'OK' as const, data: { message: row.message } };
+  return { code: 'OK' as const, data: { message: row.message, receipt } };
 }
 export const parseRobotGuildDaily = (value: unknown) => ({ code: 'OK' as const, data: parseGuildDailyTask(value) });
 export const parseRobotGuildWeekly = (value: unknown) => presentGuildWeekly(parseGuildWeeklyTask(value));

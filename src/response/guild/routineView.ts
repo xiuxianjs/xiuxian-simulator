@@ -82,34 +82,48 @@ export function receiptPage(weekly: boolean, status: string, lines: string[]) {
   return { title: page.label, sections: [{ lines: ['状态：' + status] }, { plain: true, lines }], footer: [[{ ...page, label: '查看' + page.label }], [home]] };
 }
 
+function activityStatus(text: string) {
+  if (/已完成祭祀|已经签到|已签到|已祭祀/.test(text)) {
+    return '今日已完成';
+  }
+  if (/次数.*(?:上限|用尽|已满)|已达.*次数/.test(text)) {
+    return '次数已达上限';
+  }
+
+  return '操作未完成';
+}
+
 export async function runRoutine<T>(
   event: GameEvent,
   operation: RobotBusinessOperation,
   args: Record<string, unknown>,
   decode: (value: unknown) => T,
   weekly: boolean,
-  present: (data: T) => Parameters<typeof buildBubble>[0]
+  present: (data: T) => Parameters<typeof buildBubble>[0],
+  activity?: { title: string; readOnly?: boolean }
 ) {
   const [message] = useMessage(event);
   const [, next] = useEvent();
   const page = weekly ? week : day;
-  const frame = { bid: event.UserId, isPrivate: isPrivateEvent(event), title: page.label };
-  const claim = operation !== 'guild.daily' && operation !== 'guild.weekly';
+  const frame = { bid: event.UserId, isPrivate: isPrivateEvent(event), title: activity?.title ?? page.label };
+  const mutation = !activity?.readOnly && operation !== 'guild.daily' && operation !== 'guild.weekly';
   const render = adviceRenderer(async (reply: RobotMiddlewareReply) => {
     const text = reply.text;
     const noGuild = /未加入.*宗门|没有宗门|不在宗门/.test(text);
     const uncertain = /暂时不可用|暂不可用|待核对|内部错误|响应不完整|超时|网络异常|暂时无法确认|服务.*(?:未配置|未初始化)/.test(text);
     const status = noGuild
       ? '尚未加入宗门'
-      : !claim
+      : !mutation
         ? '加载失败'
-        : /已领取/.test(text)
-          ? '已领取'
-          : /没有可领取|暂无可领取/.test(text)
-            ? '暂无可领取奖励'
-            : uncertain
-              ? '结果待核对'
-              : '领取未完成';
+        : uncertain
+          ? '结果待核对'
+          : activity
+            ? activityStatus(text)
+            : /已领取/.test(text)
+              ? '已领取'
+              : /没有可领取|暂无可领取/.test(text)
+                ? '暂无可领取奖励'
+                : '领取未完成';
     const md = Format.createMarkdown().addBlockquote(section({ lines: ['状态：' + status, ...(text === status ? [] : [text])] }));
 
     if (reply.heading) {
@@ -121,11 +135,20 @@ export async function runRoutine<T>(
     appendMiddlewareBlocks(md, reply.blocks);
     appendMiddlewareAdvice(md, reply.advice);
     if (status === '结果待核对') {
-      md.addNewline().addText('请核对原回执和当前领取状态，避免重复提交。');
+      md.addNewline().addText(activity ? '请查看宗门日常，核对任务进度和原回执，避免重复提交。' : '请核对原回执和当前领取状态，避免重复提交。');
     }
-    const buttons = [...reply.buttons, ...(noGuild ? [] : [{ ...page, label: claim ? '查看' + page.label : '重新加载' }])];
+    const buttons = [...reply.buttons];
+
+    if (!noGuild) {
+      if (activity?.readOnly) {
+        buttons.push({ label: '重新加载', command: '/祭祀祖师' });
+      }
+      buttons.push({ ...page, label: mutation || activity ? '查看' + page.label : '重新加载' });
+    }
     const unique = new Map(
-      buttons.filter(b => b.command !== home.command && (!claim || !/领取宗门|领取全部|一键领取/.test(b.command))).map(b => [b.command, b])
+      buttons
+        .filter(b => b.command !== home.command && (!mutation || !/领取宗门|领取全部|一键领取|宗门签到|联盟签到|宗门采矿|宗门挖矿|祭祀祖师\s/.test(b.command)))
+        .map(b => [b.command, b])
     );
 
     await message.send(FormatGui({ ...frame, content: md, footer: [[...unique.values()], [home]] }));
@@ -136,7 +159,7 @@ export async function runRoutine<T>(
     if (text === undefined) {
       return false;
     }
-    await render(withBusinessRecovery(operation, { title: page.label, heading: '', text, buttons: [], advice: [] }));
+    await render(withBusinessRecovery(operation, { title: frame.title, heading: '', text, buttons: [], advice: [] }));
 
     return true;
   };
@@ -146,7 +169,7 @@ export async function runRoutine<T>(
     result = await runRobotBusiness(event, operation, args, decode, next, render, undefined, handleError);
   } catch (error) {
     logger.error('宗门任务请求失败:', error);
-    await render({ title: page.label, heading: '', text: claim ? '暂时无法确认奖励是否到账。' : '暂时无法获取任务进度。', buttons: [], advice: [] });
+    await render({ title: frame.title, heading: '', text: mutation ? '暂时无法确认操作结果。' : '暂时无法获取任务进度。', buttons: [], advice: [] });
 
     return;
   }

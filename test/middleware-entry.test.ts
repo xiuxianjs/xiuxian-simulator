@@ -1650,14 +1650,16 @@ test('guild worship and mining keep one API for guide, settlement and fallback b
  const decoders:Record<string,(value:unknown)=>unknown>={'guild.worship':parseRobotGuildWorship,'guild.mining':parseRobotGuildMining};
  let successes=0,failures=0;
  for(const row of receipts){const result=parseRobotBusinessEnvelope(row.result,'player',decoders[row.op]);if(result.success&&result.branch==='business')successes++;else if(!result.success&&result.branch==='business')failures++;}
- assert.equal(successes,9);assert.equal(failures,8);
+ assert.equal(successes,10);assert.equal(failures,8);
+ assert.equal(receipts.filter(r=>r.result.data?.receipt?.spiritStoneBonus===6).length,1);
  const rows=receipts.filter(r=>r.result.success).map(row=>({op:row.op,data:row.result,text:row.op==='guild.mining'?'/宗门采矿':row.result.data.code==='GUIDE'?'/祭祀祖师':'/祭祀祖师 '+row.result.data.data.offer,args:row.op==='guild.mining'?{}:{offer:row.result.data.code==='GUIDE'?'':row.result.data.data.offer}}));
  rows.push({...rows.find(r=>r.op==='guild.mining')!,text:'/宗门挖矿'});
- let answer:unknown;const calls=transport(t,()=>response(answer));
+ let answer:unknown;const {app,requests:calls}=await gameFixture(t,()=>answer);
+ await app.mount({responseRouter:router});
  for(const row of rows)for(const mode of ['business','failure','muted','handled','reject'] as const){
   calls.length=0;answer=mode==='business'?row.data:mode==='failure'?receipts.find(r=>r.op===row.op&&!r.result.success)!.result:mode==='muted'?muted:mode==='handled'?handled:rejected;
-  const e=event(row.text);await dispatchRouterEvent(e,async()=>{throw new Error('guild activity escaped fallback');});
-  assert.equal(e.__res,undefined);assert.equal(e.uid,1);assert.deepEqual(calls.map(c=>new URL(c.url).pathname),[`/api/v2/robot/business/${row.op}`]);assert.deepEqual(JSON.parse(calls[0].data!).arguments,row.args);
+  const result=await app.dispatch(app.events.groupMessage({text:row.text,userId:"player",platform:"qq-bot"}));
+  assert.deepEqual(result.errors,[]);assert.deepEqual(calls.map(c=>c.path),[`/api/v2/robot/business/${row.op}`]);assert.deepEqual(calls[0].body.arguments,row.args);
  }
  assert.throws(()=>parseRobotGuildWorship({code:'GUIDE',data:{offers:[]}}));
  assert.throws(()=>parseRobotGuildMining({receipt:{},message:'ok'}));
