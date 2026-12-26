@@ -733,23 +733,28 @@ test('V2 旧按钮、战败、部分签到、拒绝和恢复都保留真实操�
   assert.doesNotMatch(JSON.stringify(batches), /清霜|非法参数/);
 });
 
-test('异常凡人查看主页只展示恢复按钮，点击自动发送引气入体', async t => {
-  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, initial));
-  const event = app.events.groupMessage({ text: '/我', platform: 'qq-bot' });
-  const result = await app.invoke(event, () =>
-    resGuide(event as GameEvent, {
-      reason: 'GUIDE',
-      replies: [{
-        title: '仙途初启 · 引气入体', heading: '', text: '当前境界：凡人\n下一境界：炼气一层',
-        buttons: [{ label: '引气入体', command: '/引气入体' }], advice: []
-      }]
-    } as never)
-  );
-  assert.equal(requests.length, 0);
-  assert.equal(result.messages.length, 1);
-  assert.match(result.messages[0].text, /当前境界：凡人/);
-  const buttons = result.messages[0].nodes.flatMap(node =>
-    node.type === 'ButtonGroup' || node.type === 'BT.group' ? node.value.flatMap(row => row.value) : []
-  );
-  assert.equal(buttons.find(button => button.options?.data === '/引气入体')?.options?.autoEnter, true);
-});
+for (const [label, command, text] of [
+  ['引气入体', '/引气入体', '当前境界：凡人'],
+  ['重试', '/我', '暂时无法核对修行进度']
+]) {
+  test(`异常凡人查看主页只显示「${label}」并自动发送 ${command}`, async t => {
+    const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, initial));
+    const event = app.events.groupMessage({ text: '/我', platform: 'qq-bot' });
+    const result = await app.invoke(event, () =>
+      resGuide(event as GameEvent, {
+        reason: 'GUIDE',
+        replies: [{ title: '仙途初启', heading: '', text, buttons: [{ label, command }], advice: [] }]
+      } as never)
+    );
+    assert.equal(requests.length, 0);
+    assert.equal(result.messages.length, 1);
+    assert.ok(result.messages[0].text.includes(text));
+    const buttons = result.messages[0].nodes.flatMap(node =>
+      node.type === 'ButtonGroup' || node.type === 'BT.group' ? node.value.flatMap(row => row.value) : []
+    );
+    assert.equal(buttons.length, 1);
+    assert.equal(buttons[0].options?.data, command);
+    assert.equal(buttons[0].options?.autoEnter, true);
+    assert.ok(JSON.stringify(buttons).includes(label));
+  });
+}

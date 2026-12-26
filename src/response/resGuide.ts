@@ -19,7 +19,8 @@ export default async (event: GameEvent, result: RobotMiddlewareResult): Promise<
   // next lesson or request a promotion until the player taps the button.
   if (result.reason === 'GUIDE' && !action && result.replies.length) {
     for (const reply of result.replies) {
-      await sendMiddlewareReply(event, reply, 'keyboard');
+      // Use a dedicated bar so the default home shortcut cannot hide /我 (重试).
+      await sendMiddlewareReply(event, { ...reply, buttons: reply.buttons.map(button => ({ ...button, autoEnter: true })) });
     }
 
     return false;
