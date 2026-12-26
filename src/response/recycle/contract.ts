@@ -1,7 +1,9 @@
 const reference = /^r1_[0-9a-z]{1,13}_rc_[0-9a-z]{1,13}_[a-f0-9]{24}$/;
 const validId = (s: string) => /^[1-9]\d*$/.test(s) && Number.isSafeInteger(Number(s));
 
-export function recycleCommand(text: string): { action: string; category?: 'skill_book'; id?: number; page?: number; reference?: string } | undefined {
+export function recycleCommand(
+  text: string
+): { action: string; category?: 'skill_book' | 'equipment'; id?: number; page?: number; reference?: string } | undefined {
   const raw = text.trim().replace(/^[!！/#＃]/, '');
   const [verb, kind, arg, ref, ...extra] = raw.split(/\s+/);
 
@@ -25,10 +27,10 @@ export function recycleCommand(text: string): { action: string; category?: 'skil
   if (verb === '回收明细' && reference.test(kind) && !ref && (!arg || /^p[1-9]\d{0,3}$/.test(arg))) {
     return { action: 'detail', reference: kind, page: arg ? Number(arg.slice(1)) : 1 };
   }
-  if (kind !== '本命物' && kind !== '功法') {
+  if (kind !== '本命物' && kind !== '功法' && kind !== '装备') {
     return usage;
   }
-  const category = kind === '功法' ? { category: 'skill_book' as const } : {};
+  const category = kind === '装备' ? { category: 'equipment' as const } : kind === '功法' ? { category: 'skill_book' as const } : {};
 
   if (verb === '回收明细' && validId(arg) && !ref) {
     return { ...category, action: 'detail', id: Number(arg) };
@@ -45,6 +47,10 @@ export function recycleCommand(text: string): { action: string; category?: 'skil
 
 type Line = { jadeUnit?: number; crystal?: boolean; body: boolean; date: string; days: number; rate: number; unit: number; count: number; amount: number };
 export type RecycleItem = {
+  category?: string;
+  ore?: number;
+  refineMaterial?: number;
+  stone?: number;
   jadeBody?: number;
   jadeMaterials?: number;
   jadeDao?: number;
@@ -63,6 +69,7 @@ export type RecycleItem = {
   lines: Line[];
 };
 export type Result = {
+  category?: string;
   book?: boolean;
   mode: string;
   item: RecycleItem;
@@ -84,6 +91,8 @@ const invalid = (): never => {
 function checkItem(i: RecycleItem, full: boolean) {
   if (
     !i ||
+    (i.category === 'equipment' && (i.book || i.upgraded || i.jadeDao)) ||
+    [i.ore, i.refineMaterial, i.stone].some(n => n !== undefined && (i.category !== 'equipment' || !natural(n))) ||
     (i.book !== undefined && typeof i.book !== 'boolean') ||
     !positive(i.id) ||
     typeof i.name !== 'string' ||
@@ -131,7 +140,7 @@ function checkItem(i: RecycleItem, full: boolean) {
   }
 }
 
-export function parseRecycle(data: unknown, action: string, id?: number, book?: boolean) {
+export function parseRecycle(data: unknown, action: string, id?: number, book?: boolean, equipment = false) {
   const v = data as Result;
 
   if (!v || typeof v.mode !== 'string') {
@@ -157,7 +166,7 @@ export function parseRecycle(data: unknown, action: string, id?: number, book?: 
       }
       v.items.forEach(i => {
         checkItem(i, false);
-        if (book !== undefined && !!i.book !== book) {
+        if (book !== undefined && (!!i.book !== book || (i.category === 'equipment') !== equipment)) {
           invalid();
         }
       });
@@ -169,7 +178,7 @@ export function parseRecycle(data: unknown, action: string, id?: number, book?: 
       }
       checkItem(v.item, true);
       if (
-        (book !== undefined && !!v.item.book !== book) ||
+        (book !== undefined && (!!v.item.book !== book || (v.item.category === 'equipment') !== equipment)) ||
         (id !== undefined && v.item.id !== id) ||
         [...('/回收明细 ' + v.reference + ' p9999')].length > 80
       ) {

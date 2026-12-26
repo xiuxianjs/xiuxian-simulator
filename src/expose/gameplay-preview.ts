@@ -46,7 +46,10 @@ export function gameplayPreview(operation: string, value: unknown): string {
         named(item),
         item.amount === undefined ? '' : '道晶 ' + item.amount,
         item.crystalAmount === undefined ? '' : '灵晶 ' + item.crystalAmount,
-        '回收后物品永久消失，养成资源不返还。'
+        item.ore ? '矿石精华 ' + item.ore : '',
+        item.refineMaterial ? '精炼石 ' + item.refineMaterial : '',
+        item.stone ? '灵石 ' + item.stone : '',
+        item.category === 'equipment' ? '装备永久消失，不额外发放本体分解材料。' : '回收后物品永久消失，养成资源不返还。'
       ]
         .filter(Boolean)
         .join('\n');

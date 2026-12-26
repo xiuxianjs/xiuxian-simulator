@@ -207,3 +207,41 @@ test('旧活动仙玉分列本体和材料，补退品保留原兑换日期', as
     assert.ok(view.commands.includes('/确认回收 ' + reference));
   }
 });
+
+test('装备回收从分类到回执都保留装备入口', async t => {
+  const gear = { ...item, name: '青云剑 +15', category: 'equipment', ore: 90, refineMaterial: 8, stone: 722, upgraded: false, wash: 0, count: 1, paid: 0, amount: 0,
+    crystalPaid: 6000, crystalAmount: 5400, lines: [{ ...item.lines[0], body: true, crystal: true, count: 1, unit: 6000, amount: 5400 }] };
+  const { app } = await gameFixture(t, r => {
+    const {action,category}=r.body.arguments as {action:string;category:string};
+    if(['list','quote','detail'].includes(action))assert.equal(category,'equipment');
+    return businessEnvelope(r.bid,action==='list'?{mode:action,total:1,page:1,pages:1,items:[gear]}:{mode:action==='confirm'?'done':action,item:gear,reference,balance:0,crystalBalance:9400});
+  });
+  await app.mount({responseRouter:router});
+  for(const group of [true,false]){
+    const run=async(text:string)=>{
+      const event={text,platform:'qq-bot'};
+      const result=await app.dispatch(group?app.events.groupMessage(event):app.events.privateMessage(event));
+      assert.deepEqual(result.errors,[]);
+      assert.equal(result.messages.length,1,text);
+      return inspectMessage(result.messages[0].nodes);
+    };
+    const home=await run('/回收');
+    assert.ok(home.commands.includes('/回收 装备'));
+    const list=await run('/回收 装备');
+    assert.ok(list.commands.includes('/回收 装备 123'),list.text);
+    assert.ok(list.commands.includes('/回收明细 装备 123'));
+    const quote=await run('/回收 装备 123');
+    assert.match(quote.text,/5,400 灵晶/);
+    assert.match(quote.text,/矿石精华：90/);
+    assert.match(quote.text,/精炼石：8/);
+    assert.match(quote.text,/灵石：722/);
+    assert.doesNotMatch(quote.text,/养成资源不返还/);
+    assert.doesNotMatch(quote.text,/洗涤|本命物/);
+    assert.ok(quote.commands.includes('/确认回收 '+reference));
+    const detail=await run('/回收明细 装备 123');
+    assert.match(detail.text,/装备回收明细/);
+    const done=await run('/确认回收 '+reference);
+    assert.ok(done.commands.includes('/回收 装备'));
+    assert.match(done.text,/9,400/);
+  }
+});
