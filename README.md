@@ -236,7 +236,7 @@ async function readGameTasks() {
 
 版本 `1.22.0` 增加 `get_peiyuan_confirmation({snapshot})`、`confirm_peiyuan_pill({reference})`、`cancel_peiyuan_pill({reference})`。
 
-先通过 `consume_item` 取得培元丹 `peiyuanPending.snapshot`，再将原摘要交给 `get_peiyuan_confirmation`。它返回完整原变化、原时限和服务端 `p` 类型引用；原摘要缺失或不匹配时不能自动改为最新记录。确认、取消均只传引用，保留原60秒期限，引用保留24小时用于已结算重试；重新获取引用不会延长原时限。旧服务端未返回摘要时，先核对原结果，不重发消耗请求。
+先通过 `consume_item` 取得培元丹 `peiyuanPending.snapshot`，再将原摘要交给 `get_peiyuan_confirmation`。它返回完整原变化、原时限和服务端 `p` 类型引用；原摘要缺失或不匹配时不能自动改为最新记录。确认、取消均只传引用，保留原 3 分钟期限，引用保留24小时用于已结算重试；重新获取引用不会延长原时限。旧服务端未返回摘要时，先核对原结果，不重发消耗请求。
 
 属性应用与原决定回执在现有 SQL 表同一事务提交；确认重试不重复应用，取消不返还已服用的丹药。同一原预览的不同引用共享唯一决定，确认与取消互斥；已处理引用的重试返回原结果，即使出现了新预览也不会处理或删除它。新操作要求原属性及当前上限仍支持原变化，状态变化时明确拒绝。Redis 清理失败时已提交回执仍有效，可用原引用重试清理，未清理的原待确认缓存至多保留其原时限。
 
