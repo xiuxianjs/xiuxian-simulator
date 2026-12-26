@@ -79,13 +79,14 @@ for (const current of entries) for (const isPrivate of [false, true]) {
     });
   }
 }
-for (const isPrivate of [false, true]) for (const shape of ['list', 'empty-list', 'no-charms', 'zero-pool', 'active-pool', 'confirm', 'confirm-zero', 'cancel']) {
+for (const isPrivate of [false, true]) for (const shape of ['list', 'empty-list', 'no-charms', 'legacy-pool', 'zero-pool', 'active-pool', 'confirm', 'confirm-zero', 'cancel']) {
   test(`reroll facts and executable actions ${shape} private=${isPrivate}`, async t => {
     const entry = shape.startsWith('confirm') ? entries[1] : shape === 'cancel' ? entries[2] : entries[0];
     const command = shape === 'confirm-zero' ? '/确认换词 0' : entry.command;
     let data: Record<string, unknown> = dataFor(entry.mode);
     if (shape.endsWith('list') || shape === 'no-charms') data = { mode: 'preview', bookId: 2, result: { mode: 'list', skillBook: book, ownedCount: shape === 'no-charms' ? 0 : 3, availableAttrs: shape === 'empty-list' ? [] : [{ label: '物攻', currentText: '8', maxText: '70' }] } };
     if (shape === 'active-pool') data = { ...data, result: { ...dataFor('preview').result, pending: { ...pending, targetPool: 'active', targetWasActive: true } } };
+    if (shape === 'legacy-pool') data = { ...data, result: { ...dataFor('preview').result, pending: { ...pending, sourceLabel: '闪避率' } } };
     if (shape === 'confirm-zero') data = { ...data, bookId: 0 };
     const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, data));
     const result = await app.runHandler(reroll, isPrivate ? app.events.privateMessage({ text: command, platform: 'qq-bot' }) : app.events.groupMessage({ text: command, platform: 'qq-bot' }));
@@ -97,11 +98,13 @@ for (const isPrivate of [false, true]) for (const shape of ['list', 'empty-list'
       assert.ok(view.text.includes('没有可用未激活词条时才使用已激活词条池'));
       assert.ok(!view.text.includes('概率较低'));
       assert.ok(view.text.includes('放弃结果不退符'));
+      assert.ok(view.text.includes('换词不会获得命中率或闪避率'));
       if (shape === 'empty-list') { assert.ok(view.text.includes('当前没有可选择的词条')); assert.ok(!view.commands.includes('/换词 2 物攻')); }
       else assert.ok(view.commands.includes('/换词 2 物攻'));
       if (shape === 'no-charms') { assert.ok(view.text.includes('换词符 0 张')); assert.ok(view.commands.includes('/储物袋')); }
     } else if (shape.endsWith('pool')) {
       for (const text of ['60秒', '换词符×1', '取消不返还', '8', '70', '30', '100']) assert.ok(view.text.includes(text));
+      if (shape === 'legacy-pool') assert.ok(view.text.includes('确认后将失去闪避率'));
       if (shape === 'active-pool') assert.ok(view.text.includes('已激活词条数量会减少1条'));
       assert.ok(view.commands.includes('/确认换词 2'));
       assert.ok(view.commands.includes('/取消换词'));

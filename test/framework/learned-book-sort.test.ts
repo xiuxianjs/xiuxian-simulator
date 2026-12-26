@@ -100,10 +100,12 @@ test('首页仍显示装备槽位，原页码解析和原列表入口不变', as
   assert.deepEqual(parseLearnedBookListCommand('/我的功法 0002 多余'), { page: '0002' });
 });
 
-test('全部十八项独立属性均提供排序，固定值与百分比使用不同字段', () => {
+test('十六项可获得属性均提供排序，固定值与百分比使用不同字段', () => {
   const rows = createLearnedBookSortRows();
   const attributes = rows.flat().filter(button => button.label !== '·默认');
-  assert.equal(attributes.length, 18);
+  assert.equal(attributes.length, 16);
+  assert.ok(attributes.every(item => !/命中率|闪避率/.test(item.label)));
+  assert.equal(parseLearnedBookListCommand('/我的功法 排序 闪避率 降序 当前 2').sort?.attribute, 'dodgeRate');
   for (const [index, attribute] of LEARNED_BOOK_ATTRIBUTES.entries()) {
     const parsed = parseLearnedBookListCommand(attributes[index].command ?? '');
     assert.deepEqual(parsed, { page: '2', sort: { attribute: attribute.key, direction: 'desc', basis: 'current' } });

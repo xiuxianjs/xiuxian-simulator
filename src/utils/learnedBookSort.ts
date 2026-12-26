@@ -16,10 +16,11 @@ export const LEARNED_BOOK_ATTRIBUTES = [
   { label: '暴击率', key: 'critRate' },
   { label: '暴击伤害', key: 'critDamage' },
   { label: '抗暴率', key: 'antiCritRate' },
-  { label: '暴伤减免', key: 'critDamageImmunity' },
-  { label: '命中率', key: 'hitRate' },
-  { label: '闪避率', key: 'dodgeRate' }
+  { label: '暴伤减免', key: 'critDamageImmunity' }
 ] as const;
+
+// Keep previously sent sort commands usable for owners of legacy books.
+const sortFields = [...LEARNED_BOOK_ATTRIBUTES, { label: '命中率', key: 'hitRate' }, { label: '闪避率', key: 'dodgeRate' }];
 
 export type LearnedBookSort = { attribute: string; direction: string; basis: string };
 
@@ -41,7 +42,7 @@ export function parseLearnedBookListCommand(message: string): { page: string | n
     page: tokens[4] ?? '2',
     ...(tokens[5] === '排序选项' ? { showSortMenu: true } : {}),
     sort: {
-      attribute: LEARNED_BOOK_ATTRIBUTES.find(item => item.label === tokens[1] || item.label.replace('%', '百分比') === tokens[1])?.key ?? tokens[1],
+      attribute: sortFields.find(item => item.label === tokens[1] || item.label.replace('%', '百分比') === tokens[1])?.key ?? tokens[1],
       direction: tokens[2] === '升序' ? 'asc' : tokens[2] === '降序' || !tokens[2] ? 'desc' : tokens[2],
       basis: tokens[3] === '上限' ? 'max' : tokens[3] === '当前' || !tokens[3] ? 'current' : tokens[3]
     }
@@ -52,13 +53,13 @@ export function buildLearnedBookListCommand(sort?: LearnedBookSort, page: number
   if (!sort) {
     return `/我的功法 ${page}`;
   }
-  const label = LEARNED_BOOK_ATTRIBUTES.find(item => item.key === sort.attribute)?.label.replace('%', '百分比') ?? sort.attribute;
+  const label = sortFields.find(item => item.key === sort.attribute)?.label.replace('%', '百分比') ?? sort.attribute;
 
   return `/我的功法 排序 ${label} ${sort.direction === 'asc' ? '升序' : '降序'} ${sort.basis === 'max' ? '上限' : '当前'} ${page}`;
 }
 
 export function learnedBookSortLabel(sort: LearnedBookSort) {
-  const label = LEARNED_BOOK_ATTRIBUTES.find(item => item.key === sort.attribute)?.label ?? sort.attribute;
+  const label = sortFields.find(item => item.key === sort.attribute)?.label ?? sort.attribute;
 
   return `${sort.basis === 'max' ? '上限' : '当前'}${label}${sort.direction === 'asc' ? '↑' : '↓'}`;
 }
@@ -71,8 +72,7 @@ export function createLearnedBookSortRows(sort?: LearnedBookSort): GuiButton[][]
   const rows: GuiButton[][] = [
     [{ label: sort ? '默认' : '·默认', command: buildLearnedBookListCommand() }, ...attributes.slice(0, 5)],
     attributes.slice(5, 10),
-    attributes.slice(10, 14),
-    attributes.slice(14)
+    attributes.slice(10)
   ];
 
   if (sort) {

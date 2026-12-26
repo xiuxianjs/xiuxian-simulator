@@ -11,6 +11,8 @@ import { addOptions, FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
 import { buildBubble } from '@src/response/presentation/bubble';
 
+const legacyRate = (label: string) => label === '命中率' || label === '闪避率';
+
 export default onResponse(selects, async e => {
   const [message] = useMessage();
   const bid = e?.UserId;
@@ -170,14 +172,15 @@ export default onResponse(selects, async e => {
           `功法：【${result.skillBook.name}】【${result.skillBook.grade}】【${result.skillBook.realm}】`,
           `当前持有：换词符 ${result.ownedCount} 张`,
           '消耗：选词即消耗换词符 ×1，放弃结果不退符。',
-          '可替换词条'
+          '换词不会获得命中率或闪避率。',
+          '选择要换掉的词条'
         ]
       }
     ];
 
     for (const attr of result.availableAttrs) {
       sections.push({
-        lines: [`${attr.label}：${attr.currentText} / 上限 ${attr.maxText}`],
+        lines: [`${attr.label}：${attr.currentText} / 上限 ${attr.maxText}`, ...(legacyRate(attr.label) ? ['已有词条仍生效，换掉后无法再获得。'] : [])],
         actions: [{ label: attr.label, command: `/换词 ${skillBookId} ${attr.label}` }]
       });
     }
@@ -205,6 +208,9 @@ export default onResponse(selects, async e => {
     `目标池：${pending.targetPool === 'zero' ? '未激活词条池' : '已激活词条池'}`
   ];
 
+  if (legacyRate(pending.sourceLabel)) {
+    lines.push(`确认后将失去${pending.sourceLabel}，无法再通过换词或升级获得。取消可保留原词条。`);
+  }
   if (pending.targetWasActive) {
     lines.push('注意：目标词条当前已存在，确认后已激活词条数量会减少1条');
   }
