@@ -732,3 +732,24 @@ test('V2 旧按钮、战败、部分签到、拒绝和恢复都保留真实操�
   assert.deepEqual(ops.map(e=>e.result), ['fail','success','fail','success','fail','fail','fail','success','success']);
   assert.doesNotMatch(JSON.stringify(batches), /清霜|非法参数/);
 });
+
+test('异常凡人查看主页只展示恢复按钮，点击自动发送引气入体', async t => {
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, initial));
+  const event = app.events.groupMessage({ text: '/我', platform: 'qq-bot' });
+  const result = await app.invoke(event, () =>
+    resGuide(event as GameEvent, {
+      reason: 'GUIDE',
+      replies: [{
+        title: '仙途初启 · 引气入体', heading: '', text: '当前境界：凡人\n下一境界：炼气一层',
+        buttons: [{ label: '引气入体', command: '/引气入体' }], advice: []
+      }]
+    } as never)
+  );
+  assert.equal(requests.length, 0);
+  assert.equal(result.messages.length, 1);
+  assert.match(result.messages[0].text, /当前境界：凡人/);
+  const buttons = result.messages[0].nodes.flatMap(node =>
+    node.type === 'ButtonGroup' || node.type === 'BT.group' ? node.value.flatMap(row => row.value) : []
+  );
+  assert.equal(buttons.find(button => button.options?.data === '/引气入体')?.options?.autoEnter, true);
+});

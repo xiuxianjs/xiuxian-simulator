@@ -15,6 +15,15 @@ import { sendTeachingMessage, startOnboardingAfterPrologue, showOnboardingRecove
 export default async (event: GameEvent, result: RobotMiddlewareResult): Promise<boolean> => {
   const action = result.guide;
 
+  // Restoring a mortal cursor only offers the action. Do not start the
+  // next lesson or request a promotion until the player taps the button.
+  if (result.reason === 'GUIDE' && !action && result.replies.length) {
+    for (const reply of result.replies) {
+      await sendMiddlewareReply(event, reply, 'keyboard');
+    }
+
+    return false;
+  }
   if (result.reason !== 'GUIDE' || !action || action.action === 'cleared') {
     return true;
   }

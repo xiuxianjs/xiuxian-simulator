@@ -648,7 +648,16 @@ const actionSender = createBatchSender<ActionPayload>('/api/v2/track/actions', 3
 
 // Only committed changes from the server carry a cursor version. A rendered
 // view (including a retry or a return reminder) is not a transition.
-const teachingNames = new Set(['onboarding_started', 'onboarding_step', 'onboarding_exited', 'onboarding_resumed', 'onboarding_completed']);
+const guideFailures = new Set(['guide_init_failed', 'guide_recovery_failed']);
+const teachingNames = new Set([
+  ...guideFailures,
+  'guide_recovered',
+  'onboarding_started',
+  'onboarding_step',
+  'onboarding_exited',
+  'onboarding_resumed',
+  'onboarding_completed'
+]);
 const recentTeaching = new Set<string>();
 
 export function trackTeachingReceipt(response: unknown, playerId: number | null): void {
@@ -672,7 +681,7 @@ export function trackTeachingReceipt(response: unknown, playerId: number | null)
       if (
         !Number.isSafeInteger(uid) ||
         uid < 1 ||
-        (playerId === null ? name !== 'onboarding_started' : uid !== playerId) ||
+        (playerId === null ? name !== 'onboarding_started' && name !== 'guide_init_failed' : uid !== playerId) ||
         !Number.isSafeInteger(version) ||
         version < 1 ||
         !teachingNames.has(name) ||
@@ -683,7 +692,7 @@ export function trackTeachingReceipt(response: unknown, playerId: number | null)
       ) {
         continue;
       }
-      const key = `${ctx.appid}/${uid}/${version}/${timestamp}`;
+      const key = `${ctx.appid}/${uid}/${name}/${version}/${timestamp}`;
 
       if (recentTeaching.has(key)) {
         continue;
@@ -693,7 +702,7 @@ export function trackTeachingReceipt(response: unknown, playerId: number | null)
           uid,
           action: name,
           category: `教学/${phase}`,
-          result: 'success',
+          result: guideFailures.has(name) ? 'fail' : 'success',
           value: version,
           detail: '{}',
           scene: ctx.scene ?? '',
