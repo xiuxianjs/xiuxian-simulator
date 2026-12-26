@@ -17,7 +17,7 @@ const bundle = await build({
     builder.onResolve({ filter: /^alemonjs$/ }, () => ({ path: pathToFileURL(resolve('node_modules/alemonjs/lib/index.js')).href, external: true }));
     builder.onResolve({ filter: /^@src\/(utils\/useMessage|response\/config|response\/robotBusiness)$/ }, args => ({ path: args.path, namespace: 'seam' }));
     builder.onResolve({ filter: /^\.\/client$/ }, () => ({ path: 'client', namespace: 'seam' }));
-    builder.onLoad({ filter: /.*/, namespace: 'seam' }, () => ({ contents: `export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];export const requestBackend=()=>{throw new Error('unexpected game API');};export const writeContext=()=>({});export { useMessage } from 'alemonjs';export const runRobotBusiness=async(e,op,args,decode,next,feedback)=>{const state=globalThis.__guildShopPresentation;state.calls++;if(state.transportError){throw new Error('网络超时');}if(state.failure){await feedback(state.raw);return {handled:true};}return {handled:false,data:decode(state.raw,1)};};` }));
+    builder.onLoad({ filter: /.*/, namespace: 'seam' }, () => ({ contents: `export class BackendAPIError extends Error {} export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];export const requestBackend=()=>{throw new Error('unexpected game API');};export const writeContext=()=>({});export { useMessage } from 'alemonjs';export const runRobotBusiness=async(e,op,args,decode,next,feedback)=>{const state=globalThis.__guildShopPresentation;state.calls++;if(state.transportError){throw new Error('网络超时');}if(state.failure){await feedback(state.raw);return {handled:true};}return {handled:false,data:decode(state.raw,1)};};` }));
   }}]
 });
 const handlers = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
@@ -78,7 +78,7 @@ test('exchange keeps usage and awarded item, prestige, remaining daily count and
       continue;
     }
     const receipt = raw.receipt;
-    assert.ok(text.includes('🎉 兑换成功')); assert.ok(text.includes(`获得：${receipt.itemName} × ${receipt.quantity}`));
+    assert.ok(text.includes('状态：兑换成功')); assert.ok(text.includes(`获得：${receipt.itemName} × ${receipt.quantity}`));
     assert.ok(text.includes(`宗门声望 +${receipt.prestigeGain}`)); assert.ok(text.includes(`今日剩余声望获取次数：${receipt.remainingDailyCount}/3`));
     assert.ok(commands(nodes).includes('/宗门商店')); assert.ok(commands(nodes).includes('/我的宗门'));
   }
@@ -88,7 +88,7 @@ test('shop network failures end with original navigation after one API attempt',
   try {
     for (const command of ['/宗门商店', '/宗门商店 刷新', '/宗门商店兑换 1']) {
       const nodes = await render(command.includes('兑换') ? 'exchange' : 'shop', command, {});
-      assert.ok(textOf(nodes).includes('网络超时'));
+      assert.ok(textOf(nodes).includes(command.includes('兑换') ? '结果待核对' : '加载失败'));assert.ok(commands(nodes).includes('/宗门商店'));
     }
   } finally { state.transportError = false; }
 });

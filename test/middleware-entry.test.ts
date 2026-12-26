@@ -1726,12 +1726,13 @@ test('guild automatic shop refresh keeps one API including CAS and leadership fa
  const receipts=[...output.matchAll(/ROBOT_GUILD_AUTO_REFRESH_RESPONSE=([^|]+)\|(.+)/g)].map(m=>JSON.parse(m[2]).data);
  let success=0,failures=0;for(const row of receipts){const result=parseRobotBusinessEnvelope(row,'player',parseRobotGuildAutoRefresh);if(result.success&&result.branch==='business')success++;else if(!result.success&&result.branch==='business')failures++;}
  assert.equal(success,7);assert.equal(failures,11);
- let answer:unknown;const calls=transport(t,()=>response(answer));
+ let answer:unknown;const {app,requests:calls}=await gameFixture(t,()=>answer);
+ await app.mount({responseRouter:router});
  for(const param of ['', '开启','关闭','20 8 12','8 8','24','8.5'])for(const mode of ['business','failure','muted','handled','reject'] as const){
   const args=guildAutoRefreshArguments(param);
   calls.length=0;answer=mode==='business'?receipts.find(r=>r.success&&r.data.outcome===(args.mode==='view'?'view':'set')):mode==='failure'?receipts.find(r=>!r.success&&r.middleware.replies[0].buttons.length===4):mode==='muted'?muted:mode==='handled'?handled:rejected;
-  const e=event('/宗门商店自动刷新'+(param?' '+param:''));await dispatchRouterEvent(e,async()=>{throw new Error('guild auto refresh escaped fallback');});
-  assert.equal(e.__res,undefined);assert.equal(e.uid,1);assert.deepEqual(calls.map(c=>new URL(c.url).pathname),['/api/v2/robot/business/guild.auto-refresh']);assert.deepEqual(JSON.parse(calls[0].data!).arguments,args);
+  const result=await app.dispatch(app.events.groupMessage({text:'/宗门商店自动刷新'+(param?' '+param:''),userId:"player",platform:"qq-bot"}));
+  assert.deepEqual(result.errors,[]);assert.deepEqual(calls.map(c=>c.path),['/api/v2/robot/business/guild.auto-refresh']);assert.deepEqual(calls[0].body.arguments,args);
  }
  assert.deepEqual(guildAutoRefreshArguments('20 8 12'),{mode:'hours',hours:[8,12,20],preview:true});
  assert.deepEqual(guildAutoRefreshArguments('8 8'),{mode:'invalid'});
@@ -1989,7 +1990,8 @@ test('guild shop page, refresh and exchange keep one API for all receipts and ad
     parseRobotBusinessEnvelope<unknown>(row.result, 'player', (value, uid) => row.op === 'guild.shop-exchange' ? parseRobotGuildShopExchange(value) : parseRobotGuildShop(value, row.op === 'guild.shop-refresh', uid));
   }
   let answer: unknown;
-  const calls = transport(t, () => response(answer));
+  const {app,requests:calls}=await gameFixture(t,()=>answer);
+  await app.mount({responseRouter:router});
   const cases = [
     { op: 'guild.shop', text: '/宗门商店', args: {} },
     { op: 'guild.shop-refresh', text: '/宗门商店 刷新', args: { preview: true } },
@@ -2002,13 +2004,10 @@ test('guild shop page, refresh and exchange keep one API for all receipts and ad
 
     for (const result of [...rows.map(r => r.result), muted, handled, rejected]) {
       calls.length = 0; answer = result;
-      const e = event(row.text);
-
-      await dispatchRouterEvent(e, async () => { throw new Error('guild shop escaped fallback'); });
-      assert.equal(e.__res, undefined);
-      assert.equal(e.uid, 1);
-      assert.deepEqual(calls.map(c => new URL(c.url).pathname), [`/api/v2/robot/business/${row.op}`]);
-      assert.deepEqual(JSON.parse(calls[0].data!).arguments, row.args);
+      const output=await app.dispatch(app.events.groupMessage({text:row.text,userId:"player",platform:"qq-bot"}));
+      assert.deepEqual(output.errors,[]);
+      assert.deepEqual(calls.map(c => c.path), [`/api/v2/robot/business/${row.op}`]);
+      assert.deepEqual(calls[0].body.arguments, row.args);
     }
   }
   assert.throws(() => parseRobotGuildShop({ items: [] }, false, 1));

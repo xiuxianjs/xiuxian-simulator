@@ -1,72 +1,63 @@
 import { useMessage } from '@src/utils/useMessage';
-/**
- * 宗门商店兑换
- */
-import { createGuildShopExchangeButtons } from '@src/markdown/buttons/guild';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotGuildShopExchange } from '@src/api/bot/guild-shop-robot-query';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation';
+import { onResponse, useEvent } from 'alemonjs';
+import { shopFeedback, shopBack, guildBack } from '../shop/feedback';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
-  const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
   const [, next] = useEvent();
-  const body = e.MessageText || '';
+  const match = e.MessageText?.match(/宗门商店兑换\s+(\d+)/);
+  const itemIndex = match ? parseInt(match[1], 10) : null;
+  const operation = 'guild.shop-exchange';
+  const feedback = shopFeedback(e, operation, itemIndex !== null);
+  const loaded = await runRobotBusiness(e, operation, { itemIndex }, parseRobotGuildShopExchange, next, feedback.render, undefined, feedback.handleError).catch(
+    async () => {
+      await feedback.failed();
 
-  // 解析商品ID
-  const match = body.match(/宗门商店兑换\s+(\d+)/);
-
-  const sendFailure = async (text: string) => {
-    await message.send(FormatGui({ isPrivate, bid, title: '', content: Format.createMarkdown().addText(text) }));
-  };
-  const loaded = await runRobotBusiness(
-    e,
-    'guild.shop-exchange',
-    { itemIndex: match ? parseInt(match[1], 10) : null },
-    parseRobotGuildShopExchange,
-    next,
-    async reply => {
-      await sendFailure(reply.text);
+      return { handled: true as const };
     }
-  ).catch(async error => {
-    await sendFailure(error instanceof Error ? error.message : '兑换失败');
-
-    return { handled: true as const };
-  });
+  );
 
   if (loaded.handled) {
     return;
   }
-  if (loaded.data.outcome === 'usage') {
+  const { data } = loaded;
+
+  if (data.outcome === 'usage') {
     await message.send(
-      FormatGui({
-        isPrivate,
-        bid,
-        title: '',
-        content: Format.createMarkdown().addText('请先查看当前宗门商店，选择本次列表中的有效商品编号，再决定兑换。'),
-        footer: [{ label: '查看当前商品', command: '/宗门商店' }]
+      buildBubble({
+        ...feedback.frame,
+        sections: [{ lines: ['状态：请指定商品编号', '请先查看当前宗门商店，选择本次列表中的有效商品编号，再决定兑换。'] }],
+        footer: [shopBack, guildBack]
       })
     );
 
     return;
   }
-  const result = { data: loaded.data.receipt };
+  const receipt = data.receipt;
+  const delta = receipt.contributionDelta;
 
-  // 兑换成功，显示详细信息和操作按钮
-  {
-    const md = Format.createMarkdown();
-
-    md.addBold('🎉 兑换成功');
-    md.addNewline();
-    md.addText(`获得：${result.data.itemName} × ${result.data.quantity}`);
-    md.addNewline();
-    md.addText(`宗门声望 +${result.data.prestigeGain}`);
-    md.addNewline();
-    md.addText(`今日剩余声望获取次数：${result.data.remainingDailyCount}/3`);
-
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md, footer: createGuildShopExchangeButtons() }));
-  }
+  await message.send(
+    buildBubble({
+      ...feedback.frame,
+      title: '宗门商店 · 兑换',
+      sections: [
+        {
+          lines: [
+            '状态：兑换成功',
+            '商品编号：' + itemIndex,
+            '获得：' + receipt.itemName + ' × ' + receipt.quantity,
+            '贡献点净变化：' + (delta > 0 ? '+' : '') + delta,
+            '宗门声望 +' + receipt.prestigeGain,
+            '今日剩余声望获取次数：' + receipt.remainingDailyCount + '/3',
+            ...(receipt.remainingDailyCount === 0 ? ['今日声望获取次数已达上限，仍可兑换其他商品。'] : [])
+          ]
+        }
+      ],
+      footer: [{ ...shopBack, label: '查看商品与余额' }, guildBack]
+    })
+  );
 });

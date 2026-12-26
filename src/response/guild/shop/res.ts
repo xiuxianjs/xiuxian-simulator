@@ -8,16 +8,16 @@ import { useMessage } from '@src/utils/useMessage';
  */
 
 import { runRobotBusiness } from '@src/response/robotBusiness';
-import { confirmBubble, resultBubble } from '@src/response/presentation';
+import { confirmBubble, resultBubble, buildBubble, type BubbleSection } from '@src/response/presentation';
 import { guildShopRefreshReference, parseRobotGuildShop } from '@src/api/bot/guild-shop-robot-query';
 import { buildGuildShopDisplay } from './view';
 import { selects } from '@src/response/config';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+
+import { shopFeedback, shopBack, guildBack } from './feedback';
+import { onResponse, useEvent } from 'alemonjs';
 /** 宗门商店导航 */
 const SHOP_HEADER = [
-  { label: '宗门', command: '/我的宗门' },
-  { label: '刷新', command: '/宗门商店 刷新' },
+  { label: '刷新预览', command: '/宗门商店 刷新' },
   { label: '经营', command: '/宗门活动 宗门经营' }
 ];
 
@@ -31,26 +31,25 @@ export default onResponse(selects, async e => {
   const reference = refresh?.[1];
   const isRefresh = refresh !== null;
 
-  const sendFailure = async (text: string) => {
-    await message.send(FormatGui({ isPrivate, bid, title: '宗门商店', header: SHOP_HEADER, content: Format.createMarkdown().addText(text) }));
-  };
+  const operation = isRefresh ? 'guild.shop-refresh' : 'guild.shop';
+  const feedback = shopFeedback(e, operation, !!reference);
 
   if (reference && !guildShopRefreshReference.test(reference)) {
-    await sendFailure('刷新确认编号无效，请重新发送 /宗门商店 刷新');
+    await feedback.render({ title: '宗门商店', heading: '', text: '刷新确认编号无效，请重新发送 /宗门商店 刷新', buttons: [], advice: [] });
 
     return;
   }
   const loaded = await runRobotBusiness(
     e,
-    isRefresh ? 'guild.shop-refresh' : 'guild.shop',
+    operation,
     isRefresh ? (reference ? { reference } : { preview: true }) : {},
     (value, uid) => parseRobotGuildShop(value, isRefresh, uid),
     next,
-    async reply => {
-      await sendFailure(reply.text);
-    }
-  ).catch(async error => {
-    await sendFailure(error instanceof Error ? error.message : isRefresh ? '刷新商店失败' : '获取商店失败');
+    feedback.render,
+    undefined,
+    feedback.handleError
+  ).catch(async () => {
+    await feedback.failed();
 
     return { handled: true as const };
   });
@@ -66,7 +65,7 @@ export default onResponse(selects, async e => {
         isPrivate,
         bid,
         title: '宗门商店 · 确认刷新',
-        target: ['结果：重新上架商品，重置全体成员兑换记录', '有效期：60 秒'],
+        target: ['结果：重新上架商品，重置全体成员兑换记录', '有效期：60 秒', '手动与自动刷新共用每日次数'],
         costs: [`消耗：${formatNumber(data.cost)} 宗门灵石`],
         actions: [{ label: '确认刷新', command: `/宗门商店 刷新 ${data.reference}` }],
         back: { label: '取消并返回商店', command: '/宗门商店' }
@@ -82,8 +81,13 @@ export default onResponse(selects, async e => {
         bid,
         title: '宗门商店',
         status: 'done',
-        lines: ['结果：刷新成功，已记入宗门日志', `消耗：${formatNumber(data.receipt.cost)} 宗门灵石`, `今日剩余：${data.receipt.remaining} 次`],
-        footer: [{ label: '返回商店', command: '/宗门商店' }]
+        lines: [
+          '结果：刷新成功，已记入宗门日志',
+          '商品列表暂时无法加载，请返回商店查看。',
+          `消耗：${formatNumber(data.receipt.cost)} 宗门灵石`,
+          `今日剩余：${data.receipt.remaining} 次`
+        ],
+        footer: [shopBack, guildBack]
       })
     );
 
@@ -94,63 +98,46 @@ export default onResponse(selects, async e => {
     data.page
   );
 
-  const contentMd = Format.createMarkdown();
+  const sections: BubbleSection[] = [];
 
   if (refreshReceipt) {
-    contentMd.addBold('结果：刷新成功，已记入宗门日志');
-    contentMd.addNewline();
-    contentMd.addText(`消耗：${formatNumber(refreshReceipt.cost)} 宗门灵石 · 今日剩余：${refreshReceipt.remaining}/${refreshDailyLimit} 次`);
-    contentMd.addNewline();
-    contentMd.addNewline();
+    sections.push({
+      lines: [
+        '结果：刷新成功，已记入宗门日志',
+        `消耗：${formatNumber(refreshReceipt.cost)} 宗门灵石 · 今日剩余：${refreshReceipt.remaining}/${refreshDailyLimit} 次`
+      ]
+    });
   }
+  const autoRefreshButtons = isLeader
+    ? [
+        { label: autoRefreshEnabled ? '自动刷新' + autoRefreshHours.join('/') : '自动刷新', command: '/宗门商店自动刷新' },
+        ...(autoRefreshEnabled ? [{ label: '关闭自动刷新', command: '/宗门商店自动刷新 关闭' }] : [])
+      ]
+    : [];
 
-  contentMd.addBlockquote(Format.createMarkdown().addText(`贡献点：${formatNumber(contributionPoints)}`));
-
-  const autoRefreshButtons: { label: string; command: string }[] = [];
-
-  if (isLeader) {
-    if (autoRefreshEnabled) {
-      autoRefreshButtons.push(
-        { label: `自动刷新${autoRefreshHours.join('/')}`, command: '/宗门商店自动刷新' },
-        { label: '关闭自动刷新', command: '/宗门商店自动刷新 关闭' }
-      );
-    } else {
-      autoRefreshButtons.push({ label: '自动刷新', command: '/宗门商店自动刷新' });
-    }
-  }
-  contentMd.addBlockquote(createQuoteMarkdown([`自动刷新：${autoRefreshStatusText}`], shopItems.length > 0 ? autoRefreshButtons : []));
-
-  if (shopItems.length === 0) {
-    contentMd.addText('暂无商品');
-    contentMd.addNewline();
-
-    void message.send(FormatGui({ isPrivate, bid, title: '宗门商店', header: SHOP_HEADER, content: contentMd }));
-
-    return;
-  }
-
-  shopItems.forEach(item => {
-    if (item.locked) {
-      contentMd.addBlockquote(createQuoteMarkdown([`【${item.index}】${item.slotName}`, item.statusText], []));
-
-      return;
-    }
-    const slotTitle = item.slotName ? `【${item.index}·${item.slotName}】` : `【${item.index}】`;
-    const typeTag = item.categoryLabel ? `【${item.categoryLabel}】` : '';
-    const itemName = typeof item?.itemName === 'string' && item.itemName.trim() ? item.itemName : '未知商品';
-    const quantity = exactInteger(item.quantity ?? 0);
-    const price = exactInteger(item.price ?? 0);
-
-    contentMd.addBlockquote(
-      createQuoteMarkdown(
-        [
-          `${slotTitle}${typeTag} ${itemName} ×${formatNumber(quantity)}${item.canExchange ? '' : `（${item.statusText}）`}`,
-          `价格：${formatNumber(price)} 贡献点`
-        ],
-        item.canExchange ? [{ label: '兑换', command: `/宗门商店兑换 ${item.index}` }] : []
-      )
-    );
+  sections.push({
+    lines: [`贡献点：${formatNumber(contributionPoints)}`, `每日刷新上限：${refreshDailyLimit} 次（手动与自动共用）`, `自动刷新：${autoRefreshStatusText}`],
+    actions: shopItems.length ? autoRefreshButtons : []
   });
+  if (!shopItems.length) {
+    sections.push({ lines: ['暂无商品'] });
+  }
+  for (const item of shopItems) {
+    if (item.locked) {
+      sections.push({ title: `【${item.index}】${item.slotName}`, lines: [item.statusText] });
+      continue;
+    }
+    const slot = item.slotName ? `【${item.index}·${item.slotName}】` : `【${item.index}】`;
+    const category = item.categoryLabel ? `【${item.categoryLabel}】` : '';
+    const name = item.itemName.trim() || '未知商品';
+    const quantity = formatNumber(exactInteger(item.quantity));
+    const price = formatNumber(exactInteger(item.price));
 
-  void message.send(FormatGui({ isPrivate, bid, title: '宗门商店', header: SHOP_HEADER, content: contentMd }));
+    sections.push({
+      title: slot + category,
+      lines: [`${name} ×${quantity}（${item.statusText}）`, `价格：${price} 贡献点`],
+      actions: item.canExchange ? [{ label: '兑换', command: '/宗门商店兑换 ' + item.index }] : []
+    });
+  }
+  await message.send(buildBubble({ isPrivate, bid, title: '宗门商店', header: SHOP_HEADER, sections, footer: [guildBack] }));
 });

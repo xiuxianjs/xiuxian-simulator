@@ -13,8 +13,8 @@ import { guildAutoRefreshArguments, parseRobotGuildAutoRefresh } from '@src/api/
 import type { GuildShopAutoRefreshData } from '@src/api/schemas/guild-shop-auto-refresh';
 import { formatGuildShopAutoRefreshHours } from '@src/response-apps/guild/autoRefreshShop/view';
 import { selects } from '@src/response/config';
-import { addOptions, FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { shopFeedback, shopBack, settings } from '../shop/feedback';
+import { onResponse, useEvent } from 'alemonjs';
 
 /** 自动刷新指令正则 */
 const AUTO_REFRESH_REG = /^(?:[!！/#＃])?宗门商店自动刷新(?:\s+(.+))?$/;
@@ -37,55 +37,54 @@ export default onResponse(selects, async e => {
 
   const param = (match[1] ?? '').trim();
 
-  try {
-    const loaded = await runRobotBusiness(e, 'guild.auto-refresh', guildAutoRefreshArguments(param), parseRobotGuildAutoRefresh, next, async reply => {
-      const md = Format.createMarkdown().addText(reply.text);
+  const args = guildAutoRefreshArguments(param);
+  const feedback = shopFeedback(e, 'guild.auto-refresh', args.mode === 'confirm' || args.mode === 'disable');
+  const loaded = await runRobotBusiness(
+    e,
+    'guild.auto-refresh',
+    args,
+    parseRobotGuildAutoRefresh,
+    next,
+    feedback.render,
+    undefined,
+    feedback.handleError
+  ).catch(async () => {
+    await feedback.failed();
 
-      if (reply.buttons.length) {
-        md.addNewline();
-        md.addText('快捷设置：');
-        addOptions(md, reply.buttons);
-      }
-      await message.send(FormatGui({ isPrivate, bid, title: TITLE, content: md }));
-    });
+    return { handled: true as const };
+  });
 
-    if (loaded.handled) {
-      return;
-    }
-    if (loaded.data.outcome === 'preview') {
-      await message.send(
-        confirmBubble({
-          isPrivate,
-          bid,
-          title: `${TITLE} · 确认设置`,
-          target: [`时间：${formatGuildShopAutoRefreshHours(loaded.data.hours)}`, '有效期：60 秒'],
-          costs: [REFRESH_COST, '结果：每次刷新会重置全体成员兑换记录'],
-          actions: [{ label: '确认开启', command: `/宗门商店自动刷新 确认 ${loaded.data.reference}` }],
-          back: { label: '取消并返回设置', command: '/宗门商店自动刷新' }
-        })
-      );
-
-      return;
-    }
-    if (loaded.data.outcome === 'view') {
-      handleViewAutoRefresh(message, bid, isPrivate, loaded.data.state);
-
-      return;
-    }
-    const md = Format.createMarkdown().addText(loaded.data.message);
-
-    if (loaded.data.isLeader) {
-      md.addNewline();
-      addOptions(md, [{ label: '自动刷新', command: '/宗门商店自动刷新' }]);
-    }
-    void message.send(FormatGui({ isPrivate, bid, title: TITLE, content: md }));
-  } catch (error) {
-    await message.send(
-      FormatGui({ isPrivate, bid, title: TITLE, content: Format.createMarkdown().addText(error instanceof Error ? error.message : '设置自动刷新失败') })
-    );
+  if (loaded.handled) {
+    return;
   }
-});
+  if (loaded.data.outcome === 'preview') {
+    await message.send(
+      confirmBubble({
+        isPrivate,
+        bid,
+        title: `${TITLE} · 确认设置`,
+        target: [`时间：${formatGuildShopAutoRefreshHours(loaded.data.hours)}`, '有效期：60 秒'],
+        costs: [REFRESH_COST, '结果：每次刷新会重置全体成员兑换记录'],
+        actions: [{ label: '确认开启', command: `/宗门商店自动刷新 确认 ${loaded.data.reference}` }],
+        back: { label: '取消并返回设置', command: '/宗门商店自动刷新' }
+      })
+    );
 
+    return;
+  }
+  if (loaded.data.outcome === 'view') {
+    handleViewAutoRefresh(message, bid, isPrivate, loaded.data.state);
+
+    return;
+  }
+  await message.send(
+    buildBubble({
+      ...feedback.frame,
+      sections: [{ lines: ['状态：设置成功', loaded.data.message, REFRESH_COST] }],
+      footer: loaded.data.isLeader ? [settings, shopBack] : [shopBack]
+    })
+  );
+});
 /**
  * 查询并展示当前自动刷新设置
  */
@@ -125,7 +124,7 @@ function handleViewAutoRefresh(message: ReturnType<typeof useMessage>[0], bid: s
       bid,
       title: TITLE,
       sections: [{ lines: [statusText, REFRESH_COST, '时间：可设置 1–3 个整点（0–23）'] }],
-      footer: [actions.slice(0, 2), actions.slice(2)].filter(row => row.length > 0)
+      footer: [actions, [shopBack]]
     })
   );
 }
