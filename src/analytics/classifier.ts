@@ -413,7 +413,7 @@ const classificationRules: Array<{
   { pattern: /^(!|！|\/|#|＃)?删除词典/, feature_name: '删除词典', feature_category: '信息系统' },
   { pattern: /^(!|！|\/|#|＃)?词典/, feature_name: '词典', feature_category: '信息系统' },
   { pattern: /^(!|！|\/|#|＃)?天书$/, feature_name: '天书', feature_category: '信息系统' },
-  { pattern: /^(!|！|\/|#|＃)?我的称号$/, feature_name: '我的称号', feature_category: '信息系统' },
+  { pattern: /^(!|！|\/|#|＃)?我的称号(?:\s+\d+)?$/, feature_name: '我的称号', feature_category: '信息系统' },
   { pattern: /^(!|！|\/|#|＃)?佩戴称号/, feature_name: '佩戴称号', feature_category: '信息系统' },
   { pattern: /^(!|！|\/|#|＃)?卸下称号$/, feature_name: '卸下称号', feature_category: '信息系统' },
   { pattern: /^(!|！|\/|#|＃)?我的主题$/, feature_name: '我的主题', feature_category: '信息系统' },

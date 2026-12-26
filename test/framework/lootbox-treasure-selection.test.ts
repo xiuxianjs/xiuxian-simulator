@@ -133,11 +133,11 @@ test('maximum safe numeric IDs generate complete manual selection commands withi
   assert.ok(view.commands.includes(command)); assert.equal([...command].length, 41); assert.ok(Buffer.byteLength(command, 'utf8') <= 80);
 });
 
-for (const suffix of ['1 abc', '1 0', '1 -1', '1 1.5', '1 Infinity', '1 9007199254740992', '2 601', '1 601 extra']) {
+for (const suffix of ['1 abc', '1 0', '1 -1', '1 1.5', '1 Infinity', '1 9007199254740992', '11 601', '1 601 extra']) {
   test(`invalid selection ${suffix} never sends a backend write`, async t => {
     const { app, requests } = await gameFixture(t, () => { throw new Error('Invalid input must not write'); });
     const view = successful(await app.runHandler(open, app.events.privateMessage({ text: `/开启礼盒 690 ${suffix}`, platform: 'qq-bot' })));
-    assert.equal(requests.length, 0); assert.match(view.text, /自选宝盒每次只能开启1个/);
+    assert.equal(requests.length, 0); assert.match(view.text, /宝物限1个，丹药或修行资源可选1至10个/);
     assert.ok(view.commands.includes('/储物袋 礼盒'));
   });
 }
@@ -201,4 +201,29 @@ test('Expose lists selection and supports preview/selected request without dropp
   const count = requests.length;
   const invalid = await call('open_lootbox_by_id', { lootboxId: 690, openCount: 2, treasureId: 601 });
   assert.equal(invalid.value.ok, false); assert.equal(requests.length, count);
+});
+
+for (const mixed of [true, false]) {
+  test(`duplicate title receipt only reports actual additions, mixed=${mixed}`, async t => {
+    const data = {
+      lootboxName: '称号礼盒',
+      openCount: 1,
+      rewards: mixed ? [{ category: 'item', rewardId: 9, name: '药草', quantity: 2 }] : [],
+      skippedTitles: ['云游天下']
+    };
+    const { app } = await gameFixture(t, request => businessEnvelope(request.bid, data));
+    const view = successful(await app.runHandler(open, app.events.privateMessage({ text: '/开启礼盒 称号礼盒 1', platform: 'qq-bot' })));
+    assert.match(view.text, /称号「云游天下」已拥有，未重复发放/);
+    assert.equal(view.text.includes('获得'), mixed);
+    assert.equal(view.text.includes('药草 ×2'), mixed);
+  });
+}
+
+test('two selected packs are passed to the server for box-specific validation', async t => {
+  const data = { lootboxName: '丹药礼盒', openCount: 2, rewards: [{ category: 'item', rewardId: 601, name: '精力丹', quantity: 2 }] };
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, data));
+  const view = successful(await app.runHandler(open, app.events.privateMessage({ text: '/开启礼盒 690 2 601', platform: 'qq-bot' })));
+  assert.equal(requests.length, 1);
+  assert.deepEqual(requests[0].body.arguments, { lootboxName: '690', openCount: 2, treasureId: 601 });
+  assert.match(view.text, /精力丹 ×2/);
 });

@@ -6,6 +6,7 @@ export type BackendLootboxOpenResult = {
   lootboxId?: number;
   lootboxName: string;
   openCount: number;
+  skippedTitles?: string[];
   rewards: { category: string; rewardId: number; name: string; quantity: number }[];
   selection?: LootboxTreasureSelection;
 };
@@ -86,6 +87,12 @@ export function parseLootboxOpen(value: unknown): BackendLootboxOpenResult {
     })
   };
 
+  if (data.skippedTitles !== undefined) {
+    if (!Array.isArray(data.skippedTitles) || data.skippedTitles.some(name => typeof name !== 'string')) {
+      throw new Error('重复称号回执无效');
+    }
+    result.skippedTitles = data.skippedTitles;
+  }
   if (data.lootboxId !== undefined) {
     result.lootboxId = integer(data.lootboxId, 'lootboxId');
     if (result.lootboxId < 1) {

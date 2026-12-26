@@ -163,3 +163,20 @@ for (const entry of entries) for (const isPrivate of [false, true]) {
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   });
 }
+
+for (const [page, count, first, last] of [[1, 8, 1, 8], [1, 17, 1, 8], [2, 17, 9, 16], [99, 17, 17, 17]]) {
+  test(`title pagination ${page} of ${count}`, async t => {
+    const titles = Array.from({ length: count }, (_, i) => ({
+      id: i + 1, title: `称号${i + 1}`, isActive: false, actionLabel: '佩戴', actionCommand: `/佩戴称号 ${i + 1}`
+    }));
+    const { app } = await gameFixture(t, request => businessEnvelope(request.bid, { moodText: '称号', titles }));
+    const text = page === 1 ? '/我的称号' : `/我的称号 ${page}`;
+    const event = page === 2 ? app.events.groupMessage({ text, platform: 'qq-bot' }) : app.events.privateMessage({ text, platform: 'qq-bot' });
+    const result = await app.runHandler(overview, event);
+    const { commands } = inspectMessage(result.messages[0].nodes);
+    assert.deepEqual(commands.filter(c => c.startsWith('/佩戴称号 ')), titles.slice(first - 1, last).map(t => t.actionCommand));
+    const current = Math.ceil(first / 8);
+    assert.equal(commands.includes(`/我的称号 ${current - 1}`), first > 1);
+    assert.equal(commands.includes(`/我的称号 ${current + 1}`), last < count);
+  });
+}

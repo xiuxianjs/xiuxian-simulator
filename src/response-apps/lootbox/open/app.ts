@@ -38,9 +38,10 @@ export default async function App(params: {
       return { code: 'SELECT_TREASURE', data: { lootboxId: result.lootboxId, lootboxName: result.lootboxName, selection: result.selection } };
     }
     const lines = [
-      `🎁 开启【${result.lootboxName}】${result.openCount > 1 ? `×${result.openCount}` : ''}，获得：`,
+      `🎁 开启【${result.lootboxName}】${result.openCount > 1 ? `×${result.openCount}` : ''}${result.rewards.length ? '，获得：' : ''}`,
       '',
-      ...result.rewards.map(reward => `  ✨ ${displayCurrencyText(reward.name)}${reward.quantity > 1 ? ` ×${reward.quantity}` : ''}`)
+      ...result.rewards.map(reward => `  ✨ ${displayCurrencyText(reward.name)}${reward.quantity > 1 ? ` ×${reward.quantity}` : ''}`),
+      ...Array.from(new Set(result.skippedTitles ?? []), name => `称号「${name}」已拥有，未重复发放`)
     ];
 
     return { code: 'OK', data: { success: true, message: lines.join('\n') } };
