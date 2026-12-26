@@ -39,7 +39,7 @@ const detailBook = object(
     ),
     ...fields(
       number,
-      'physicalAttackPercent magicAttackPercent physicalDefensePercent magicDefensePercent hpPercent critRate critDamage maxPhysicalAttackPercent maxMagicAttackPercent maxPhysicalDefensePercent maxMagicDefensePercent maxHpPercent maxCritRate maxCritDamage antiCritRate maxAntiCritRate critDamageImmunity maxCritDamageImmunity'
+      'physicalAttackPercent magicAttackPercent physicalDefensePercent magicDefensePercent hpPercent critRate critDamage maxPhysicalAttackPercent maxMagicAttackPercent maxPhysicalDefensePercent maxMagicDefensePercent maxHpPercent maxCritRate maxCritDamage antiCritRate maxAntiCritRate critDamageImmunity maxCritDamageImmunity hitRate maxHitRate dodgeRate maxDodgeRate speedPercent maxSpeedPercent'
     ),
     ...fields(text, 'name skillType damageType statusText listText slotText attributeSummary skillName camp triggerCondition'),
     ...fields(boolean, 'canHide canReset'),
@@ -76,7 +76,29 @@ const detailBook = object(
     ),
     detailDisplay
   },
-  ['antiCritRate', 'maxAntiCritRate', 'critDamageImmunity', 'maxCritDamageImmunity', 'damageType', 'skillId', 'skillTypeId', 'skillModule', 'cost', 'cooldown', 'targetCount', 'multiplier', 'defenseIgnorePercent', 'camp', 'triggerCondition']
+  [
+    'antiCritRate',
+    'maxAntiCritRate',
+    'critDamageImmunity',
+    'maxCritDamageImmunity',
+    'hitRate',
+    'maxHitRate',
+    'dodgeRate',
+    'maxDodgeRate',
+    'speedPercent',
+    'maxSpeedPercent',
+    'damageType',
+    'skillId',
+    'skillTypeId',
+    'skillModule',
+    'cost',
+    'cooldown',
+    'targetCount',
+    'multiplier',
+    'defenseIgnorePercent',
+    'camp',
+    'triggerCondition'
+  ]
 );
 const profession = object({
   access: object({

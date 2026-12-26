@@ -430,6 +430,15 @@ export default onResponse(selects, async e => {
       if (Number(item.critDamageImmunity) > 0) {
         attrs.push(`暴伤减免:${+Number(item.critDamageImmunity).toFixed(2)}%`);
       }
+      if (Number(item.hitRate) > 0) {
+        attrs.push(`命中率:${+Number(item.hitRate).toFixed(2)}%`);
+      }
+      if (Number(item.dodgeRate) > 0) {
+        attrs.push(`闪避率:${+Number(item.dodgeRate).toFixed(2)}%`);
+      }
+      if (Number(item.speedPercent) > 0) {
+        attrs.push(`速度加成:${+Number(item.speedPercent).toFixed(2)}%`);
+      }
 
       md.addText(`   类型: ${item.skillType} | 品级: ${item.grade} | 境界: ${item.realm}`);
       if (attrs.length > 0) {
@@ -658,11 +667,21 @@ export default onResponse(selects, async e => {
       const suggested = range.suggestedPrice;
 
       md.addBold(range.itemName?.length ? range.itemName : categoryCN).addText(' #' + userItemId);
-      if (range.equipmentGrade && range.equipmentSlot) { md.addNewline().addText('品级：' + range.equipmentGrade + ' · ' + range.equipmentSlot); }
-      if (hasReference) { md.addNewline().addText('基础参考价：' + fmt(REF_PRICE) + ' 灵晶'); }
-      if (range.refineValue) { md.addNewline().addText('精炼附加值：' + fmt(range.refineValue) + ' 灵晶'); }
-      if (range.upgradeValue) { md.addNewline().addText('升级附加值：' + fmt(range.upgradeValue) + ' 灵晶'); }
-      if (suggested) { md.addNewline().addText('建议售价：' + fmt(suggested) + ' 灵晶'); }
+      if (range.equipmentGrade && range.equipmentSlot) {
+        md.addNewline().addText('品级：' + range.equipmentGrade + ' · ' + range.equipmentSlot);
+      }
+      if (hasReference) {
+        md.addNewline().addText('基础参考价：' + fmt(REF_PRICE) + ' 灵晶');
+      }
+      if (range.refineValue) {
+        md.addNewline().addText('精炼附加值：' + fmt(range.refineValue) + ' 灵晶');
+      }
+      if (range.upgradeValue) {
+        md.addNewline().addText('升级附加值：' + fmt(range.upgradeValue) + ' 灵晶');
+      }
+      if (suggested) {
+        md.addNewline().addText('建议售价：' + fmt(suggested) + ' 灵晶');
+      }
       md.addNewline().addText('可售范围：' + fmt(MIN_UNIT_PRICE) + '～' + fmt(MAX_UNIT_PRICE) + ' 灵晶');
       addOptions(md, [
         { label: '最低价', command: cmd + MIN_UNIT_PRICE },

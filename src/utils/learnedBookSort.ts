@@ -12,10 +12,13 @@ export const LEARNED_BOOK_ATTRIBUTES = [
   { label: '法防%', key: 'magicDefensePercent' },
   { label: '气血%', key: 'hpPercent' },
   { label: '速度', key: 'speed' },
+  { label: '速度加成', key: 'speedPercent' },
   { label: '暴击率', key: 'critRate' },
   { label: '暴击伤害', key: 'critDamage' },
   { label: '抗暴率', key: 'antiCritRate' },
-  { label: '暴伤减免', key: 'critDamageImmunity' }
+  { label: '暴伤减免', key: 'critDamageImmunity' },
+  { label: '命中率', key: 'hitRate' },
+  { label: '闪避率', key: 'dodgeRate' }
 ] as const;
 
 export type LearnedBookSort = { attribute: string; direction: string; basis: string };
@@ -68,7 +71,8 @@ export function createLearnedBookSortRows(sort?: LearnedBookSort): GuiButton[][]
   const rows: GuiButton[][] = [
     [{ label: sort ? '默认' : '·默认', command: buildLearnedBookListCommand() }, ...attributes.slice(0, 5)],
     attributes.slice(5, 10),
-    attributes.slice(10)
+    attributes.slice(10, 14),
+    attributes.slice(14)
   ];
 
   if (sort) {

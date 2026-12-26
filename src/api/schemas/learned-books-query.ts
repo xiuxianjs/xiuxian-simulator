@@ -19,6 +19,9 @@ export interface LearnedBookQueryItem {
   critDamage: number;
   antiCritRate?: number;
   critDamageImmunity?: number;
+  hitRate?: number;
+  dodgeRate?: number;
+  speedPercent?: number;
   maxPhysicalAttack: number;
   maxMagicAttack: number;
   maxPhysicalDefense: number;
@@ -34,6 +37,9 @@ export interface LearnedBookQueryItem {
   maxCritDamage: number;
   maxAntiCritRate?: number;
   maxCritDamageImmunity?: number;
+  maxHitRate?: number;
+  maxDodgeRate?: number;
+  maxSpeedPercent?: number;
   status: number;
   upgradeCount: number;
   proficiency: number;
