@@ -1,3 +1,4 @@
+import { bloodlineList } from './bloodlineFilter';
 import { onResponse, useEvent } from 'alemonjs';
 import { number, record } from '@src/api/schemas/ranking-values';
 import { selects } from '@src/response/config';
@@ -85,15 +86,15 @@ export default onResponse(selects, async event => {
   const battlePanel = { label: '返回灵宠面板', command: '/灵宠面板' };
   const pasture = { label: '返回灵宠山', command: '/灵宠山' };
 
-  const admission = /^(?:灵宠山|牧场|灵宠牧场)\s+(新增|替换)(?:\s+(?:灵宠\s+([1-9]\d*)(?:\s+([1-9]\d*))?|([1-9]\d*)))?$/.exec(command);
+  const admission = /^(?:灵宠山|牧场|灵宠牧场)\s+(新增|替换)(?:\s+灵宠\s+([1-9]\d*))?(?:\s+([凡灵珍奇神]))?(?:\s+([1-9]\d*))?(?:\s+(筛选))?$/.exec(command);
   const mode = admission?.[1];
 
   if (mode === '新增' || mode === '替换') {
     const focus = Number(admission?.[2] ?? 0);
-    const page = Number(admission?.[3] ?? admission?.[4] ?? 1);
+    const page = Number(admission?.[4] ?? 1);
 
     if (Number.isSafeInteger(focus) && Number.isSafeInteger(page)) {
-      await showPendingSpiritPets(event, next, mode, page, focus);
+      await showPendingSpiritPets(event, next, mode, page, focus, admission?.[3], !!admission?.[5]);
 
       return;
     }
@@ -141,8 +142,8 @@ export default onResponse(selects, async event => {
     return;
   }
 
-  const selection = /^选择战宠(?:\s+(比试))?(?:\s+([1-9]\d*))?$/.exec(command);
-  const page = Number(selection?.[2] ?? 1);
+  const selection = /^选择战宠(?:\s+(比试))?(?:\s+([凡灵珍奇神]))?(?:\s+([1-9]\d*))?(?:\s+(筛选))?$/.exec(command);
+  const page = Number(selection?.[3] ?? 1);
 
   if (command.startsWith('选择战宠') && (!selection || !Number.isSafeInteger(page))) {
     await message.send(errorBubble({ ...target, title: '选择战宠', reason: '可从灵宠面板打开战宠列表。', footer: [battlePanel] }));
@@ -170,19 +171,22 @@ export default onResponse(selects, async event => {
 
   if (selection) {
     const spar = selection[1] ? ' 比试' : '';
+    const grade = selection[2] ?? '';
+    const base = `/选择战宠${spar}`;
+    const candidates = grade ? pets.filter(pet => spiritPetBloodlineName(pet.bloodline) === grade) : pets;
     const pageSize = 4;
-    const total = Math.max(1, Math.ceil(pets.length / pageSize));
+    const total = Math.max(1, Math.ceil(candidates.length / pageSize));
     const current = Math.min(page, total);
     const selectedPet = pets.find(pet => pet.id === selected);
     const currentLabel = selectedPet ? `${selectedPet.name} #${selectedPet.id}` : '空置';
 
     await message.send(
-      listBubble({
+      bloodlineList({
         ...target,
         title: '选择战宠',
-        items: [
+        sections: [
           { lines: [`当前出战：${currentLabel}`, ...(selectionBlockReason ? [`原因：${selectionBlockReason}`] : [])] },
-          ...pets.slice((current - 1) * pageSize, current * pageSize).map(pet => ({
+          ...candidates.slice((current - 1) * pageSize, current * pageSize).map(pet => ({
             title: pet.name,
             id: pet.id,
             lines: [
@@ -197,11 +201,11 @@ export default onResponse(selects, async event => {
                   ? [petOwnerRealm]
                   : []
           })),
-          ...(pets.length ? [] : [empty])
+          ...(candidates.length ? [] : [grade ? { lines: [`灵宠山暂无${grade}血脉灵宠`] } : empty])
         ],
-        nav: pets.length > pageSize ? { current, total, count: pets.length, command: `/选择战宠${spar} {page}` } : undefined,
+        nav: candidates.length > pageSize ? { current, total, count: candidates.length, command: `${base}${grade ? ` ${grade}` : ''} {page}` } : undefined,
         footer: [...(spar && selected && !selectionBlockReason ? [{ label: '取消出战', command: '/灵宠出战 取消 比试' }] : []), battlePanel]
-      })
+      }, { base, grade, page: current, menu: !!selection[4] })
     );
 
     return;
