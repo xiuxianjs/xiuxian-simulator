@@ -113,7 +113,7 @@ export default onResponse(selects, async e => {
     const wanhuafangVisible = entry.command !== '/万花坊' || canSeeWanhuafang;
     const pursuitVisible = entry.command !== '/追击榜' || loaded.data.pursuitAvailable === true;
 
-    return wanhuafangVisible && pursuitVisible && allowed(entry.command);
+    return wanhuafangVisible && pursuitVisible && (entry.command === fishingBoss || allowed(entry.command));
   });
   const sections: BubbleSection[] = [];
   const panel = loaded.data.guildDashboard;
@@ -125,13 +125,11 @@ export default onResponse(selects, async e => {
     if (rescue && line) {
       const target = rivalryCommand('rescue', rescue.Target);
 
-      if (allowed(target)) {
-        sections.push({ lines: [line], actions: [{ label: '立即救援', command: target }] });
-      }
+      sections.push({ lines: [line], actions: [{ label: '立即救援', command: target }] });
     }
   }
-  if (isGuild && panel && allowed('/宗门活动 宗门动态')) {
-    const actions = [{ label: '宗门动态', command: '/宗门活动 宗门动态' }];
+  if (isGuild && panel) {
+    const actions = allowed('/宗门活动 宗门动态') ? [{ label: '宗门动态', command: '/宗门活动 宗门动态' }] : [];
     const lines: string[] = [];
 
     for (const item of panel.Buttons.filter(
@@ -143,9 +141,7 @@ export default onResponse(selects, async e => {
     ).slice(0, 2)) {
       const target = rivalryCommand(item.Action, item.Target);
 
-      if (allowed(target)) {
-        actions.push({ label: markdownButtonLabel(item.Label), command: target });
-      }
+      actions.push({ label: markdownButtonLabel(item.Label), command: target });
     }
     const priorities = [
       /^求援：/u,
@@ -178,7 +174,9 @@ export default onResponse(selects, async e => {
         lines.push(fact);
       }
     }
-    sections.push({ lines, actions });
+    if (actions.length || lines.length) {
+      sections.push({ lines, actions });
+    }
   }
 
   for (const entry of entries) {
@@ -205,7 +203,7 @@ export default onResponse(selects, async e => {
   }
 
   const header: { label: string; command: string; selected?: boolean }[] = [
-    { label: '个人', selected: !isGuild, command: '/个人活动' },
+    ...(allowed('/个人活动') ? [{ label: '个人', selected: !isGuild, command: '/个人活动' }] : []),
     ...(GUILD_ROWS.some(entry => allowed(entry.command)) ? [{ label: '宗门', selected: isGuild, command: '/宗门活动' }] : [])
   ];
 

@@ -1,7 +1,9 @@
+import resGuide from '../../src/response/resGuide';
+import type { GameEvent } from '../../src/types/event';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { after, before, mock, test } from 'node:test';
-import { Format, ResultCode, shutdownLogger } from 'alemonjs';
+import { Format, getConfig, ResultCode, shutdownLogger } from 'alemonjs';
 import { inspectMessage } from 'alemonjs/testing';
 import { goTestFixture } from '../helpers/go-fixture.mjs';
 import { businessEnvelope, gameFixture } from './fixture';
@@ -28,7 +30,7 @@ for (const row of rows) {
       await startFeatureVisibility();
       const md = Format.createMarkdown().addText('功能入口');
       for (const alias of Object.keys(row.content.commandFeatures!)) md.addButton(alias, { data: '/' + alias });
-      await useMessage()[0].send({ format: Format.create().addMarkdown(md) });
+      await useMessage(undefined, 'navigation')[0].send({ format: Format.create().addMarkdown(md) });
     });
     assert.equal(result.messages.length, 1);
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
@@ -93,7 +95,8 @@ test('新角色可从资料进入洞府，群聊和私聊的仓库均在炼气�
 
 test('真实 Go 天书展示新境界门槛并在实际解锁后放行指令', async t => {
   const content = rows[6].content;
-  const { app } = await gameFixture(t, request => request.path.includes('/business/') ? businessEnvelope(request.bid, content) : content);
+  // This assertion enumerates all active catalogue entries, including the optional shop.
+  const { app } = await gameFixture(t, request => request.path.includes('/business/') ? businessEnvelope(request.bid, content) : content, 200, { wanhuafang: { enabled: true } });
   await app.invoke(app.events.privateMessage(), startFeatureVisibility);
 
   const viewAt = async (command: string) => {
@@ -137,3 +140,32 @@ test('真实 Go 天书展示新境界门槛并在实际解锁后放行指令', a
   assert.equal(rows[17].allowed.includes('/我的锻造'), false);
   assert.equal(rows[18].allowed.includes('/我的锻造'), true);
 });
+
+for (const legacy of [false, true]) {
+  test(`凡人群聊保留引气和新业务按钮（${legacy ? '旧目录' : '当前目录'}）`, async t => {
+    const content = structuredClone(rows[0].content);
+    assert.equal(content.commandFeatures?.['引气入体'], 'account');
+    if (legacy) delete content.commandFeatures!['引气入体'];
+    const { app, requests } = await gameFixture(t, () => content);
+    const command = { prefix: '修仙', space: true, format: { enabled: true, match: '^[/#＃!！]\\s*', replacement: '' } };
+    app.configure({ ...app.run(() => getConfig().value), apps: { 'xiuxian-game': { command } } });
+    const event = app.events.groupMessage({ text: '修仙 我是', userId: 'presentation', platform: 'qq-bot' });
+    const result = await app.invoke(event, async () => {
+      await startFeatureVisibility();
+      await resGuide(event as GameEvent, {
+        reason: 'GUIDE',
+        replies: [{
+          title: '仙途初启 · 引气入体', heading: '', text: '当前境界：凡人', advice: [],
+          buttons: [{ label: '引气入体', command: '/引气入体' }, { label: '新操作', command: '/未登记教学入口' }]
+        }]
+      } as never);
+    }, 'xiuxian-game');
+    assert.equal(requests.length, 1, '业务回执只读启动目录，无玩家权限请求');
+    assert.equal(result.messages.length, 1);
+    const buttons = result.messages[0].nodes.flatMap(node =>
+      node.type === 'ButtonGroup' || node.type === 'BT.group' ? node.value.flatMap(row => row.value) : []
+    );
+    assert.deepEqual(buttons.map(b => b.options?.data), ['修仙 引气入体', '修仙 未登记教学入口']);
+    assert.equal(buttons[0].options?.autoEnter, true);
+  });
+}

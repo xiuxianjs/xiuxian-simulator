@@ -1,30 +1,44 @@
 import { prefixCommandFormat, prefixOutgoingCommands, prefixCommandData } from './commandPrefix';
 import { Format, getCurrentEvent, useMessage as useFrameworkMessage, type DataEnums } from 'alemonjs';
+import { hasPublicNavigation } from './publicNavigation';
 import { compactButtonSpacing } from './compactButtonSpacing';
 import { manualCommandLinks } from './manualCommandLinks';
 import { filterFeatureFormat, filterOutgoingFeatures, presentationCommandFilter } from './featureVisibility';
 import { isDetailedTimingEvent, measureTransportStage } from './transportTiming';
 
+type MessageScope = 'business' | 'navigation';
 type MessageClient = ReturnType<typeof useFrameworkMessage>[0];
 
 /** Preserve SDK results and retries; measure the actual send promise, including void callers. */
-export function timedMessageClient(message: MessageClient, traceEvent: Parameters<typeof measureTransportStage>[2] = getCurrentEvent()): MessageClient {
+export function timedMessageClient(
+  message: MessageClient,
+  traceEvent: Parameters<typeof measureTransportStage>[2] = getCurrentEvent(),
+  scope: MessageScope = 'business'
+): MessageClient {
   return {
     ...message,
     edit: params => message.edit({ ...params, format: prefixCommandData(params.format) }),
     send: async params => {
-      const allowed = isDetailedTimingEvent(traceEvent)
-        ? await measureTransportStage('presentation.access', () => presentationCommandFilter(traceEvent), traceEvent)
-        : await presentationCommandFilter(traceEvent);
+      const wholeMenu = scope === 'navigation';
+      const outgoing = Array.isArray(params) ? params : params?.format;
+      const nodes = outgoing instanceof Format ? outgoing.value : outgoing;
+      let allowed: Awaited<ReturnType<typeof presentationCommandFilter>> | undefined;
+
+      if (wholeMenu || (nodes && hasPublicNavigation(nodes))) {
+        allowed = isDetailedTimingEvent(traceEvent)
+          ? await measureTransportStage('presentation.access', () => presentationCommandFilter(traceEvent), traceEvent)
+          : await presentationCommandFilter(traceEvent);
+      }
       const filter = (value: Format | DataEnums[]) => {
-        if (value instanceof Format) {
-          return manualCommandLinks(prefixCommandFormat(compactButtonSpacing(filterFeatureFormat(value, allowed))));
+        const format = value instanceof Format ? value : Format.create();
+
+        if (Array.isArray(value)) {
+          format.value.push(...value);
         }
-        const format = Format.create();
+        const visible = filterFeatureFormat(format, allowed, wholeMenu);
+        const result = manualCommandLinks(prefixCommandFormat(compactButtonSpacing(visible)));
 
-        format.value.push(...value);
-
-        return manualCommandLinks(prefixCommandFormat(compactButtonSpacing(filterFeatureFormat(format, allowed)))).value;
+        return Array.isArray(value) ? result.value : result;
       };
       const filtered = Array.isArray(params)
         ? (filter(params) as DataEnums[])
@@ -32,7 +46,9 @@ export function timedMessageClient(message: MessageClient, traceEvent: Parameter
           ? {
               ...params,
               ...(params.format ? { format: filter(params.format) } : {}),
-              ...(params.content ? { content: prefixOutgoingCommands(filterOutgoingFeatures(params.content, allowed)) } : {})
+              ...(params.content
+                ? { content: prefixOutgoingCommands(wholeMenu && allowed ? filterOutgoingFeatures(params.content, allowed) : params.content) }
+                : {})
             }
           : params;
 
@@ -41,8 +57,9 @@ export function timedMessageClient(message: MessageClient, traceEvent: Parameter
   };
 }
 
-export const useMessage: typeof useFrameworkMessage = event => {
+// Only full directory pages opt into filtering the entire message.
+export const useMessage = (event?: Parameters<typeof useFrameworkMessage>[0], scope: MessageScope = 'business') => {
   const [message] = useFrameworkMessage(event);
 
-  return [timedMessageClient(message, event ?? getCurrentEvent())] as const;
+  return [timedMessageClient(message, event ?? getCurrentEvent(), scope)] as const;
 };

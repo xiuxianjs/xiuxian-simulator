@@ -61,7 +61,8 @@ const response = onResponse(selects, async e => {
   renderPrimaryTabs(md);
   md.addBlockquote(Format.createMarkdown().addText(result.data.message));
 
-  const sent = message.send(
+  const [navigation] = useMessage(e, 'navigation');
+  const sent = navigation.send(
     FormatGui({
       isPrivate,
       bid,

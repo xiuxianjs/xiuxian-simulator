@@ -1,3 +1,4 @@
+import { markPublicNavigation } from '@src/utils/publicNavigation';
 import { buildBubble } from '@src/response/presentation/bubble';
 import { noticeTitle } from '@src/response/presentation/format';
 import { section, type BubbleAction } from '@src/response/presentation/sections';
@@ -701,5 +702,9 @@ export function notificationNavigationData(data: DataEnums[], historyLabel = '�
 
   const heading = Format.create().addMarkdown(Format.createMarkdown().addBold('修仙 · 通知').addNewline().addNewline()).value;
 
-  return [...heading, ...notificationBody(data), ...Format.create().addMarkdown(navigation).value];
+  const footer = Format.create().addMarkdown(navigation).value;
+
+  footer.forEach(markPublicNavigation);
+
+  return [...heading, ...notificationBody(data), ...footer];
 }

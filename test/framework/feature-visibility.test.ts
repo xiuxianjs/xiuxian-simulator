@@ -10,7 +10,9 @@ import { presentationAccessFor } from '../../src/api/bot/presentation-access-sta
 import { showOnboarding, onboardingContent } from '../../src/response/onboarding/context';
 import type { TianshuContent } from '../../src/api/bot/tianshu-content';
 import tianshu from '../../src/response/tianshu/res';
+import help from '../../src/response/help';
 import activity from '../../src/response/activity/res';
+import { notificationNavigationData } from '../../src/notification/presentation';
 import { deliverNotification } from '../../src/notification/delivery';
 import type { GameEvent } from '../../src/types/event';
 import { businessEnvelope, gameFixture } from './fixture';
@@ -33,7 +35,7 @@ const assertDelivered = (result: Awaited<ReturnType<Awaited<ReturnType<typeof ga
 };
 
 for (const privateChat of [false, true]) {
-  test(`统一发送器过滤内联、引用、键盘、文字入口并保持原始消息 private=${privateChat}`, async t => {
+  test(`公共导航过滤内联、引用、键盘、文字入口并保持原始消息 private=${privateChat}`, async t => {
     const { app, requests } = await gameFixture(t, request => catalog(request.bid === 'advanced' ? 9 : 0));
     await activate(app);
     const makeEvent = (userId: string) => privateChat ? app.events.privateMessage({ userId, platform: 'qq-bot' }) : app.events.groupMessage({ userId, platform: 'qq-bot' });
@@ -42,8 +44,8 @@ for (const privateChat of [false, true]) {
     const bubble = app.run(() => FormatGui({ content: md, footer: [{ label: '好友', command: '/我的好友' }], keyboard: [[{ label: '加入', command: '/加入炼丹师' }, { label: '商店积分', command: '/商店 积分' }]], bar: false }));
     const original = JSON.stringify(bubble.format.value);
     const low = await app.invoke(makeEvent('new'), async () => {
-      await useMessage()[0].send(bubble);
-      await useMessage()[0].send(bubble.format.value);
+      await useMessage(undefined, 'navigation')[0].send(bubble);
+      await useMessage(undefined, 'navigation')[0].send(bubble.format.value);
     });
     assertDelivered(low);
     for (const message of low.messages) {
@@ -54,7 +56,7 @@ for (const privateChat of [false, true]) {
       assert.doesNotMatch(view.text, /加入炼丹师/);
     }
     assert.equal(requests.filter(request => request.bid === 'new').length, 1, 'same event shares one access read');
-    const high = await app.invoke(makeEvent('advanced'), () => useMessage()[0].send(bubble));
+    const high = await app.invoke(makeEvent('advanced'), () => useMessage(undefined, 'navigation')[0].send(bubble));
     assertDelivered(high);
     const highCommands = inspectMessage(high.messages[0].nodes).commands;
     assert.ok(highCommands.includes('/我的好友'));
@@ -82,9 +84,9 @@ test('突破写请求后，同一事件的下一条气泡立即刷新开放状�
   activeEvent = event;
   const result = await app.invoke(event, async () => {
     const bubble = app.run(() => FormatGui({ footer: [{ label: '好友', command: '/我的好友' }], content: Format.createMarkdown().addText('成长状态'), bar: false }));
-    await useMessage()[0].send(bubble);
+    await useMessage(undefined, 'navigation')[0].send(bubble);
     await requestRobotBusiness(event as GameEvent, 'realm.breakthrough', {}, () => ({}));
-    await useMessage()[0].send(bubble);
+    await useMessage(undefined, 'navigation')[0].send(bubble);
   });
   assertDelivered(result);
   assert.ok(!inspectMessage(result.messages[0].nodes).commands.includes('/我的好友'));
@@ -92,7 +94,7 @@ test('突破写请求后，同一事件的下一条气泡立即刷新开放状�
   assert.equal(requests.filter(request => request.path.startsWith('/api/v1/content/tianshu') && request.bid).length, 2);
 });
 
-test('教学使用普通命令键盘，未开放动作不进入气泡', async t => {
+test('教学回执保留服务端给出的所有动作', async t => {
   const { app } = await gameFixture(t, request => catalog(request.bid ? 1 : 0));
   await app.mount({ responseContent: onboardingContent });
   await activate(app);
@@ -104,10 +106,10 @@ test('教学使用普通命令键盘，未开放动作不进入气泡', async t 
   assertDelivered(result);
   const raw = JSON.stringify(result.messages[0].nodes);
   assert.match(raw, /主线挑战 1-1/);
-  assert.doesNotMatch(raw, /加入炼丹师/);
+  assert.match(raw, /加入炼丹师/);
   assert.doesNotMatch(raw, /ob7.0/);
   assert.doesNotMatch(raw, /"userIds"/);
-  assert.match(raw, /"autoEnter":false/);
+  assert.match(raw, /"autoEnter":true/);
 });
 
 test('天书下一境界预告不受普通菜单过滤影响', async t => {
@@ -136,7 +138,7 @@ test('规则不可用时不泄露任何未确认入口，仍保留错误正文',
   const { app } = await gameFixture(t, () => ({ code: 'UNAVAILABLE', message: '离线' }), 503);
   const result = await app.invoke(app.events.privateMessage({ platform: 'qq-bot' }), async () => {
     await assert.rejects(startFeatureVisibility);
-    await useMessage()[0].send(FormatGui({ content: Format.createMarkdown().addText('请稍后重试'), footer: [{ label: '炼丹', command: '/加入炼丹师' }], bar: false }));
+    await useMessage(undefined, 'navigation')[0].send(FormatGui({ content: Format.createMarkdown().addText('请稍后重试'), footer: [{ label: '炼丹', command: '/加入炼丹师' }], bar: false }));
   });
   assertDelivered(result);
   assert.match(inspectMessage(result.messages[0].nodes).text, /请稍后重试/);
@@ -146,7 +148,7 @@ test('规则不可用时不泄露任何未确认入口，仍保留错误正文',
 test('原生 content 键盘与文字入口也遵守同一规则，链接保留', async t => {
   const { app } = await gameFixture(t, () => catalog(0));
   await activate(app);
-  const result = await app.invoke(app.events.privateMessage({ userId: 'new', platform: 'qq-bot' }), () => useMessage()[0].send({
+  const result = await app.invoke(app.events.privateMessage({ userId: 'new', platform: 'qq-bot' }), () => useMessage(undefined, 'navigation')[0].send({
     content: {
       text: '入口：/加入炼丹师\n当前角色状态',
       keyboard: { rows: [[
@@ -167,7 +169,7 @@ test('原生 content 键盘与文字入口也遵守同一规则，链接保留',
 test('个人状态读取失败仅保留启动确认的零门槛入口', async t => {
   const { app } = await gameFixture(t, request => request.bid ? { invalid: true } : catalog(0));
   await activate(app);
-  const result = await app.invoke(app.events.privateMessage({ userId: 'new', platform: 'qq-bot' }), () => useMessage()[0].send(FormatGui({
+  const result = await app.invoke(app.events.privateMessage({ userId: 'new', platform: 'qq-bot' }), () => useMessage(undefined, 'navigation')[0].send(FormatGui({
     content: Format.createMarkdown().addText('当前状态'), footer: [{ label: '天书', command: '/天书' }, { label: '好友', command: '/我的好友' }], bar: false
   })));
   assertDelivered(result);
@@ -203,14 +205,14 @@ test('活动大厅隐藏未解锁玩法，并兼容旧时空活动门槛', async
   assert.ok(!inspectMessage(guild.messages[0].nodes).commands.includes('/半月活动'));
 });
 
-test('主动通知按收件人隐藏未开放按钮，保留归属与数据正文', async t => {
+test('主动通知保留业务按钮，仅按收件人过滤公共导航', async t => {
   const { app } = await gameFixture(t, request => catalog(request.bid === 'owner' ? 0 : 9));
   await activate(app);
   const content = app.run(() => Format.createMarkdown().addBlockquote(createQuoteMarkdown(['本人已有记录'], [
     { label: '好友', command: '/我的好友' }, { label: '清理', command: '/飞信解除 2' }
   ])));
   const result = await app.invoke(app.events.privateMessage({ userId: 'sender', platform: 'qq-bot' }), async () => {
-    const delivery = await deliverNotification({ recipientBid: 'owner', privateTarget: { platform: 'qq-bot', scope: 'c2c', targetId: 'owner' }, enabled: true, data: Format.create().addMarkdown(content).value }, {
+    const delivery = await deliverNotification({ recipientBid: 'owner', privateTarget: { platform: 'qq-bot', scope: 'c2c', targetId: 'owner' }, enabled: true, data: notificationNavigationData(Format.create().addMarkdown(content).value) }, {
       read: async () => null,
       send: async (_target, data) => { await useMessage()[0].send(data); },
       refreshAfterFailure: async () => null,
@@ -221,5 +223,84 @@ test('主动通知按收件人隐藏未开放按钮，保留归属与数据正�
   assertDelivered(result);
   const view = inspectMessage(result.messages[0].nodes);
   assert.match(view.text, /本人已有记录/);
-  assert.deepEqual(view.commands, ['/飞信解除 2']);
+  assert.deepEqual(view.commands, ['/我的好友', '/飞信解除 2']);
+});
+
+for (const privateChat of [false, true]) {
+  test(`混合气泡仅过滤默认导航，同名业务按钮和正文保留 private=${privateChat}`, async t => {
+    const { app, requests } = await gameFixture(t, () => catalog(0));
+    await activate(app);
+    const args = { userId: 'new', platform: 'qq-bot' };
+    const event = privateChat ? app.events.privateMessage(args) : app.events.groupMessage(args);
+    const result = await app.invoke(event, async () => {
+      const md = Format.createMarkdown().addText('操作：/加入炼丹师').addBlockquote(
+        createQuoteMarkdown(['保留确认'], [{ label: '确认', command: '/商店 积分 r1_a' }])
+      );
+      const bubble = FormatGui({
+        content: md, footer: [{ label: '新动作', command: '/目录外操作' }],
+        keyboard: [[{ label: '主线', command: '/查看主线', autoEnter: true }]]
+      });
+      const original = JSON.stringify(bubble.format.value);
+      await useMessage()[0].send(bubble);
+      await useMessage()[0].send(bubble.format.value);
+      assert.equal(JSON.stringify(bubble.format.value), original);
+    });
+    assertDelivered(result);
+    assert.equal(result.messages.length, 2);
+    for (const message of result.messages) {
+      const view = inspectMessage(message.nodes);
+      assert.match(view.text, /加入炼丹师/);
+      assert.deepEqual(view.commands, ['/商店 积分 r1_a', '/目录外操作', '/查看主线', '/我', '/商店']);
+      assert.match(JSON.stringify(message.nodes), /"autoEnter":true/);
+    }
+    assert.equal(requests.filter(r => r.bid).length, 1);
+  });
+}
+
+test('规则服务不可用时业务键盘、原生内容和重试按钮仍可发送，默认导航关闭', async t => {
+  const { app, requests } = await gameFixture(t, () => ({ code: 'UNAVAILABLE' }), 503);
+  const result = await app.invoke(app.events.groupMessage({ userId: 'new', platform: 'qq-bot' }), async () => {
+    await assert.rejects(startFeatureVisibility);
+    const [message] = useMessage();
+    await message.send(FormatGui({ content: Format.createMarkdown().addText('重试'), bar: [{ label: '重试', command: '/我', autoEnter: true }] }));
+    await message.send({ content: {
+      text: '入口：/加入炼丹师',
+      keyboard: { rows: [[{ id: 'go', label: '继续', action: { type: 'command', data: '/目录外继续' } }]] }
+    } });
+    assert.equal(requests.length, 1);
+    await message.send(FormatGui({ content: Format.createMarkdown().addText('已创建'), keyboard: [[{ label: '引气', command: '/引气入体' }]] }));
+  });
+  assertDelivered(result);
+  assert.deepEqual(inspectMessage(result.messages[0].nodes).commands, ['/我']);
+  assert.match(JSON.stringify(result.actions), /目录外继续/);
+  assert.match(JSON.stringify(result.actions), /加入炼丹师/);
+  assert.deepEqual(inspectMessage(result.messages.at(-1)!.nodes).commands, ['/引气入体']);
+});
+
+test('帮助目录过滤未登记入口，同时保留玩家可见的教学入口', async t => {
+  const content = catalog(0);
+  const { app } = await gameFixture(t, request => request.path.includes('/business/')
+    ? businessEnvelope(request.bid, { registered: false, moreVisibleCommands: [], foldVisibleCommands: [] })
+    : { ...content, commandFeatures: { ...commands, 踏入仙途: 'account' } });
+  await activate(app);
+  const result = await app.runHandler(help, app.events.groupMessage({ userId: 'new', text: '/修仙帮助', platform: 'qq-bot' }));
+  assertDelivered(result);
+  assert.deepEqual(inspectMessage(result.messages[0].nodes).commands, ['/踏入仙途']);
+});
+
+test('活动大厅隐藏未开放菜单，保留服务端给出的救援和限时奇遇', async t => {
+  const id = 'fb_' + 'a'.repeat(32);
+  const { app } = await gameFixture(t, request => request.path.includes('/business/') ? businessEnvelope(request.bid, {
+    limitedEvent: { activeCount: 0 }, guildCompetition: { phase: 'INACTIVE' },
+    guildSecretRealmWar: { phase: 'INACTIVE', activeStartAt: '', activeEndAt: '', maxAttackPerWeek: 0, remainingAttackCount: 0 },
+    access: { hasGuild: true }, newcomerVisible: false, giftCodesVisible: false, fishingBossEventId: id,
+    guildDashboard: { Lines: ['求援：同门待援'], Buttons: [{ Label: '救援', Action: 'rescue', Target: 42 }] }
+  }) : catalog(0));
+  await activate(app);
+  const result = await app.runHandler(activity, app.events.groupMessage({ userId: 'new', text: '/我的活动', platform: 'qq-bot' }));
+  assertDelivered(result);
+  const view = inspectMessage(result.messages[0].nodes);
+  assert.ok(view.commands.includes('/宗门活动 救援 42'));
+  assert.ok(view.commands.includes('/垂钓 奇遇 ' + id));
+  assert.ok(!view.commands.includes('/宗门活动'));
 });

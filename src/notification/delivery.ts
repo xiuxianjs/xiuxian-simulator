@@ -1,3 +1,4 @@
+import { hasPublicNavigation } from '@src/utils/publicNavigation';
 import { Format, type DataEnums } from 'alemonjs';
 import { NotificationDeliveryUncertainError, NotificationDeliveryPendingError } from '@src/types/notification';
 import { filterFeatureFormat, presentationCommandFilter } from '@src/utils/featureVisibility';
@@ -27,14 +28,15 @@ export async function deliverNotification(
   }
 
   const recipientBid = input.recipientBid ?? input.mention;
-  const allowed = await presentationCommandFilter(recipientBid ? { UserId: recipientBid } : undefined);
-  const filterData = (data: DataEnums[]) => {
+  let payload = input.data;
+
+  if (hasPublicNavigation(payload)) {
+    const allowed = await presentationCommandFilter(recipientBid ? { UserId: recipientBid } : undefined);
     const format = Format.create();
 
-    format.value.push(...data);
-
-    return filterFeatureFormat(format, allowed).value;
-  };
+    format.value.push(...payload);
+    payload = filterFeatureFormat(format, allowed, false).value;
+  }
   const tryTarget = async (target: NotificationTarget, data: DataEnums[]): Promise<boolean> => {
     const cached = await channel.read(target);
 
@@ -48,7 +50,7 @@ export async function deliverNotification(
       throw new Error('通知通道暂时冷却，等待重试');
     }
     try {
-      await channel.send(target, filterData(data), cached);
+      await channel.send(target, data, cached);
 
       return true;
     } catch (error) {
@@ -81,7 +83,7 @@ export async function deliverNotification(
       return false;
     }
     seen.add(key);
-    const data = input.mention ? FormatGui({ bid: input.mention, content: input.data, bar: false }).format.value : input.data;
+    const data = input.mention ? FormatGui({ bid: input.mention, content: payload, bar: false }).format.value : payload;
 
     return await tryTarget(target, data);
   };
@@ -93,7 +95,7 @@ export async function deliverNotification(
   const privateTarget = typeof input.privateTarget === 'function' ? await input.privateTarget() : input.privateTarget;
 
   if (privateTarget) {
-    const data = input.mention ? FormatGui({ isPrivate: true, bid: input.mention, content: input.data, bar: false }).format.value : input.data;
+    const data = input.mention ? FormatGui({ isPrivate: true, bid: input.mention, content: payload, bar: false }).format.value : payload;
 
     if (await tryTarget(privateTarget, data)) {
       return { route: 'private', reason: 'sent' };

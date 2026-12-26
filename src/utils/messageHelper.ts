@@ -1,5 +1,6 @@
 import { commandText } from '@src/utils/commandPrefix';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
+import { markPublicNavigation } from './publicNavigation';
 import { compactButtonSpacing } from './compactButtonSpacing';
 import { getOfficialGroupButton } from './appConfig';
 import { isPrivateEvent } from './privateEvent';
@@ -311,10 +312,12 @@ export const FormatGui = (params: {
     }
     md.addNewline();
   } else if (cursorNav) {
-    md.addNewline().addButton(markdownButtonLabel('下一批'), {
-      data: commandText(cursorNav.nextCommand),
-      ...(cursorNav.autoEnter === undefined ? {} : { autoEnter: cursorNav.autoEnter })
-    }).addNewline();
+    md.addNewline()
+      .addButton(markdownButtonLabel('下一批'), {
+        data: commandText(cursorNav.nextCommand),
+        ...(cursorNav.autoEnter === undefined ? {} : { autoEnter: cursorNav.autoEnter })
+      })
+      .addNewline();
   }
   // footer（返回类按钮已并入首行）
   if (footerRows.length > 0) {
@@ -381,5 +384,17 @@ export const FormatGui = (params: {
     format.addButtonGroup(bt);
   }
 
-  return { format: compactButtonSpacing(format) };
+  const compact = compactButtonSpacing(format);
+
+  if (bar === undefined) {
+    const group = compact.value.at(-1);
+    // Business keyboards precede the local shortcuts. A pinned link can follow.
+    const shortcuts = group?.type === 'BT.group' && group.value[keyboardRows.length];
+
+    if (shortcuts) {
+      markPublicNavigation(shortcuts);
+    }
+  }
+
+  return { format: compact };
 };

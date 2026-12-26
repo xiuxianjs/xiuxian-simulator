@@ -91,7 +91,7 @@ export default onResponse(selects, async e => {
     return;
   }
 
-  const [message] = useMessage();
+  const [message] = useMessage(undefined, 'navigation');
   const context = { isPrivate: e.isPrivate ?? false, bid: e.UserId };
   const back = { label: '返回天书首页', command: '/天书' };
   const myHelp = { label: '我的进度', command: '/修仙帮助' };

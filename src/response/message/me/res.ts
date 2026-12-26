@@ -69,7 +69,7 @@ export const showPlayerHome = (e: GameEvent, page: 'home' | 'center' | 'assets' 
     'home.handler',
     async () => {
       transportCheckpoint('home.route.enter', e);
-      const [message] = useMessage();
+      const [message] = useMessage(undefined, 'navigation');
       const bid = e.UserId;
       const [, next] = useEvent();
 
@@ -138,7 +138,10 @@ export const showPlayerHome = (e: GameEvent, page: 'home' | 'center' | 'assets' 
               content: assets ? assetContent(res.data.centerBalances) : personalCenterContent(res.data, isPrivate),
               ...(assets ? {} : communityKeyboard()),
               footer: assets
-                ? [{ label: '返回个人中心', command: '/个人中心' }, { label: '返回资料', command: '/我的资料' }]
+                ? [
+                    { label: '返回个人中心', command: '/个人中心' },
+                    { label: '返回资料', command: '/我的资料' }
+                  ]
                 : [
                     [
                       { label: '返回', command: '/我的资料' },
@@ -324,7 +327,8 @@ export const showPlayerHome = (e: GameEvent, page: 'home' | 'center' | 'assets' 
           return receipts;
         });
 
-        await checkEncounterAfterPanel(e, 'profile', message, sent);
+        // An encounter is a separate business receipt, outside the home menu.
+        await checkEncounterAfterPanel(e, 'profile', useMessage(e)[0], sent);
         transportCheckpoint('home.encounter.finished', e);
       } catch (error) {
         logger.error(error);
