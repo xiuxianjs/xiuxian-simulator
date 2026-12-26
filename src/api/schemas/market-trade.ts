@@ -1,9 +1,11 @@
 /** Go-owned market write and sellable-asset receipts. */
+export const marketPriceSources = ['median', 'base_price', 'fallback', 'fish_weight_anchor', 'half_month'] as const;
+
 export interface MarketPriceRange {
   minPrice: number;
   maxPrice: number;
   referencePrice: number;
-  source: 'median' | 'base_price' | 'fallback' | 'fish_weight_anchor';
+  source: (typeof marketPriceSources)[number];
   maxListingQuantity: number;
   fixedQuantity: boolean;
   credibilityReady: boolean;

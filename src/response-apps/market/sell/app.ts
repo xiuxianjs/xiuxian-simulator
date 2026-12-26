@@ -1,6 +1,6 @@
 import { marketWorkflow } from '@src/api/bot/market-community-views';
 import type { BackendRequestContext } from '@src/api/bot/context';
-import { getBackendMarketSellable } from '@src/api/bot/market-trade';
+import { getBackendMarketSellable, type BackendMarketPriceRange } from '@src/api/bot/market-trade';
 import type { MarketCategoryKey } from '@src/constants/marketCategories';
 
 const marketCategory = (key: MarketCategoryKey) => (key.type === 'prop' || key.type === 'material' ? 'item' : key.type);
@@ -59,7 +59,7 @@ type PriceRangeResult =
         minPrice: number;
         maxPrice: number;
         refPrice: number;
-        source: 'median' | 'base_price' | 'fallback' | 'fish_weight_anchor';
+        source: BackendMarketPriceRange['source'];
         isAboveThreshold: boolean;
         maxListingQuantity: number;
         fixedQuantity: boolean;
