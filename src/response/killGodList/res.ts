@@ -77,9 +77,9 @@ export default onResponse(selects, async e => {
 
   // 三种状态都由服务端字段决定，机器人只排版，不推断名次或差距。
   if (hasKillGodTitle) {
-    md.addBlockquote(createQuoteMarkdown(['状态：你已持有「杀神」称号 · 可在 /我的称号 佩戴']));
+    md.addBlockquote(createQuoteMarkdown(['状态：你已持有杀神榜称号 · 可在 /我的称号 佩戴']));
   } else if (canClaimTitle) {
-    md.addBlockquote(createQuoteMarkdown(['状态：你当前是杀神榜榜一 · 可领取「杀神」称号'], [{ label: '领取', command: '/领取杀神称号' }]));
+    md.addBlockquote(createQuoteMarkdown(['状态：你当前是杀神榜榜一 · 可领取杀神榜称号'], [{ label: '领取', command: '/领取杀神称号' }]));
   } else if (myRank > 0) {
     md.addBlockquote(createQuoteMarkdown([`状态：当前第 ${myRank} 名${myShaQi === undefined ? '' : ` · 煞气 ${myShaQi}`} · 仅榜一可领`]));
   }

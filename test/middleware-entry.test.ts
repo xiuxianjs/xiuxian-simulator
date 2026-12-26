@@ -1395,7 +1395,9 @@ test('real master apply and title claim HTTP results decode success, usage and s
   if(result.success&&result.branch==='business')seen.add(match[1]);
   if(!result.success&&result.branch==='business')failures++;
  }
- assert.deepEqual([...seen].sort(),['master.apply','master.title-claim']);assert.ok(failures>=7);
+ assert.deepEqual([...seen].sort(),['master.apply']);
+ assert.match(output,/ROBOT_MASTER_REMAINING_RESPONSE=master\.title-claim.*成就 师门/);
+ assert.ok(failures>=4);
  assert.throws(()=>parseMasterClaimTitle({title:null}));
 });
 

@@ -37,7 +37,7 @@ const states = [
   {
     name: '榜一可领',
     data: rankingData({ myRank: 1, canClaimTitle: true }),
-    lines: ['状态：你当前是杀神榜榜一 · 可领取「杀神」称号'],
+    lines: ['状态：你当前是杀神榜榜一 · 可领取杀神榜称号'],
     buttons: ['/领取杀神称号'],
     absent: [] as string[]
   },
@@ -46,12 +46,12 @@ const states = [
     data: rankingData({}),
     lines: ['状态：当前第 4 名 · 煞气 998 · 仅榜一可领'],
     buttons: [] as string[],
-    absent: ['/领取杀神称号', '「杀神」称号可领取']
+    absent: ['/领取杀神称号', '杀神榜称号可领取']
   },
   {
     name: '已持有未佩戴',
     data: rankingData({ hasKillGodTitle: true }),
-    lines: ['状态：你已持有「杀神」称号 · 可在 /我的称号 佩戴'],
+    lines: ['状态：你已持有杀神榜称号 · 可在 /我的称号 佩戴'],
     buttons: ['/我的称号'],
     absent: ['/领取杀神称号', '仅榜一可领']
   },

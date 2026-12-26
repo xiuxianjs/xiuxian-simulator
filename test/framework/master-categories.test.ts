@@ -64,7 +64,8 @@ for (const privateChat of [false, true]) {
     assert.match(view.text, /门下 6\/8/);
     assert.match(view.text, /师门称号 · 桃李/);
     assert.match(view.text, /累计出师 6\/5 人 · 可领取/);
-    assert.ok(view.commands.includes('/领取师门称号'));
+    assert.ok(view.commands.includes('/成就 师门'));
+    assert.ok(!view.commands.includes('/领取师门称号'));
     assert.doesNotMatch(view.text, /徒弟1|旧徒1|师父扶持：|今日赐丹|建立|消耗元力丹/);
     for (const tab of ['日常', '师父', '徒弟', '履历', '管理']) assert.ok(view.commands.includes(`/我的师门 ${tab}`));
     assert.ok(view.commands.includes('/我的师门'));
@@ -123,7 +124,7 @@ test('管理独立承载出师、清退和称号，履历分页可追溯而无�
   const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, value));
   const run = async (text: string) => inspect(await app.runHandler(info, app.events.privateMessage({ text, platform: 'qq-bot' })));
   const management = await run('/我的师门 管理');
-  for (const command of ['/同意拜师', '/同意出师', '/领取师门称号', '/叛离师门', '/同意出师 103', '/逐出师门 105']) assert.ok(management.commands.includes(command), command);
+  for (const command of ['/同意拜师', '/同意出师', '/成就 师门', '/叛离师门', '/同意出师 103', '/逐出师门 105']) assert.ok(management.commands.includes(command), command);
   assert.ok(!management.commands.includes('/同意出师 101'));
   assert.match(management.text, /可无损叛离/); assert.match(management.text, /可清退/);
   const history = await run('/我的师门 履历');

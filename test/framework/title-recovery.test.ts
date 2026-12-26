@@ -96,7 +96,7 @@ for (const entry of [
   { ...entries[1], data: { id: 101, title: '青云', isActive: true }, expected: '已佩戴称号「青云」' },
   { ...entries[2], data: { removed: true }, expected: '已卸下称号' },
   { ...entries[2], data: { removed: false }, expected: '当前没有佩戴称号' },
-  { ...entries[3], data: { code: 'OK', title: '杀神' }, expected: '已获得称号「杀神」' }
+  { ...entries[3], data: { code: 'OK', title: '新榜首' }, expected: '已获得称号「新榜首」' }
 ]) for (const isPrivate of [false, true]) {
   test(`${entry.command} authoritative outcome ${entry.expected} private=${isPrivate}`, async t => {
     const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, entry.data));

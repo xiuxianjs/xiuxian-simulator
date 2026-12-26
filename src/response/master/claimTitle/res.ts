@@ -27,7 +27,7 @@ export default onResponse(selects, async e => {
         bid: e.UserId,
         title: '领取师门称号',
         content,
-        footer: [{ label: '我的师门', command: '/我的师门' }, { label: '我的称号', command: '/我的称号' }, ...buttons]
+        footer: [{ label: '师门成就', command: '/成就 师门' }, { label: '我的师门', command: '/我的师门' }, { label: '我的称号', command: '/我的称号' }, ...buttons]
       })
     );
   };
@@ -45,7 +45,7 @@ export default onResponse(selects, async e => {
     if (result.handled) {
       return;
     }
-    await send('「桃李满天下」称号已发放至你的称号列表，可前往我的称号进行佩戴。');
+    await send(`「${result.data.title}」称号已发放至你的称号列表，可前往我的称号进行佩戴。`);
   } catch (error) {
     await send(error instanceof BackendAPIError && error.code === 'IDEMPOTENCY_IN_PROGRESS' ? '操作繁忙，请稍后再试。' : '领取失败，请稍后再试。');
   }
