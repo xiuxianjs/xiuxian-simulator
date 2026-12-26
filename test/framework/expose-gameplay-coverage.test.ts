@@ -19,6 +19,10 @@ after(() => shutdownLogger());
 const ref = (kind: string) => 'r1_1_' + kind + '_a_' + 'a'.repeat(24);
 const reply = { title: '选项', heading: '', text: '查看', buttons: [], advice: [] };
 const quote = { action: 'start', message: '预览', stageId: 2, confirmationRef: ref('bt') };
+const material = {
+  realmName: '筑基初期', bloodline: 3, refinement: 2, affection: 42, cultivation: 25, goal: 600, expiresAt: 1900000000,
+  talent: { primary: 'life', primaryPercent: 15, secondary: 'speed', secondaryPercent: 10, generalPercent: 5 }, coTalent: '灵佑'
+};
 const training = {
   input: { kind: 'breakthrough', petId: 7 },
   before: 1,
@@ -131,6 +135,20 @@ const cases: [string, object, string, object, object, object?][] = [
   ],
   ['get_spirit_pets', {}, 'spirit-pet.collection', { page: 1, state: '' }, page],
   ['get_spirit_pet_bestiary', {}, 'spirit-pet.bestiary', {}, { activeCount: 0, entries: [], species: [], lifeBonusBps: 0 }],
+  [
+    'get_spirit_pet_training_options',
+    { petId: 7, kind: 'devour' },
+    'spirit-pet.training-options',
+    { petId: 7, kind: 'devour', page: 1 },
+    { page: 1, pages: 1, total: 1, name: '赤纹狐', before: 1, goal: 600, items: [{ id: 8, name: '碧鳞蟾', gain: 150, material }] }
+  ],
+  [
+    'preview_spirit_pet_devour',
+    { petId: 7, materialPetId: 8 },
+    'spirit-pet.training-preview',
+    { petId: 7, materialPetId: 8, kind: 'devour' },
+    { input: { kind: 'devour', petId: 7, materialPetId: 8 }, before: 1, after: 151, cost: { spiritStones: 0 }, material, confirmationRef: ref('st') }
+  ],
   [
     'preview_spirit_pet_breakthrough',
     { petId: 7 },

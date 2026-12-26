@@ -96,6 +96,12 @@ const feed = object({ itemId: integer, quantity: integer });
 export const plan = object({ petId: integer, feeds: list(feed) }, ['petId', 'feeds']);
 const cost = object({ materials: list(feed), spiritStones: integer }, ['materials']);
 
+const material = object({
+  ...fields(integer, 'bloodline refinement affection cultivation goal expiresAt'),
+  ...fields(text, 'realmName coTalent'),
+  talent: object({ ...fields(text, 'primary secondary'), ...fields(integer, 'generalPercent primaryPercent secondaryPercent') })
+});
+
 export const trainingOptions = object(
   {
     ...pagination,
@@ -103,11 +109,7 @@ export const trainingOptions = object(
     before: integer,
     goal: integer,
     items: list(
-      object({ id: integer, name: text, gain: integer, available: integer, previewQuantity: integer, selected: boolean }, [
-        'available',
-        'previewQuantity',
-        'selected'
-      ])
+      object({ id: integer, name: text, gain: integer, available: integer, previewQuantity: integer, material }, ['available', 'previewQuantity', 'material'])
     )
   },
   ['items']
@@ -116,7 +118,7 @@ const trainingExtras = {
   ...fields(integer, 'realmBefore realmAfter lifeDaysAdded devoursAfter beyondGoal goal capacityBefore capacityAfter'),
   ...fields(text, 'devourDay petName materialPetName currentRealmName nextRealmName ownerRealmName confirmationRef'),
   canFightAfter: boolean,
-  clearsSelection: boolean
+  material
 };
 
 export const training = object(
