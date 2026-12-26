@@ -21,6 +21,7 @@ export function presentGuildWeekly(result: ReturnType<typeof parseGuildWeeklyTas
   return {
     code: 'OK' as const,
     data: {
+      guildId: result.guildId,
       guildName: result.guildName || '未知宗门',
       contributionPoints: result.contributionPoints,
       weeklyActivity: result.weeklyActivity,

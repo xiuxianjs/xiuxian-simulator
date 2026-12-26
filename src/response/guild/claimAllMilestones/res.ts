@@ -1,16 +1,8 @@
-import { useMessage } from '@src/utils/useMessage';
-import { runRobotBusiness } from '@src/response/robotBusiness';
-import { parseRobotGuildMilestonesClaimAll } from '@src/api/bot/guild-claims-robot-query';
+import { onResponse } from 'alemonjs';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, logger, onResponse, useEvent } from 'alemonjs';
-import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
-
+import { parseRobotGuildMilestonesClaimAll } from '@src/api/bot/guild-claims-robot-query';
+import { runRoutine, receiptPage } from '../routineView';
 export default onResponse(selects, async e => {
-  const [message] = useMessage();
-  const [, next] = useEvent();
-  const bid = e.UserId;
-  const isPrivate = e.isPrivate ?? false;
   const msg = e.MessageText?.trim() || '';
   const isDaily = /^[!！/#＃]?(?:领取全部|一键领取)宗门日活奖励$/.test(msg);
   const isWeekly = /^[!！/#＃]?(?:领取全部|一键领取)宗门周活奖励$/.test(msg);
@@ -19,34 +11,17 @@ export default onResponse(selects, async e => {
     return;
   }
   const args = { type: isDaily ? 'daily_activity' : 'weekly_activity' };
-  const title = isDaily ? '宗门日常' : '宗门周常';
-  const footer = [{ label: '返回', command: isDaily ? '/宗门日常' : '/宗门周常' }];
-  const send = (text: string) => message.send(FormatGui({ isPrivate, bid, title, content: Format.createMarkdown().addText(text), footer }));
 
-  try {
-    const loaded = await runRobotBusiness(e, 'guild.milestone-claim-all', args, parseRobotGuildMilestonesClaimAll, next, async reply => {
-      await send(reply.text);
-    });
-
-    if (loaded.handled) {
-      return;
+  await runRoutine(e, 'guild.milestone-claim-all', args, parseRobotGuildMilestonesClaimAll, isWeekly, data => {
+    if (!data.claimed.length) {
+      return receiptPage(isWeekly, '结果待核对', ['请核对原回执和当前领取状态，避免重复提交。']);
     }
-    if (loaded.data.partial) {
-      const md = Format.createMarkdown().addText(loaded.data.message);
+    const lines = ['已领取 ' + data.claimed.length + ' 档 · ' + data.claimed.map(item => '#' + item.id).join('、'), data.message];
 
-      appendMiddlewareAdvice(md, [
-        {
-          command: isDaily ? '/宗门日常' : '/宗门周常',
-          description: '已列出的奖励已经领取，后续失败不代表整批回滚；先核对原回执及当前剩余可领取项，不自动重新领取整批奖励'
-        }
-      ]);
-      await message.send(FormatGui({ isPrivate, bid, title, content: md, footer }));
-
-      return;
+    if (data.partial) {
+      lines.push('已列出的奖励已经领取，后续失败不代表整批回滚。请核对剩余奖励。系统不自动重新领取整批奖励。');
     }
-    void send(loaded.data.message);
-  } catch (error) {
-    logger.error('宗门领奖指令失败:', error);
-    await send(error instanceof Error ? error.message : '领取奖励失败');
-  }
+
+    return receiptPage(isWeekly, data.partial ? '部分领取' : '领取成功', lines);
+  });
 });

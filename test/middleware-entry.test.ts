@@ -1606,11 +1606,12 @@ test('guild check-in and task pages keep one API including no-guild and repeat f
  for(const row of receipts){const result=parseRobotBusinessEnvelope(row.result,'player',decoders[row.op]);if(result.success&&result.branch==='business')successes++;else if(!result.success&&result.branch==='business')failures++;}
  assert.equal(successes,5);assert.equal(failures,14);
  const rows=[{text:'/宗门签到',op:'guild.checkin'},{text:'/联盟签到',op:'guild.checkin'},{text:'/宗门日常',op:'guild.daily'},{text:'/宗门周常',op:'guild.weekly'}];
- let answer:unknown;const calls=transport(t,()=>response(answer));
+ let answer:unknown;const {app,requests:calls}=await gameFixture(t,()=>answer);
+ await app.mount({responseRouter:router});
  for(const row of rows)for(const mode of ['business','failure','muted','handled','reject'] as const){
   calls.length=0;answer=mode==='business'?receipts.find(r=>r.op===row.op&&r.result.success)!.result:mode==='failure'?receipts.find(r=>r.op===row.op&&!r.result.success)!.result:mode==='muted'?muted:mode==='handled'?handled:rejected;
-  const e=event(row.text);await dispatchRouterEvent(e,async()=>{throw new Error('guild daily escaped fallback');});
-  assert.equal(e.__res,undefined);assert.equal(e.uid,1);assert.deepEqual(calls.map(c=>new URL(c.url).pathname),[`/api/v2/robot/business/${row.op}`]);assert.deepEqual(JSON.parse(calls[0].data!).arguments,{});
+  const result=await app.dispatch(app.events.groupMessage({text:row.text,userId:"player",platform:"qq-bot"}));
+  assert.deepEqual(result.errors,[]);assert.deepEqual(calls.map(c=>c.path),[`/api/v2/robot/business/${row.op}`]);assert.deepEqual(calls[0].body.arguments,{});
  }
  assert.throws(()=>parseRobotGuildCheckin({receipt:{},message:'签到成功'}));
 });
@@ -1621,7 +1622,7 @@ test('guild claims preserve one API and original fallback for every alias and br
  const receipts=[...output.matchAll(/ROBOT_GUILD_CLAIMS_RESPONSE=([^|]+)\|([^|]+)\|(.+)/g)].map(m=>({op:m[1],result:JSON.parse(m[3]).data}));
  for(const row of receipts){
   const decode=row.op==='guild.stipend-claim'?parseRobotGuildStipend:row.op==='guild.milestone-claim-all'?parseRobotGuildMilestonesClaimAll:(value:unknown)=>parseRobotGuildMilestoneClaim(value,(row.result.data?.receipt?.milestoneId??0));
-  parseRobotBusinessEnvelope(row.result,'player',decode);
+  parseRobotBusinessEnvelope<unknown>(row.result,'player',decode);
  }
  const single=receipts.find(r=>r.op==='guild.milestone-claim'&&r.result.success&&r.result.data.outcome==='result')!.result;
  const all=receipts.find(r=>r.op==='guild.milestone-claim-all'&&r.result.success)!.result;
@@ -1631,11 +1632,12 @@ test('guild claims preserve one API and original fallback for every alias and br
  {text:'/领取宗门日活奖励',op:'guild.milestone-claim',args:{milestoneArg:''},data:{...business,data:{outcome:'usage'}}},
  ...['领取全部','一键领取'].flatMap(verb=>['日','周'].map(kind=>({text:`/${verb}宗门${kind}活奖励`,op:'guild.milestone-claim-all',args:{type:kind==='日'?'daily_activity':'weekly_activity'},data:all}))),
  {text:'/领取宗门俸禄',op:'guild.stipend-claim',args:{},data:stipend}];
- let answer:unknown;const calls=transport(t,()=>response(answer));
+ let answer:unknown;const {app,requests:calls}=await gameFixture(t,()=>answer);
+ await app.mount({responseRouter:router});
  for(const row of rows)for(const mode of ['business','failure','muted','handled','reject'] as const){
   calls.length=0;answer=mode==='business'?row.data:mode==='failure'?receipts.find(r=>r.op===row.op&&!r.result.success)!.result:mode==='muted'?muted:mode==='handled'?handled:rejected;
-  const e=event(row.text);await dispatchRouterEvent(e,async()=>{throw new Error('guild claim escaped fallback');});
-  assert.equal(e.__res,undefined);assert.equal(e.uid,1);assert.deepEqual(calls.map(c=>new URL(c.url).pathname),[`/api/v2/robot/business/${row.op}`]);assert.deepEqual(JSON.parse(calls[0].data!).arguments,row.args);
+  const result=await app.dispatch(app.events.groupMessage({text:row.text,userId:"player",platform:"qq-bot"}));
+  assert.deepEqual(result.errors,[]);assert.deepEqual(calls.map(c=>c.path),[`/api/v2/robot/business/${row.op}`]);assert.deepEqual(calls[0].body.arguments,row.args);
  }
  assert.throws(()=>parseRobotGuildMilestoneClaim({outcome:'result',receipt:single.data.receipt,message:'ok'},99));
  assert.throws(()=>parseRobotGuildStipend({receipt:{},message:'ok'}));

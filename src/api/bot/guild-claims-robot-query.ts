@@ -23,15 +23,15 @@ export function parseRobotGuildMilestoneClaim(value: unknown, milestoneId: numbe
   if (row.outcome !== 'result') {
     throw new Error('宗门领取响应不完整');
   }
-  parseGuildMilestoneClaim(row.receipt, milestoneId);
+  const receipt = parseGuildMilestoneClaim(row.receipt, milestoneId);
 
-  return { message: message(row) };
+  return { message: message(row), receipt };
 }
 export const parseRobotGuildMilestonesClaimAll = parseGuildMilestonesClaimAll;
 export function parseRobotGuildStipend(value: unknown) {
   const row = record(value);
 
-  parseGuildStipend(row.receipt);
+  const receipt = parseGuildStipend(row.receipt);
 
-  return { message: message(row) };
+  return { message: message(row), receipt };
 }

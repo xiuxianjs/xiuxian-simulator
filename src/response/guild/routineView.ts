@@ -1,0 +1,156 @@
+import { Format, logger, useEvent } from 'alemonjs';
+import type { GameEvent } from '@src/types/event';
+import type { RobotMiddlewareReply } from '@src/api/bot/middleware-entry';
+import type { RobotBusinessOperation } from '@src/api/bot/robot-business';
+import { useMessage } from '@src/utils/useMessage';
+import { isPrivateEvent } from '@src/utils/privateEvent';
+import { getCommandBusinessErrorMessage } from '@src/utils/commandError';
+import { FormatGui } from '@src/utils/messageHelper';
+import { buildBubble, section, type BubbleSection } from '@src/response/presentation';
+import { appendMiddlewareAdvice, appendMiddlewareBlocks } from '@src/response/middlewareReply';
+import { withBusinessRecovery } from '@src/response/businessRecovery';
+import { adviceRenderer } from '@src/response/feedbackRenderer';
+import { runRobotBusiness } from '@src/response/robotBusiness';
+
+const home = { label: '返回宗门', command: '/我的宗门' };
+const day = { label: '宗门日常', command: '/宗门日常' };
+const week = { label: '宗门周常', command: '/宗门周常' };
+
+type Routine = {
+  guildId: number;
+  guildName: string;
+  contributionPoints: number;
+  claimAllAvailable: boolean;
+  milestones: { id: number; threshold: number; description: string; claimed: boolean; canClaim: boolean }[];
+};
+
+export function routinePage(weekly: boolean, data: Routine, activity: string, tasks: BubbleSection, stipend?: BubbleSection) {
+  const page = weekly ? week : day;
+  const period = weekly ? '周' : '日';
+  const reward = '宗门' + period + '活奖励';
+  const sections: BubbleSection[] = [
+    { title: data.guildName, id: data.guildId, lines: [activity, '贡献点：' + data.contributionPoints] },
+    tasks,
+    { plain: true, lines: [{ bold: '【活跃度奖励】' }] }
+  ];
+
+  for (const item of data.milestones) {
+    const available = item.canClaim && !item.claimed;
+    const status = item.claimed ? '已领取' : available ? '可领取' : '暂不可领取';
+
+    sections.push({
+      title: '奖励',
+      id: item.id,
+      suffix: status,
+      lines: [period + '活跃度达到' + item.threshold + '点', ...(item.description ? [item.description] : [])],
+      actions: available ? [{ label: '领取奖励', command: '/领取' + reward + ' ' + item.id }] : []
+    });
+  }
+  const hasRewards = data.milestones.some(item => item.canClaim && !item.claimed);
+
+  if (!hasRewards) {
+    sections.push({ plain: true, lines: [data.milestones.length ? '暂无可领取奖励' : '暂无活跃度奖励'] });
+  }
+  if (stipend) {
+    sections.push(stipend);
+  }
+  const actions = [
+    ...(data.claimAllAvailable && hasRewards ? [{ label: '一键领取', command: '/一键领取' + reward }] : []),
+    ...(weekly
+      ? [
+          { label: '签到', command: '/宗门签到' },
+          { label: '采矿', command: '/宗门采矿' }
+        ]
+      : []),
+    { label: '商店', command: '/宗门商店' }
+  ];
+
+  return {
+    title: page.label,
+    header: [
+      { ...day, selected: !weekly },
+      { ...week, selected: weekly }
+    ],
+    sections,
+    footer: [actions, [...(!weekly ? [{ label: '俸禄', command: '/领取宗门俸禄' }] : []), home]]
+  };
+}
+
+export function receiptPage(weekly: boolean, status: string, lines: string[]) {
+  const page = weekly ? week : day;
+
+  return { title: page.label, sections: [{ lines: ['状态：' + status] }, { plain: true, lines }], footer: [[{ ...page, label: '查看' + page.label }], [home]] };
+}
+
+export async function runRoutine<T>(
+  event: GameEvent,
+  operation: RobotBusinessOperation,
+  args: Record<string, unknown>,
+  decode: (value: unknown) => T,
+  weekly: boolean,
+  present: (data: T) => Parameters<typeof buildBubble>[0]
+) {
+  const [message] = useMessage(event);
+  const [, next] = useEvent();
+  const page = weekly ? week : day;
+  const frame = { bid: event.UserId, isPrivate: isPrivateEvent(event), title: page.label };
+  const claim = operation !== 'guild.daily' && operation !== 'guild.weekly';
+  const render = adviceRenderer(async (reply: RobotMiddlewareReply) => {
+    const text = reply.text;
+    const noGuild = /未加入.*宗门|没有宗门|不在宗门/.test(text);
+    const uncertain = /暂时不可用|暂不可用|待核对|内部错误|响应不完整|超时|网络异常|暂时无法确认|服务.*(?:未配置|未初始化)/.test(text);
+    const status = noGuild
+      ? '尚未加入宗门'
+      : !claim
+        ? '加载失败'
+        : /已领取/.test(text)
+          ? '已领取'
+          : /没有可领取|暂无可领取/.test(text)
+            ? '暂无可领取奖励'
+            : uncertain
+              ? '结果待核对'
+              : '领取未完成';
+    const md = Format.createMarkdown().addBlockquote(section({ lines: ['状态：' + status, ...(text === status ? [] : [text])] }));
+
+    if (reply.heading) {
+      md.addNewline().addBold(reply.heading);
+    }
+    if (reply.quote && reply.quote !== text) {
+      md.addNewline().addBlockquote(Format.createMarkdown().addText(reply.quote));
+    }
+    appendMiddlewareBlocks(md, reply.blocks);
+    appendMiddlewareAdvice(md, reply.advice);
+    if (status === '结果待核对') {
+      md.addNewline().addText('请核对原回执和当前领取状态，避免重复提交。');
+    }
+    const buttons = [...reply.buttons, ...(noGuild ? [] : [{ ...page, label: claim ? '查看' + page.label : '重新加载' }])];
+    const unique = new Map(
+      buttons.filter(b => b.command !== home.command && (!claim || !/领取宗门|领取全部|一键领取/.test(b.command))).map(b => [b.command, b])
+    );
+
+    await message.send(FormatGui({ ...frame, content: md, footer: [[...unique.values()], [home]] }));
+  });
+  const handleError = async (error: unknown) => {
+    const text = getCommandBusinessErrorMessage(error);
+
+    if (text === undefined) {
+      return false;
+    }
+    await render(withBusinessRecovery(operation, { title: page.label, heading: '', text, buttons: [], advice: [] }));
+
+    return true;
+  };
+  let result;
+
+  try {
+    result = await runRobotBusiness(event, operation, args, decode, next, render, undefined, handleError);
+  } catch (error) {
+    logger.error('宗门任务请求失败:', error);
+    await render({ title: page.label, heading: '', text: claim ? '暂时无法确认奖励是否到账。' : '暂时无法获取任务进度。', buttons: [], advice: [] });
+
+    return;
+  }
+  if (!result.handled) {
+    await message.send(buildBubble({ ...frame, ...present(result.data) }));
+  }
+}
