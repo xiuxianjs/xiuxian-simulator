@@ -93,10 +93,10 @@ for (const isPrivate of [false, true]) for (const shape of ['list', 'empty-list'
     assert.equal(requests.length, 1);
     if (shape !== 'cancel') assert.ok(view.text.includes('测试功法'), view.text);
     if (shape.endsWith('list') || shape === 'no-charms') {
-      assert.ok(view.text.includes('选择词条消耗换词符×1'));
+      assert.ok(view.text.includes('选词即消耗换词符 ×1'));
       assert.ok(view.text.includes('没有可用未激活词条时才使用已激活词条池'));
       assert.ok(!view.text.includes('概率较低'));
-      assert.ok(view.text.includes('取消不返还'));
+      assert.ok(view.text.includes('放弃结果不退符'));
       if (shape === 'empty-list') { assert.ok(view.text.includes('当前没有可选择的词条')); assert.ok(!view.commands.includes('/换词 2 物攻')); }
       else assert.ok(view.commands.includes('/换词 2 物攻'));
       if (shape === 'no-charms') { assert.ok(view.text.includes('换词符 0 张')); assert.ok(view.commands.includes('/储物袋')); }

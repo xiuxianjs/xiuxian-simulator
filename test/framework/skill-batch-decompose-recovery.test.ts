@@ -8,7 +8,8 @@ import { businessEnvelope, gameFixture } from './fixture';
 before(() => mock.timers.enable({ apis: ['setTimeout'] }));
 after(async () => { mock.timers.reset(); await shutdownLogger(); });
 const options = { success: true, message: '原预览', totalCount: 2, processCount: 2, remainingCount: 0, totalExp: 4000, gradeBreakdown: [{ id: 1, gradeName: '下品', level: 1, count: 2 }], estimatedItems: [{ itemId: 1, name: '功法残页', quantity: 4, expValue: 1000 }] };
-const preview = { mode: 'preview', options, preview: options, selectedGrade: { id: 1, name: '下品' } };
+const reference='r1_1_e_abc_0123456789abcdef01234567';
+const preview = { mode: 'preview', reference, options, preview: options, selectedGrade: { id: 1, name: '下品' } };
 const receipt = { success: true, message: '成功分解2本功法', decomposedCount: 2, remainingCount: 0, totalExp: 4000, items: options.estimatedItems };
 const noWrites = (commands: string[]) => assert.ok(!commands.some(command => command === '/确认分解' || /^\/(?:分解功法|解锁|换下)/.test(command)));
 for (const isPrivate of [false, true]) for (const reason of ['暂无可分解的功法', '无效的品级：不存在', '预览失败', '分解预览与确认品级范围不一致']) for (const wire of ['http', 'feedback']) {
@@ -18,7 +19,7 @@ for (const isPrivate of [false, true]) for (const reason of ['暂无可分解的
   const result = await app.runHandler(batch, event);
   const view = inspectMessage(result.messages[0].nodes);
   assert.equal(requests.length, 1); assert.ok(requests[0].path.endsWith('/skill-books.batch-decompose-query'));
-  assert.deepEqual(requests[0].body.arguments, { gradeName: '下品' }); assert.ok(requests[0].idempotencyKey);
+  assert.deepEqual(requests[0].body.arguments, { bindPreview:true, gradeName: '下品' }); assert.ok(requests[0].idempotencyKey);
   assert.ok(view.text.includes(reason.startsWith('无效的品级：') ? '请选择有效的功法品级' : reason)); assert.doesNotMatch(view.text, /无效的品级：不存在/); assert.ok(view.text.includes('不自动解锁或换下')); assert.ok(view.text.includes('新预览仍需你确认'));
   for (const command of ['/储物袋 功法', '/一键分解功法']) assert.ok(view.commands.includes(command)); noWrites(view.commands);
   assert.equal(result.messages[0].target?.targetId, isPrivate ? event.UserId : event.ChannelId);
@@ -61,15 +62,15 @@ for (const isPrivate of [false, true]) for (const outcome of ['unknown', 'intern
  const event = isPrivate ? app.events.privateMessage({ text: '/一键分解功法 下品', platform: 'qq-bot' }) : app.events.groupMessage({ text: '/一键分解功法 下品', platform: 'qq-bot' });
  const first = await app.runHandler(batch, event);
  const firstView = inspectMessage(first.messages[0].nodes);
- assert.ok(firstView.text.includes('请在60秒内回复【/确认分解】或【/取消】'));
+ assert.ok(firstView.text.includes('请在 60 秒内发送 /确认分解 或 /取消。'));
  assert.ok(firstView.commands.includes('/取消'));
- assert.ok(firstView.text.includes('确认时重新筛选当前品级范围')); assert.ok(firstView.text.includes('预估总经验：4000')); assert.ok(firstView.commands.includes('/确认分解'));
+ assert.ok(firstView.text.includes('仅分解本次清单')); assert.ok(firstView.text.includes('预估总经验：4000')); assert.ok(firstView.commands.includes('/确认分解 '+reference));
  let result;
  if (outcome === 'timeout') result = await app.invoke(event, () => mock.timers.tick(60_000));
- else result = await app.dispatch(isPrivate ? app.events.privateMessage({ text: outcome === 'cancel' ? '/取消' : outcome === 'hint' ? '/别的消息' : '/确认分解', platform: 'qq-bot' }) : app.events.groupMessage({ text: outcome === 'cancel' ? '/取消' : outcome === 'hint' ? '/别的消息' : '/确认分解', platform: 'qq-bot' }));
+ else result = await app.dispatch(isPrivate ? app.events.privateMessage({ text: outcome === 'cancel' ? '/取消' : outcome === 'hint' ? '/别的消息' : '/确认分解 '+reference, platform: 'qq-bot' }) : app.events.groupMessage({ text: outcome === 'cancel' ? '/取消' : outcome === 'hint' ? '/别的消息' : '/确认分解 '+reference, platform: 'qq-bot' }));
  const view = inspectMessage(result.messages[0].nodes);
  assert.equal(requests.length, ['cancel', 'timeout', 'hint'].includes(outcome) ? 1 : 2);
- if (requests.length === 2) { assert.ok(requests[1].path.endsWith('/skill-books.batch-decompose')); assert.deepEqual(requests[1].body.arguments, { gradeId: '1' }); assert.ok(requests[1].idempotencyKey); }
+ if (requests.length === 2) { assert.ok(requests[1].path.endsWith('/skill-books.batch-decompose-confirm-reference')); assert.deepEqual(requests[1].body.arguments, { reference }); assert.ok(requests[1].idempotencyKey); }
  if (['unknown', 'internal', 'false', 'too-many'].includes(outcome)) { assert.ok(view.text.includes('功法分解结果未获完整确认'), view.text); assert.ok(!view.text.includes('private SQL')); assert.ok(!view.text.includes('分解成功')); assert.ok(view.commands.includes('/储物袋 道具 功法养成')); }
  else if (outcome === 'changed') assert.ok(view.text.includes('不重复执行旧分解'));
  else if (outcome === 'empty') assert.ok(view.text.includes('不自动解锁或换下'));
@@ -91,14 +92,14 @@ for (const isPrivate of [false, true]) for (const mode of ['choose', 'all', 'int
  const event = isPrivate ? app.events.privateMessage({ text: '/一键分解功法' + (mode === 'all' ? ' 全部' : ''), platform: 'qq-bot' }) : app.events.groupMessage({ text: '/一键分解功法' + (mode === 'all' ? ' 全部' : ''), platform: 'qq-bot' });
  const result = await app.runHandler(batch, event);
  const view = inspectMessage(result.messages[0].nodes);
- assert.equal(requests.length, 1); assert.deepEqual(requests[0].body.arguments, { gradeName: mode === 'all' ? '全部' : '' });
+ assert.equal(requests.length, 1); assert.deepEqual(requests[0].body.arguments, { bindPreview:true, gradeName: mode === 'all' ? '全部' : '' });
  assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
  if (mode === 'choose') { for (const command of ['/一键分解功法 全部', '/一键分解功法 下品']) assert.ok(view.commands.includes(command)); noWrites(view.commands); }
  else if (mode === 'internal') { assert.ok(view.text.includes('预览未获完整确认')); assert.ok(!view.text.includes('private grade')); noWrites(view.commands); }
  else {
-  assert.ok(view.text.includes('全部品级')); assert.ok(view.commands.includes('/确认分解'));
+  assert.ok(view.text.includes('全部品级')); assert.ok(view.commands.includes('/确认分解 '+reference));
   const follow = await app.dispatch(isPrivate ? app.events.privateMessage({ text: '/确认分解', platform: 'qq-bot' }) : app.events.groupMessage({ text: '/确认分解', platform: 'qq-bot' }));
-  assert.equal(requests.length, 2); assert.deepEqual(requests[1].body.arguments, { gradeId: null });
+  assert.equal(requests.length, 2); assert.deepEqual(requests[1].body.arguments, { reference });
   assert.ok(inspectMessage(follow.messages[0].nodes).text.includes('分解成功'));
   assert.equal(follow.actions[follow.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
  }
@@ -116,7 +117,7 @@ for (const found of [true, false]) test(`分解提交超时后只查原回执 fo
   const result = await app.dispatch(app.events.groupMessage({ text: '/确认分解', platform: 'qq-bot' }));
   assert.equal(requests.length, found ? 3 : 5);
   const [, write, ...lookups] = requests;
-  assert.ok(write.path.endsWith('/skill-books.batch-decompose'));
+  assert.ok(write.path.endsWith('/skill-books.batch-decompose-confirm-reference'));
   assert.ok(write.idempotencyKey);
   for (const lookup of lookups) {
     assert.equal(lookup.path, write.path + '/receipt');

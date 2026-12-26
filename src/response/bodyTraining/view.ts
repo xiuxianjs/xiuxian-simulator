@@ -152,7 +152,7 @@ export function trainingScreen(v: TrainingView, pane: Pane, page: number): Scree
 
       return {
         line: `${tierNames[t.multiplier] ?? t.multiplier + ' 倍'} · 耗药力 ${displayAmount(t.cost)} · 进度 ${displayAmount(t.base)}${canSelect ? '' : ' · 暂不可选'}`,
-        actions: canSelect ? [button('选择', '确认 ' + ref)] : []
+        actions: canSelect ? [button('确认淬炼', '确认 ' + ref)] : []
       };
     });
 

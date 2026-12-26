@@ -94,13 +94,13 @@ for (const privateChat of [true, false]) test(`我的权益总览保留月卡并
   const event = privateChat ? app.events.privateMessage({ text: '/我的权益', platform: 'qq-bot' }) : app.events.groupMessage({ text: '/我的权益', platform: 'qq-bot' });
   const view = facts(await app.runHandler(rightsHandler, event), `/我的权益 private=${privateChat}`);
 
-  assert.match(view.text, /VIP 2 · 累计充值 ¥30\.00/);
-  assert.match(view.text, /月卡 · 生效中/);
-  assert.match(view.text, /金手指 · 未开通/);
-  assert.match(view.text, /灵脉租契 · 生效中/);
-  assert.match(view.text, /权益截止：2026-11-22/);
-  assert.match(view.text, /可领 2 天 · 灵晶 6000（可补领）/);
-  for (const command of ['/一键领取月卡', '/我的权益 月卡', '/我的权益 灵脉租契', '/充值 灵脉租契', '/灵脉租契 领取']) {
+  assert.match(view.text, /等级：VIP 2 ‹我的特权›/);
+  assert.match(view.text, /有效期：月卡剩 23 天/);
+  assert.match(view.text, /状态：金手指未开通/);
+  assert.match(view.text, /灵脉租契生效中/);
+  assert.match(view.text, /待领取：月卡 1 天/);
+  assert.match(view.text, /待领取：灵脉租契 2 天 ‹领取租契灵晶›/);
+  for (const command of ['/一键领取月卡', '/我的权益 月卡', '/我的权益 灵脉租契', '/充值', '/灵脉租契 领取']) {
     assert.ok(view.commands.includes(command), command);
   }
   assert.equal(requests.length, 4);
@@ -111,9 +111,9 @@ test('总览租契查询失败保留原月卡权益，不把未知状态冒充�
   const { app } = await gameFixture(t, request => request.path.endsWith('/membership.rights') ? businessEnvelope(request.bid, membership()) : {});
   const view = facts(await app.runHandler(rightsHandler, app.events.privateMessage({ text: '/我的权益', platform: 'qq-bot' })), '总览租契状态未知');
 
-  assert.match(view.text, /月卡 · 生效中/);
-  assert.match(view.text, /灵脉租契 · 状态暂未获取/);
-  assert.doesNotMatch(view.text, /灵脉租契 · 未开通/);
+  assert.match(view.text, /有效期：月卡剩 23 天/);
+  assert.match(view.text, /状态：灵脉租契暂未获取/);
+  assert.doesNotMatch(view.text, /灵脉租契未开通/);
   assert.ok(view.commands.includes('/一键领取月卡'));
   assert.ok(!view.commands.includes('/灵脉租契 领取'));
 });
@@ -134,9 +134,9 @@ test('总览租契领域拒绝和异常身份都只显示未知，不另发反�
     });
     const view = facts(await app.runHandler(rightsHandler, app.events.privateMessage({ text: '/我的权益', platform: 'qq-bot' })), `租契只读隔离 ${mode}`);
 
-    assert.match(view.text, /月卡 · 生效中/);
-    assert.match(view.text, /灵脉租契 · 状态暂未获取/);
-    assert.doesNotMatch(view.text, /灵脉租契 · 生效中|租契查询拒绝/);
+    assert.match(view.text, /有效期：月卡剩 23 天/);
+    assert.match(view.text, /状态：灵脉租契暂未获取/);
+    assert.doesNotMatch(view.text, /灵脉租契生效中|租契查询拒绝/);
     assert.ok(!view.commands.includes('/灵脉租契 领取'));
     assert.ok(view.commands.includes('/我的权益 灵脉租契'));
     assert.equal(requests.length, 4);
@@ -243,7 +243,7 @@ test('所选租契加载失败明确说明，不假装未开通且不加载旧�
   const { view } = await selected(t, '/我的权益 灵脉租契', {});
 
   assert.match(view.text, /灵脉租契权益暂未获取/);
-  assert.doesNotMatch(view.text, /灵脉租契 · 未开通/);
+  assert.doesNotMatch(view.text, /灵脉租契未开通/);
 });
 
 test('收益日历非法页码在请求前拒绝，不悄悄打开旧权益总览', async t => {

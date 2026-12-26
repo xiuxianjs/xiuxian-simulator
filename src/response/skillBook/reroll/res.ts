@@ -169,7 +169,7 @@ export default onResponse(selects, async e => {
         lines: [
           `功法：【${result.skillBook.name}】【${result.skillBook.grade}】【${result.skillBook.realm}】`,
           `当前持有：换词符 ${result.ownedCount} 张`,
-          '选择词条消耗换词符×1 · 取消不返还',
+          '消耗：选词即消耗换词符 ×1，放弃结果不退符。',
           '可替换词条'
         ]
       }
@@ -220,7 +220,7 @@ export default onResponse(selects, async e => {
       title: '功法换词',
       sections: [{ title: '换词预览', lines }],
       footer: [
-        { label: '确认', command: `/确认换词 ${skillBookId}` },
+        { label: '确认替换', command: `/确认换词 ${skillBookId}` },
         { label: '取消', command: '/取消换词' }
       ]
     })

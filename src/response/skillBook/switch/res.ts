@@ -110,7 +110,7 @@ const createSwitchHandler = (skillTypeName: string) => {
     const response = await runRobotBusiness(
       e,
       'skill-books.switch',
-      { skillType: skillTypeName, bookId: skillBookIdStr ?? null, confirm: confirmArg ?? null },
+      { skillType: skillTypeName, bookId: skillBookIdStr ?? null, confirm: skillBookIdStr ? '确认' : null },
       value => {
         if (!value || typeof value !== 'object' || Array.isArray(value)) {
           throw new Error('切换功法响应不完整');
@@ -187,11 +187,11 @@ const createSwitchHandler = (skillTypeName: string) => {
         const { result: switchResult } = result.data;
 
         // 构建成功消息
-        let successMessage = `✅ 切换成功\n\n【${switchResult.skillBook?.name}】\n类型: ${switchResult.skillBook?.skillType}`;
+        let successMessage = `✅ 切换成功\n功法：${switchResult.skillBook?.name}\n类型：${switchResult.skillBook?.skillType}`;
 
         // 如果替换了旧功法
         if (switchResult.oldSkillBook) {
-          successMessage += `\n\n已将【${switchResult.oldSkillBook.name}】切换为已学习状态`;
+          successMessage += `\n\n原功法：${switchResult.oldSkillBook.name} · 已学习`;
         }
 
         const sections = [{ lines: successMessage.split('\n') }, ...(switchResult.recoveryChanges?.length ? [{ lines: switchResult.recoveryChanges }] : [])];
@@ -202,7 +202,10 @@ const createSwitchHandler = (skillTypeName: string) => {
             bid,
             title: '',
             sections,
-            footer: [{ label: '查看我的功法', command: '/我的功法' }]
+            footer: [
+              ...(switchResult.oldSkillBook ? [{ label: '切回原功法', command: '/切换' + skillTypeName + ' ' + switchResult.oldSkillBook.id }] : []),
+              { label: '查看我的功法', command: '/我的功法' }
+            ]
           })
         );
       }

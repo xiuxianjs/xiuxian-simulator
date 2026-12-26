@@ -78,8 +78,10 @@ test('宗门领导与退宗操作保持服务端规则、确认分支及五键',
   const { app, requests } = await gameFixture(t, req => businessEnvelope(req.bid, data, reply ? [reply] : []));
   await app.mount({ responseRouter: app.run(createGameRouter).router });
   const cases = [
+    {cmd:'/取消解散宗门',data:{deleted:true},lines:['已取消解散宗门操作'],actions:['/我的宗门']},
+    {cmd:'/取消宗主转让',data:{deleted:true},lines:['已取消宗主转让操作'],actions:['/我的宗门']},
     { cmd: '/宗主转让', data: candidates, lines: ['青云门 #12', '候选序号 1', '青竹', '本周活跃：23', '累计贡献：120', '冷却7天'], actions: ['/宗主转让 1'] },
-    { cmd: '/宗主转让 1', data: transferPreview, lines: ['待确认转让', '目标：青竹', '确认有效期：60秒', '自己降为弟子'], actions: ['/宗主转让 1'] },
+    { cmd: '/宗主转让 1', data: transferPreview, lines: ['待确认转让', '目标：青竹', '确认有效期：60秒', '自己降为弟子'], actions: ['/宗主转让 1','/取消宗主转让'] },
     { cmd: '/宗主转让 1', data: transferReceipt, lines: ['转让成功', '新宗主：青竹 #19', '你的职位：弟子'], actions: ['/宗门成员列表'] },
     { cmd: '/宗主转让 1', reply: feedback('宗主转让冷却中，还需等待3天'), lines: ['操作未完成', '还需等待3天'], actions: ['/我的宗门'] },
     { cmd: '/宗主转让 1', data: {}, lines: ['结果待核对'], actions: ['/宗门成员列表'] },
@@ -122,4 +124,21 @@ test('宗门领导与退宗操作保持服务端规则、确认分支及五键',
       if (item.lines.includes('结果待核对')) assert.ok(!view.commands.includes(item.cmd));
     }
   assert.equal(requests.length, cases.length * 2);
+});
+
+test('创建宗门先展示服务端总价，原确认按钮只提交引用',async t=>{
+ const reference='r1_1_gc_abc_0123456789abcdef01234567';
+ const {app,requests}=await gameFixture(t,req=>businessEnvelope(req.bid,requests.length===1?
+   {outcome:'preview',quote:{name:'青云门',cost:100,reference}}:
+   {outcome:'result',receipt:{name:'青云门',guildId:12}}));
+ await app.mount({responseRouter:app.run(createGameRouter).router});
+ const send=async(text:string)=>inspectMessage((await app.dispatch(app.events.privateMessage({text,platform:'qq-bot'}))).messages[0].nodes);
+ const view=await send('/创建宗门 青云门');
+ assert.match(view.text,/消耗：100 灵石/);
+ assert.deepEqual(requests[0].body.arguments,{previewName:'青云门'});
+ const button=view.commands.find(c=>c.startsWith('/创建宗门 确认 '));
+ assert.equal(button,'/创建宗门 确认 '+reference);
+ assert.ok(button&&[...button].length<=80);
+ assert.match((await send(button)).text,/创建成功/);
+ assert.deepEqual(requests[1].body.arguments,{reference});
 });

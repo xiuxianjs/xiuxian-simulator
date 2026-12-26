@@ -197,6 +197,25 @@ export default onResponse(selects, async event => {
     );
 
     if (!result.handled) {
+      if (parsed.operation === 'fishing.preview' && parsed.input.kind === 'fish-lock' && result.data.confirmationRef) {
+        const changed = await runRobotBusiness(
+          event,
+          'fishing.confirm',
+          { ref: result.data.confirmationRef },
+          parseFishingView,
+          next,
+          async reply => {
+            await send(errorBubble({ bid: event.UserId, isPrivate: isPrivateEvent(event), title: '渔获锁定状态未更新', reason: reply.text, footer: back }));
+          },
+          createBackendRequestContext(event, 'fishing.confirm')
+        );
+
+        if (!changed.handled) {
+          await send(fishingBubble(changed.data, event));
+        }
+
+        return;
+      }
       await send(fishingBubble(result.data, event));
     }
   } catch (error) {
@@ -217,6 +236,19 @@ export default onResponse(selects, async event => {
           reason: original ? '说明：领取结果待核对，可查看补给记录或重试原领取。' : '说明：暂未获取每日补给，请稍后刷新。',
           actions: original ? [{ label: '重试原领取', command: original, autoEnter: false }] : undefined,
           footer: [{ label: '查看每日补给', command: '/垂钓 每日补给', autoEnter: false }, ...back]
+        })
+      );
+
+      return;
+    }
+    if (parsed.operation === 'fishing.preview' && parsed.input.kind === 'fish-lock') {
+      await send(
+        errorBubble({
+          bid: event.UserId,
+          isPrivate: isPrivateEvent(event),
+          title: '渔获状态待核对',
+          reason: '说明：请查看渔获详情，核对锁定状态。',
+          footer: back
         })
       );
 

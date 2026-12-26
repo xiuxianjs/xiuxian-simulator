@@ -35,10 +35,10 @@ const received = {
 };
 const records = { list: [sent, received], page: 1, totalPages: 2, total: 6 };
 const empty = { list: [], page: 1, totalPages: 1, total: 0 };
-const preview = { mode: 'preview', productId: 501, name: '同心礼', unitPrice: 3, totalPrice: 6, grantQuantity: 4, count: 2 };
+const preview = { mode:'quote',reference:'r1_1_s_abc_0123456789abcdef01234567',preview:{shopCode:'DAOLV',productId:501,name:'同心礼',paid:'6 TONGXIN',granted:4,buyCount:2}};
 const receipt = { mode: 'result', name: '同心礼', paid: '6 TONGXIN', granted: 4, buyCount: 2 };
 const feedback = (text: string, buttons: { label: string; command: string }[] = []) => ({ title: '', heading: '', text, buttons, advice: [] });
-const confirm = '/道侣商店兑换 501 2 确认';
+const confirm = '/道侣商店兑换 确认 '+preview.reference;
 test('赠礼记录和兑换真实路由展示对象、收益、确认、失败和待核对', async t => {
   let data: unknown;
   let reply: ReturnType<typeof feedback> | undefined;
@@ -86,17 +86,17 @@ test('赠礼记录和兑换真实路由展示对象、收益、确认、失败�
     {
       cmd: '/道侣商店兑换 501 2',
       data: preview,
-      texts: ['同心礼 #501', '待确认兑换', '兑换份数：2', '单价：3 同心值', '消耗：6 同心值', '获得：同心礼 ×4', '取消返回不扣同心值'],
+      texts: ['同心礼 #501', '待确认兑换', '兑换份数：2', '合计：6 同心值', '获得：同心礼 ×4', '报价变化需重新预览'],
       actions: [confirm, '/商店 道侣']
     },
-    { cmd: confirm, data: receipt, texts: ['兑换成功', '兑换份数：2', '消耗：6 同心值', '获得：同心礼 ×4'], actions: ['/储物袋', '/商店 道侣'] },
+    { cmd: confirm, data: {reference:preview.reference,result:receipt}, texts: ['兑换成功', '兑换份数：2', '消耗：6 同心值', '获得：同心礼 ×4'], actions: ['/储物袋', '/商店 道侣'] },
     { cmd: confirm, reply: feedback('同心值不足'), texts: ['兑换未完成', '同心值不足'], actions: ['/商店 道侣', '/道侣任务'] },
     { cmd: confirm, reply: feedback('已超过商品限购数量'), texts: ['兑换未完成', '已超过商品限购数量'], actions: ['/商店 道侣'] },
     { cmd: confirm, reply: feedback('当前没有道侣'), texts: ['兑换未完成', '当前没有道侣'], actions: [] },
     { cmd: confirm, reply: feedback('游戏服务暂时不可用，请稍后重试。'), texts: ['结果待核对'], actions: ['/储物袋', '/商店 道侣'] },
     { cmd: confirm, data: {}, texts: ['结果待核对'], actions: ['/储物袋'] },
-    { cmd: confirm, data: preview, texts: ['结果待核对'], actions: ['/储物袋'] },
-    { cmd: '/道侣商店兑换 501 2', data: { ...preview, count: 3 }, texts: ['兑换预览加载失败'], actions: ['/商店 道侣'] }
+    { cmd: '/道侣商店兑换 501 2 确认', data: preview, texts: ['待确认兑换'], actions: [confirm] },
+    { cmd: '/道侣商店兑换 501 2', data: { ...preview, preview:{...preview.preview,buyCount:3} }, texts: ['兑换预览加载失败'], actions: ['/商店 道侣'] }
   ];
   for (const item of cases)
     for (const priv of [true, false]) {
@@ -106,6 +106,10 @@ test('赠礼记录和兑换真实路由展示对象、收益、确认、失败�
         priv ? app.events.privateMessage({ text: item.cmd, platform: 'qq-bot' }) : app.events.groupMessage({ text: item.cmd, platform: 'qq-bot' })
       );
       assert.deepEqual(result.errors, []);
+      if(item.cmd===confirm){
+        assert.ok(requests.at(-1)?.path.endsWith('/shops.purchase'));
+        assert.deepEqual(requests.at(-1)?.body.arguments,{mode:'reference',reference:preview.reference});
+      }
       assert.equal(result.messages.length, 1, item.cmd);
       const output = result.messages[0];
       assert.equal(result.actions[output.actionIndex].results?.[0].code, ResultCode.Ok);

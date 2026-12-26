@@ -1,3 +1,4 @@
+import { isShopPurchaseReference, parseShopPurchaseReferenceResult } from '@src/api/bot/interaction-overview';
 import { useMessage } from '@src/utils/useMessage';
 import { isPrivateEvent } from '@src/utils/privateEvent';
 import { getCommandBusinessErrorMessage } from '@src/utils/commandError';
@@ -25,7 +26,8 @@ export default onResponse(selects, async e => {
   const match = text.match(/道侣商店兑换\s+(\d+)(?:\s+(\d+))?(\s+确认)?$/);
   const productId = match ? Number(match[1]) : null;
   const count = match ? (match[2] ? Number(match[2]) : 1) : null;
-  const confirmed = Boolean(match?.[3]);
+  const original = /^[!！/#＃]?道侣商店兑换\s+确认\s+(\S+)$/.exec(text)?.[1];
+  const confirmed = Boolean(original);
   const back = [shop, backToCompanion];
   const pending = () => message.send(
       buildBubble({
@@ -67,11 +69,18 @@ export default onResponse(selects, async e => {
   };
 
   try {
+    if (original && (!isShopPurchaseReference(original) || [...text].length > 80)) {
+      await renderFeedback({ title: frame.title, heading: '', text: '确认编号无效，请重新选择商品。', buttons: [], advice: [] });
+
+      return;
+    }
     const response = await runRobotBusiness(
       e,
-      'companion.shop-purchase',
-      { mode: match ? 'purchase' : 'usage', productId, count, confirmed },
-      parseRobotCompanionShopPurchase,
+      original ? 'shops.purchase' : 'companion.shop-purchase',
+      original ? { mode: 'reference', reference: original } : { mode: match ? 'quote' : 'usage', productId, count, confirmed: false },
+      value => original
+          ? parseRobotCompanionShopPurchase({ ...parseShopPurchaseReferenceResult(value, original), mode: 'result' })
+          : parseRobotCompanionShopPurchase(value),
       next,
       adviceRenderer(renderFeedback),
       undefined,
@@ -93,12 +102,17 @@ export default onResponse(selects, async e => {
     const result = response.data;
 
     if (result.mode === 'preview') {
-      if (confirmed || !match || result.productId !== productId || result.count !== count) {
+      await pending();
+
+      return;
+    }
+    if (result.mode === 'quote') {
+      if (!match || result.productId !== productId || result.count !== count) {
         await pending();
 
         return;
       }
-      const confirmCmd = '/道侣商店兑换 ' + result.productId + (result.count > 1 ? ' ' + result.count : '') + ' 确认';
+      const confirmCmd = '/道侣商店兑换 确认 ' + result.reference;
 
       await message.send(
         buildBubble({
@@ -111,10 +125,9 @@ export default onResponse(selects, async e => {
               lines: [
                 '状态：待确认兑换。',
                 '兑换份数：' + result.count,
-                '单价：' + result.unitPrice + ' 同心值',
-                '消耗：' + result.totalPrice + ' 同心值',
+                '合计：' + displayCurrencyText(result.paid),
                 '获得：' + result.name + ' ×' + result.grantQuantity,
-                '说明：确认时按最新价格和资格结算，重新校验限购，取消返回不扣同心值。'
+                '时限：5 分钟内有效。报价变化需重新预览，取消不扣同心值。'
               ]
             }
           ],

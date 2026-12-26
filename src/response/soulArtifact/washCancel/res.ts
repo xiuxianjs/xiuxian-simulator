@@ -55,7 +55,7 @@ export default onResponse(selects, async e => {
           lines: [result.message],
           actions: [
             { label: '本命物信息', command: '本命物信息' },
-            { label: '重新洗涤', command: '本命物洗涤' }
+            { label: '再洗一次（不退石）', command: '本命物洗涤' }
           ]
         }
       ]

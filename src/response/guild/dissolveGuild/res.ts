@@ -2,7 +2,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotGuildDissolve } from '@src/api/bot/guild-leadership-end-robot-query';
 import { selects } from '@src/response/config';
 import { onResponse, useEvent } from 'alemonjs';
-import { guildMemberView, backToGuild } from '../memberView';
+import { backToGuild, guildMemberView } from '../memberView';
 
 const directory = { label: '查看宗门列表', command: '/宗门列表' };
 const profile = { label: '查看个人资料', command: '/我' };
@@ -35,7 +35,7 @@ export default onResponse(selects, async e => {
             ]
           }
         ],
-        [[{ label: '确认解散', command: '/解散宗门' }], [{ ...backToGuild, label: '返回宗门，等待确认失效' }]]
+        [[{ label: '确认解散', command: '/解散宗门' }], [{ command: '/取消解散宗门', label: '取消解散宗门' }, backToGuild]]
       );
 
       return;

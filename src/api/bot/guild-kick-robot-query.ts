@@ -7,6 +7,26 @@ export function parseRobotGuildKick(value: unknown) {
   }
   const row = value as Record<string, unknown>;
 
+  if (row.outcome === 'preview') {
+    const q = row.quote as Record<string, unknown>;
+
+    if (
+      !q ||
+      typeof q.name !== 'string' ||
+      typeof q.guildName !== 'string' ||
+      !q.guildName ||
+      typeof q.target !== 'number' ||
+      !Number.isSafeInteger(q.target) ||
+      q.target < 1 ||
+      typeof q.reference !== 'string' ||
+      !/^r1_[a-z0-9]+_gk_[a-z0-9]+_[a-f0-9]{24}$/.test(q.reference) ||
+      [...('/踢出成员 确认 ' + q.reference)].length > 80
+    ) {
+      throw new Error('踢出预览无效');
+    }
+
+    return { outcome: 'preview' as const, name: q.name, target: q.target, guildName: q.guildName, reference: q.reference };
+  }
   if (row.outcome === 'no_target') {
     return { outcome: 'no_target' as const };
   }

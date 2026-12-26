@@ -259,7 +259,7 @@ for (const isPrivate of [true, false])
     const tiers = await send('/百脉淬身 开始');
     assert.deepEqual(await send('/百脉淬身 开炉档位'), tiers);
     assert.ok(tiers.commands.includes('/百脉淬身 确认 ' + ref));
-    assert.match(tiers.text, /选择淬炼消耗\n+确认档位后立即结算。每日北京时间零点刷新次数。\n+> 正常 · 耗药力 30 · 进度 30 ‹选择›/);
+    assert.match(tiers.text, /选择淬炼消耗\n+确认档位后立即结算。每日北京时间零点刷新次数。\n+> 正常 · 耗药力 30 · 进度 30 ‹确认淬炼›/);
     assert.match(tiers.text, /加量 · 耗药力 60 · 进度 45 · 暂不可选\n/);
     const displayTiers = [
       ['正常', 1, 40, 40],
@@ -281,7 +281,7 @@ for (const isPrivate of [true, false])
     };
     const openTiers = await send('/百脉淬身 开始');
     for (const [label, , cost, base] of displayTiers) {
-      assert.ok(openTiers.text.includes(`> ${label} · 耗药力 ${cost} · 进度 ${base} ‹选择›`));
+      assert.ok(openTiers.text.includes(`> ${label} · 耗药力 ${cost} · 进度 ${base} ‹确认淬炼›`));
     }
     assert.deepEqual(openTiers.commands, [
       ...displayTiers.map(([, multiplier]) => '/百脉淬身 确认 ' + startRefs[multiplier]),

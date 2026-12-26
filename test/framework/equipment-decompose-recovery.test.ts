@@ -14,9 +14,9 @@ const cases = [
   { handler: single, command: '/分解装备', operation: 'equipment.decompose', args: { instanceId: null }, reason: '参数错误\n已装备或已锁定的装备无法分解', expected: '/储物袋 装备', text: '不使用模板ID或页内序号' },
   { handler: single, command: '/分解装备 x', operation: 'equipment.decompose', args: { instanceId: 'x' }, reason: '装备ID必须是大于0的数字', expected: '/储物袋 装备', text: '不生成示例ID分解按钮' },
   { handler: single, command: '/分解装备 101', operation: 'equipment.decompose', args: { instanceId: '101' }, reason: '分解请求未获确认\n\n重复提醒', expected: '/储物袋 装备', text: '不证明没有消耗或收益' },
-  { handler: batch, command: '/一键分解装备', operation: 'equipment.batch-decompose-query', args: { gradeName: '' }, reason: '暂无可分解的装备', expected: '/储物袋 装备', text: '不默认解锁或卸下装备' },
-  { handler: batch, command: '/一键分解装备 不存在', operation: 'equipment.batch-decompose-query', args: { gradeName: '不存在' }, reason: '无效的品级：不存在', expected: '/一键分解装备', text: '新预览仍需你确认' },
-  { handler: batch, command: '/一键分解装备 全部', operation: 'equipment.batch-decompose-query', args: { gradeName: '全部' }, reason: '预览失败', expected: '/一键分解装备', text: '不沿用过期确认' }
+  { handler: batch, command: '/一键分解装备', operation: 'equipment.batch-decompose-query', args: { bindPreview:true, gradeName: '' }, reason: '暂无可分解的装备', expected: '/储物袋 装备', text: '不默认解锁或卸下装备' },
+  { handler: batch, command: '/一键分解装备 不存在', operation: 'equipment.batch-decompose-query', args: { bindPreview:true, gradeName: '不存在' }, reason: '无效的品级：不存在', expected: '/一键分解装备', text: '新预览仍需你确认' },
+  { handler: batch, command: '/一键分解装备 全部', operation: 'equipment.batch-decompose-query', args: { bindPreview:true, gradeName: '全部' }, reason: '预览失败', expected: '/一键分解装备', text: '不沿用过期确认' }
 ];
 for (const entry of cases) for (const isPrivate of [false, true]) for (const mode of ['http', 'feedback']) {
   test(`${entry.command} ${mode} private=${isPrivate} ${entry.reason}`, async t => {
@@ -40,7 +40,8 @@ for (const entry of cases) for (const isPrivate of [false, true]) for (const mod
   });
 }
 const options = { success: true, message: '原预览', totalCount: 2, processCount: 2, remainingCount: 0, totalYield: 6, gradeBreakdown: [{ id: 1, gradeName: '一品', level: 1, count: 2 }] };
-const preview = { mode: 'preview', options, preview: options, selectedGrade: { id: 1, name: '一品' } };
+const reference='r1_1_d_abc_0123456789abcdef01234567';
+const preview = { mode: 'preview', reference, options, preview: options, selectedGrade: { id: 1, name: '一品' } };
 for (const isPrivate of [false, true]) for (const outcome of ['unknown', 'changed', 'cancel']) {
   test(`real subscription ${outcome} preserves state-first recovery private=${isPrivate}`, async t => {
     const { app, requests } = await gameFixture(t, request => requests.length === 1 ? businessEnvelope(request.bid, preview)
@@ -49,12 +50,12 @@ for (const isPrivate of [false, true]) for (const outcome of ['unknown', 'change
     const event = isPrivate ? app.events.privateMessage({ text: '/一键分解装备 一品', platform: 'qq-bot' }) : app.events.groupMessage({ text: '/一键分解装备 一品', platform: 'qq-bot' });
     const first = await app.runHandler(batch, event);
     assert.equal(first.messages.length, 1);
-    assert.ok(inspectMessage(first.messages[0].nodes).text.includes('确认时重新筛选当前范围'));
+    assert.ok(inspectMessage(first.messages[0].nodes).text.includes('仅分解本次清单，跳过升级或精炼装备'));
     const previewView = inspectMessage(first.messages[0].nodes);
-    assert.ok(previewView.text.includes('请在60秒内回复【/确认分解】或【/取消】'));
-    assert.ok(previewView.commands.includes('/确认分解'));
+    assert.ok(previewView.text.includes('请在 60 秒内发送 /确认分解 或 /取消。'));
+    assert.ok(previewView.commands.includes('/确认分解 '+reference));
     assert.ok(previewView.commands.includes('/取消'));
-    const follow = isPrivate ? app.events.privateMessage({ text: outcome === 'cancel' ? '/取消' : '/确认分解', platform: 'qq-bot' }) : app.events.groupMessage({ text: outcome === 'cancel' ? '/取消' : '/确认分解', platform: 'qq-bot' });
+    const follow = isPrivate ? app.events.privateMessage({ text: outcome === 'cancel' ? '/取消' : '/确认分解 '+reference, platform: 'qq-bot' }) : app.events.groupMessage({ text: outcome === 'cancel' ? '/取消' : '/确认分解 '+reference, platform: 'qq-bot' });
     const result = await app.dispatch(follow);
     assert.equal(requests.length, outcome === 'cancel' ? 1 : 2);
     assert.equal(result.messages.length, 1);
@@ -63,7 +64,7 @@ for (const isPrivate of [false, true]) for (const outcome of ['unknown', 'change
     assert.ok(view.commands.includes(outcome === 'unknown' ? '/储物袋 装备' : '/一键分解装备'));
     assert.ok(!view.commands.includes('/确认分解'));
     if (outcome !== 'cancel') {
-      assert.deepEqual(requests[1].body.arguments, { gradeId: '1' });
+      assert.deepEqual(requests[1].body.arguments, { reference });
       assert.ok(requests[1].idempotencyKey);
     }
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);

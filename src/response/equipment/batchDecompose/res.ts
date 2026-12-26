@@ -74,7 +74,14 @@ const response = onResponse(selects, async e => {
     const rawText = String(e.MessageText ?? '').trim();
     const argPart = rawText.replace(/^(!|！|\/|#|＃)?一键分解装备\s*/, '').trim();
 
-    const result = await runRobotBusiness(e, 'equipment.batch-decompose-query', { gradeName: argPart }, parseRobotEquipmentBatchQuery, parentNext, feedback);
+    const result = await runRobotBusiness(
+      e,
+      'equipment.batch-decompose-query',
+      { gradeName: argPart, bindPreview: true },
+      parseRobotEquipmentBatchQuery,
+      parentNext,
+      feedback
+    );
 
     if (result.handled) {
       return;
@@ -107,7 +114,19 @@ const response = onResponse(selects, async e => {
     }
 
     const selectedGrade = query.selectedGrade;
-    const gradeId = selectedGrade.id === 0 ? null : String(selectedGrade.id);
+    const reference = query.reference;
+
+    if (!reference || !/^r1_[a-z0-9]+_d_[a-z0-9]+_[a-f0-9]{24}$/.test(reference) || [...('/确认分解 ' + reference)].length > 80) {
+      await feedback({
+        title: '分解预览未完成',
+        heading: '',
+        text: '未取得原清单编号，请重新预览。',
+        buttons: [{ label: '重新预览', command: '/一键分解装备' }],
+        advice: []
+      });
+
+      return;
+    }
     const previewResult = { data: query.preview };
 
     /** 构建预览信息 */
@@ -125,11 +144,11 @@ const response = onResponse(selects, async e => {
       { bold: '范围内品级分布：' },
       ...previewResult.data.gradeBreakdown.map(gb => `• ${gb.gradeName} ×${gb.count}`),
       `📦 预估获得 矿石精华 ×${previewResult.data.totalYield}`,
-      '批量分解跳过已升级或精炼装备，确认时重新核对范围'
+      '范围：仅分解本次清单，跳过升级或精炼装备，清单变化需重新预览'
     );
 
     const confirmFooter = [
-      { label: '确认分解', command: '确认分解' },
+      { label: '确认分解', command: '确认分解 ' + reference },
       { label: '取消', command: '取消' }
     ] satisfies GuiButton[];
 
@@ -147,14 +166,14 @@ const response = onResponse(selects, async e => {
         }
         const choice = internalCommandText(event.MessageText).trim().replace(/^\//, '');
 
-        if (choice === '确认分解') {
+        if (choice === '确认分解' || choice === '确认分解 ' + reference) {
           clearTimeout(timeout);
 
           const [, hookNext] = useEvent();
           const result = await runRobotBusiness(
             event,
-            'equipment.batch-decompose',
-            { gradeId },
+            'equipment.batch-decompose-confirm-reference',
+            { reference },
             parseBackendEquipmentBatchDecompose,
             () => {
               // Subscription next() alone only reactivates it. Continue directly
@@ -229,7 +248,7 @@ const response = onResponse(selects, async e => {
 
         /** 提示回复确认或取消 */
         const hintFooter = [
-          { label: '确认分解', command: '确认分解' },
+          { label: '确认分解', command: '确认分解 ' + reference },
           { label: '取消', command: '取消' }
         ];
 

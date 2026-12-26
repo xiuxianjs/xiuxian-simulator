@@ -1067,7 +1067,7 @@ export function createGameRouter() {
       // captcha 层可直接枚举的一批固定入口
       captchaMatch.use(['解散宗门'], () => import('@src/response/guild/dissolveGuild/res'));
       captchaMatch.use(['退出宗门'], () => import('@src/response/guild/leaveGuild/res'));
-      captchaMatch.use(['取消退出宗门'], () => import('@src/response/guild/cancelLeave/res'));
+      captchaMatch.use(['取消退出宗门', '取消解散宗门', '取消宗主转让'], () => import('@src/response/guild/cancelLeave/res'));
       captchaMatch.use(['弹劾宗主'], () => import('@src/response/guild/impeachLeader/res'));
       captchaMatch.use(['宗主请假'], () => import('@src/response/guild/leaderLeave/res'));
       captchaMatch.use(['解散队伍'], () => import('@src/response/team/disbandTeam/res'));
