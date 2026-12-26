@@ -9,7 +9,8 @@ const stats = [
   ['speed', '速度']
 ] as const;
 const statLabels = new Map<string, string>(stats);
-const bloodlines = ['', '凡', '灵', '珍', '奇', '神'];
+
+export const bloodlines = ['', '凡', '灵', '珍', '奇', '神'];
 
 export function spiritPetBloodlineName(grade: number) {
   return bloodlines[grade] || '未知';
