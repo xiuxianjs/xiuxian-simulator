@@ -1,4 +1,5 @@
-import { parseRobotMarketBrowse, parseRobotMarketFishDetail } from '@src/api/bot/market-robot-query';
+import { parseMarketBubble } from '@src/api/bot/market-bubble-query';
+import { parseRobotMarketFishDetail } from '@src/api/bot/market-robot-query';
 import { selects } from '@src/response/config';
 import {
   appendMarketCommandGuide,
@@ -103,7 +104,7 @@ export default onResponse(selects, async e => {
         isPrivate,
         bid,
         title: parsed.title,
-      bar,
+        bar,
         content: Format.createMarkdown().addText(text),
         footer: fallbackFooter
       })
@@ -118,6 +119,7 @@ export default onResponse(selects, async e => {
         view,
         ...(view === 'browse'
           ? {
+              projection: 'bubble',
               categoryType: parsed.categoryKey?.type ?? '',
               categorySubtype: parsed.categoryKey?.subtype ?? '',
               keyword: parsed.keyword ?? '',
@@ -127,7 +129,7 @@ export default onResponse(selects, async e => {
             }
           : {})
       },
-      data => parseRobotMarketBrowse(data, view),
+      data => parseMarketBubble(data, view),
       next,
       async reply => {
         await sendFailure(reply.text);
@@ -161,7 +163,7 @@ export default onResponse(selects, async e => {
         isPrivate,
         bid,
         title: parsed.title,
-      bar,
+        bar,
         content: contentMd,
         footer: fallbackFooter
       })
@@ -196,7 +198,7 @@ export default onResponse(selects, async e => {
         isPrivate,
         bid,
         title: parsed.title,
-      bar,
+        bar,
         content: contentMd,
         footer
       })
@@ -241,10 +243,8 @@ export default onResponse(selects, async e => {
       }
       mktBtns.push({ label: '查看', command: `/珍宝楼 查看鱼类 ${it.listingId}`, autoEnter: false });
     } else {
-      const extra = it.attributeView;
-
-      if (extra?.attrText) {
-        lines.push(`属性：${extra.attrText}`);
+      if (it.attributeText) {
+        lines.push(`属性：${it.attributeText}`);
       }
       if (it.upgradeHint) {
         lines.push(`提示：${it.upgradeHint}`);

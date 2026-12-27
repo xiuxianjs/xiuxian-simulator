@@ -123,7 +123,7 @@ test('主动排序保留分类或关键词，翻页保留排序，切换分类�
     const material = sorted.nodes.flatMap(n => n.type === 'Markdown' ? n.value : []).find(n => n.type === 'MD.button' && n.value === '‹材料›');
     assert.ok(material?.type === 'MD.button' && material.options?.data);
     await render(material.options.data);
-    assert.deepEqual(requests.at(-1)?.body.arguments, { view: 'browse', categoryType: 'material', categorySubtype: '', keyword: '', sort: 'latest', page: '1' });
+    assert.deepEqual(requests.at(-1)?.body.arguments, { view: 'browse', projection: 'bubble', categoryType: 'material', categorySubtype: '', keyword: '', sort: 'latest', page: '1' });
   }
 });
 
@@ -219,7 +219,7 @@ test('珍宝楼鱼类沿用挂单行格式，查看页按挂单编号读取精�
   assert.ok(!publicPage.commands.some(command => command.startsWith('/选购 802')));
   assert.ok(publicPage.commands.includes('/珍宝楼 查看鱼类 802'));
   assert.deepEqual(requests.map(request => request.body.arguments), [
-    { view: 'browse', categoryType: '', categorySubtype: '', keyword: '', sort: 'latest', page: '1' }, { listingId: 801 }, { page: 1 }
+    { view: 'browse', projection: 'bubble', categoryType: '', categorySubtype: '', keyword: '', sort: 'latest', page: '1' }, { listingId: 801 }, { page: 1 }
   ]);
 });
 
@@ -259,4 +259,32 @@ test('搜索缺参和旧筛选指令提示页也保留同样四行按钮', async
     assert.equal((requests.at(-1)?.body.arguments as Record<string, unknown>).view, 'guide');
     assert.doesNotMatch(inspectMessage(result.messages[0].nodes).text, /示例|一级分类|二级分类/);
   }
+});
+
+test('珍宝楼完整与精简投影生成同样的文本和按钮', async t => {
+  const full = browse(1, [{ ...item, attributeView: { attrText: '攻击 +7', hidden: false } }]);
+  const projected = {
+    ...full,
+    items: [{
+      listingId: item.listingId, sellerName: item.sellerName, itemCategory: item.itemCategory,
+      itemCategoryLabel: item.itemCategoryLabel, templateItemId: item.templateItemId, itemName: item.itemName,
+      quantity: item.quantity, unitPriceAmount: item.unitPriceAmount, currencyName: item.currencyName,
+      canPurchase: item.canPurchase, attributeText: '攻击 +7'
+    }]
+  };
+  let data: unknown = full;
+  const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, data));
+  const render = async () => {
+    const result = await app.runHandler(handler, app.events.privateMessage({ text: '/珍宝楼', platform: 'qq-bot' }));
+    assert.equal(result.messages.length, 1);
+    return result.messages[0].nodes;
+  };
+  const original = await render();
+  data = projected;
+  const compact = await render();
+  assert.equal(requests.length, 2);
+  assert.equal((requests[1].body.arguments as Record<string, unknown>).projection, 'bubble');
+  assert.deepEqual(compact, original);
+  assert.match(inspectMessage(compact).text, /攻击 \+7/);
+  assert.ok(Buffer.byteLength(JSON.stringify(projected)) < Buffer.byteLength(JSON.stringify(full)));
 });
