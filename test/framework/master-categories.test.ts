@@ -27,7 +27,7 @@ const data = (): MasterInfoQueryData => {
   disciples[4].discipleResponseProgress.canLeaveWithoutPenalty = true;
   const history = Array.from({ length: 6 }, (_, i) => ({ targetName: `旧徒${i + 1}`, targetRealm: '金丹', displayTargetName: `旧徒${i + 1}`, displayTargetRealm: '金丹',
     status: 2, statusText: '已出师', startedAt: '2025-01-01', finishedAt: '2025-02-01', displayFinishedAt: '2025-02-01' }));
-  return { access: { allowed: true, realmName: '元婴' }, discipleSide: { ...relation(), masterName: '云师', masterRealm: '化神', displayMasterName: '云师', displayMasterRealm: '化神',
+  return { access: { allowed: true, realmName: '元婴' }, discipleSide: { ...relation(), masterUserId: 42, masterName: '云师', masterRealm: '化神', displayMasterName: '云师', displayMasterRealm: '化神',
     blessing: { percent: 5, expireAt: '2026-10-23T00:00:00+08:00', expireAtText: '2026-10-23 00:00' } }, discipleHistory: [],
     masterSide: { stats: { masterVirtueExp: 18, masterVirtueLevel: 1, activeDiscipleCount: 6, totalGraduatedCount: 6, totalAcceptedDiscipleCount: 12, discipleCap: 8 },
       virtueTitle: '初为人师', virtueProgress: { progressExp: 18, progressRequired: 20 }, disciples, history,
@@ -59,7 +59,7 @@ for (const privateChat of [false, true]) {
       }
     }
     assert.deepEqual(rows, [['‹▸总览›', '‹日常›', '‹师父›'], ['‹徒弟›', '‹履历›', '‹管理›']]);
-    assert.match(view.text, /师父 · 云师/);
+    assert.match(view.text, /师父 · 云师 #42/);
     assert.deepEqual(view.text.match(/‹▸[^›]+›/g), ['‹▸总览›']);
     assert.match(view.text, /门下 6\/8/);
     assert.match(view.text, /师门称号 · 桃李/);
@@ -91,7 +91,7 @@ test('徒弟与日常分页各五人，动作与真实目标、丹药消耗同�
   const run = async (text: string) => inspect(await app.runHandler(info, app.events.privateMessage({ text, platform: 'qq-bot' })));
   const list = await run('/我的师门 徒弟');
   assert.deepEqual(list.text.match(/‹▸[^›]+›/g), ['‹▸徒弟›']);
-  assert.match(list.text, /徒弟5/); assert.doesNotMatch(list.text, /徒弟6/);
+  assert.match(list.text, /徒弟5 #105/); assert.doesNotMatch(list.text, /徒弟6/);
   assert.ok(list.commands.includes('/我的师门 徒弟 2'));
   assert.ok(list.commands.includes('/我的师门 徒弟详情 101'));
   const last = await run('/我的师门 徒弟 2');

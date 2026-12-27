@@ -23,17 +23,28 @@ export default onResponse(selects, async e => {
     }
     result = loaded.data;
   } catch {
-    const md = Format.createMarkdown().addText('获取圣人榜失败，请稍后重试');
+    const md = Format.createMarkdown().addText('状态：加载失败 · 获取圣人榜失败，请稍后重试');
 
     appendMiddlewareAdvice(md, masterRecoveryTips('master.ranking', '获取圣人榜失败'));
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
+    void message.send(
+      FormatGui({
+        isPrivate,
+        bid,
+        title: '圣人榜',
+        content: md,
+        footer: [
+          { label: '重新查看', command: '/圣人榜' },
+          { label: '返回师门', command: '/我的师门' }
+        ]
+      })
+    );
 
     return;
   }
   const uid = e.uid as number;
   const md = Format.createMarkdown();
 
-  md.addBold('【圣人榜】');
+  md.addText('拜师前请核对境界与收徒名额。');
   md.addNewline();
 
   const view = rankingView(e.MessageText ?? '');
@@ -64,7 +75,10 @@ export default onResponse(selects, async e => {
           id: row.userId,
           suffix: `· ${row.virtueTitle}${row.userId === uid ? ' · 我' : ''}`,
           lines: [`师德：${row.masterVirtueExp} · 徒弟：${row.totalGraduatedCount + row.activeDiscipleCount}人`],
-          actions: [{ label: '查看资料', command: `/查看信息 ${row.userId}` }]
+          actions: [
+            { label: '查看资料', command: `/查看信息 ${row.userId}` },
+            ...(row.userId === uid ? [] : [{ label: '申请拜师', command: `/拜师 ${row.userId}`, autoEnter: false }])
+          ]
         })
       );
     });
@@ -77,7 +91,7 @@ export default onResponse(selects, async e => {
       title: '圣人榜',
       content: md,
 
-      footer: [backToRankings],
+      footer: [{ label: '返回师门', command: '/我的师门' }, backToRankings],
       nav: totalPages > 1 ? { current: page, total: totalPages, count: Math.min(50, result.top.length), command: '/圣人排行榜 {page}' } : undefined
     })
   );

@@ -22,7 +22,7 @@ const renderLineageNode = (md: ReturnType<typeof Format.createMarkdown>, node: L
   const relationStatusText = node.relationStatusText === '已出师' ? '已出师' : node.relationStatusText;
   const relationText = relationStatusText ? ` · ${relationStatusText}` : '';
 
-  md.addText(`${indent}${depth === 0 ? '始祖' : `第${depth}代`}：${node.userName}${selfText} · ${node.realmName}${relationText}`);
+  md.addText(`${indent}${depth === 0 ? '始祖' : `第${depth}代`}：${node.userName}${selfText} #${node.userId} · ${node.realmName}${relationText}`);
   md.addNewline();
 
   node.disciples.forEach(child => {
@@ -45,10 +45,21 @@ export default onResponse(selects, async e => {
     }
     result = loaded.data;
   } catch {
-    const md = Format.createMarkdown().addText('获取师谱失败，请稍后重试');
+    const md = Format.createMarkdown().addText('状态：加载失败 · 获取师谱失败，请稍后重试');
 
     appendMiddlewareAdvice(md, masterRecoveryTips('master.lineage', '获取师谱失败'));
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
+    void message.send(
+      FormatGui({
+        isPrivate,
+        bid,
+        title: '师谱',
+        content: md,
+        footer: [
+          { label: '重新查看', command: '/师谱' },
+          { label: '返回师门', command: '/我的师门' }
+        ]
+      })
+    );
 
     return;
   }
@@ -69,7 +80,7 @@ export default onResponse(selects, async e => {
   }
 
   const footer = [
-    { label: '我的师门', command: '/我的师门' },
+    { label: '返回师门', command: '/我的师门' },
     { label: '圣人榜', command: '/圣人榜' }
   ];
 

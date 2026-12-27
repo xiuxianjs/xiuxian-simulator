@@ -54,7 +54,8 @@ export function parseMasterInfo(value: unknown): MasterInfoQueryData {
   }
   if (
     (v.discipleSide &&
-      (typeof v.discipleSide.displayMasterName !== 'string' ||
+      ((v.discipleSide.masterUserId !== undefined && !Number.isSafeInteger(v.discipleSide.masterUserId)) ||
+        typeof v.discipleSide.displayMasterName !== 'string' ||
         typeof v.discipleSide.displayMasterRealm !== 'string' ||
         (v.discipleSide.blessing && typeof v.discipleSide.blessing.expireAtText !== 'string'))) ||
     (v.masterSide &&
