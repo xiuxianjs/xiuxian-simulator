@@ -8,10 +8,10 @@ import { parseApplyMasterCommand, masterMentionBid } from '@src/utils/masterComm
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseMasterTargetAction } from '@src/api/bot/master-actions';
 import { selects } from '@src/response/config';
-import { addOptions, FormatGui } from '@src/utils/messageHelper';
+import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useMention, useEvent } from 'alemonjs';
 
-const isPendingMasterApplyMessage = (message: string) => message.includes('等待对方同意') || message.includes('请等待回应');
+import { bindingLines, applicationStatus, back } from '../applicationView';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -23,16 +23,23 @@ export default onResponse(selects, async e => {
     text: string,
     usage = false,
     advice: RobotMiddlewareReply['advice'] = masterRecoveryTips('master.apply', text),
-    buttons: RobotMiddlewareReply['buttons'] = []
+    buttons: RobotMiddlewareReply['buttons'] = [],
+    facts: string[] = []
   ) => {
-    const md = Format.createMarkdown().addText(text);
+    const status = usage ? '选择师父' : applicationStatus(text);
+    const md = Format.createMarkdown()
+      .addText('状态：' + status)
+      .addNewline()
+      .addText(text);
 
-    if (isPendingMasterApplyMessage(text)) {
-      md.addNewline();
-      addOptions(md, [{ label: '我的师门', command: '/我的师门' }]);
+    for (const line of facts) {
+      md.addNewline().addText(line);
+    }
+    if (status === '结果待核对') {
+      md.addNewline().addText('请核对师门关系和原回执，避免重复申请。');
     }
     appendMiddlewareAdvice(md, advice);
-    await message.send(FormatGui({ isPrivate, bid, title: usage ? '【拜师】' : '', content: md, footer: buttons }));
+    await message.send(FormatGui({ isPrivate, bid, title: '拜师申请', content: md, footer: [buttons.filter(b => b.command !== back.command), [back]] }));
   };
   const targetBid = await masterMentionBid(mention);
 
@@ -50,7 +57,7 @@ export default onResponse(selects, async e => {
       return;
     }
     if (result.data.mode === 'suggestions') {
-      await message.send(targetSuggestionsBubble(e, '拜师', result.data.ids, result.data.reason));
+      await message.send(targetSuggestionsBubble(e, '拜师', result.data.ids, result.data.reason, undefined, [back]));
 
       return;
     }
@@ -59,8 +66,10 @@ export default onResponse(selects, async e => {
 
       return;
     }
-    await send(result.data.result.message);
-  } catch (error) {
-    await send(error instanceof Error ? error.message : '拜师申请失败');
+    const receipt = result.data.result;
+
+    await send(receipt.message, false, [], [], receipt.binding ? bindingLines(receipt.binding) : ['师父 UID：' + receipt.targetUid]);
+  } catch {
+    await send('暂时无法确认申请结果。');
   }
 });

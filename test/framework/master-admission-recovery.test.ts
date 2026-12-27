@@ -130,3 +130,26 @@ for (const entry of [{ handler: apply, command: '/拜师', text: '师父UID' }, 
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
   });
 }
+
+test('拜师审核拒绝保留申请人、原路由和常驻底栏', async t => {
+  const binding = { masterId: 1, masterName: '青云', masterRealm: '金丹', active: 1, cap: 2 };
+  const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, (r.body.arguments as { reject?: boolean }).reject
+    ? { outcome: 'decided', message: '已拒绝青竹的拜师申请', binding: { ...binding, discipleId: 2, discipleName: '青竹', discipleRealm: '筑基' } }
+    : { outcome: 'list', binding, received: [{ id: 31, fromUserId: 2, fromName: '青竹', fromRealm: '筑基' }] }));
+  const { createGameRouter } = await import('../../src/router');
+  await app.mount({ responseRouter: app.run(createGameRouter).router });
+  for (const text of ['/同意拜师', '/拒绝拜师 2']) {
+    const result = await app.dispatch(app.events.groupMessage({ text, platform: 'qq-bot' }));
+    assert.deepEqual(result.errors, []);
+    const view = inspectMessage(result.messages[0].nodes);
+    assert.ok(view.text.includes('青云 #1'));
+    assert.ok(view.text.includes('青竹 #2'));
+    assert.ok(view.text.includes('已用 1/2'));
+    assert.ok(view.commands.includes('/我的师门'));
+    assert.deepEqual(view.commands.slice(-5), ['/我','/属性面板','/查看主线','/我的活动','/商店']);
+    if (text === '/同意拜师') assert.ok(view.commands.includes('/拒绝拜师 2'));
+    else assert.ok(view.text.includes('已拒绝'));
+  }
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests[1].body.arguments, { discipleArg: '2', reject: true });
+});
