@@ -153,3 +153,36 @@ test('拜师审核拒绝保留申请人、原路由和常驻底栏', async t => 
   assert.equal(requests.length, 2);
   assert.deepEqual(requests[1].body.arguments, { discipleArg: '2', reject: true });
 });
+
+test('师门离开预览、取消与确认保持原目标和常驻底栏', async t => {
+  const reference = 'r1_1_me_1_' + 'a'.repeat(24);
+  const { app, requests } = await gameFixture(t, r => {
+    const expel = r.path.endsWith('master.expel');
+    const departure = { masterId: 1, masterName: '青云', discipleId: 2, discipleName: '青竹', experience: expel ? 0 : 100, virtue: 5, inactive: 1, cooldown: expel ? 3 : 5, expel };
+    return businessEnvelope(r.bid, (r.body.arguments as { reference?: string }).reference
+      ? { outcome: 'result', message: '关系已结束', departure }
+      : { outcome: 'preview', reference, departure });
+  });
+  const { createGameRouter } = await import('../../src/router');
+  app.actions.on('mention.get', () => [createResult(ResultCode.Ok, 'No mentions', [])]);
+  await app.mount({ responseRouter: app.run(createGameRouter).router });
+  for (const [command, cooldown] of [['/叛离师门', 5], ['/逐出师门 2', 3]] as const) {
+    const run = async (text: string) => {
+      const result = await app.dispatch(app.events.privateMessage({ text, platform: 'qq-bot' }));
+      assert.deepEqual(result.errors, []);
+      const view = inspectMessage(result.messages[0].nodes);
+      assert.deepEqual(view.commands.slice(-5), ['/我','/属性面板','/查看主线','/我的活动','/商店']);
+      assert.ok(view.commands.includes('/我的师门'));
+      return view;
+    };
+    const preview = await run(command);
+    assert.ok(preview.text.includes('青竹 #2'));
+    assert.ok(preview.text.includes('冷却：' + cooldown + '天'));
+    const confirm = preview.commands.find(c => c.endsWith(reference));
+    assert.ok(confirm && [...confirm].length <= 80);
+    const result = await run(confirm);
+    assert.ok(result.text.includes('操作成功'));
+    assert.ok(result.commands.includes('/我的师门 履历'));
+  }
+  assert.equal(requests.length, 4);
+});

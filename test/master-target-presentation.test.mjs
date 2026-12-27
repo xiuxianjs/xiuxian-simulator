@@ -39,7 +39,7 @@ test('master interactions preserve settlement facts and original confirmations',
   const bless = textOf(await render('bless', '/赐福 2', {outcome:'result',targetUid:2,message:'赐福',blessingEffect:{percent:5,hours:12},rewardExperience:1,virtueExperience:8,virtueLevel:1}));
   assert.ok(bless.includes('徒弟修为奖励：1')); assert.ok(bless.includes('「师门赐福」修为 +5% · 持续 12 小时')); assert.ok(bless.includes('当前师德：8'));
   for (const [name,command,message] of [['gift','赐丹','已赠予筑基丹×1'],['expel','逐出师门','已逐出师门']]) {
-    assert.ok(textOf(await render(name, `/${command} 2`, {outcome:'result',targetUid:2,message})).includes(message));
+    assert.ok(textOf(await render(name, `/${command} 2`, {outcome:'result',targetUid:2,message,...(name==='expel'?{departure:{masterId:1,masterName:'青云',discipleId:2,discipleName:'青竹',experience:0,virtue:5,inactive:1,cooldown:3,expel:true}}:{})})).includes(message));
   }
 });
 

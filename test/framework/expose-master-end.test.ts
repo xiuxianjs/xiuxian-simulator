@@ -10,8 +10,8 @@ import { gameExpose, GAME_EXPOSE_PROTOCOL } from '../../src/expose';
 after(() => shutdownLogger());
 const output = goTestFixture(['test', './internal/httpapi', '-run', '^TestRobotBusinessMaster(TargetsInteractionsInventoryAndReplay|QueriesGraduationRebelAndReplay)$', '-v', '-count=1'], { cwd: fileURLToPath(new URL('../../../xiuxian-game-server/', import.meta.url)), encoding: 'utf8', maxBuffer: 24 * 1024 * 1024 }).toString();
 const rows = [...output.matchAll(/ROBOT_MASTER(?:_TARGET)?_RESPONSE=([^|]+)\|([^|]+)\|(.+)/g)].map(row => ({ op: row[1], bid: row[2], envelope: JSON.parse(row[3]) }));
-const expel = rows.find(row => row.op === 'master.expel' && row.bid === 'player' && row.envelope.data.data?.targetUid === 2);
-const leave = rows.find(row => row.op === 'master.rebel' && row.bid === 'player' && row.envelope.data.success && row.envelope.data.branch === 'business');
+const expel = rows.find(row => row.op === 'master.expel' && row.envelope.data.data?.outcome !== 'preview' && row.bid === 'player' && row.envelope.data.data?.targetUid === 2);
+const leave = rows.find(row => row.op === 'master.rebel' && row.envelope.data.data?.outcome !== 'preview' && row.bid === 'player' && row.envelope.data.success && row.envelope.data.branch === 'business');
 assert.ok(expel && leave);
 test('师门关系操作保留实际目标、回执和重试范围', async t => {
   const app = createTestApp({ config: { 'qq-bot': { app_id: '123' }, 'xiuxian-game': { backend: { api_url: 'https://offline.invalid', robot_auth_token: 'offline' } } } });
