@@ -1,3 +1,4 @@
+import { originSuffix } from '@src/response/detailOrigin';
 import { PAGE_SIZE } from '@src/constants';
 import { useMessage } from '@src/utils/useMessage';
 import { parseBackendTeamBattleRecords } from '@src/api/bot/queries';
@@ -49,7 +50,7 @@ export default onResponse(selects, async e => {
             title: record.targetLabel,
             id: record.id,
             lines: battleRecordLines(record),
-            actions: [{ label: '查看详情', command: `/队伍战斗详情 ${record.id}` }]
+            actions: [{ label: '查看详情', command: `/队伍战斗详情 ${record.id}${originSuffix(page)}` }]
           }))
         ],
         nav: { current: data.currentPage, total: data.totalPages, count: data.total, command: '/队伍战斗记录 {page}' },

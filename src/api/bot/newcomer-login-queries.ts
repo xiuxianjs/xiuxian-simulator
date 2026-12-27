@@ -70,6 +70,7 @@ export function parseBackendNewcomerLoginView(view: unknown): NewcomerLoginView 
     ![view.eventDays, view.contentDays, view.currentDayIndex].every(Number.isSafeInteger) ||
     typeof view.timeRange !== 'string' ||
     typeof view.nextUnlockText !== 'string' ||
+    (view.claimAllCommand !== undefined && view.claimAllCommand !== '/新人任务领取 全部') ||
     (view.signInCommand !== undefined && typeof view.signInCommand !== 'string') ||
     typeof view.totalText !== 'string' ||
     !Array.isArray(view.overviewDays) ||

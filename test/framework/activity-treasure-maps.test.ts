@@ -63,10 +63,10 @@ for (const privateChat of [false, true]) test(`日活五档原奖励合并，第
   rows.forEach((line, index) => {
     assert.match(line, /灵石 x10、灵肥 x1/);
     assert.equal(line.includes('藏宝图 x1'), index >= 3);
-    assert.equal(view.commands.filter(command => command === `/领取日常活跃奖励 ${thresholds[index]}`).length, 1);
+    assert.equal(view.commands.filter(command => command === `/领取日常活跃奖励 ${thresholds[index]}`).length, 0);
   });
   assert.equal(view.text.match(/藏宝图 x1/g)?.length, 2);
-  for (const command of ['/日常活跃', '/周常活跃', '/一键领取日常活跃奖励', '/日常签到', '/更多']) assert.ok(view.commands.includes(command));
+  for (const command of ['/日常活跃', '/周常活跃', '/一键日常', '/任务面板 待办', '/更多']) assert.ok(view.commands.includes(command));
   assert.equal(requests.length, 1);
   assert.equal(requests[0].path, '/api/v2/robot/business/activity-points.daily');
   if (privateChat) previews.daily = { text: view.text, commands: view.commands, nodes, fixture: data };
@@ -79,7 +79,7 @@ test('原日活档位已领取时，新增普通图行不提供当日补领入�
   assert.equal(view.text.match(/藏宝图 x1/g)?.length, 2);
   assert.doesNotMatch(view.text, /补领/);
   assert.ok(!view.commands.some(command => command.startsWith('/领取日常活跃奖励 ')));
-  assert.ok(!view.commands.includes('/一键领取日常活跃奖励'));
+  assert.ok(!view.commands.includes('/一键日常'));
   assert.equal(requests.length, 1);
 });
 
@@ -89,7 +89,8 @@ test('同档仅一原奖励行可领时仍保留合并领取入口', async t => 
   const { app } = await gameFixture(t, request => businessEnvelope(request.bid, data));
   const { view } = facts(await app.runHandler(dailyHandler, app.events.privateMessage({ text: '/日常活跃', platform: 'qq-bot' })));
   assert.equal(view.text.match(/🔓\d+点 →/g)?.length, 5);
-  for (const points of thresholds) assert.equal(view.commands.filter(command => command === `/领取日常活跃奖励 ${points}`).length, 1);
+  for (const points of thresholds) assert.equal(view.commands.filter(command => command === `/领取日常活跃奖励 ${points}`).length, 0);
+  assert.equal(view.commands.filter(command => command === '/一键日常').length, 1);
 });
 
 test('日常任务显示完成奖励，未配置奖励的任务不增加奖励行', async t => {
@@ -108,7 +109,7 @@ test('日常任务显示完成奖励，未配置奖励的任务不增加奖励�
   assert.match(view.text, /◆ 挑战主线（1\/1）\+10活跃\n完成奖励：灵晶 ×1,100/);
   assert.match(view.text, /◇ 挑战通天塔（0\/1）\+10活跃\n完成奖励：灵晶 ×800/);
   assert.equal(view.text.match(/完成奖励：/g)?.length, 2);
-  assert.ok(!view.commands.includes('/一键领取日常活跃奖励'));
+  assert.ok(!view.commands.includes('/一键日常'));
 });
 
 test('周常第5任务读取服务端打劫目标25与当前进度，不改其他布局', async t => {
@@ -132,7 +133,7 @@ test('周常第5任务读取服务端打劫目标25与当前进度，不改其�
   assert.equal(view.text.split('\n').filter(line => /活跃$/.test(line) && /[◆◇]/.test(line)).length, 5);
   assert.ok(view.text.indexOf('周常任务示例4') < view.text.indexOf('打劫25次'));
   for (const [index, points] of thresholds.entries()) assert.ok(view.text.includes(`${points}点 → 灵石 x10、灵肥 x1、藏宝图 x${[2, 3, 5, 5, 5][index]}`));
-  assert.ok(view.commands.includes('/一键领取周常活跃奖励'));
+  assert.ok(view.commands.includes('/一键日常'));
   assert.equal(requests.length, 1);
   assert.equal(requests[0].path, '/api/v2/robot/business/activity-points.weekly');
   previews.weekly = { text: view.text, commands: view.commands, nodes, fixture: data };

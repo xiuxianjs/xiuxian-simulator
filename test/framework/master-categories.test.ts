@@ -100,12 +100,11 @@ test('徒弟与日常分页各五人，动作与真实目标、丹药消耗同�
   const daily = await app.runHandler(info, app.events.privateMessage({ text: '/我的师门 日常', platform: 'qq-bot' }));
   const view = inspect(daily);
   assert.ok(view.commands.includes('/我的师门 日常 2'));
-  for (const command of ['/传功 101', '/赐福 101', '/赐丹 101 培元丹', '/赐丹 101 筑基丹', '/一键传功', '/一键赐福', '/一键赐丹']) assert.ok(view.commands.includes(command), command);
-  assert.ok(view.commands.includes('/传功 103'), 'canGraduate does not itself close pre-Yuanying training');
-  for (const uid of [102, 104]) assert.ok(!view.commands.some(c => new RegExp(`^/(传功|赐福|赐丹) ${uid}( |$)`).test(c)));
+  for (const command of ['/一键传功', '/一键赐福', '/一键赐丹']) assert.equal(view.commands.filter(c => c === command).length, 1, command);
+  assert.ok(!view.commands.some(c => /^\/(传功|赐福|赐丹) /.test(c)));
   assert.ok(!view.commands.some(c => /^\/(逐出师门|同意出师|叛离师门)/.test(c)));
   const quotes = daily.messages[0].nodes.flatMap(n => n.type === 'Markdown' ? n.value.filter(c => c.type === 'MD.blockquote') : []);
-  const first = quotes.find(q => JSON.stringify(q).includes('/传功 101'));
+  const first = quotes.find(q => JSON.stringify(q).includes('徒弟1'));
   assert.ok(first);
   assert.match(JSON.stringify(first), /消耗元力丹×1/);
   assert.match(JSON.stringify(first), /消耗培元丹×2／筑基丹×1/);

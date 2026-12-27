@@ -83,7 +83,9 @@ export default onResponse(selects, async e => {
 
     if (data.remainingAttempts > 0) {
       footer.push({ label: '继续挑战', command: '/挑战凶兽' });
-      footer.push({ label: '打完剩余', command: '/挑战凶兽 全部' });
+      if (data.remainingAttempts > 1) {
+        footer.push({ label: '打完剩余', command: '/挑战凶兽 全部' });
+      }
     }
     footer.push({ label: '凶兽信息', command: '/凶兽' });
     footer.push({ label: '凶兽排行', command: '/凶兽排行' });
@@ -146,7 +148,9 @@ export default onResponse(selects, async e => {
   if (data.remainingAttempts > 0) {
     md.addNewline();
     footer.push({ label: '继续挑战', command: '/挑战凶兽' });
-    footer.push({ label: '打完剩余', command: '/挑战凶兽 全部' });
+    if (data.remainingAttempts > 1) {
+      footer.push({ label: '打完剩余', command: '/挑战凶兽 全部' });
+    }
   }
 
   md.addNewline();

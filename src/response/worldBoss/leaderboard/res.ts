@@ -34,7 +34,7 @@ export default onResponse(selects, async e => {
   }
   const md = Format.createMarkdown();
 
-  const { stageName, ranking, myRank, myDamage } = loaded.data;
+  const { stageName, ranking, myRank, myDamage, challengeAttempts = 0 } = loaded.data;
 
   md.addText(`🏆 凶兽伤害排行 · ${stageName}`);
   md.addNewline();
@@ -69,7 +69,8 @@ export default onResponse(selects, async e => {
       footer: [
         [
           { label: '凶兽信息', command: '/凶兽' },
-          { label: '挑战凶兽', command: '/挑战凶兽' }
+          ...(challengeAttempts > 0 ? [{ label: '挑战凶兽', command: '/挑战凶兽' }] : []),
+          ...(challengeAttempts > 1 ? [{ label: '打完剩余', command: '/挑战凶兽 全部' }] : [])
         ],
         [backToRankings]
       ]

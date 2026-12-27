@@ -54,7 +54,7 @@ for (const privateChat of [true, false]) {
     assert.match(view.text, /已确认完成 3\/3 次/);
     assert.match(view.text, /第2次 · 道友 · 打劫失败/);
     assert.match(view.text, /灵石\+100/); assert.match(view.text, /灵石\+40/);
-    assert.match(view.text, /修为 \+208/); assert.match(view.text, /暂存：青锋剑×1（尚未到手）/);
+    assert.match(view.text, /修为：208/); assert.match(view.text, /暂存：青锋剑×1（尚未到手）/);
     assert.match(view.text, /已确认消耗元力 75 · 今日剩余11\/14次/);
     for (let i = 1; i <= 3; i++) {
       assert.ok(view.commands.includes(`/争夺战报 ${70 + i}`));

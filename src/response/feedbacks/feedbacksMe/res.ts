@@ -37,7 +37,7 @@ export default onResponse(selects, async e => {
     return;
   }
   const result = loaded.data;
-  const items = result.feedbacks.map(item => feedbackEntry(item));
+  const items = result.feedbacks.map(item => feedbackEntry(item, false, result.currentPage));
   const outOfRange = result.currentPage > Math.max(1, result.totalPages);
 
   await message.send(

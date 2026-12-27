@@ -21,12 +21,16 @@ export default onResponse(selects, async e => {
   const args = referralInviteesArguments(e.MessageText ?? '');
   const [, next] = useEvent();
   const frame = { isPrivate: isPrivateEvent(e), bid: e.UserId, title: '我的邀请' };
+  const retry = args.page && args.page > 1 ? [{ label: '刷新本页', command: `/我的邀请 ${args.page}` }] : [];
   const renderFailure = (reply: RobotMiddlewareReply) => sendMiddlewareReply(
       e,
       {
         ...reply,
         title: frame.title,
-        buttons: [...reply.buttons, ...(!reply.buttons.some(button => button.command === back.command) ? [back] : [])]
+        buttons: [
+          ...reply.buttons,
+          ...[...retry, back].filter(action => ![...reply.buttons, ...reply.advice].some(button => button.command === action.command))
+        ]
       },
       'footer',
       true
@@ -57,7 +61,7 @@ export default onResponse(selects, async e => {
     const content = Format.createMarkdown().addText('状态：邀请列表加载失败。').addNewline().addText('服务暂时不可用，请稍后再试');
 
     appendMiddlewareAdvice(content, referralRecoveryTips('referral.invitees', '查询失败'));
-    await message.send(FormatGui({ ...frame, content, footer: [[back]] }));
+    await message.send(FormatGui({ ...frame, content, footer: [[...retry, back]] }));
 
     return;
   }
@@ -110,7 +114,10 @@ export default onResponse(selects, async e => {
       ...frame,
       sections,
       nav: outOfRange || data.total === 0 ? undefined : { current: data.page, total: pages, count: data.total, command: '/我的邀请 {page}' },
-      footer: [...(data.items.some(item => item.pendingRewards > 0) ? [[{ label: '领取奖励', command: '/领取邀请奖励' }]] : []), [back]]
+      footer: [
+        ...((data.hasPendingRewards ?? data.items.some(item => item.pendingRewards > 0)) ? [[{ label: '领取全部邀请奖励', command: '/领取邀请奖励' }]] : []),
+        [back]
+      ]
     })
   );
 });

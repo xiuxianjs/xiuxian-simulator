@@ -63,9 +63,8 @@ export default onResponse(selects, async e => {
       header: [{ label: '返回', command: '/凶兽' }],
       sections: [{ lines }],
       footer: [
-        { label: '凶兽信息', command: '/凶兽' },
-        { label: '挑战凶兽', command: '/挑战凶兽' },
-        { label: '打完剩余', command: '/挑战凶兽 全部' },
+        ...((loaded.data.challengeAttempts ?? 0) > 0 ? [{ label: '挑战凶兽', command: '/挑战凶兽' }] : []),
+        ...((loaded.data.challengeAttempts ?? 0) > 1 ? [{ label: '打完剩余', command: '/挑战凶兽 全部' }] : []),
         ...(claimableRewardCount > 0 ? [{ label: '领取奖励', command: '/领取凶兽奖励' }] : [])
       ]
     })

@@ -159,7 +159,7 @@ for (const actual of [2, 5]) {
     const message = result.messages[0];
     const view = inspectMessage(message.nodes);
     assert.ok(view.text.includes(`精力 -${actual * 3}`));
-    assert.ok(view.text.includes(`修为 +${actual * 10}`));
+    assert.ok(view.text.includes(`修为：${actual * 10}`));
     assert.equal(
       view.commands.includes('/扫荡秘境 #12 5'),
       actual === 5
@@ -194,7 +194,7 @@ test('免费秘境部分成功逐条附建议，不以重试抹掉已结算结�
   const view = inspectMessage(message.nodes);
   assert.ok(view.text.includes('1 个秘境 · 免费扫荡 2 次'));
   assert.ok(view.text.includes('溪谷'));
-  assert.ok(view.text.includes('扫荡 2 次 · 修为 +20'));
+  assert.match(view.text, /扫荡 2 次[\s\S]*修为：20/);
   assert.ok(view.text.includes('已高于该秘境允许范围'));
   assert.ok(view.text.includes('已经结算的次数和奖励'));
   assert.ok(!view.commands.includes('/扫荡免费秘境'));
@@ -331,6 +331,23 @@ for (const won of [false, true]) {
     assertSettlementNavigation(message.nodes, '/查看战斗过程 log-1', '/查看主线 1', '/主线挑战 1-1');
     if (!won) assert.ok(view.commands.includes('/我的境界'));
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
+  });
+}
+
+for (const remaining of [0, 1, 2]) {
+  test(`本章剩余 ${remaining} 个可领宝箱时只展示适用的整章领取入口`, async t => {
+    const chests = [1, 2, 3, 4].map(index => ({
+      index, requiredStars: index * 3, reward: 10, claimed: index === 1, unlocked: index <= remaining + 1
+    }));
+    const { app } = await gameFixture(t, request => businessEnvelope(request.bid, {
+      success: true, message: '领取成功', chapterNumber: 1, claimedIndexes: [1], totalReward: 10, chests
+    }));
+    const result = await app.runHandler(chest, app.events.privateMessage({ text: '/领取宝箱 1 1', platform: 'qq-bot' }));
+    const message = result.messages[0];
+    assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
+    const view = inspectMessage(message.nodes);
+    assert.equal(view.text.match(/灵晶×10/g)?.length, 4);
+    assert.deepEqual(view.commands.filter(c => c.startsWith('/领取宝箱 ')), remaining ? ['/领取宝箱 1'] : []);
   });
 }
 

@@ -1,3 +1,4 @@
+import { routine } from '@src/response/taskPanel/routine';
 import { isPrivateEvent } from '@src/utils/privateEvent';
 import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
@@ -27,10 +28,23 @@ export default onResponse(selects, async e => {
   const rawDetail = e.MessageText.trim().replace(/^[/#＃!！]?我的权益\s*/, '');
   const detail = rawDetail.replace(/\s+\d+$/, '');
   let refreshCommand = ['灵脉租契', '月卡', '月卡日历', '金手指'].includes(detail) ? `/我的权益 ${detail}` : '/我的权益';
+  const monthPage = Number(rawDetail.match(/^月卡日历\s+(\d+)$/)?.[1] ?? 1);
+
+  if (detail === '月卡日历' && Number.isSafeInteger(monthPage) && monthPage > 1) {
+    refreshCommand = `/我的权益 月卡日历 ${monthPage}`;
+  }
   const footer = manual([
     { label: '返回权益', command: '/我的权益' },
     { label: '充值', command: '/充值' }
   ]);
+  const recovery = () => manual([
+      { label: '刷新', command: refreshCommand },
+      ...(refreshCommand !== '/我的权益' ? [{ label: '返回权益', command: '/我的权益' }] : []),
+      { label: '我的订单', command: '/我的订单' }
+    ]);
+  const queryFailure = async (title: string, text: string) => {
+    await message.send(FormatGui({ isPrivate, bid, title, content: Format.createMarkdown().addText(text), footer: recovery() }));
+  };
   const send = async (title: string, content: ReturnType<typeof Format.createMarkdown>) => {
     await message.send(FormatGui({ isPrivate, bid, title, content, footer }));
   };
@@ -51,15 +65,21 @@ export default onResponse(selects, async e => {
         return;
       }
       refreshCommand = `/我的权益 灵脉租契日历 ${page}`;
-      const loaded = await runRobotBusiness(e, 'spirit-vein.calendar', { page }, parseSpiritVeinCalendar, next, reply => send('灵脉租契收益日历', Format.createMarkdown().addText(reply.text))
+      const loaded = await runRobotBusiness(e, 'spirit-vein.calendar', { page }, parseSpiritVeinCalendar, next, reply => queryFailure('灵脉租契收益日历', reply.text)
       );
 
       if (loaded.handled) {
         return;
       }
       const calendar = loaded.data;
+      const hasRewards =
+        calendar.claimableDays === undefined ? calendar.items.some(day => day.state === 'claimable' && day.spiritCrystal > 0) : calendar.claimableDays > 0;
 
-      block(['灵脉租契收益按北京时间逐日解锁，到期后仍可补领已解锁收益。', `已购权益共 ${calendar.totalDays} 个收益日`]);
+      block([
+        '灵脉租契收益按北京时间逐日解锁，到期后仍可补领已解锁收益。',
+        `已购权益共 ${calendar.totalDays} 个收益日`,
+        ...(calendar.claimableDays === undefined ? [] : [`全部页面可领取 ${calendar.claimableDays} 天`])
+      ]);
       for (const day of calendar.items) {
         block([
           `第 ${day.day} 天 · ${day.rewardDate} · ${{ claimed: '已领取', claimable: '可领取', upcoming: '未到领取日' }[day.state]}`,
@@ -77,7 +97,7 @@ export default onResponse(selects, async e => {
           content: md,
           nav: { current: calendar.page, total: calendar.totalPages, command: '/我的权益 灵脉租契日历 {page}', autoEnter: false },
           footer: manual([
-            ...(calendar.items.some(day => day.state === 'claimable' && day.spiritCrystal > 0) ? [{ label: '领取灵晶', command: '/灵脉租契 领取' }] : []),
+            ...(hasRewards ? [{ label: '一键领取全部灵晶', command: '/灵脉租契 领取' }] : []),
             { label: '权益详情', command: '/我的权益 灵脉租契' },
             { label: '查看续订', command: '/充值 灵脉租契' },
             { label: '我的订单', command: '/我的订单' }
@@ -88,8 +108,7 @@ export default onResponse(selects, async e => {
       return;
     }
     if (detail === '灵脉租契') {
-      const loaded = await runRobotBusiness(e, 'spirit-vein.overview', {}, parseSpiritVein, next, reply => send('灵脉租契详情', Format.createMarkdown().addText(reply.text))
-      );
+      const loaded = await runRobotBusiness(e, 'spirit-vein.overview', {}, parseSpiritVein, next, reply => queryFailure('灵脉租契详情', reply.text));
 
       if (loaded.handled) {
         return;
@@ -123,8 +142,7 @@ export default onResponse(selects, async e => {
 
       return;
     }
-    const loaded = await runRobotBusiness(e, 'membership.rights', {}, parseBackendRechargeRights, next, reply => send('我的权益', Format.createMarkdown().addText(reply.text))
-    );
+    const loaded = await runRobotBusiness(e, 'membership.rights', {}, parseBackendRechargeRights, next, reply => queryFailure('我的权益', reply.text));
 
     if (loaded.handled) {
       return;
@@ -149,13 +167,12 @@ export default onResponse(selects, async e => {
           ...(mc.daily.reviewRequired ? ['月卡购买记录待核对，暂不可领取，请联系管理员'] : [])
         ],
         [
-          ...(!mc.daily.reviewRequired && mc.daily.claimableCount > 0 ? [{ label: '领取月卡', command: '/一键领取月卡' }] : []),
+          ...(!mc.daily.reviewRequired && mc.daily.claimableCount > 0 ? [routine] : []),
           { label: detail === '月卡日历' ? '月卡详情' : '奖励日历', command: detail === '月卡日历' ? '/我的权益 月卡' : '/我的权益 月卡日历' }
         ]
       );
       if (detail === '月卡日历') {
-        const pageInput = e.MessageText.match(/月卡日历\s+(\d+)$/);
-        const page = Math.max(1, Math.min(Math.ceil(mc.daily.calendarState.length / 7) || 1, Number(pageInput?.[1] ?? 1)));
+        const page = Math.max(1, Math.min(Math.ceil(mc.daily.calendarState.length / 7) || 1, monthPage));
 
         for (const day of mc.daily.calendarState.slice((page - 1) * 7, page * 7)) {
           block([
@@ -222,7 +239,7 @@ export default onResponse(selects, async e => {
 
     addSummary('等级：VIP ' + data.vipLevel, { label: '我的特权', command: '/我的特权' });
     if (monthClaimable) {
-      addSummary('待领取：月卡 ' + mc.daily.claimableCount + ' 天', { label: '领月卡', command: '/一键领取月卡' });
+      addSummary('待领取：月卡 ' + mc.daily.claimableCount + ' 天', routine);
     }
     if (leaseCanClaim) {
       addSummary('待领取：灵脉租契 ' + lease.claimableDays + ' 天', { label: '领取租契灵晶', command: '/灵脉租契 领取' });
@@ -275,10 +292,7 @@ export default onResponse(selects, async e => {
         bid,
         title: '我的权益',
         content: Format.createMarkdown().addText(detail.startsWith('灵脉租契') ? '灵脉租契权益暂未获取，请稍后重试。' : '状态：权益暂未获取'),
-        footer: manual([
-          { label: '刷新', command: refreshCommand },
-          { label: '我的订单', command: '/我的订单' }
-        ])
+        footer: recovery()
       })
     );
   }

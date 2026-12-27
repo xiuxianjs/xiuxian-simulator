@@ -75,8 +75,8 @@ export default onResponse(selects, async e => {
 
       if (claimableCount > 0) {
         md.addNewline();
-        md.addText(`当前有 ${claimableCount} 个成就可一键领取。`);
-        footer.push({ label: '一键领取', command: '/一键领取成就' });
+        md.addText(`本分类可领 ${claimableCount} 个，领取时包含所有分类。`);
+        footer.push({ label: '领取全部分类', command: '/一键领取成就' });
       }
 
       void message.send(

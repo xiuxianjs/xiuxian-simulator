@@ -1,3 +1,4 @@
+import { routine } from '@src/response/taskPanel/routine';
 import { buildBubble } from '@src/response/presentation/bubble';
 import { commandText } from '@src/utils/commandPrefix';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
@@ -65,7 +66,18 @@ const CAVE_FORMATION_BUTTON: ActionButton = { label: '阵法', command: '/我的
 const CAVE_HOME_BUTTON: ActionButton = { label: '返回洞府', command: '/我的洞府', autoEnter: false };
 const CAVE_VISIT_BUTTON: ActionButton = { label: '访友', command: '/附近灵田', autoEnter: false };
 
-const TEND_BUTTON: ActionButton = { label: '一键打理', command: '/一键打理灵田' };
+const careLabels = new Set(['浇灌', '除虫', '除草']);
+const coveredByTend = ({ label }: { label: string }) => careLabels.has(label) || label === '收割';
+
+function coveredByBatch(label: string, batch: SendSelfCavePlotPageOptions['batchActions']) {
+  return (
+    label === '播种' ||
+    (label === '开垦' && batch?.canCultivate !== undefined) ||
+    (label === '加速' && batch?.canAccelerate === true) ||
+    (label === '升级' && batch?.canUpgrade === true)
+  );
+}
+const TEND_BUTTON: ActionButton = { ...routine, label: '一键日常含打理' };
 const ACCELERATION_BUTTON: ActionButton = { label: '一键加速', command: '/一键加速', autoEnter: false };
 const RIPEN_BUTTON: ActionButton = { label: '一键催熟', command: '/一键催熟', autoEnter: false };
 
@@ -104,6 +116,7 @@ function pickVisiblePlots(plots: CavePlotOverviewItem[] | undefined) {
 type SelfCavePlotContent = {
   sections: import('@src/response/presentation/sections').BubbleSection[];
   nav: ReturnType<typeof paginateCaveItems>['nav'];
+  constructionActions: ActionButton[];
   tendButtons: ActionButton[];
   accelerateButtons: ActionButton[];
   qqOperationButtons: ActionButton[];
@@ -135,7 +148,7 @@ function buildSelfCavePlotContent(
       sections.push({ plain: true, lines: [leadText] });
     }
     for (const notice of treasureEffects ?? []) {
-      sections.push({ lines: [notice.description, ...notice.benefits.map(benefit => ({ bold: benefit }))] });
+      sections.push({ plain: true, paragraph: true, lines: [notice.description, ...notice.benefits.map(benefit => ({ bold: benefit }))] });
     }
     for (const tip of advice ?? []) {
       sections.push({ lines: [tip.description], actions: [{ label: tip.command.replace(/^\//, ''), command: tip.command }] });
@@ -143,7 +156,7 @@ function buildSelfCavePlotContent(
   }
 
   const count = (label: string) => allPlots.filter(plot => plot.actions?.some(action => action.label === label)).length;
-  const careCount = allPlots.filter(plot => plot.actions?.some(action => ['浇灌', '除虫', '除草'].includes(action.label))).length;
+  const careCount = allPlots.filter(plot => plot.actions?.some(action => careLabels.has(action.label))).length;
   const summary = [
     ['可收获', count('收割')],
     ['待照料', careCount],
@@ -163,7 +176,9 @@ function buildSelfCavePlotContent(
   }
   sections.push({ plain: true, lines: statsLines });
 
+  const checkMaterials = batchActions?.canCultivate === false && availableActionLabels.has('开垦') && !advice?.some(tip => tip.command === '/储物袋');
   const constructionActions = [
+    ...(checkMaterials ? [{ label: '核对开垦材料', command: '/储物袋' }] : []),
     ...(batchActions?.canCultivate ? [{ label: '一键开垦', command: '/一键开垦', autoEnter: false }] : []),
     ...(batchActions?.canUpgrade ? [{ label: '一键升级', command: '/一键升级', autoEnter: false }] : [])
   ];
@@ -174,7 +189,8 @@ function buildSelfCavePlotContent(
 
   if (items.length > 0) {
     for (const plot of pagination.items) {
-      const dailyActions = plot.actions?.filter(action => action.label !== '升级') ?? [];
+      const dailyActions =
+        plot.actions?.filter(action => action.label !== '升级' && !coveredByTend(action) && !coveredByBatch(action.label, batchActions)) ?? [];
       const detail = plot.detail.replace(/\n升级至\d+阶需消耗[^\n]*/g, '');
       const actions = [
         ...dailyActions.map(action => ({ label: markdownButtonLabel(`${action.label}`), command: commandText(action.command) })),
@@ -192,18 +208,16 @@ function buildSelfCavePlotContent(
 
   return {
     sections,
+    constructionActions,
     nav: pagination.nav,
     tendButtons,
     accelerateButtons,
-    qqOperationButtons: [
-      ...(availableActionLabels.has('收割') ? [{ label: '一键收割', command: '/一键收割' }] : []),
-      ...(availableActionLabels.has('播种') ? [{ label: '播种空田', command: '/播种' }] : [])
-    ]
+    qqOperationButtons: [...(availableActionLabels.has('播种') ? [{ label: '播种空田', command: '/播种' }] : [])]
   };
 }
 export function sendSelfCavePlotPage(options: SendSelfCavePlotPageOptions) {
   const { title, bid, isPrivate, message, plots, leadText, stasisFormation } = options;
-  const { sections, nav, tendButtons, accelerateButtons, qqOperationButtons } = buildSelfCavePlotContent(
+  const { sections, constructionActions, nav, tendButtons, accelerateButtons, qqOperationButtons } = buildSelfCavePlotContent(
     plots,
     leadText,
     stasisFormation,
@@ -221,7 +235,9 @@ export function sendSelfCavePlotPage(options: SendSelfCavePlotPageOptions) {
 
     if (options.selectedPlotIndex !== undefined) {
       if (selected) {
-        const actions = (selected.actions ?? []).map(action => ({ label: markdownButtonLabel(`${action.label}`), command: commandText(action.command) }));
+        const actions = (selected.actions ?? [])
+          .filter(action => !coveredByTend(action))
+          .map(action => ({ label: markdownButtonLabel(action.label), command: commandText(action.command) }));
 
         modeSections.push({ lines: [`【${selected.plotIndex}】${selected.title}`, selected.detail], lineActions: [[], actions] });
       } else {
@@ -248,6 +264,7 @@ export function sendSelfCavePlotPage(options: SendSelfCavePlotPageOptions) {
         title: selected ? `第${selected.plotIndex}块灵田` : '药圃经营',
         sections: modeSections,
         footer: [
+          ...(selected?.actions?.some(coveredByTend) ? [TEND_BUTTON] : []),
           {
             label: '返回灵田',
             command:
@@ -275,10 +292,19 @@ export function sendSelfCavePlotPage(options: SendSelfCavePlotPageOptions) {
       topLines.push(options.cultivationCostText);
     }
     operationSections.push({ plain: true, lines: topLines });
+    const legacyCultivate = options.batchActions?.canCultivate === undefined;
+
+    if (constructionActions.length) {
+      operationSections.push({ lines: [], actions: constructionActions });
+    }
     for (const plot of pagination.items) {
       operationSections.push({
         lines: [`【${plot.plotIndex}】${plot.title}`, plot.detail],
-        lineActions: [(plot.actions ?? []).map(action => ({ label: markdownButtonLabel(`${action.label}`), command: commandText(action.command) }))]
+        lineActions: [
+          (plot.actions ?? [])
+            .filter(action => !coveredByTend(action) && !(legacyCultivate && action.label === '开垦') && !coveredByBatch(action.label, options.batchActions))
+            .map(action => ({ label: markdownButtonLabel(action.label), command: commandText(action.command) }))
+        ]
       });
     }
     if (!availablePlots.length) {
@@ -297,7 +323,7 @@ export function sendSelfCavePlotPage(options: SendSelfCavePlotPageOptions) {
         footer: [
           [...tendButtons, ...accelerateButtons],
           [
-            ...(canCultivate ? [{ label: '开垦所有', command: '/开垦所有' }] : []),
+            ...(canCultivate && legacyCultivate ? [{ label: '开垦所有', command: '/开垦所有' }] : []),
             ...(canPlant ? [{ label: '播种空田', command: '/播种' }] : []),
             { label: '返回灵田', command: '/我的灵田' }
           ]
@@ -470,7 +496,7 @@ export function sendVisitedCavePlotPage(options: SendVisitedCavePlotPageOptions)
       sections.push({ plain: true, lines: [leadText] });
     }
     for (const notice of options.treasureEffects ?? []) {
-      sections.push({ lines: [notice.description, ...notice.benefits.map(benefit => ({ bold: benefit }))] });
+      sections.push({ plain: true, paragraph: true, lines: [notice.description, ...notice.benefits.map(benefit => ({ bold: benefit }))] });
     }
   }
 
@@ -482,16 +508,32 @@ export function sendVisitedCavePlotPage(options: SendVisitedCavePlotPageOptions)
     sections.push({ plain: true, lines: [overview.summary] });
     sections.push(...tipSections('cave.visit', '当前只显示访问概览'));
   } else if (visiblePlots.length > 0) {
+    const isCollaboration = (command: string) => overview.relation === 'companion' && command.startsWith(`/协作灵田 ${overview.ownerUid} `);
+    const collaboration = visiblePlots.flatMap(plot => plot.actions ?? []).filter(action => isCollaboration(action.command));
+
+    if (collaboration.length) {
+      const harvest = collaboration.some(action => action.command.includes(' 收割 '));
+
+      sections.push({
+        lines: ['道侣灵田 · 全部地块'],
+        actions: [
+          harvest
+            ? { label: '一键照料并代收割', command: `/一键照料道侣灵田 ${overview.ownerUid} 代收割` }
+            : { label: '一键照料', command: `/一键照料道侣灵田 ${overview.ownerUid}` }
+        ]
+      });
+    }
     for (const plot of pagination.items) {
-      const actions = (plot.actions ?? []).map(action => ({
-        label: markdownButtonLabel(`${action.label}`),
-        command: commandText(action.command)
-      }));
+      const actions = (plot.actions ?? [])
+        .filter(action => !isCollaboration(action.command))
+        .map(action => ({
+          label: markdownButtonLabel(`${action.label}`),
+          command: commandText(action.command)
+        }));
 
       sections.push({
         lines: [`【${plot.plotIndex}】${plot.title}`, ...(plot.detail ? [`  ${plot.detail}`] : [])],
-        ...(actions.length ? { lineActions: [actions] } : {}),
-        ...(plot.actions?.length ? {} : {})
+        ...(actions.length ? { lineActions: [actions] } : {})
       });
     }
     if (overview.recentLogs.length > 0) {

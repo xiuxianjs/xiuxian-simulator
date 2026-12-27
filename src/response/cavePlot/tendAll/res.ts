@@ -75,7 +75,10 @@ export default onResponse(selects, async e => {
       appendMiddlewareAdvice(quote, failureTips);
     }
   }
-  addOptions(quote, [{ label: '我的灵田', command: '/我的灵田' }]);
+  addOptions(quote, [
+    { label: '我的灵田', command: '/我的灵田' },
+    { label: '今日待办', command: '/任务面板 待办' }
+  ]);
   const md = Format.createMarkdown().addBlockquote(quote);
 
   appendTreasureEffects(md, treasureEffects);
@@ -156,13 +159,16 @@ async function tendCompanion(e: GameEvent, text: string, next: Next) {
     );
   };
 
-  if (!/^一键照料道侣灵田(?:\s+代收割)?$/.test(text)) {
-    await renderFeedback({ title, heading: '', text: '使用方法：/一键照料道侣灵田 [代收割]', buttons: [], advice: [] });
+  const expectedOwnerId = Number(/^一键照料道侣灵田\s+([1-9]\d*)(?:\s+代收割)?$/.exec(text)?.[1]);
+
+  if (!Number.isSafeInteger(expectedOwnerId)) {
+    await renderFeedback({ title, heading: '', text: '请从「我的道侣」重新选择田主，本次未执行。', buttons: [], advice: [] });
 
     return;
   }
   try {
-    const loaded = await runRobotBusiness(e, careOperation, { harvest }, parseCompanionCare, next, adviceRenderer(renderFeedback), undefined, async error => {
+    const args = { harvest, expectedOwnerId };
+    const loaded = await runRobotBusiness(e, careOperation, args, parseCompanionCare, next, adviceRenderer(renderFeedback), undefined, async error => {
       const reason = getCommandBusinessErrorMessage(error);
 
       if (reason === undefined) {
@@ -240,7 +246,9 @@ async function tendCompanion(e: GameEvent, text: string, next: Next) {
     }
     appendTreasureEffects(md, treasureEffects);
     const actions = [
-      ...(!harvest && !pending && !uniqueTips.length && !failedSteps.length ? [{ label: '照料并代收割', command: '/一键照料道侣灵田 代收割' }] : []),
+      ...(!harvest && !pending && !uniqueTips.length && !failedSteps.length
+        ? [{ label: '照料并代收割', command: `/一键照料道侣灵田 ${expectedOwnerId} 代收割` }]
+        : []),
       ...(ownerId ? [{ label: '查看道侣灵田', command: '/查看灵田 ' + ownerId }] : []),
       ...(pending ? [records] : [{ label: '道侣任务', command: '/道侣任务' }])
     ];

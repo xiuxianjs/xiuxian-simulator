@@ -13,6 +13,8 @@ export type BubbleAction = {
 export type BubbleSection = {
   /** 正文段落，无引用块边线。 */
   plain?: boolean;
+  /** 独立段落前留空行。 */
+  paragraph?: boolean;
   /** 对象行：一个引用块只描述一个对象。 */
   title?: string;
   /** 对象编号：跟在加粗名称后、不加粗，如 `#301`。 */

@@ -35,6 +35,35 @@ function record(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+function crewReceipt(value: unknown) {
+  const data = record(value);
+  const validId = (id: unknown) => typeof id === 'number' && Number.isSafeInteger(id) && id > 0;
+  const readTeam = (row: unknown) => {
+    const team = record(row);
+    const members = team.members;
+
+    if (
+      !validId(team.id) ||
+      !validId(team.leaderId) ||
+      !Array.isArray(members) ||
+      !members.every(validId) ||
+      members.length > 3 ||
+      !members.includes(team.leaderId) ||
+      new Set(members).size !== members.length
+    ) {
+      throw new Error('打劫队成员回执无效');
+    }
+
+    return team;
+  };
+
+  if (!validId(data.viewerId) || !Array.isArray(data.crews)) {
+    throw new Error('打劫队回执不完整');
+  }
+
+  return { viewerId: data.viewerId, crews: data.crews.map(readTeam), crew: data.crew === undefined || data.crew === null ? null : readTeam(data.crew) };
+}
+
 function ordinarySettlementLines(value: unknown): string[] {
   if (!value) {
     return [];
@@ -258,7 +287,8 @@ export default onResponse(selects, async event => {
 
   if (action === '打劫队') {
     const modes: Record<string, string> = { 创建: 'create', 加入: 'join', 退出: 'leave', 移除: 'kick', 解散: 'disband', 协守: 'support' };
-    const crewView = args.length === 1 && (args[0] === '列表' || args[0] === '我的') ? args[0] : undefined;
+    const listPage = parsePKCommandInteger(args[1], 1);
+    const crewView = (args[0] === '列表' && args.length <= 2 && listPage && listPage > 0) || (args[0] === '我的' && args.length === 1) ? args[0] : undefined;
     const mode = args.length === 0 || crewView ? 'list' : modes[args[0]];
     const crewId = args[1] === undefined ? null : parsePKCommandInteger(args[1]);
     const memberId = args[2] === undefined ? null : parsePKCommandInteger(args[2]);
@@ -278,7 +308,7 @@ export default onResponse(selects, async event => {
         event,
         'shop-raid.crew',
         mode === 'support' ? { mode, convoyId: crewId, revision: memberId } : { mode, crewId: crewId ?? 0, memberId: memberId ?? 0 },
-        record,
+        crewReceipt,
         next,
         r => crewFeedback(r.text)
       );
@@ -298,9 +328,11 @@ export default onResponse(selects, async event => {
 
         return;
       }
-      const mine = reply.data.crew ? record(reply.data.crew) : null;
-      const teams = Array.isArray(reply.data.crews) ? reply.data.crews.map(record) : [];
-      const list = crewView === '列表' || (!crewView && !mine) ? teams.slice(0, 10) : mine ? [mine] : [];
+      const { crew: mine, crews: teams } = reply.data;
+      const browsing = crewView === '列表' || (!crewView && !mine);
+      const total = Math.max(1, Math.ceil(teams.length / 8));
+      const current = Math.min(crewView === '列表' ? (listPage ?? 1) : 1, total);
+      const list = browsing ? teams.slice((current - 1) * 8, current * 8) : mine ? [mine] : [];
       const managing = crewView !== '列表' && mine;
       // 长期打劫队与本车临时队是两套队伍，列表页必须先说明边界，避免玩家在本车招募期找错入口
       const crewNotice = crewView === '列表' ? [{ lines: ['此处为全服长期打劫队，与本车临时队分开。', '本车临时队请从 /商运 车号 查看。'] }] : [];
@@ -308,6 +340,7 @@ export default onResponse(selects, async event => {
       await message.send(
         listBubble({
           ...common,
+          nav: browsing && total > 1 ? { current, total, count: teams.length, command: '/打劫队 列表 {page}' } : undefined,
           title: crewView === '列表' ? '打劫队列表' : crewView === '我的' ? '我的打劫队' : '打劫队',
           items: [
             ...crewNotice,
@@ -346,7 +379,19 @@ export default onResponse(selects, async event => {
         })
       );
     } catch {
-      await crewFeedback('打劫队暂时无法读取，请稍后再试。');
+      if (mode === 'support') {
+        await message.send(
+          errorBubble({
+            ...common,
+            title: '协守结果待核对',
+            reason: '未收到完整回执，请先查看本车守货阵容。',
+            footer: [{ label: '查看商队', command: `/商运 ${crewId}` }]
+          })
+        );
+
+        return;
+      }
+      await crewFeedback(mode === 'list' ? '打劫队暂时无法读取，请稍后再试。' : '操作结果待核对，请先查看当前队伍。');
     }
 
     return;

@@ -1,3 +1,4 @@
+import { originSuffix } from '@src/response/detailOrigin';
 import { formatGameTime } from '@src/utils/gameTime';
 import type { BubbleAction } from '@src/response/presentation';
 import type { EmailDisplayGood } from './findEmail/view';
@@ -37,7 +38,9 @@ export function emailText(value: string | null | undefined, fallback: string): s
 }
 
 function formatGoods(goods: EmailDisplayGood[]): string {
-  if (!goods.length) { return '无'; }
+  if (!goods.length) {
+    return '无';
+  }
 
   return goods.map(item => `【${categoryLabels[item?.category ?? ''] ?? '物品'}】${emailText(item?.name, '神秘物品')} ×${item?.quantity ?? 1}`).join('、');
 }
@@ -59,9 +62,12 @@ export function emailFacts(mail: Email) {
   };
 }
 
-export function emailActions(mail: Email, showDetail: boolean): BubbleAction[] {
+export function emailActions(mail: Email, showDetail: boolean, page = 1): BubbleAction[] {
+  if (showDetail) {
+    return [{ label: '查看详情', command: `/查看邮件 ${mail.emailId}${originSuffix(page)}` }];
+  }
+
   return [
-    ...(showDetail ? [{ label: '查看详情', command: `/查看邮件 ${mail.emailId}` }] : []),
     ...(mail.canClaim ? [{ label: '领取附件', command: `/领取邮件 ${mail.emailId}` }] : []),
     ...(mail.canDelete ? [{ label: '删除邮件', command: `/删除邮件 ${mail.emailId}` }] : [])
   ];

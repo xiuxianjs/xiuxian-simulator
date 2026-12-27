@@ -49,10 +49,12 @@ test('tower overview preserves ranking text, power formatting, self and same-res
 test('reward queries retain reward states, explanations and claim navigation',async()=>{
  const firstNodes=await render('first','/首通排名奖励',first);
  for(const part of ['当前排名：第 2 名','首通奖励说明','✅ 已领取','首次达到对应排名'])assert.ok(textOf(firstNodes).includes(part),part);
- for(const command of ['/领取首通奖励 3','/领取首通奖励 全部','/月度排名奖励','/通天塔'])assert.ok(commands(firstNodes).includes(command),command);
+ assert.deepEqual(commands(firstNodes).filter(cmd=>cmd.startsWith('/领取首通奖励')), ['/领取首通奖励 全部']);
+ for(const command of ['/领取首通奖励 全部','/月度排名奖励','/通天塔'])assert.ok(commands(firstNodes).includes(command),command);
  const monthlyNodes=await render('monthly','/月度排名奖励',monthly);
  for(const part of ['本月最高排名：第 2 名','本月已领取 1 个档位','最高领奖排名：第 8 名','灵晶 x2','灵石 x4'])assert.ok(textOf(monthlyNodes).includes(part),part);
- for(const command of ['/领取月度奖励 1','/领取月度奖励 全部','/首通排名奖励'])assert.ok(commands(monthlyNodes).includes(command),command);
+ assert.deepEqual(commands(monthlyNodes).filter(cmd=>cmd.startsWith('/领取月度奖励')), ['/领取月度奖励 全部']);
+ for(const command of ['/领取月度奖励 全部','/首通排名奖励'])assert.ok(commands(monthlyNodes).includes(command),command);
 });
 
 test('reward access and calendar closure remain original display branches',async()=>{
@@ -67,7 +69,7 @@ test('tower claim bubbles preserve single, batch, usage and false feedback navig
   const single=await render(name,`/${command} 1`,{outcome:'single',ranking:1,claimedCount:1,rewardTexts:['灵晶 x3','灵石 x5']});
   assert.ok(textOf(single).includes('✅ 领取成功'));assert.ok(textOf(single).includes('灵晶 x3、灵石 x5'));assert.ok(commands(single).includes('/通天塔'));
   const batch=await render(name,`/${command} 全部`,{outcome:'batch',claimedCount:2,rewardTexts:['灵晶 x6']});assert.ok(textOf(batch).includes('✅ 批量领取成功'));assert.ok(textOf(batch).includes('已领取 2 个'));assert.ok(commands(batch).includes('/'+page));
-  const usage=await render(name,`/${command} 0`,{outcome:'param_error'});assert.ok(textOf(usage).includes('❌ 参数错误'));assert.ok(textOf(usage).includes(`/${command} 全部`));
+  const usage=await render(name,`/${command} 0`,{outcome:'param_error'});assert.ok(textOf(usage).includes('参数错误'));assert.ok(commands(usage).includes(`/${page}`));assert.ok(!commands(usage).some(cmd=>cmd.startsWith('/领取')));
   const failed=await render(name,`/${command} 1`,{text:'奖励已领取'},true);assert.ok(textOf(failed).includes('❌ 领取失败'));assert.ok(textOf(failed).includes('奖励已领取'));assert.ok(commands(failed).includes('/'+page));
  }
 });

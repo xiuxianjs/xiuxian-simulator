@@ -124,7 +124,7 @@ const scenarios: Scenario[] = [
   { slug: '01-farm-palm', handler: caveAction, command: '/收割 1', data: { mode: 'command', result: farmData }, expected: farmEffects },
   { slug: 'farm-one-click', handler: caveAction, command: '/一键收割', data: { mode: 'command', result: farmData }, expected: farmEffects },
   { slug: 'farm-snapshot-fallback', handler: caveAction, command: '/一键收割', data: { mode: 'command', result: { message: ordinaryText, snapshotError: '暂未刷新地块', treasureEffects: [palm] } }, expected: [palm] },
-  ...['/一键打理灵田', '/一键照料道侣灵田 代收割'].map((command, index) => {
+  ...['/一键打理灵田', '/一键照料道侣灵田 9 代收割'].map((command, index) => {
     const effects = farmEffects.map(effect => ({ ...effect, description: (index ? '道侣的' : '') + effect.description }));
     return { slug: 'farm-tend-' + index, handler: caveTend, command, data: { message: farmData.message + (index ? '\n收获归道侣所有' : ''), treasureEffects: effects }, expected: effects };
   }),

@@ -137,3 +137,17 @@ for (const entry of entries) for (const isPrivate of [false, true]) {
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   });
 }
+
+test('邀请第三页异常可刷新本页、核对首页或返回邀请码', async t => {
+  let refused = false;
+  const { app } = await gameFixture(t, request => refused ? businessEnvelope(request.bid, undefined, [{
+    title: '', heading: '', text: '查询失败', buttons: [], advice: []
+  }]) : businessEnvelope(request.bid, {}));
+  for (refused of [false, true]) {
+    const result = await app.runHandler(invitees, app.events.privateMessage({ text: '/我的邀请 3', platform: 'qq-bot' }));
+    const view = inspectMessage(result.messages[0].nodes);
+    for (const command of ['/我的邀请 3', '/我的邀请 1', '/邀请码']) {
+      assert.equal(view.commands.filter(item => item === command).length, 1, command);
+    }
+  }
+});

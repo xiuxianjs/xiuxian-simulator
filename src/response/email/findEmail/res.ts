@@ -1,3 +1,4 @@
+import { detailOrigin } from '@src/response/detailOrigin';
 import { sendMiddlewareReply } from '@src/response/middlewareReply';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
 import { emailRecoveryTips } from '@src/response/emailRecovery';
@@ -14,7 +15,9 @@ import { backToMail, emailActions, emailFacts, emailText } from '../view';
 export default onResponse(selects, async e => {
   const [message] = useMessage();
   const [, next] = useEvent();
-  const args = emailDetailArguments(e.MessageText ?? '');
+  const origin = detailOrigin(e.MessageText ?? '');
+  const back = { ...backToMail, command: origin.back(backToMail.command) };
+  const args = emailDetailArguments(origin.input);
   const id = Number(args.idValue);
   const validId = Number.isSafeInteger(id) && id > 0;
   const frame = { isPrivate: isPrivateEvent(e), bid: e.UserId, title: '查看邮件' };
@@ -30,10 +33,10 @@ export default onResponse(selects, async e => {
         sections: [
           {
             lines: [`状态：${text}`, ...emailRecoveryTips('emails.detail', '').map(tip => `说明：${tip.description}`)],
-            actions: validId && !notFound && !invalid ? [{ label: '重试', command: `/查看邮件 ${id}` }] : undefined
+            actions: validId && !notFound && !invalid ? [{ label: '重试', command: `/查看邮件 ${id}${origin.suffix}` }] : undefined
           }
         ],
-        footer: [[backToMail]]
+        footer: [[back]]
       })
     );
   };
@@ -50,7 +53,11 @@ export default onResponse(selects, async e => {
         if (reply.blocks?.length || reply.quote || reply.rawLines || reply.nav || reply.shortages?.length || reply.treasureEffects) {
           await sendMiddlewareReply(
             e,
-            { ...reply, title: frame.title, buttons: [...reply.buttons.filter(button => button.command !== backToMail.command), backToMail] },
+            {
+              ...reply,
+              title: frame.title,
+              buttons: [...reply.buttons.filter(button => button.command !== backToMail.command && button.command !== back.command), back]
+            },
             'footer',
             true
           );
@@ -63,7 +70,9 @@ export default onResponse(selects, async e => {
       async error => {
         const reason = getCommandBusinessErrorMessage(error);
 
-        if (reason === undefined) { return false; }
+        if (reason === undefined) {
+          return false;
+        }
         await failure(reason);
 
         return true;
@@ -74,7 +83,9 @@ export default onResponse(selects, async e => {
 
     return;
   }
-  if (loaded.handled) { return; }
+  if (loaded.handled) {
+    return;
+  }
   const result = loaded.data;
   const { goods, ...facts } = emailFacts(result);
 
@@ -85,7 +96,7 @@ export default onResponse(selects, async e => {
         { ...facts, lines: [...facts.lines, ...(!result.subtitle ? ['副标题：无'] : []), `内容：${emailText(result.data, '无')}`] },
         { title: '邮件附件', lines: [`附件：${goods}`], actions: emailActions(result, false) }
       ],
-      footer: [[backToMail]]
+      footer: [[back]]
     })
   );
 });

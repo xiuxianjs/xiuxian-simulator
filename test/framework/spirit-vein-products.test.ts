@@ -105,15 +105,19 @@ for (const text of ['/充值 日礼包', '/充值 每日礼包 6元', '/上古�
   });
 }
 
-test('0元余权益优先领取，即available=false也不走充值下单；确认隐藏随机ID且原ref重放', async t => {
+test('0元余权益优先领取，即available=false也不走充值下单；一键领取后原ref重放', async t => {
   const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, request.path.endsWith('recharge.catalog') ? catalog : request.path.endsWith('daily-pack-free-preview') ? freePreview : request.path.endsWith('daily-pack-free-confirm') ? freeReceipt : packs(true)));
   const product = view(await app.runHandler(recharge, app.events.privateMessage({ text: '/充值 日礼包 30元全包', platform: 'qq-bot' })));
   assert.match(product.text, /¥0.00/);
   assert.ok(product.commands.includes('/上古遗珍 领取全包'));
   assert.ok(!product.commands.some(command => command.startsWith('/充值购买')));
   const confirmation = view(await app.runHandler(treasures, app.events.privateMessage({ text: '/上古遗珍 领取全包', platform: 'qq-bot' })));
-  assert.doesNotMatch(confirmation.text, /采薇竹篮|401/);
-  assert.ok(confirmation.commands.includes(`/确认礼包 ${reference}`));
+  assert.match(confirmation.text, /采薇竹篮碎片 ×2/);
+  assert.doesNotMatch(confirmation.text, /401/);
+  assert.ok(!confirmation.commands.some(command => command.startsWith('/确认礼包')));
+  assert.deepEqual(requests.filter(r => r.path.includes('daily-pack-free-')).map(r => r.path.split('/').at(-1)), [
+    'treasures.daily-pack-free-preview', 'treasures.daily-pack-free-confirm'
+  ]);
   for (let i = 0; i < 2; i++) {
     const done = view(await app.runHandler(treasures, app.events.privateMessage({ text: `/确认礼包 ${reference}`, platform: 'qq-bot' })));
     assert.match(done.text, /操作编号 free-original/);
@@ -123,11 +127,11 @@ test('0元余权益优先领取，即available=false也不走充值下单；确�
   }
   assert.ok(!requests.some(request => request.path.includes('normal.payment-create')));
   const repeats = requests.filter(request => request.path.endsWith('daily-pack-free-confirm'));
-  assert.equal(repeats.length, 2);
+  assert.equal(repeats.length, 3);
   assert.ok(repeats.every(request => JSON.stringify(request.body.arguments) === JSON.stringify({ confirmationRef: reference })));
   assert.ok(app.run(() => matchesGameCommand({ name: 'private.message.create', MessageText: `/确认礼包 ${reference}` })));
   previews.set('0元剩余礼包（领取而非创建订单）', product.text);
-  previews.set('0元剩余礼包确认（随机内容不预告）', confirmation.text);
+  previews.set('0元剩余礼包一键领取结果', confirmation.text);
 });
 
 test('免费领取响应未知时仅用原ref重试，未决订单阻止任何新买入/领取', async t => {

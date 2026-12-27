@@ -142,3 +142,45 @@ for (const isPrivate of [false, true]) {
     assert.ok(!view.commands.some(command => /\s(?:0|50000000)$/.test(command)));
   });
 }
+
+test('上架单页缩页或失败保留分类，点回去仍然只查列表', async t => {
+  let broken = false;
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, broken ? {} : {
+    mode: 'list', items: [], total: 2, currentPage: 3, totalPages: 1, pageSize: 5
+  }));
+  const send = async (text: string) => {
+    const result = await app.runHandler(sell, app.events.privateMessage({ text, platform: 'qq-bot' }));
+    assert.deepEqual(result.errors, []);
+    return inspectMessage(result.messages[0].nodes);
+  };
+  for (const category of ['装备', '道具 丹药']) {
+    broken = false;
+    const stale = await send(`/交易上架 ${category}3`);
+    const last = stale.commands.find(item => item === `/交易上架 ${category}1`);
+    assert.ok(last);
+    broken = true;
+    const failed = await send(last);
+    assert.ok(failed.commands.includes(last));
+    assert.ok(failed.commands.includes('/交易上架'));
+  }
+  assert.deepEqual(requests.map(request => {
+    const args = request.body.arguments as { mode: string; page: string };
+    return [args.mode, args.page];
+  }), [['list', '3'], ['list', '1'], ['list', '3'], ['list', '1']]);
+});
+
+test('上架提交后缺失编号、空回执或错格式只允许核对，不展示伪成功', async t => {
+  const range = { minPrice: 1, maxPrice: 99999999, referencePrice: 0, source: 'fallback', templateItemId: 1, maxListingQuantity: 1, fixedQuantity: true, credibilityReady: true };
+  let data: unknown;
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, data));
+  for (data of [{}, { mode: 'start', range, message: '已上架' }, { mode: 'start', range, message: '', listingId: 12 }]) {
+    const text = '/交易上架 装备 2 100';
+    const result = await app.runHandler(sell, app.events.privateMessage({ text, platform: 'qq-bot' }));
+    const view = inspectMessage(result.messages[0].nodes);
+    assert.match(view.text, /上架结果待核对/);
+    assert.doesNotMatch(view.text, /已上架|上架ID/);
+    assert.ok(view.commands.includes('/我的上架') && view.commands.includes('/我的交易记录'));
+    assert.ok(!view.commands.includes(text));
+  }
+  assert.equal(requests.length, 3);
+});

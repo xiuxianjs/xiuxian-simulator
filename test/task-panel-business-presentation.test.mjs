@@ -77,13 +77,13 @@ test('daily social categories render server progress and target buttons in the s
   const flat=JSON.stringify(sent);
   assert.ok(!flat.includes('/任务面板 自动'));
   if(row.state==='师门'){
-   assert.ok(flat.includes('向阿月传功 — 1/3'));
-   const gift=quotes.find(node=>JSON.stringify(node).includes('向阿月赐丹'));
-   assert.ok(gift);assert.ok(JSON.stringify(gift).includes('/赐丹 2 培元丹'));assert.ok(JSON.stringify(gift).includes('/赐丹 2 筑基丹'));
+   assert.ok(flat.includes('门下传功 — 阿月 1/3'));
+   const gift=quotes.find(node=>JSON.stringify(node).includes('门下赐丹'));
+   assert.ok(gift);assert.ok(JSON.stringify(gift).includes('/一键赐丹'));assert.ok(!flat.includes('/赐丹 2'));
    assert.ok(flat.includes('元力丹×1'));
   } else if(row.state==='道侣'){
    assert.ok(flat.includes('协作道侣灵田 — 2/5'));
-   assert.ok(flat.includes('/查看灵田 2'));assert.ok(flat.includes('/赠送 2'));
+   assert.ok(flat.includes('/一键照料道侣灵田 2'));assert.ok(flat.includes('/赠送 2'));
    assert.ok(!flat.includes('/查看灵田 1'));assert.ok(!flat.includes('领取同心'));
   } else {
    assert.ok(flat.includes('暂未读到进度'));assert.ok(flat.includes('重试'));assert.ok(flat.includes('/任务面板 师门'));
@@ -107,7 +107,7 @@ test('daily task receipt validates both seven and nine category contracts',()=>{
   d=>{d.view.tabs.pop()},
   d=>{d.view.tabs[0].tabKey='master'},
   d=>{d.view.tabs.find(t=>t.tabKey==='master').items[0].actionLabel=1},
-  d=>{d.view.tabs.find(t=>t.tabKey==='master').items.find(i=>i.options).options[0].command=1},
+  d=>{d.view.tabs.find(t=>t.tabKey==='master').items[0].options=[{label:'异常',command:1}]},
   d=>{d.view.tabs.find(t=>t.tabKey==='master').items[0].priority=30},
   d=>{d.view.selection.tabKey='companion'}
  ]){

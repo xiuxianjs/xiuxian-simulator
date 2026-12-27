@@ -48,7 +48,7 @@ export default onResponse(selects, async e => {
         actions: [
           { label: '代签到', command: '/道侣签到' },
           { label: '代领月卡', command: '/道侣月卡' },
-          { label: '照料灵田', command: '/一键照料道侣灵田' }
+          ...(d.partnerId > 0 ? [{ label: '照料灵田', command: `/一键照料道侣灵田 ${d.partnerId}` }] : [])
         ]
       },
       {

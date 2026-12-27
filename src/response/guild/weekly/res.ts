@@ -19,11 +19,12 @@ export default onResponse(selects, e => runRoutine(e, 'guild.weekly', {}, parseR
       {
         title: '本周俸禄',
         lines: [
+          data.stipendStatus || '请刷新宗门周常核对领取状态',
           `领取条件：周活跃度达到${data.stipendThreshold}点`,
           `预计俸禄：${data.stipendPreviewAmount}灵石`,
           `基础${data.stipendBaseAmount} × 宗门${data.stipendGuildLevel}级${level}倍 × 活跃${activity}倍`
         ],
-        actions: [{ label: '领取俸禄', command: '/领取宗门俸禄' }]
+        actions: data.canClaimStipend ? [{ label: '领取俸禄', command: '/领取宗门俸禄' }] : []
       }
     );
   })

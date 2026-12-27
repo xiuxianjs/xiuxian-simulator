@@ -471,6 +471,7 @@ export type RobotBusinessOperation =
   | 'activity-points.weekly'
   | 'activity-points.claim-daily'
   | 'activity-points.claim-weekly'
+  | 'activity-points.claim-all'
   | 'activity-points.claim-all-daily'
   | 'activity-points.claim-all-weekly'
   | 'membership.rights'
@@ -593,6 +594,7 @@ export type RobotBusinessOperation =
   | 'checkin.newcomer'
   | 'checkin.celestial'
   | 'checkin.hub'
+  | 'checkin.routine'
   | 'checkin.view'
   | 'checkin.newcomer-login'
   | 'tianjiao.leaderboard'
@@ -699,7 +701,10 @@ export async function requestRobotBusiness<T>(
   if (suggestsTargets) {
     delete input.channelId;
   }
-  if (event.Target?.scope === 'group' && (suggestsTargets || operation === 'activity.spring' || operation === 'daily-fortune.claim' || operation === 'wanhuafang.command')) {
+  if (
+    event.Target?.scope === 'group' &&
+    (suggestsTargets || operation === 'activity.spring' || operation === 'daily-fortune.claim' || operation === 'wanhuafang.command')
+  ) {
     input.channelId = event.Target.targetId;
   }
   const parameters = {

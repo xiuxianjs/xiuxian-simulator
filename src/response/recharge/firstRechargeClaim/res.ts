@@ -1,3 +1,4 @@
+import { claimReceipts } from '../claimReceipts';
 import { useMessage } from '@src/utils/useMessage';
 import { parseRobotFirstRechargeClaim } from '@src/api/bot/first-recharge-claim';
 import { issuedRewardText } from '@src/utils/issuedRewardText';
@@ -19,31 +20,38 @@ export default onResponse(selects, async e => {
   const feedback = async (text: string) => {
     await message.send(FormatGui({ footer, isPrivate, bid, title: '首充奖励', content: Format.createMarkdown().addText(text) }));
   };
-  let data: ReturnType<typeof parseRobotFirstRechargeClaim>;
+  const batch = /^[/!！#＃]?领取礼包奖励\s+全部(?:\s|$)/u.test(e.MessageText.trim());
+  let claims: ReturnType<typeof parseRobotFirstRechargeClaim>[];
 
   try {
-    const result = await runRobotBusiness(e, 'recharge.first-claim', { input: e.MessageText ?? '' }, parseRobotFirstRechargeClaim, parentNext, reply => feedback(reply.text)
+    const result = await runRobotBusiness(
+      e,
+      'recharge.first-claim',
+      { input: e.MessageText ?? '' },
+      value => claimReceipts(value, batch, parseRobotFirstRechargeClaim),
+      parentNext,
+      reply => feedback(reply.text)
     );
 
     if (result.handled) {
       return;
     }
-    data = result.data;
+    claims = result.data;
   } catch (error) {
     logger.error('领取礼包奖励失败:', error);
-    await feedback('领取失败，请稍后再试。');
+    await feedback(batch ? '领取结果暂未确认，请返回首充奖励核对。' : '领取失败，请稍后再试。');
 
     return;
   }
-  const rewardText = issuedRewardText(data.issued);
+  const content = Format.createMarkdown();
 
-  await message.send(
-    FormatGui({
-      footer,
-      isPrivate,
-      bid,
-      title: '首充奖励',
-      content: Format.createMarkdown().addBlockquote(createQuoteMarkdown([`结果：已领取 ${data.tierYuan} 元档`, `奖励：${rewardText}`]))
-    })
-  );
+  if (batch) {
+    content.addText(`已领取 ${claims.length} 档首充奖励`).addNewline();
+  }
+  for (const data of claims) {
+    const title = batch ? `${data.tierYuan} 元档` : `结果：已领取 ${data.tierYuan} 元档`;
+
+    content.addBlockquote(createQuoteMarkdown([title, `奖励：${issuedRewardText(data.issued)}`]));
+  }
+  await message.send(FormatGui({ footer, isPrivate, bid, title: '首充奖励', content }));
 });

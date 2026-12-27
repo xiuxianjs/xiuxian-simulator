@@ -31,6 +31,7 @@ const classificationRules: Array<{
   feature_category: string;
 }> = [
   // ==================== 日常系统 ====================
+  { pattern: /^(!|！|\/|#|＃)?一键日常$/, feature_name: '一键日常', feature_category: '日常系统' },
   { pattern: /^(!|！|\/|#|＃)?登仙台签到/, feature_name: '登仙台签到', feature_category: '日常系统' },
   { pattern: /^(!|！|\/|#|＃)?日常签到/, feature_name: '日常签到', feature_category: '日常系统' },
   { pattern: /^(!|！|\/|#|＃)?新人签到/, feature_name: '新人签到', feature_category: '日常系统' },
@@ -41,6 +42,7 @@ const classificationRules: Array<{
   // 商店签到必须在签到通配之前（"商店 签到"会被"/签到/"匹配）
   { pattern: /^(!|！|\/|#|＃)?商店\s+签到/, feature_name: '签到商店', feature_category: '经济系统' },
   { pattern: /^(!|！|\/|#|＃)?签到/, feature_name: '签到', feature_category: '日常系统' },
+  { pattern: /^(!|！|\/|#|＃)?一键领取活跃奖励$/, feature_name: '一键领取活跃奖励', feature_category: '日常系统' },
   { pattern: /^(!|！|\/|#|＃)?(领取全部|一键领取)日常活跃奖励/, feature_name: '领取全部日常活跃奖励', feature_category: '日常系统' },
   { pattern: /^(!|！|\/|#|＃)?领取日常活跃奖励/, feature_name: '领取日常活跃奖励', feature_category: '日常系统' },
   { pattern: /^(!|！|\/|#|＃)?(领取全部|一键领取)周常活跃奖励/, feature_name: '领取全部周常活跃奖励', feature_category: '日常系统' },
@@ -86,7 +88,7 @@ const classificationRules: Array<{
   { pattern: /^(!|！|\/|#|＃)?宗门签到/, feature_name: '宗门签到', feature_category: '社交系统' },
   { pattern: /^(!|！|\/|#|＃)?宗门(日常|任务)/, feature_name: '宗门日常', feature_category: '社交系统' },
   { pattern: /^(!|！|\/|#|＃)?领取宗门俸禄/, feature_name: '领取宗门俸禄', feature_category: '社交系统' },
-  { pattern: /^(!|！|\/|#|＃)?(领取|领取全部|一键领取)宗门(日|周)活奖励/, feature_name: '领取宗门活跃奖励', feature_category: '社交系统' },
+  { pattern: /^(!|！|\/|#|＃)?(领取|领取全部|一键领取)宗门(日活|周活|活跃)奖励/, feature_name: '领取宗门活跃奖励', feature_category: '社交系统' },
   { pattern: /^(!|！|\/|#|＃)?宗门红包/, feature_name: '宗门红包', feature_category: '社交系统' },
   { pattern: /^(!|！|\/|#|＃)?发红包/, feature_name: '发红包', feature_category: '社交系统' },
   { pattern: /^(!|！|\/|#|＃)?领红包/, feature_name: '领红包', feature_category: '社交系统' },
@@ -362,7 +364,7 @@ const classificationRules: Array<{
   { pattern: /^(!|！|\/|#|＃)?一键领取宝箱$/, feature_name: '一键领取宝箱', feature_category: '战斗系统' },
   { pattern: /^(!|！|\/|#|＃)?(月卡领取|月卡签到|一键领取|一键领取月卡)$/, feature_name: '月卡领取', feature_category: '充值系统' },
   { pattern: /^(!|！|\/|#|＃)?月卡/, feature_name: '月卡', feature_category: '充值系统' },
-  { pattern: /^(!|！|\/|#|＃)?新人返利领取/, feature_name: '新人返利', feature_category: '充值系统' },
+  { pattern: /^(!|！|\/|#|＃)?新人返利领取/, feature_name: '新人返利领取', feature_category: '充值系统' },
   { pattern: /^(!|！|\/|#|＃)?周周返利领取/, feature_name: '周周返利领取', feature_category: '充值系统' },
   { pattern: /^(!|！|\/|#|＃)?充值/, feature_name: '充值', feature_category: '充值系统' },
   { pattern: /^(!|！|\/|#|＃)?(里程碑|世界里程碑)/, feature_name: '里程碑', feature_category: '充值系统' },
@@ -702,6 +704,10 @@ const commandAliases: ReadonlyArray<readonly [string, string, string]> = [
   ['查看势力', '我的宗门', '社交系统'],
   ['我的邀请', '邀请码', '邀请系统'],
   ['结束打坐', '打坐结束', '修炼系统'],
+  ['领取礼包奖励 全部', '首充一键领取', '充值系统'],
+  ['周周返利领取 全部', '周返一键领取', '充值系统'],
+  ['新人返利领取 全部', '新人返利一键领取', '充值系统'],
+  ['新人任务领取 全部', '新人任务一键领取', '日常系统'],
   ['切磋|比斗', '比试', '战斗系统']
 ];
 

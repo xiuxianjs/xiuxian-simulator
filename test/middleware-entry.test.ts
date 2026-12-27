@@ -1,3 +1,4 @@
+import { goTestFixture } from './helpers/go-fixture.mjs';
 import { gameFixture } from './framework/fixture';
 import { logger } from 'alemonjs';
 import { startTransportEvent } from '../src/utils/transportTiming';
@@ -3911,15 +3912,35 @@ test('leaderboard menu and admission branches use one game HTTP',async t=>{
  }
 });
 
-test('task panel aliases and admission branches use one game HTTP',async t=>{
- const output=execFileSync('go',['test','./internal/httpapi','-run','^TestRobotBusinessTaskPanel','-v','-count=1'],{cwd:fileURLToPath(new URL('../../xiuxian-game-server/',import.meta.url)),encoding:'utf8',maxBuffer:64*1024*1024});
- const rows=[...output.matchAll(/ROBOT_TASK_PANEL=(.+)/g)].map(m=>JSON.parse(m[1]));assert.equal(rows.length,54);
- let answer:unknown;const calls=transport(t,()=>response(answer));
+test('task panel aliases and admission branches use one panel request with a separate subscription sample',async t=>{
+ const output=goTestFixture(['test','./internal/httpapi','-run','^TestRobotBusinessTaskPanel','-v','-count=1'],{cwd:fileURLToPath(new URL('../../xiuxian-game-server/',import.meta.url)),encoding:'utf8',maxBuffer:64*1024*1024});
+ const rows=[...output.matchAll(/ROBOT_TASK_PANEL=(.+)/g)].map(m=>JSON.parse(m[1]));const tabs=['', 'checkin','checkin','checkin','cultivation','cultivation','activity','activity','dungeon','dungeon','guild','guild','event','event','auto','auto','','','master','master','companion','companion'];
+ assert.deepEqual(rows.map(r=>r.state+'/'+r.tab).sort(),['ready','no-service','muted'].flatMap(state=>tabs.map(tab=>state+'/'+tab)).sort());
+ let answer:unknown;
+ const subscription='/api/v1/players/1/notifications/group-subscription';
+ let sample=false;
+ t.mock.method(Math,'random',()=>sample ? 0.01 : 0.5);
+ const {app, requests}=await gameFixture(t,r=>r.path===subscription ? null : answer);
+ await app.mount({responseRouter:router});
  for(const row of rows)for(const result of [row.result,muted,handled,rejected]){
-  answer=result;calls.length=0;const e=event(row.text);
-  await dispatchRouterEvent(e,async()=>{throw new Error('task panel escaped fallback')});
-  assert.equal(calls.length,1,row.text);assert.equal(new URL(calls[0].url).pathname,'/api/v2/robot/business/task-panel.view');assert.deepEqual(JSON.parse(calls[0].data!).arguments,row.arguments);assert.equal(e.__res,undefined);assert.equal(e.uid,1);
+  answer=result;
+  requests.length=0;
+  const e=app.events.groupMessage({text:row.text,userId:'player',platform:'qq-bot'});
+  const dispatched=await app.dispatch(e);
+  assert.deepEqual(dispatched.errors,[]);
+  assert.equal(requests.length,1,row.text);
+  assert.equal(requests[0].path,'/api/v2/robot/business/task-panel.view');
+  assert.deepEqual(requests[0].body.arguments,row.arguments);
+  assert.equal(requests[0].bid,'player');
  }
+
+ sample=true;
+ answer=rows.find(row=>row.state==='ready' && row.text==='/任务面板').result;
+ requests.length=0;
+ const sampled=await app.dispatch(app.events.privateMessage({text:'/任务面板',userId:'player',platform:'qq-bot'}));
+ assert.deepEqual(sampled.errors,[]);
+ assert.deepEqual(requests.map(r=>r.path),['/api/v2/robot/business/task-panel.view',subscription]);
+ assert.equal(sampled.messages.length,2);
 });
 
 test('group subscription toggles and admission branches use one game HTTP',async t=>{

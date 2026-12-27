@@ -58,16 +58,15 @@ export default onResponse(selects, async e => {
     if (info.playerRank) {
       lines.push(`当前排名：第 ${info.playerRank} 名`);
     }
-
-    if (info.claimableRewardCount > 0) {
-      lines.push(`可领取奖励：${info.claimableRewardCount} 份`);
-    } else if (info.rewardPendingUntilEnd) {
-      lines.push('奖励提醒：你已造成伤害，需待本期活动结束后领取');
-    }
   } else {
     lines.push('今日凶兽尚未出现（首位挑战者将唤醒凶兽）', `剩余挑战次数：${info.remainingAttempts} / ${info.dailyAttempts}`);
   }
 
+  if (info.claimableRewardCount > 0) {
+    lines.push(`可领取奖励：${info.claimableRewardCount} 份`);
+  } else if (info.rewardPendingUntilEnd) {
+    lines.push('奖励提醒：你已造成伤害，需待本期活动结束后领取');
+  }
   const footer: GuiButton[] = [];
 
   if (info.isActive && info.remainingAttempts > 0) {

@@ -62,39 +62,39 @@ test('道侣赠礼与照料真实路由展示对象、结算、异常及常驻�
     { cmd: '/赠送 礼物 同心结 12', reason: feedback('同心结数量不足'), lines: ['操作未完成', '同心结数量不足'], actions: ['/储物袋'] },
     { cmd: '/赠送 礼物 同心结 12', data: {}, lines: ['结果待核对'], actions: ['/赠礼记录 送出'] },
     {
-      cmd: '/一键照料道侣灵田',
+      cmd: '/一键照料道侣灵田 12',
       data: care,
       lines: ['照料完成', '道侣 #12', '浇灌：2 项', '除草：1 项', '奖励归属'],
-      actions: ['/查看灵田 12', '/一键照料道侣灵田 代收割']
+      actions: ['/查看灵田 12', '/一键照料道侣灵田 12 代收割']
     },
     {
-      cmd: '/一键照料道侣灵田 代收割',
+      cmd: '/一键照料道侣灵田 12 代收割',
       data: { ...care, harvested: 1, message: '浇灌：2 项\n结果：收割 1 块灵田\n收获：凝气草 ×3\n经验：灵植经验 +5\n收获归道侣所有' },
       lines: ['照料完成', '成熟灵植代收割', '收获：凝气草 ×3', '收获归道侣所有'],
       actions: ['/查看灵田 12']
     },
     {
-      cmd: '/一键照料道侣灵田',
+      cmd: '/一键照料道侣灵田 12',
       data: { ...care, water: 0, weed: 0, message: '灵田无须照料。\n收获归道侣所有' },
       lines: ['暂无需要照料的项目'],
-      actions: ['/查看灵田 12', '/一键照料道侣灵田 代收割']
+      actions: ['/查看灵田 12', '/一键照料道侣灵田 12 代收割']
     },
     {
-      cmd: '/一键照料道侣灵田',
+      cmd: '/一键照料道侣灵田 12',
       data: { ...care, message: '浇灌：2 项\n除虫：该灵植数据异常，暂时无法照料\n收获归道侣所有' },
       lines: ['部分完成', '浇灌：2 项', '该灵植数据异常'],
       actions: ['/查看灵田 12']
     },
     {
-      cmd: '/一键照料道侣灵田',
+      cmd: '/一键照料道侣灵田 12',
       data: { ...care, message: '浇灌：2 项\n除虫：操作失败，请稍后重试\n收获归道侣所有' },
       lines: ['结果待核对', '浇灌：2 项'],
       actions: ['/查看灵田 12', '/灵田记录']
     },
-    { cmd: '/一键照料道侣灵田', reason: feedback('当前没有道侣'), lines: ['操作未完成', '当前没有道侣'], actions: [] },
-    { cmd: '/一键照料道侣灵田', reason: feedback('今日照料次数已达上限'), lines: ['已达次数上限'], actions: [] },
-    { cmd: '/一键照料道侣灵田 代收割', data: {}, lines: ['结果待核对'], actions: ['/灵田记录'] },
-    { cmd: '/一键照料道侣灵田', data: { message: '' }, lines: ['结果待核对'], actions: ['/灵田记录'] }
+    { cmd: '/一键照料道侣灵田 12', reason: feedback('当前没有道侣'), lines: ['操作未完成', '当前没有道侣'], actions: [] },
+    { cmd: '/一键照料道侣灵田 12', reason: feedback('今日照料次数已达上限'), lines: ['已达次数上限'], actions: [] },
+    { cmd: '/一键照料道侣灵田 12 代收割', data: {}, lines: ['结果待核对'], actions: ['/灵田记录'] },
+    { cmd: '/一键照料道侣灵田 12', data: { message: '' }, lines: ['结果待核对'], actions: ['/灵田记录'] }
   ];
   for (const item of cases)
     for (const priv of [true, false]) {
@@ -112,8 +112,8 @@ test('道侣赠礼与照料真实路由展示对象、结算、异常及常驻�
       assert.ok(view.commands.includes('/我的道侣'));
       assert.deepEqual(view.commands.slice(-5), globalNavigationCommands);
       assert.ok(view.commands.every(cmd => [...cmd].length <= 80));
-      if (item.cmd.startsWith('/一键照料') && !item.actions.includes('/一键照料道侣灵田 代收割'))
-        assert.ok(!view.commands.includes('/一键照料道侣灵田 代收割'), view.text);
+      if (item.cmd.startsWith('/一键照料') && !item.actions.includes('/一键照料道侣灵田 12 代收割'))
+        assert.ok(!view.commands.includes('/一键照料道侣灵田 12 代收割'), view.text);
       if (item.lines.includes('结果待核对')) assert.ok(!view.commands.includes(item.cmd));
     }
   assert.equal(requests.length, cases.length * 2);

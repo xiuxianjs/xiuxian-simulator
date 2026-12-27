@@ -35,12 +35,12 @@ export function battleSummary(record: BattleRecord) {
 }
 
 type BattleQuery = 'teams.battle-records' | 'teams.battle-detail';
-export function battleQueryView(event: GameEvent, operation: BattleQuery, retry: string) {
+export function battleQueryView(event: GameEvent, operation: BattleQuery, retry: string, listCommand = backToBattleRecords.command) {
   const [message] = useMessage(event);
   const isList = operation === 'teams.battle-records';
   const title = isList ? '队伍战斗记录' : '队伍战斗详情';
   const frame = { title, isPrivate: isPrivateEvent(event), bid: event.UserId };
-  const backs = isList ? [backToTeam] : [backToBattleRecords, backToTeam];
+  const backs = isList ? [backToTeam] : [{ ...backToBattleRecords, command: listCommand }, backToTeam];
   const failure = () => message.send(
       buildBubble({
         ...frame,
@@ -51,10 +51,11 @@ export function battleQueryView(event: GameEvent, operation: BattleQuery, retry:
   const renderReason = async (reason: string, advice: RobotMiddlewareReply['advice'] = [], buttons: BubbleAction[] = []) => {
     const tips = teamRecoveryTips(operation, reason.split('\n')[0]);
     const content = Format.createMarkdown().addText(`状态：${reason}`);
-    const navigation = [...buttons.filter(button => !backs.some(back => back.command === button.command))];
+    const isBack = (command: string) => (!isList && command === backToBattleRecords.command) || backs.some(back => back.command === command);
+    const navigation = buttons.filter(button => !isBack(button.command));
 
     for (const tip of [...tips, ...advice.filter(tip => !tips.some(local => local.command === tip.command))]) {
-      if (backs.some(back => back.command === tip.command) || navigation.some(button => button.command === tip.command)) {
+      if (isBack(tip.command) || navigation.some(button => button.command === tip.command)) {
         content.addNewline().addBlockquote(Format.createMarkdown().addText(tip.description));
       } else if (tip.command === '/队伍战斗记录 1') {
         content.addNewline().addBlockquote(Format.createMarkdown().addText(tip.description));

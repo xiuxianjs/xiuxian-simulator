@@ -136,7 +136,7 @@ test('home keeps growth shortcuts bounded while actionable notifications remain 
 });
 
 
-test('cave operations expose every service-provided action, including unlockable plots', () => {
+test('cave operations group care and preserve independent actions, including unlockable plots', () => {
   state.sent = [];
   const actions = ['升级', '浇灌', '除虫', '除草', '加速'].map(label => ({ label, command: `/${label} 1` }));
   sendSelfCavePlotPage({ title: '灵田', bid: 'player', isPrivate: true, showOperations: true, message: { send: page => state.sent.push(page) }, plots: [
@@ -145,8 +145,9 @@ test('cave operations expose every service-provided action, including unlockable
   ] });
   const page = state.sent[0];
   assert.equal(page.title, '灵田操作');
-  assert.deepEqual(bodyButtons(page).map(button => button.command), [...actions.map(action => action.command), '/开垦 2']);
-  assert.equal(page.footer[0].command, '/我的灵田');
+  assert.deepEqual(bodyButtons(page).map(button => button.command), ['/升级 1', '/加速 1', '/开垦 2']);
+  assert.ok(page.footer.flat().some(button => button.command === '/一键日常'));
+  assert.ok(page.footer.flat().some(button => button.command === '/我的灵田'));
 });
 
 

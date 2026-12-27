@@ -32,7 +32,8 @@ for (const isPrivate of [false, true]) for (const active of [false, true]) {
     assert.doesNotMatch(view.text, /累计充值|下一等级进度/);
     assert.equal(view.commands.filter(command => command === '/充值').length, 1);
     assert.ok(view.text.includes('灵脉租契暂未获取'));
-    assert.equal(view.commands.includes('/一键领取月卡'), true);
+    assert.equal(view.commands.filter(command => command === '/一键日常').length, 1);
+    assert.ok(!view.commands.includes('/一键领取月卡'));
     for (const command of ['/我的权益 月卡', '/我的权益 金手指', '/我的特权', '/充值', '/新人返利', '/周周返利', '/里程碑', '/我的订单']) assert.ok(view.commands.includes(command), command);
     assert.equal(requests.length, 4);
     assert.equal(requests.filter(request => request.path.endsWith('/spirit-vein.overview')).length, 1);
@@ -129,6 +130,7 @@ test('rights overview and month-card detail suppress claims during reconciliatio
     const view = inspectMessage(message.nodes);
     assert.match(view.text, /月卡购买记录待核对/);
     assert.ok(!view.commands.includes('/一键领取月卡'));
+    assert.ok(!view.commands.includes('/一键日常'));
   }
 });
 
@@ -184,6 +186,7 @@ test('overview summaries use successful backend eligibility and counts', async t
   assert.ok(view.text.includes('待领取：世界里程碑 1 档'));
   assert.ok(view.commands.includes('/里程碑 领取'));
   assert.ok(!view.commands.includes('/一键领取月卡'));
+    assert.ok(!view.commands.includes('/一键日常'));
   assert.ok(!view.text.includes('灵脉租契暂未获取'));
   assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
 });
@@ -207,4 +210,20 @@ for(const genesis of [true,false])test('充值入口按服务端钱包权限显�
  const view=inspectMessage(result.messages[0].nodes);
  assert.equal(view.commands.includes('/我的钱包'),genesis);
  if(genesis) assert.ok(view.commands.indexOf('/我的钱包')<view.commands.indexOf('/充值 道晶套餐'));
+});
+
+test('月卡和灵脉租契日历第 2 页拒绝或异常均可刷新本页并返回权益', async t => {
+  let refused = false;
+  const { app } = await gameFixture(t, request => refused ? businessEnvelope(request.bid, undefined, [{
+    title: '', heading: '', text: '暂不可用', buttons: [], advice: []
+  }]) : businessEnvelope(request.bid, {}));
+  for (refused of [false, true]) {
+    for (const text of ['/我的权益 月卡日历 2', '/我的权益 灵脉租契日历 2']) {
+      const result = await app.runHandler(rights, app.events.privateMessage({ text, platform: 'qq-bot' }));
+      const view = inspectMessage(result.messages[0].nodes);
+      assert.ok(view.commands.includes(text));
+      assert.ok(view.commands.includes('/我的权益'));
+      assert.ok(!view.commands.some(command => /领取|签到|购买/.test(command)));
+    }
+  }
 });

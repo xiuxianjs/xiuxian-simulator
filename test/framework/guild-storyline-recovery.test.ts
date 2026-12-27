@@ -181,7 +181,7 @@ for (const isPrivate of [false, true]) for (const state of ['open', 'cleared', '
     assert.ok(view.commands.includes('/宗门日常'));
     if (state === 'cleared') assert.ok(view.text.includes('今日已全通，无法继续挑战'));
     if (state === 'exhausted') assert.ok(view.text.includes('今日挑战次数已用尽'));
-    assert.ok(view.commands.includes('/领取宗门主线奖励 1'));
+    assert.deepEqual(view.commands.filter(command => command.startsWith('/领取宗门主线奖励')), ['/领取宗门主线奖励']);
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
   });
 }
@@ -207,6 +207,6 @@ test('连续主线推进满四关，晚到成员仍能重打并领取实际阶�
     assert.ok(view.text.includes(value), value);
   }
   assert.ok(view.commands.includes('/宗门主线挑战'));
-  assert.ok(view.commands.includes('/领取宗门主线奖励 1'));
+  assert.deepEqual(view.commands.filter(command => command.startsWith('/领取宗门主线奖励')), ['/领取宗门主线奖励']);
   assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
 });

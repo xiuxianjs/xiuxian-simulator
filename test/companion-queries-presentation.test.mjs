@@ -52,7 +52,7 @@ test('companion info/tasks/gift records preserve native private/group bubbles an
   if(row.result.success && name==='info'){
     const data=h.parseRobotCompanionInfo(row.result.data);
     for(const text of [data.partnerName,'已结为道侣',`同心值：${data.tongxin}`,`灵契值：${data.intimacy}`])assert.ok(view.text.includes(text),view.text);
-    for(const command of ['/道侣任务','/道侣签到','/道侣月卡','/一键照料道侣灵田','/双修','/解除道侣'])assert.ok(view.commands.includes(command),command);
+    for(const command of ['/道侣任务','/道侣签到','/道侣月卡',`/一键照料道侣灵田 ${data.partnerId}`,'/双修','/解除道侣'])assert.ok(view.commands.includes(command),command);
   }else if(row.result.success){
     const data=h.parseRobotCompanionTasks(row.result.data);
     if(data.code==='AUTO_CLAIM_HINT')assert.ok(view.text.includes(data.data.message));

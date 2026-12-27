@@ -15,12 +15,7 @@ export default onResponse(selects, async e => {
         isPrivate,
         bid,
         title: '签到',
-        header: [
-          { label: '日常', command: '/日常签到' },
-          { label: '新人', command: '/新人签到' },
-          { label: '登仙台', command: '/登仙台签到' },
-          { label: '宗门', command: '/宗门签到' }
-        ],
+        header: [{ label: '今日待办', command: '/任务面板 待办' }],
         content: Format.createMarkdown().addBlockquote(
           createQuoteMarkdown([displayMsg, ritualText].filter(Boolean), [{ label: '日历', command: '/签到日历 新人' }])
         )

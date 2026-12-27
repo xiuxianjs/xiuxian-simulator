@@ -37,7 +37,11 @@ function oldRange(range,submission){return {code:'OK',data:{minPrice:range.minPr
 test('sell preserves original category menu, all category lists, price hints, write and refusal bubbles',async()=>{
  for(const row of rows.filter(r=>r.result.branch==='business')){state.result=row.result;if(row.result.success){const d=row.result.data;if(d.mode==='list')state.list={code:'OK',data:h.presentMarketSellable(h.parseBackendMarketSellable(d),row.args.category)};if(d.mode==='start')state.range=oldRange(d.range,d.message===undefined?undefined:{code:'OK',data:{message:d.message,listingId:d.listingId}});}
   else {const reply=row.result.middleware.replies.at(-1);state.list={code:'LOAD_FAILED',data:{message:reply.text}};if(reply.text==='市场上架规则加载失败，请稍后再试')state.range=state.list;else if(row.args.mode==='start') {const range=rows.find(r=>r.result.data?.range&&r.args.category===row.args.category).result.data.range;state.range=oldRange(range,{code:'FAIL',data:{message:reply.text,canAdjustListings:reply.buttons.length>0}});}}
-  const actual=await render('sell',row.text);assert.equal(state.calls,1);assert.equal(state.op,'market.sell');assert.equal(state.next,0);assert.equal(actual.length,1);comparePanel('market-sell', actual,await render('old',row.text));if(row.result.data?.message)assert.ok(textOf(actual[0]).includes(`上架ID：${row.result.data.listingId}`));
+  const actual=await render('sell',row.text);assert.equal(state.calls,1);assert.equal(state.op,'market.sell');assert.equal(state.next,0);assert.equal(actual.length,1);
+  const page=row.result.data;
+  const stale=page?.mode==='list' && page.total>0 && page.items.length===0;
+  comparePanel('market-sell', actual,await render('old',row.text),stale ? 'stale' : row.result.success ? row.args.mode : 'refused');
+  if(row.result.data?.message)assert.ok(textOf(actual[0]).includes(`上架ID：${row.result.data.listingId}`));
  }
 });
 test('sell admission delegates every local mode; transport and invalid DTO terminate after one attempt',async()=>{

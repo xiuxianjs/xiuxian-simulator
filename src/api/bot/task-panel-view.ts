@@ -55,7 +55,9 @@ export function parseRobotTaskPanel(value: unknown) {
     throw new Error('任务面板选择响应不完整');
   }
 
-  return { ...parseTaskPanelView(value.view, { tabKey: value.requestedTab || undefined }, true), requestedTab: value.requestedTab };
+  const panel = parseTaskPanelView(value.view, { tabKey: value.requestedTab || undefined }, true);
+
+  return { ...panel, requestedTab: value.requestedTab, ...(value.errands === true && !panel.selection ? { errands: true } : {}) };
 }
 
 export function parseTaskPanelView(value: unknown, selected?: { tabKey?: string }, robot = false): TaskPanelView {

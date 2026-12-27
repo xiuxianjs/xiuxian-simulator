@@ -80,7 +80,7 @@ test('invitee pages retain names, eligibility, next goals, empty states and per-
     if(args.page>1&&args.page<=pages&&d.total>0)assert.ok(commands(nodes).includes(`/我的邀请 ${args.page-1}`));
     if(!d.items.length)assert.ok(commands(nodes).includes('/我的邀请 1'));
     if(args.page>pages)assert.ok(!text.includes(`第${args.page}/${pages}页`));
-    assert.equal(commands(nodes).includes('/领取邀请奖励'),d.items.some(item=>item.pendingRewards>0));
+    assert.equal(commands(nodes).includes('/领取邀请奖励'),d.hasPendingRewards ?? d.items.some(item=>item.pendingRewards>0));
   }
 });
 test('referral refusals retain fixed panel errors and original safe invitee errors without success content',async()=>{

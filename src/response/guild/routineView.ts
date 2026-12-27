@@ -1,3 +1,4 @@
+import { routine } from '@src/response/taskPanel/routine';
 import { Format, logger, useEvent } from 'alemonjs';
 import type { GameEvent } from '@src/types/event';
 import type { RobotMiddlewareReply } from '@src/api/bot/middleware-entry';
@@ -21,13 +22,17 @@ type Routine = {
   guildName: string;
   contributionPoints: number;
   claimAllAvailable: boolean;
+  canCollectMining?: boolean;
+  miningAction?: string;
+  canSignToday?: boolean;
+  todayCheckinDone?: boolean;
+  weeklyTasks?: { key: string; completed: boolean }[];
   milestones: { id: number; threshold: number; description: string; claimed: boolean; canClaim: boolean }[];
 };
 
 export function routinePage(weekly: boolean, data: Routine, activity: string, tasks: BubbleSection, stipend?: BubbleSection) {
   const page = weekly ? week : day;
   const period = weekly ? '周' : '日';
-  const reward = '宗门' + period + '活奖励';
   const sections: BubbleSection[] = [
     { title: data.guildName, id: data.guildId, lines: [activity, '贡献点：' + data.contributionPoints] },
     tasks,
@@ -42,26 +47,24 @@ export function routinePage(weekly: boolean, data: Routine, activity: string, ta
       title: '奖励',
       id: item.id,
       suffix: status,
-      lines: [period + '活跃度达到' + item.threshold + '点', ...(item.description ? [item.description] : [])],
-      actions: available ? [{ label: '领取奖励', command: '/领取' + reward + ' ' + item.id }] : []
+      lines: [period + '活跃度达到' + item.threshold + '点', ...(item.description ? [item.description] : [])]
     });
   }
   const hasRewards = data.milestones.some(item => item.canClaim && !item.claimed);
 
+  if (hasRewards && !data.claimAllAvailable) {
+    sections.push({ plain: true, lines: ['批领暂不可用，请刷新核对进度。'] });
+  }
   if (!hasRewards) {
     sections.push({ plain: true, lines: [data.milestones.length ? '暂无可领取奖励' : '暂无活跃度奖励'] });
   }
   if (stipend) {
     sections.push(stipend);
   }
+  const canSign = weekly ? data.todayCheckinDone === false && data.weeklyTasks?.some(task => task.key === 'checkin' && !task.completed) : data.canSignToday;
   const actions = [
-    ...(data.claimAllAvailable && hasRewards ? [{ label: '一键领取', command: '/一键领取' + reward }] : []),
-    ...(weekly
-      ? [
-          { label: '签到', command: '/宗门签到' },
-          { label: '采矿', command: '/宗门采矿' }
-        ]
-      : []),
+    ...(canSign || data.canCollectMining || data.miningAction === 'collect' || (data.claimAllAvailable && hasRewards) ? [routine] : []),
+    ...(weekly && data.miningAction === 'start' ? [{ label: '开始采矿', command: '/宗门采矿' }] : []),
     { label: '商店', command: '/宗门商店' }
   ];
 
@@ -72,7 +75,7 @@ export function routinePage(weekly: boolean, data: Routine, activity: string, ta
       { ...week, selected: weekly }
     ],
     sections,
-    footer: [actions, [...(!weekly ? [{ label: '俸禄', command: '/领取宗门俸禄' }] : []), home]]
+    footer: [actions, [home]]
   };
 }
 
@@ -132,7 +135,10 @@ export async function runRoutine<T>(
     if (reply.quote && reply.quote !== text) {
       md.addNewline().addBlockquote(Format.createMarkdown().addText(reply.quote));
     }
-    appendMiddlewareBlocks(md, reply.blocks);
+    appendMiddlewareBlocks(
+      md,
+      reply.blocks?.filter(block => block.text !== text || !!block.rows?.length || !!block.inlineButtons?.length)
+    );
     appendMiddlewareAdvice(md, reply.advice);
     if (status === '结果待核对') {
       md.addNewline().addText(activity ? '请查看宗门日常，核对任务进度和原回执，避免重复提交。' : '请核对原回执和当前领取状态，避免重复提交。');
@@ -145,13 +151,19 @@ export async function runRoutine<T>(
       }
       buttons.push({ ...page, label: mutation || activity ? '查看' + page.label : '重新加载' });
     }
+    const inline = new Set(reply.advice?.map(tip => tip.command));
+
     const unique = new Map(
       buttons
-        .filter(b => b.command !== home.command && (!mutation || !/领取宗门|领取全部|一键领取|宗门签到|联盟签到|宗门采矿|宗门挖矿|祭祀祖师\s/.test(b.command)))
+        .filter(
+          b => !inline.has(b.command) &&
+            b.command !== home.command &&
+            (!mutation || !/领取宗门|领取全部|一键领取|宗门签到|联盟签到|宗门采矿|宗门挖矿|祭祀祖师\s/.test(b.command))
+        )
         .map(b => [b.command, b])
     );
 
-    await message.send(FormatGui({ ...frame, content: md, footer: [[...unique.values()], [home]] }));
+    await message.send(FormatGui({ ...frame, content: md, footer: [[...unique.values()], ...(inline.has(home.command) ? [] : [[home]])] }));
   });
   const handleError = async (error: unknown) => {
     const text = getCommandBusinessErrorMessage(error);

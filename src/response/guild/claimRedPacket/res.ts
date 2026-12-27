@@ -1,22 +1,41 @@
-import { onResponse } from 'alemonjs';
-import { selects } from '@src/response/config';
+import { useMessage } from '@src/utils/useMessage';
+import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseGuildRedPacketSettlement } from '@src/api/bot/guild-red-packet-mutations';
-import { runPacket, list, home } from '../redPacketView';
+import { selects } from '@src/response/config';
+import { FormatGui } from '@src/utils/messageHelper';
+import { Format, onResponse, useEvent } from 'alemonjs';
 
-export default onResponse(selects, e => {
+export default onResponse(selects, async e => {
+  const [message] = useMessage();
+  const bid = e?.UserId;
+  const isPrivate = e.isPrivate ?? false;
+  const [, next] = useEvent();
   const match = (e.MessageText ?? '').match(/^[!！/#＃]?领红包\s+(\d+)\s*$/);
-  const parsed = Number(match?.[1] ?? 0);
-  const packetId = Number.isFinite(parsed) ? parsed : null;
 
-  return runPacket(
+  const parsedPacketId = Number(match?.[1] ?? 0);
+  const packetId = Number.isSafeInteger(parsedPacketId) ? parsedPacketId : null;
+  const send = async (text: string) => {
+    await message.send(
+      FormatGui({ isPrivate, bid, title: '', content: Format.createMarkdown().addText(text), footer: [{ label: '宗门红包', command: '/宗门红包' }] })
+    );
+  };
+  const loaded = await runRobotBusiness(
     e,
     'guild.red-packet-claim',
     { packetId },
-    value => parseGuildRedPacketSettlement(value, '领取'),
-    receipt => ({
-      title: '领红包',
-      sections: [{ title: '红包', id: receipt.packetId, lines: ['状态：领取成功', receipt.message] }],
-      footer: [list, home]
-    })
-  );
+    value => parseGuildRedPacketSettlement(value, '领取', packetId),
+    next,
+    async reply => {
+      await send(reply.text);
+    }
+  ).catch(async () => {
+    await send('红包领取结果待核对，请先查看宗门红包和原回执，避免重复操作。');
+
+    return { handled: true as const };
+  });
+
+  if (loaded.handled) {
+    return;
+  }
+  await send(loaded.data.message);
 });

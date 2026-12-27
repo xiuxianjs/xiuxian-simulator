@@ -168,11 +168,13 @@ for (const registered of [false, true]) {
       const rewards = await open('/修仙帮助 今天有什么奖励能领');
       assert.match(rewards.text, /日常活跃 2 档/);
       assert.ok(rewards.commands.includes('/日常活跃'));
+      assert.equal(rewards.commands.filter(c=>c==='/一键日常').length,1);
       assert.ok(!rewards.commands.includes('/周常活跃'));
       activityRewards = { daily: 0, weekly: 0 };
       const emptyRewards = await open('/修仙帮助 今天有什么奖励能领');
       assert.match(emptyRewards.text, /签到已完成，当前没有待领/);
-      assert.ok(emptyRewards.commands.includes('/任务面板'));
+      assert.ok(emptyRewards.commands.includes('/任务面板 待办'));
+      assert.ok(!emptyRewards.commands.includes('/一键日常'));
       const dungeon = await open('/修仙帮助 今天还能打哪些秘境');
       assert.match(dungeon.text, /已打完.*今日剩 0 次/);
       assert.match(dungeon.text, /组队秘境.*至少 3 人/);
@@ -419,7 +421,7 @@ for (const registered of [false, true]) {
     }
     if (registered) {
       const resources = await open('/修仙帮助 资源不够怎么办');
-      assert.match(resources.text, /先查今天可领的奖励/);
+      assert.match(resources.text, /先办签到、灵田、采矿结算和活跃领奖/);
       assert.ok(resources.commands.includes('/修仙帮助 今天有什么奖励能领'));
       assert.ok(resources.commands.includes('/修仙帮助 今天还能打哪些秘境'));
       assert.ok(resources.commands.includes('/修仙帮助 灵田该收还是该种'));

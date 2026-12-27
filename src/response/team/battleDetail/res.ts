@@ -1,3 +1,4 @@
+import { detailOrigin } from '@src/response/detailOrigin';
 import { exactInteger } from '@src/api/core/exact-json';
 import { formatNumber } from '@src/utils/formatHelper';
 import { formatGameTime } from '@src/utils/gameTime';
@@ -36,10 +37,11 @@ function memberRewards(reward: Record<string, unknown> | null): string[] {
 export default onResponse(selects, async e => {
   const [message] = useMessage();
   const [, next] = useEvent();
-  const match = (e.MessageText ?? '').match(/^(!|！|\/|#|＃)?队伍战斗详情\s+(\d+)$/);
+  const origin = detailOrigin(e.MessageText ?? '');
+  const match = origin.input.match(/^(!|！|\/|#|＃)?队伍战斗详情\s+(\d+)$/);
   const recordId = Number(match?.[2] ?? 0);
-  const retry = Number.isSafeInteger(recordId) && recordId > 0 ? `/队伍战斗详情 ${recordId}` : '/队伍战斗记录';
-  const view = battleQueryView(e, 'teams.battle-detail', retry);
+  const retry = Number.isSafeInteger(recordId) && recordId > 0 ? `/队伍战斗详情 ${recordId}${origin.suffix}` : '/队伍战斗记录';
+  const view = battleQueryView(e, 'teams.battle-detail', retry, origin.back('/队伍战斗记录'));
 
   try {
     const loaded = await runRobotBusiness(

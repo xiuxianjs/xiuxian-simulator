@@ -17,7 +17,7 @@ const bundle = await build({
     builder.onResolve({ filter: /^alemonjs$/ }, () => ({ path: pathToFileURL(resolve('node_modules/alemonjs/lib/index.js')).href, external: true }));
     builder.onResolve({ filter: /^@src\/(utils\/useMessage|response\/config|response\/robotBusiness)$/ }, args => ({ path: args.path, namespace: 'seam' }));
     builder.onResolve({ filter: /^\.\/client$/ }, () => ({ path: 'client', namespace: 'seam' }));
-    builder.onLoad({ filter: /.*/, namespace: 'seam' }, () => ({ contents: `export class BackendAPIError extends Error {} export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];export const requestBackend=()=>{throw new Error('unexpected game API');};export const writeContext=()=>({});export { useMessage } from 'alemonjs';export const runRobotBusiness=async(e,op,args,decode,next,feedback)=>{const state=globalThis.__guildRedPacketsPresentation;state.calls++;if(state.transportError){throw new Error('网络超时');}if(state.failure){await feedback(state.raw);return {handled:true};}return {handled:false,data:decode(state.raw,1)};};` }));
+    builder.onLoad({ filter: /.*/, namespace: 'seam' }, () => ({ contents: `export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];export const requestBackend=()=>{throw new Error('unexpected game API');};export const writeContext=()=>({});export { useMessage } from 'alemonjs';export const runRobotBusiness=async(e,op,args,decode,next,feedback)=>{const state=globalThis.__guildRedPacketsPresentation;state.calls++;if(state.transportError){throw new Error('网络超时');}if(state.failure){await feedback(state.raw);return {handled:true};}return {handled:false,data:decode(state.raw,1)};};` }));
   }}]
 });
 const handlers = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
@@ -46,13 +46,14 @@ test('available packets keep original amount, remaining time, claim buttons and 
       if (!row.result.success) { assert.ok(text.includes(raw.text)); continue; }
       if (!raw.packets.length) { assert.ok(text.includes('没有可领红包。')); assert.ok(buttons.includes('/发红包')); assert.ok(buttons.includes('/我发的红包')); continue; }
       const totalPages = Math.ceil(raw.packets.length / 5);
-      if (page > totalPages) { assert.ok(text.includes(`页码超出范围：总页数为 ${totalPages} 页`)); assert.ok(!buttons.some(b => b.startsWith('/领红包 '))); continue; }
+      if (page > totalPages) { assert.ok(text.includes(`页码超出范围：总页数为 ${totalPages} 页`)); assert.ok(!buttons.some(b => b.startsWith('/领红包 '))); assert.ok(buttons.includes(`/宗门红包 ${totalPages}`)); continue; }
       assert.ok(text.includes(`宗门红包 · ${raw.guildName || '未知宗门'}`));
       for (const packet of raw.packets.slice(0, 5)) {
-        assert.ok(text.includes(`${packet.claimStatus === "暂不可领取" ? "红包" : packet.currencyName} #${packet.id}`)); assert.ok(text.includes(`每份：×${packet.perAmount} · 剩余份数：${packet.remaining}`));
+        assert.ok(text.includes(`${packet.currencyName} #${packet.id}`)); assert.ok(text.includes(`每份：×${packet.perAmount} · 剩余份数：${packet.remaining}`));
         if (packet.expiresAt) assert.ok(text.includes(`剩余时间：${packet.remainingTimeText}`));
-        assert.equal(buttons.includes(`/领红包 ${packet.id}`),packet.canClaim);
-        assert.ok(text.includes("状态："+packet.claimStatus));assert.ok(text.includes("剩余金额："+packet.remainingAmount));
+        if (packet.claimStatus) assert.ok(text.includes(packet.claimStatus));
+        if (packet.senderName) assert.ok(text.includes(packet.senderName));
+        assert.equal(buttons.includes(`/领红包 ${packet.id}`), packet.canClaim !== false);
       }
     }
   }
@@ -65,7 +66,7 @@ test('sent packets keep statuses, recycle amounts and five-row pagination', asyn
       if (!row.result.success) { assert.ok(text.includes(raw.text)); continue; }
       if (!raw.packets.length) { assert.ok(text.includes('你还没有发过红包。')); continue; }
       const totalPages = Math.ceil(raw.packets.length / 5);
-      if (page > totalPages) { assert.ok(text.includes(`页码超出范围：总页数为 ${totalPages} 页`)); continue; }
+      if (page > totalPages) { assert.ok(text.includes(`页码超出范围：总页数为 ${totalPages} 页`)); assert.ok(buttons.includes(`/我发的红包 ${totalPages}`)); continue; }
       assert.ok(text.includes(`我发的红包 · ${raw.guildName || '未知宗门'}`));
       for (const packet of raw.packets.slice((page - 1) * 5, page * 5)) {
         assert.ok(text.includes(`${packet.currencyName}红包 #${packet.id}`));
@@ -82,7 +83,7 @@ test('claim and recycle keep receipt messages and their original navigation on s
   for (const [op, name, command, footer] of [['guild.red-packet-claim', 'claim', '/领红包 1', '/宗门红包'], ['guild.red-packet-recycle', 'recycle', '/回收红包 11', '/我发的红包']]) {
     for (const row of receipts.filter(r => r.op === op)) {
       const raw = row.result.success ? row.result.data : row.result.middleware.replies.at(-1);
-      const nodes = await render(name, command, raw, !row.result.success);
+      const nodes = await render(name, row.result.success ? command.replace(/\d+$/, String(raw.packetId)) : command, raw, !row.result.success);
       assert.ok(textOf(nodes).includes(row.result.success ? raw.message : raw.text));
       assert.ok(commands(nodes).includes(footer));
     }
@@ -92,7 +93,16 @@ test('red packet network failures stop after one API attempt', async () => {
   state.transportError = true;
   try {
     for (const [name, command] of [['list', '/宗门红包'], ['mine', '/我发的红包'], ['claim', '/领红包 1'], ['recycle', '/回收红包 11']]) {
-      const nodes = await render(name, command, {}); assert.ok(textOf(nodes).includes('结果待核对')||textOf(nodes).includes('加载失败'));
+      const list = name === 'mine' || name === 'list';
+      const nodes = await render(name, list ? command+' 2' : command, {});
+      if (list) {
+        assert.ok(textOf(nodes).includes('暂时无法读取'));
+        assert.ok(commands(nodes).includes(command+' 2'));
+        assert.ok(commands(nodes).includes('/我的宗门'));
+      } else {
+        assert.ok(textOf(nodes).includes('结果待核对'));
+        assert.ok(!commands(nodes).includes(command));
+      }
     }
   } finally { state.transportError = false; }
 });
@@ -107,4 +117,14 @@ test('invalid packet arguments reach backend feedback and retain original claim/
   assert.ok(textOf(nodes).includes(row.result.middleware.replies[0].text));
   assert.ok(commands(nodes).includes(claim?'/宗门红包':'/我发的红包'));
  }
+});
+
+test('红包错号回执不展示其他红包收益，保留只读核对', async () => {
+  for (const [name, command, back] of [['claim','/领红包 1','/宗门红包'],['recycle','/回收红包 1','/我发的红包']]) {
+    const nodes = await render(name,command,{packetId:2,currencyType:'spirit_stone',message:'其他红包收益',amount:100,refundAmount:100});
+    assert.match(textOf(nodes), /结果待核对/);
+    assert.doesNotMatch(textOf(nodes), /其他红包收益/);
+    assert.ok(commands(nodes).includes(back));
+    assert.ok(!commands(nodes).includes(command));
+  }
 });

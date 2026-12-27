@@ -63,7 +63,7 @@ for (const isPrivate of [false, true]) for (const won of [false, true]) {
     assert.equal(requests.length, 1);
     assert.equal(result.messages.length, 1);
     assert.equal(result.messages[0].target?.targetId, isPrivate ? event.UserId : event.ChannelId);
-    for (const text of ['悬赏编号：#9', '回合数：3', '消耗元力：15', '今日剩余：98/99', `获得修为：+${won ? 20 : 10}`]) assert.ok(view.text.includes(text));
+    for (const text of ['悬赏编号：#9', '回合数：3', '消耗元力：15', '今日剩余：98/99', `修为：${won ? 20 : 10}`]) assert.ok(view.text.includes(text));
     assert.ok(view.commands.includes('/查看战斗过程 continued-log'));
     assert.equal(view.commands.includes('/领赏 9'), won);
     if (won) { assert.ok(view.text.includes('赏金待领取：266 灵晶')); assert.ok(!view.text.includes('获得灵晶')); }

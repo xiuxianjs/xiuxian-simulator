@@ -1,3 +1,4 @@
+import { routine } from '@src/response/taskPanel/routine';
 import trackFeature from '@src/response/mwFeatureTrack';
 import { onResponse } from 'alemonjs';
 import { requestBackend, writeContext } from '@src/api/bot/client';
@@ -22,7 +23,14 @@ type ProductReward = {
   skillBookId?: number;
   soulArtifactId?: number;
 };
-type Product = { offer?: { original: number; note: string; shared?: boolean; used?: boolean; recovery?: number }; id: string; currency: Currency; price: number; limit: number; reward: ProductReward };
+type Product = {
+  offer?: { original: number; note: string; shared?: boolean; used?: boolean; recovery?: number };
+  id: string;
+  currency: Currency;
+  price: number;
+  limit: number;
+  reward: ProductReward;
+};
 type Sign = { crystals: number; jade: number; fullAttendanceCrystals?: number };
 type SignResult = { signs: Array<Sign | null>; boxPool?: unknown[]; boxResult?: unknown[] };
 type Task = { name: string; action: string; tiers: Array<{ count: number; jade: number }> };
@@ -154,7 +162,12 @@ export default onResponse(selects, async event => {
           ...base,
           title: '半月活动兑换',
           status: 'done',
-          lines: ['结果：兑换成功', ...(result.purchase.totalPrice && result.purchase.currency ? [`实付：${result.purchase.totalPrice} ${currencyNames[result.purchase.currency]}`] : [])],
+          lines: [
+            '结果：兑换成功',
+            ...(result.purchase.totalPrice && result.purchase.currency
+              ? [`实付：${result.purchase.totalPrice} ${currencyNames[result.purchase.currency]}`]
+              : [])
+          ],
           rewards: result.purchase.issued.map(reward => `${reward.name} ×${reward.amount}`),
           footer: [back, shop]
         })
@@ -228,7 +241,10 @@ export default onResponse(selects, async event => {
             ...(quote.offer?.recovery ? [`回收按实付计算，当日最高 ${quote.offer.recovery} ${currencyNames[quote.currency]}，回收不恢复优惠。`] : []),
             `有效期：${formatGameTime(quote.expiresAt, 'MM-DD HH:mm')}`
           ],
-          costs: [...(quote.offer && quote.offer.original > quote.price ? [`原价：${quote.offer.original} · 立省 ${quote.offer.original - quote.price}`] : []), `消耗：${currencyNames[quote.currency]} ×${quote.price}`],
+          costs: [
+            ...(quote.offer && quote.offer.original > quote.price ? [`原价：${quote.offer.original} · 立省 ${quote.offer.original - quote.price}`] : []),
+            `消耗：${currencyNames[quote.currency]} ×${quote.price}`
+          ],
           actions: [{ label: '确认', command: `/半月活动 确认 ${quote.ref}` }],
           back: makeup ? back : { label: '返回商店', command: shop.command }
         })
@@ -302,7 +318,9 @@ export default onResponse(selects, async event => {
                 `时间：兑换至 ${formatGameTime(overview.endsAt, 'M 月 D 日 HH:mm')}`,
                 ...(!products.length ? ['状态：当前没有开放商品'] : [])
               ],
-              actions: overview.springSale ? [{ label: '年货价目', command: '/新春 年货' }, ...(currency === 'SPIRIT_CRYSTAL' ? [{ label: '补齐套装', command: '/新春 补齐' }] : [])] : []
+              actions: overview.springSale
+                ? [{ label: '年货价目', command: '/新春 年货' }, ...(currency === 'SPIRIT_CRYSTAL' ? [{ label: '补齐套装', command: '/新春 补齐' }] : [])]
+                : []
             },
             ...items
           ],
@@ -322,7 +340,9 @@ export default onResponse(selects, async event => {
       `进度：签到 ${signed}/7 · 当月仙玉 ${overview.jade}`
     ];
 
-    if (overview.springNotice) { lines.push('提醒：' + overview.springNotice); }
+    if (overview.springNotice) {
+      lines.push('提醒：' + overview.springNotice);
+    }
     const footer: BubbleAction[] = [];
 
     if (overview.task) {
@@ -334,7 +354,7 @@ export default onResponse(selects, async event => {
         `奖励：已获 ${overview.progress.taskJade[dayIndex]} 仙玉 · ${overview.task.tiers.map(tier => `${tier.count} 次 +${tier.jade}`).join(' / ')}`
       );
       if (!overview.progress.signs[dayIndex]) {
-        footer.push({ label: '今日签到', command: `/半月活动 签到 ${overview.day} ${overview.month}` });
+        footer.push(routine);
       }
       const missed = overview.progress.signs.slice(0, dayIndex).flatMap((sign, index) => (sign ? [] : [index + 1]));
 
@@ -358,7 +378,21 @@ export default onResponse(selects, async event => {
       lines.push('宝箱：签到凑齐 7 天可获得随机礼盒');
     }
 
-    return await send(buildBubble({ ...base, title: '半月活动', sections: [{ lines, actions: overview.springSale ? [{ label: '新春折扣', command: '/新春 年货' }, ...(overview.springNotice ? [{ label: '查看报价', command: '/新春 年货 5' }] : [])] : [] }], footer }));
+    return await send(
+      buildBubble({
+        ...base,
+        title: '半月活动',
+        sections: [
+          {
+            lines,
+            actions: overview.springSale
+              ? [{ label: '新春折扣', command: '/新春 年货' }, ...(overview.springNotice ? [{ label: '查看报价', command: '/新春 年货 5' }] : [])]
+              : []
+          }
+        ],
+        footer
+      })
+    );
   } catch (error) {
     return await send(errorBubble({ ...base, title: '半月活动', reason: `说明：${getCommandErrorMessage(error)}`, footer: [back] }), false);
   }

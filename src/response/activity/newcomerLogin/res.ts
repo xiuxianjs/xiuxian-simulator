@@ -1,9 +1,10 @@
+import { routine } from '@src/response/taskPanel/routine';
 import { useMessage } from '@src/utils/useMessage';
 import { parseBackendNewcomerLoginView } from '@src/api/bot/newcomer-login-queries';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import type { NewcomerLoginView } from '@src/api/schemas/newcomer-login-query';
 import { selects } from '@src/response/config';
-import { addOptions, FormatGui } from '@src/utils/messageHelper';
+import { FormatGui } from '@src/utils/messageHelper';
 import { section } from '@src/response/presentation/sections';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
 
@@ -34,7 +35,11 @@ export default onResponse(selects, async e => {
       renderOverview(view, md);
     }
 
-    const footer = view.signInCommand ? [{ label: '修行打卡', command: view.signInCommand }] : [];
+    if (!view.claimAllCommand && view.detailDays.some(day => day.tasks.some(task => task.milestones.some(row => row.status === 'CLAIMABLE')))) {
+      md.addNewline();
+      md.addText('批领暂不可用，请查看对应天数的历练奖励。');
+    }
+    const footer = [...(view.claimAllCommand || view.signInCommand ? [routine] : [])];
 
     void message.send(
       FormatGui({
@@ -78,14 +83,15 @@ function renderOverview(view: NewcomerLoginView, md: ReturnType<typeof Format.cr
       continue;
     }
 
-    const status = day.status === 'MISSED' ? 'fail' : 'done';
+    const status = day.status === 'MISSED' ? 'fail' : day.status === 'CLAIMED' ? 'done' : 'none';
+    const available = day.status === 'AVAILABLE' ? (view.signInCommand ? '待签到' : '签到暂不可用') : '';
 
     md.addBlockquote(
       section({
         title: day.theme,
         id: day.day,
         status,
-        lines: [day.taskSummary].filter(Boolean),
+        lines: [available, day.taskSummary].filter(Boolean),
         actions: day.command ? [{ label: '查看', command: day.command }] : []
       })
     );
@@ -106,7 +112,7 @@ function renderDayDetail(day: number, view: NewcomerLoginView, md: ReturnType<ty
 
   const detail = view.detailDays.find(value => value.day === day);
 
-  if (!detail?.configExists) {
+  if (!detail) {
     md.addText(`第${day}天配置不存在。`);
 
     return;
@@ -125,10 +131,14 @@ function renderDayDetail(day: number, view: NewcomerLoginView, md: ReturnType<ty
     return;
   }
 
-  md.addText(`📦 修行所得：${detail.rewardText}`);
-  const rewardIcon = detail.status === 'CLAIMED' ? '✅' : detail.status === 'MISSED' ? '❌' : '⏳';
+  if (detail.configExists) {
+    md.addText(`📦 修行所得：${detail.rewardText}`);
+    const rewardIcon = detail.status === 'CLAIMED' ? '✅' : detail.status === 'MISSED' ? '❌' : '⏳';
 
-  md.addText(` ${rewardIcon}${detail.rewardStatus}`);
+    md.addText(` ${rewardIcon}${detail.rewardStatus}`);
+  } else {
+    md.addText('当日签到奖励暂未配置。');
+  }
   md.addNewline();
 
   for (const task of detail.tasks) {
@@ -145,9 +155,10 @@ function renderDayDetail(day: number, view: NewcomerLoginView, md: ReturnType<ty
         md.addNewline();
       } else if (milestone.status === 'CLAIMABLE') {
         md.addText(`🎁 ${milestone.text} `);
-        if (milestone.command) {
-          addOptions(md, [{ label: '领取', command: milestone.command }]);
-        }
+        const legacyCommand = !view.claimAllCommand && /^\/新人任务领取 \d+$/.test(milestone.command ?? '') ? milestone.command : '';
+
+        md.addText(legacyCommand ? `· 可手动发送 ${legacyCommand}` : '· 可领取');
+        md.addNewline();
       } else {
         md.addText(`🔒 ${milestone.text}`);
         md.addNewline();

@@ -65,3 +65,19 @@ test('跳过签到仍有所属日历，未加入宗门不用成功标记', async
   assert.ok(detail.text.includes('日常签到'));
   assert.ok(detail.commands.includes('/签到日历 日常'));
 });
+
+for (const privateChat of [false, true]) {
+  test('混合版本日历仅保留一个统一签到按钮 ' + (privateChat ? '私聊' : '群聊'), async t => {
+    const commands = ['/日常签到', '/新人签到', '/登仙台签到', '/新人狂欢签到', '/初入仙途签到', '/签到', '/签到概览'];
+    const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, {
+      title: '签到日历', blocks: [{ text: '今日待签到', buttons: [] }],
+      buttons: commands.map(command => ({ label: command.slice(1), command }))
+    }));
+    const options = { text: '/签到日历 日常', platform: 'qq-bot' };
+    const result = await app.runHandler(calendar, privateChat ? app.events.privateMessage(options) : app.events.groupMessage(options));
+    assert.deepEqual(requests.map(row => row.path), ['/api/v2/robot/business/checkin.view']);
+    assert.equal(result.messages[0].commands.filter(cmd => cmd === '/一键日常').length, 1);
+    assert.ok(result.messages[0].commands.includes('/签到概览'));
+    assert.ok(!result.messages[0].commands.some(cmd => commands.slice(0, 5).includes(cmd)));
+  });
+}

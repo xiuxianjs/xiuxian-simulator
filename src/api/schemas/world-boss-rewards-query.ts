@@ -1,4 +1,5 @@
 export interface WorldBossRewardsPreviewData {
+  challengeAttempts?: number;
   stageLevel: number;
   stageName: string;
   available: boolean;

@@ -1,3 +1,4 @@
+import { routine } from '@src/response/taskPanel/routine';
 import { Format, onResponse, useEvent } from 'alemonjs';
 import { useMessage } from '@src/utils/useMessage';
 import { FormatGui, createQuoteMarkdown } from '@src/utils/messageHelper';
@@ -52,7 +53,14 @@ export default onResponse(selects, async e => {
     for (const block of view.blocks) {
       md.addBlockquote(createQuoteMarkdown(block.text.split('\n'), block.buttons));
     }
-    await message.send(FormatGui({ isPrivate: e.isPrivate ?? false, bid: e.UserId, title: view.title, content: md, footer: view.buttons }));
+    // Older servers still send per-calendar sign-in commands in the footer.
+    const signIns = new Set(['/签到', '/日常签到', '/新人签到', '/登仙台签到', '/初入仙途签到', '/新人狂欢签到']);
+    const footer = view.buttons.filter(button => !signIns.has(button.command));
+
+    if (footer.length !== view.buttons.length) {
+      footer.unshift(routine);
+    }
+    await message.send(FormatGui({ isPrivate: e.isPrivate ?? false, bid: e.UserId, title: view.title, content: md, footer }));
   } catch {
     await feedback('签到日历暂不可用，请稍后重试；查看日历不会执行签到。');
   }

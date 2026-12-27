@@ -54,11 +54,11 @@ for (const privateChat of [false, true]) {
     }
   });
 }
-test('首充各档位保持资格，只有可领取档位显示动作',async t=>{
+test('首充各档位保持资格，一键领取覆盖全部档位',async t=>{
   const {app,requests}=await gameFixture(t,r=>businessEnvelope(r.bid,{names,tiers:['claimable','claimed','locked'].map((status,i)=>({tierAmountYuan:[6,18,30][i],status,rewards:[],rewardText:`灵石 +${10+i}`}))}));
   const result=await app.runHandler(first,app.events.privateMessage({text:'/礼包奖励',platform:'qq-bot'}));
   assert.equal(requests.length,1);assert.equal(result.messages.length,1);const m=result.messages[0];assert.equal(result.actions[m.actionIndex].results?.[0].code,ResultCode.Ok);
-  const cards=quotes(m.nodes);assert.equal(cards.length,3);assert.deepEqual(cards.map(c=>c.commands),[['/领取礼包奖励 6'],[],[]]);
+  const cards=quotes(m.nodes);assert.equal(cards.length,3);assert.deepEqual(cards.map(c=>c.commands),[[],[],[]]);assert.deepEqual(inspectMessage(m.nodes).commands.filter(c=>c.startsWith('/领取礼包奖励')),['/领取礼包奖励 全部']);
   for(const [i,status]of ['可领取','已领取','未解锁'].entries()){assert.ok(cards[i].text.includes(status));assert.ok(cards[i].text.includes(`灵石 +${10+i}`));}
   assert.doesNotMatch(inspectMessage(m.nodes).text,/首次充值30元|【奖励档位】/);assert.ok(inspectMessage(m.nodes).commands.includes('/充值'));
 });
@@ -66,13 +66,13 @@ test('新人返利保留分币精度，领取动作跟随服务端资格',async 
   const {app,requests}=await gameFixture(t,r=>businessEnvelope(r.bid,{contentDays:14,isInPeriod:true,daysSinceRegistration:0,currentDay:1,todayRechargedAmount:1250,thresholdAmount:3000,claimedDays:[],todayRewardClaimed:false,maxClaimableDay:1,itemNames:{},rewards:[{...reward,day:1,claimed:false,canClaim:true,statusTag:'可领取'}]}));
   const result=await app.runHandler(newcomer,app.events.privateMessage({text:'/新人返利',platform:'qq-bot'}));
   assert.equal(requests.length,1);assert.equal(result.messages.length,1);const m=result.messages[0];assert.equal(result.actions[m.actionIndex].results?.[0].code,ResultCode.Ok);
-  assert.match(inspectMessage(m.nodes).text,/合资格实付 12\.50元 \/ 门槛 30元/);assert.deepEqual(quotes(m.nodes)[0].commands,['/新人返利领取 1']);
+  assert.match(inspectMessage(m.nodes).text,/合资格实付 12\.50元 \/ 门槛 30元/);assert.deepEqual(quotes(m.nodes)[0].commands,[]);assert.ok(inspectMessage(m.nodes).commands.includes('/新人返利领取 全部'));
 });
 test('周返利保留实际周次、金额与奖品',async t=>{
   const {app,requests}=await gameFixture(t,r=>businessEnvelope(r.bid,{eligible:true,minAccountDays:14,dailyThresholdAmount:3000,daysSinceRegistration:15,todayDayOfWeek:1,todayLabel:'周一',weekStart:'2026-10-19',todayRechargedAmount:1250,todayRechargedYuan:12.5,todayRechargeText:'12.50',thresholdYuan:30,claimedDays:[],canClaimToday:true,canClaimBonus:false,rewards:[{...reward,day:1,label:'周一',statusTag:'可领取',canClaim:true}]}));
   const result=await app.runHandler(weekly,app.events.privateMessage({text:'/周周返利',platform:'qq-bot'}));
   assert.equal(requests.length,1);assert.equal(result.messages.length,1);const m=result.messages[0];assert.equal(result.actions[m.actionIndex].results?.[0].code,ResultCode.Ok);
-  assert.match(inspectMessage(m.nodes).text,/12.50元\/30元/);const card=quotes(m.nodes)[0];assert.match(card.text,/周一 · 可领取/);assert.deepEqual(card.commands,['/周周返利领取 1']);
+  assert.match(inspectMessage(m.nodes).text,/12.50元\/30元/);const card=quotes(m.nodes)[0];assert.match(card.text,/周一 · 可领取/);assert.deepEqual(card.commands,[]);assert.ok(inspectMessage(m.nodes).commands.includes('/周周返利'));
 });
 for (const [handler, command, data, label, back] of [
   [claimFirst, '/领取礼包奖励 6', {tierYuan:6,issued}, '结果：已领取 6 元档', '/礼包奖励'],
@@ -174,7 +174,7 @@ test('首充两个入口共用五档分页，保留可领取状态和各自回�
       assert.equal(cards.length, page === 1 ? 5 : 1);
       const view = inspectMessage(result.messages[0].nodes);
       assert.match(view.text, /条件：按首次充值金额解锁/);
-      assert.equal(view.commands.includes('/领取礼包奖励 6'), page === 2);
+      assert.deepEqual(view.commands.filter(c=>c.startsWith('/领取礼包奖励')),['/领取礼包奖励 全部']);
       assert.ok(view.commands.includes(command + ' ' + (page === 1 ? 2 : 1)));
       assert.ok(!view.commands.some(c => c.startsWith('/充值购买')));
       assert.ok(view.commands.includes('/充值') && view.commands.includes('/我的权益'));
@@ -194,4 +194,44 @@ test('首充信息读取失败时保留原入口刷新及返回', async t => {
   assert.ok(view.commands.includes('/充值'));
   assert.ok(view.commands.includes('/充值 首充礼包'));
   assert.ok(!view.commands.some(c => c.startsWith('/领取礼包奖励')));
+});
+
+test('首充批领只请求一次，按回执展示实际到账的两档',async t=>{
+ const {app,requests}=await gameFixture(t,r=>businessEnvelope(r.bid,{claims:[{tierYuan:1,issued},{tierYuan:30,issued}]}));
+ const input='/领取礼包奖励 全部';
+ const result=await app.runHandler(claimFirst,app.events.privateMessage({text:input,platform:'qq-bot'}));
+ assert.equal(requests.length,1);assert.deepEqual(requests[0].body.arguments,{input});
+ const message=result.messages[0];
+ assert.equal(result.actions[message.actionIndex].results?.[0].code,ResultCode.Ok);
+ const view=inspectMessage(message.nodes);
+ assert.match(view.text,/已领取 2 档首充奖励/);assert.match(view.text,/1 元档/);assert.match(view.text,/30 元档/);
+ assert.equal(quotes(message.nodes).length,2);
+ assert.ok(!view.commands.some(c=>c.startsWith('/领取礼包奖励')));
+});
+
+test('今日已发仍显示历史可领，批领只发送一条指令',async t=>{
+ const query={contentDays:14,isInPeriod:true,daysSinceRegistration:3,currentDay:3,todayRechargedAmount:3000,thresholdAmount:3000,claimedDays:[3],todayRewardClaimed:true,maxClaimableDay:2,itemNames:{},rewards:[1,2,3,4].map(day=>({...reward,day,claimed:day===3,canClaim:day<3,statusTag:day<3?'历史可领':day===3?'✓已领取':'未解锁'}))};
+ const claims=[1,2].map(dayIndex=>({dayIndex,reward:{spiritStone:10,spiritCrystal:0,spiritMilk:0,itemIds:'[]'},itemNames:{},rewardText:'灵石 +10'}));
+ const {app,requests}=await gameFixture(t,r=>businessEnvelope(r.bid,r.path.endsWith('newcomer-claim')?{claims}:query));
+ const run=async(handler:typeof newcomer,text:string)=>inspectMessage((await app.runHandler(handler,app.events.privateMessage({text,platform:'qq-bot'}))).messages[0].nodes);
+ const view=await run(newcomer,'/新人返利');
+ assert.match(view.text,/第1天 · 历史可领/);
+ assert.deepEqual(view.commands.filter(c=>c.startsWith('/新人返利领取')),['/新人返利领取 全部']);
+ const receipt=await run(claimNewcomer,'/新人返利领取 全部');
+ assert.match(receipt.text,/第1天 · 已领取/);
+ assert.match(receipt.text,/第2天 · 已领取/);
+ assert.doesNotMatch(receipt.text,/第[34]天/);
+ assert.equal(requests.length,2);
+});
+
+test('无首充档位不出现领取，历史回执不会误报整批到账',async t=>{
+ const {app,requests}=await gameFixture(t,r=>businessEnvelope(r.bid,r.path.endsWith('first-info')?{names,tiers:[]}:{tierYuan:6,issued}));
+ const run=async(handler:typeof first | typeof claimFirst,text:string)=>inspectMessage((await app.runHandler(handler,app.events.privateMessage({text,platform:'qq-bot'}))).messages[0].nodes);
+ const view=await run(first,'/礼包奖励');
+ assert.match(view.text,/暂无首充奖励/);
+ assert.ok(!view.commands.some(c=>c.startsWith('/领取礼包奖励')));
+ const stale=await run(claimFirst,'/领取礼包奖励 全部');
+ assert.match(stale.text,/暂未确认/);
+ assert.doesNotMatch(stale.text,/已领取/);
+ assert.equal(requests.length,2);
 });

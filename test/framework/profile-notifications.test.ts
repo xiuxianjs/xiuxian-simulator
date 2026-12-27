@@ -1,3 +1,4 @@
+import { profile, resource, access } from './busy-profile';
 import assert from 'node:assert/strict';
 import { after, before, mock, test } from 'node:test';
 import { getConfig, ResultCode, shutdownLogger } from 'alemonjs';
@@ -15,17 +16,9 @@ import { businessEnvelope, gameFixture, globalNavigationCommands } from './fixtu
 before(() => mock.timers.enable({ apis: ['setTimeout'] }));
 after(async () => { mock.timers.reset(); await shutdownLogger(); });
 
-const resource = { current: 10, cap: 100, regenIntervalMinutes: 5 };
-const access = Object.fromEntries(['canUseSecondLayerFeature', 'canUseFifthLayerFeature', 'canUseSpar', 'canUseMeridian', 'canUseProfessionAndCave', 'canUseSoulArtifact', 'canUseSoulPath', 'canAdvanceSoulArtifact', 'canJoinAlchemyGuide', 'canUseRobberyLikePvp', 'canJoinMasterAsDisciple', 'canAcceptDisciple'].map(key => [key, true]));
-const profile = {
-  found: true, user: { id: 1, name: '测试道友', gender: 1, signature: '', experience: 10, qiValue: 10, mentalValue: 10, realmId: 1, createdAt: null, lastCheckInTime: null },
-  realm: null, title: null, themeConfig: null, foundationPrefix: null, mental: resource, qi: resource, access,
-  homeView: { realmName: '炼气', experienceText: '10', qiRecoverText: '恢复中', mentalRecoverText: '恢复中', isEarlyStarter: false },
-  isNewcomer: false, canStoreGreenBottle: false, absenceDays: null, combatPower: 20
-};
-
 for (const privateChat of [false, true]) {
   test(`资料页按服务端事实展示飞信和未送达通知，零计数时移除入口（${privateChat ? '私聊' : '群聊'}）`, async t => {
+    let extra: { type: string; count: number }[] = [];
     let pending = true;
     const { app, requests } = await gameFixture(t, r => {
       if (r.path.endsWith('/online-encounter.check')) {
@@ -44,7 +37,7 @@ for (const privateChat of [false, true]) {
           realm: { id: 1, name: '炼气', level: 1, stageLevel: 1, experienceLimit: 2368000 },
           homeView: { ...profile.homeView, experienceText: '1.199586e+06/2.368e+06' }
         },
-        notifications: pending ? [{ type: 'UNREAD_EMAIL', count: 1 }, { type: 'UNREAD_FLYMAIL', count: 3 }, { type: 'UNDELIVERED_NOTIFICATION', count: 2 }] : [],
+        notifications: pending ? [{ type: 'UNREAD_EMAIL', count: 1 }, { type: 'UNREAD_FLYMAIL', count: 3 }, { type: 'UNDELIVERED_NOTIFICATION', count: 2 }] : extra,
         atmosphere: { text: null, kind: 'none' }
       });
     });
@@ -91,6 +84,19 @@ for (const privateChat of [false, true]) {
     assert.doesNotMatch(empty.text, /未读飞信|未送达通知/);
     assert.ok(!empty.commands.includes('/我的通知'));
     assert.ok(!empty.commands.includes('/一键通知已读'));
+    extra = [{ type: 'PENDING_FRIEND', count: 1 }, { type: 'MATURE_CAVE_PLOT', count: 2 }];
+    const ripe = (await app.runHandler(handler, event())).messages[0];
+
+    assert.ok(ripe.commands.includes('/好友申请'));
+    assert.equal(ripe.commands.filter(c => c === '/一键日常').length, 1);
+    assert.ok(!ripe.commands.includes('/一键打理灵田'));
+    assert.ok(!ripe.commands.includes('/一键通知已读'));
+    extra = [{ type: 'UNREAD_ROBBERY', count: 2 }, { type: 'UNREAD_COUNTER_ATTACK', count: 1 }];
+    const battle = (await app.runHandler(handler, event())).messages[0];
+
+    assert.equal(battle.commands.filter(c => c === '/打劫记录').length, 1);
+    assert.match(battle.text, /被打劫 2.*被反击 1/);
+    assert.equal(battle.commands.filter(c => c === '/一键通知已读').length, 1);
   });
 }
 
@@ -282,7 +288,7 @@ test('道号按普通文本展示，保留原版顶部导航，底部提供个�
   assert.ok(view.commands.includes('/个人中心'));
   const markdown = result.messages[0].nodes.flatMap(node => node.type === 'Markdown' ? node.value : []);
   const buttons = markdown.flatMap(node => node.type === 'MD.button' ? [node.options?.data] : []);
-  const header = ['/签到', '/任务面板', '/天书', '/修仙帮助'];
+  const header = ['/一键日常', '/任务面板 待办', '/天书', '/修仙帮助'];
   assert.deepEqual(buttons.slice(0, 4), header);
   assert.deepEqual(buttons.slice(-11, -8), ['/个人中心', '/充值', '/我的设置']);
   const status = markdown.find(node => node.type === 'MD.button' && node.options?.data === '/我的状态');

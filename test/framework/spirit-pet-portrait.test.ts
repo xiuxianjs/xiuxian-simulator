@@ -43,7 +43,7 @@ test('战宠面板按服务端品种和血脉配置显示立绘，仅发送一�
   };
 
   const group = await show('/战宠', false);
-  assert.match(group.markdown, /灵宠面板[\s\S]*!\[text #192px #192px\]\(https:\/\/images\.example\.test\/mingyuya-divine\.png\)[\s\S]*返祖冥羽鸦.*#8/);
+  assert.match(group.markdown, /!\[text #192px #192px\]\(https:\/\/images\.example\.test\/mingyuya-divine\.png\)[\s\S]*返祖冥羽鸦.*#8/);
   assert.ok(group.commands.includes('/灵宠出战 取消'));
   assert.equal(requests.filter(request => isCatalog(request.path)).length, 1);
 

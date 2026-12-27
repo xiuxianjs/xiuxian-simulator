@@ -1,3 +1,4 @@
+import { routine } from '@src/response/taskPanel/routine';
 import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseNativeComebackOverview } from '@src/api/bot/native-comeback';
@@ -57,7 +58,7 @@ export default onResponse(selects, async e => {
   const footer: { label: string; command: string }[] = [];
 
   if (data.current?.signIn.canClaimToday) {
-    footer.push({ label: '领取签到奖励', command: '/领取回归奖励' });
+    footer.push(routine);
   }
 
   if (isPrivate) {

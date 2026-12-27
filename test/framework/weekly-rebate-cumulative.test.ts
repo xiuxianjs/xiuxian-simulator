@@ -9,6 +9,7 @@ import { claimBackendWeeklyRebate, claimBackendWeeklyRebateLoop, parseRobotWeekl
 import { createBackendRequestContext } from '../../src/api/bot/context';
 import { WEEKLY_CUMULATIVE_MODE, WEEKLY_CUMULATIVE_RULES, WEEKLY_CUMULATIVE_THRESHOLDS, type CumulativeWeeklyRebateQueryData } from '../../src/api/schemas/weekly-rebate-query';
 import { businessEnvelope, gameFixture } from './fixture';
+import { newcomerActions } from '../../src/expose/newcomer-actions';
 import { membershipActions } from '../../src/expose/membership-actions';
 
 before(() => mock.timers.enable({ apis: ['setTimeout'] }));
@@ -61,7 +62,7 @@ function assertManualLinks(nodes: MessageNodes) {
   visit(nodes);
 }
 
-for (const privateChat of [false, true]) test(`周累充七档使用真实消息引用、冻结原周次并手动发送（${privateChat ? '私聊' : '群聊'}）`, async t => {
+for (const privateChat of [false, true]) test(`周累充七档使用真实消息引用、冻结原周次并一键领取（${privateChat ? '私聊' : '群聊'}）`, async t => {
   const data = cumulativeData();
   const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, data));
   const event = privateChat ? app.events.privateMessage({ text: '/周周返利', platform: 'qq-bot' }) : app.events.groupMessage({ text: '/周周返利', platform: 'qq-bot' });
@@ -78,8 +79,9 @@ for (const privateChat of [false, true]) test(`周累充七档使用真实消息
     const card = cards[index];
     assert.ok(card.raw.some(node => node.type === 'MD.bold' && node.value === `累充${yuan}元档`));
     assert.match(card.view.text, /状态：可领取/); assert.ok(card.view.text.includes(rewardTexts[index]));
-    assert.deepEqual(card.view.commands, [`/周周返利领取 ${yuan} ${week}`]);
+    assert.deepEqual(card.view.commands, []);
   }
+  assert.deepEqual(view.commands.filter(c=>c.startsWith('/周周返利领取 ')),[`/周周返利领取 全部 ${week} 0`]);
   for (const category of ['日礼包', '周礼包', '月礼包']) assert.ok(view.commands.includes(`/充值 ${category}`));
   assertManualLinks(message.nodes);
 });
@@ -116,7 +118,8 @@ for (const [cents, claimed, total] of [[64800, 0, 0], [65799, 0, 0], [65800, 0, 
   const result = await app.runHandler(info, app.events.privateMessage({ text: '/周周返利', platform: 'qq-bot' }));
   const loop = quoteCards(result.messages[0].nodes).at(-1);
   assert.ok(loop); assert.match(loop.view.text, new RegExp(`累计可得：${total}次 · 已领：${claimed}次 · 当前可领：${total - claimed}次`));
-  assert.deepEqual(loop.view.commands, total > claimed ? [`/周周返利领取 循环 ${week} ${total}`] : []);
+  assert.deepEqual(loop.view.commands, []);
+  assert.deepEqual(inspectMessage(result.messages[0].nodes).commands.filter(c=>c.startsWith('/周周返利领取 ')),[`/周周返利领取 全部 ${week} ${total}`]);
   const text = inspectMessage(result.messages[0].nodes).text;
   assert.match(text, /不足10元部分不跨周结转/); assert.match(text, /未领取的达标奖励将通过个人邮件发放（含循环返利）/);
   assertManualLinks(result.messages[0].nodes);
@@ -170,7 +173,7 @@ test('旧服务端逐日展示与第8项成功回执保持旧形态，不伪装�
   const legacy = { eligible: true, minAccountDays: 15, daysSinceRegistration: 15, weekStart: week, dailyThresholdAmount: 3000, todayDayOfWeek: 7, todayLabel: '周日', todayRechargedAmount: 3000, todayRechargedYuan: 30, todayRechargeText: '30', thresholdYuan: 30, claimedDays: [1, 2, 3, 4, 5, 6, 7], canClaimToday: false, canClaimBonus: true, rewards: [{ day: 8, label: '满勤大奖', statusTag: '', canClaim: true, spiritStone: 8, spiritCrystal: 0, spiritMilk: 0, items: [], rewardText: '灵石x8' }] };
   const { app } = await gameFixture(t, request => businessEnvelope(request.bid, request.path.endsWith('/recharge.weekly-info') ? legacy : { dayIndex: 8, issued: [{ type: 'currency', name: '灵石', amount: 8 }] }));
   const query = await app.runHandler(info, app.events.privateMessage({ text: '/周周返利', platform: 'qq-bot' }));
-  assert.deepEqual(quoteCards(query.messages[0].nodes)[0].view.commands, ['/周周返利领取 8']);
+  assert.deepEqual(quoteCards(query.messages[0].nodes)[0].view.commands, []);
   const receipt = await app.runHandler(claim, app.events.privateMessage({ text: '/周周返利领取 8', platform: 'qq-bot' }));
   const view = inspectMessage(receipt.messages[0].nodes);
   assert.match(view.text, /满勤大奖 · 已领取/); assert.doesNotMatch(view.text, /累充8|循环返利/);
@@ -232,4 +235,56 @@ test('周返利Expose投影保留新模式和循环总数，领取使用冻结�
   const count = requests.length;
   const invalid = await app.invoke(event, () => Expose.create().call(protocol, 'xiuxian-game', 'claim_weekly_recharge_rebate', { kind: 'loop', expectedLoopCount: 2 }), 'ai-plugin');
   assert.equal(invalid.value.ok, false); assert.equal(requests.length, count);
+});
+
+test('周返批领一条请求合并固定档和循环，只展示实发数量',async t=>{
+ const base={mode:WEEKLY_CUMULATIVE_MODE,rulesVersion:WEEKLY_CUMULATIVE_RULES,weekStart:week,delivery:'inventory'};
+ const claims=[
+  {...base,kind:'tier',thresholdAmount:3000,thresholdYuan:30,label:'累充30元档',issued},
+  {...base,kind:'loop',thresholdAmount:66800,thresholdYuan:668,label:'循环返利',issued:[{type:'item',name:'藏宝图',amount:1}],fromCount:1,toCount:2,claimedCount:1}
+ ];
+ const {app,requests}=await gameFixture(t,r=>businessEnvelope(r.bid,{claims}));
+ const input=`/周周返利领取 全部 ${week} 2`;
+ const result=await app.runHandler(claim,app.events.privateMessage({text:input,platform:'qq-bot'}));
+ assert.equal(requests.length,1);assert.deepEqual(requests[0].body.arguments,{input});
+ const message=result.messages[0];
+ assert.equal(result.actions[message.actionIndex].results?.[0].code,ResultCode.Ok);
+ const view=inspectMessage(message.nodes);
+ assert.match(view.text,/固定奖励 1 档、循环返利 1 次/);assert.match(view.text,/藏宝图/);
+ assert.equal(quoteCards(message.nodes).length,2);
+ assert.ok(!view.commands.some(c=>c.startsWith('/周周返利领取')));
+});
+
+test('四种明确批领动作一次请求，旧单档回执不可冒充批领', async t=>{
+ const protocol='xiuxian.batch.fixture.v1';
+ const actions={claim_all_first_recharge_reward:membershipActions.claim_all_first_recharge_reward,claim_all_newcomer_recharge_rebate:membershipActions.claim_all_newcomer_recharge_rebate,claim_all_weekly_recharge_rebate:membershipActions.claim_all_weekly_recharge_rebate,claim_all_newcomer_tasks:newcomerActions.claim_all_newcomer_tasks};
+ const tier={mode:WEEKLY_CUMULATIVE_MODE,rulesVersion:WEEKLY_CUMULATIVE_RULES,kind:'tier',delivery:'inventory',weekStart:week,thresholdAmount:3000,thresholdYuan:30,label:'累充30元档',issued};
+ const first={tierYuan:30,issued};
+ const receipts=[{claims:[first]},{claims:[{dayIndex:1,reward:{spiritStone:10,spiritCrystal:0,spiritMilk:0,itemIds:'[]'},itemNames:{},rewardText:'灵石 +10'}]},{claims:[tier]},{claimedCount:2,spiritCrystal:5,vipExpYuan:0},first];
+ const {app,requests}=await gameFixture(t,r=>businessEnvelope(r.bid,receipts.shift()));
+ const expose=Expose.create().provide({name:protocol,description:'Batch fixture',actions});
+ await app.mount({expose},undefined,'xiuxian-game');
+ const event=app.events.privateMessage({text:'/领取',platform:'qq-bot'});
+ for(const key of Object.keys(actions)){
+ const input=key.includes('weekly')?{expectedWeekStart:week,expectedLoopCount:0}:{};
+ const settled=await app.invoke(event,()=>Expose.create().call(protocol,'xiuxian-game',key,input),'ai-plugin');
+ assert.equal(settled.value.ok,true,JSON.stringify(settled.value));
+ }
+ assert.deepEqual(requests.map(r=>r.body.arguments),[{input:'/领取礼包奖励 全部'},{input:'/新人返利领取 全部'},{input:`/周周返利领取 全部 ${week} 0`},{claimAll:true}]);
+ const invalid=await app.invoke(event,()=>Expose.create().call(protocol,'xiuxian-game','claim_all_first_recharge_reward',{}),'ai-plugin');
+ assert.equal(invalid.value.ok,false);
+});
+
+test('固定档领完后仅循环可领，再次查空隐藏批领',async t=>{
+ const {app}=await gameFixture(t,request=>{
+ const data=cumulativeData(66800,received);
+ for(const row of data.rewards){row.canClaim=false;row.claimed=true;row.statusTag='已领取';}
+ return businessEnvelope(request.bid,data);
+ });
+ let received=1;
+ for(received of [1,2]){
+ const result=await app.runHandler(info,app.events.privateMessage({text:'/周周返利',platform:'qq-bot'}));
+ const view=inspectMessage(result.messages[0].nodes);
+ assert.deepEqual(view.commands.filter(c=>c.startsWith('/周周返利领取')),received===1?[`/周周返利领取 全部 ${week} 2`]:[]);
+ }
 });

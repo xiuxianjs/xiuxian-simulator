@@ -50,6 +50,7 @@ test('info keeps empty instance, closed activity and remaining-attempt button ru
     assert.ok(textOf(nodes).includes(raw.hasInstance?'【今日战况】':'今日凶兽尚未出现'));
     assert.equal(commands(nodes).includes('/挑战凶兽'),raw.isActive&&Number(raw.remainingAttempts)>0);
     assert.equal(commands(nodes).includes('/领取凶兽奖励'),raw.claimableRewardCount>0);
+    assert.equal(commands(nodes).includes('/挑战凶兽 全部'),raw.isActive&&Number(raw.remainingAttempts)>1);
     assert.ok(commands(nodes).includes('/凶兽排行'));
   }
 });
@@ -61,6 +62,13 @@ test('ranking keeps empty state, podium and actual personal rank',async()=>{
     assert.ok(textOf(nodes).includes(raw.ranking.length?'道友#999':'暂无挑战记录'));
     assert.ok(textOf(nodes).includes(raw.myRank?`第 ${raw.myRank} 名`:'暂未参与'));
     assert.ok(commands(nodes).includes('/凶兽'));
+    assert.equal(commands(nodes).includes('/挑战凶兽'),raw.challengeAttempts>0);
+    assert.equal(commands(nodes).includes('/挑战凶兽 全部'),raw.challengeAttempts>1);
+  }
+  for (const challengeAttempts of [undefined,0,1,2,-1,0.5,'2']) {
+    const nodes=await render('ranking','/凶兽排行',{...rows[0].result.data,challengeAttempts});
+    assert.equal(commands(nodes).includes('/挑战凶兽'),[1,2].includes(challengeAttempts));
+    assert.equal(commands(nodes).includes('/挑战凶兽 全部'),challengeAttempts===2);
   }
 });
 test('rewards retain original tier descriptions, amounts and claim eligibility',async()=>{
@@ -72,6 +80,8 @@ test('rewards retain original tier descriptions, amounts and claim eligibility',
     assert.ok(textOf(nodes).includes('灵石 ×10'));
     assert.ok(textOf(nodes).includes('灵晶 ×2'));
     assert.equal(commands(nodes).includes('/领取凶兽奖励'),raw.claimableRewardCount>0);
+    assert.equal(commands(nodes).includes('/挑战凶兽'),raw.challengeAttempts>0);
+    assert.equal(commands(nodes).includes('/挑战凶兽 全部'),raw.challengeAttempts>1);
   }
 });
 test('business failures keep original feedback without extra game requests',async()=>{

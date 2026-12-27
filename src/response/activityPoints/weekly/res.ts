@@ -1,3 +1,4 @@
+import { routine } from '@src/response/taskPanel/routine';
 import { useMessage } from '@src/utils/useMessage';
 /**
  * 周常活跃指令响应
@@ -6,7 +7,7 @@ import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotActivityPoints } from '@src/api/bot/activity-points-robot';
 import { selects } from '@src/response/config';
-import { addOptions, FormatGui } from '@src/utils/messageHelper';
+import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -17,7 +18,18 @@ export default onResponse(selects, async e => {
   const renderFailure = async (text: string) => {
     const content = Format.createMarkdown().addText(text);
 
-    await message.send(FormatGui({ isPrivate, bid, title: '周常活跃', content }));
+    await message.send(
+      FormatGui({
+        isPrivate,
+        bid,
+        title: '周常活跃',
+        content,
+        footer: [
+          { label: '重新查看', command: '/周常活跃' },
+          { label: '返回更多', command: '/更多' }
+        ]
+      })
+    );
   };
 
   try {
@@ -80,11 +92,7 @@ export default onResponse(selects, async e => {
           rewardNames.push(`藏宝图 x${maps}`);
         }
         contentMd.addText(`${status}${points}点 → ${rewardNames.join('、')}${reward.claimed && backfill ? '（可补领）' : ''}`);
-        if (canClaim || backfill) {
-          addOptions(contentMd, [{ label: reward.claimed ? '补领藏宝图' : '领取', command: `/领取周常活跃奖励 ${points}`, autoEnter: false }]);
-        } else {
-          contentMd.addNewline();
-        }
+        contentMd.addNewline();
       }
     }
 
@@ -99,17 +107,13 @@ export default onResponse(selects, async e => {
         ],
         content: contentMd,
         footer: [
-          ...(claimable.length > 0 || taskRewardsCanClaim ? [{ label: '一键领取', command: '/一键领取周常活跃奖励', autoEnter: false }] : []),
-          { label: '签到', command: '/日常签到', autoEnter: false },
+          ...(claimable.length > 0 || taskRewardsCanClaim ? [{ ...routine, autoEnter: false }] : []),
+          { label: '今日待办', command: '/任务面板 待办', autoEnter: false },
           { label: '更多', command: '/更多', autoEnter: false }
         ]
       })
     );
   } catch {
-    const md = Format.createMarkdown();
-
-    md.addText('查看周常活跃失败，请稍后再试。');
-
-    void message.send(FormatGui({ isPrivate, bid, title: '周常活跃', content: md }));
+    await renderFailure('查看周常活跃失败，请稍后再试。');
   }
 });

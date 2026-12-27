@@ -39,9 +39,11 @@ for (const privateChat of [false, true]) {
     assert.equal(requests[0].body.messageText, '/签到');
     assert.equal(result.messages.length, 1);
     const message = result.messages[0];
+    assert.ok(message.text.includes('完成 1 项 · 跳过 1 项 · 待处理 1 项'));
+    assert.ok(message.text.indexOf('加载失败') < message.text.indexOf('签到成功'));
     for (const text of ['日常签到', '签到成功', '获得：签到币 ×25', '新人签到', '加载失败', '宗门签到', '不可用']) assert.ok(message.text.includes(text), message.text);
   for (const symbol of ['✅', '❌', '·']) assert.ok(message.text.includes(symbol), message.text);
-    for (const command of ['/新人签到', '/商店 签到', '/任务面板', '/我']) assert.ok(message.commands.includes(command), command);
+    for (const command of ['/新人签到', '/商店 签到', '/任务面板 待办', '/我']) assert.ok(message.commands.includes(command), command);
     assert.equal(message.commands.includes('/日常签到'), false, '成功项不提供重试');
     assert.equal(message.commands.includes('/宗门签到'), false, '跳过项不提供重试');
     assert.equal(message.target?.targetId, privateChat ? event.UserId : event.ChannelId);
@@ -56,7 +58,7 @@ test('后端业务拒绝只展示原气泡一次，不重新提交签到', async
   assert.equal(requests.length, 1);
   assert.equal(result.messages.length, 1);
   assert.ok(result.messages[0].text.includes(reply.text));
-  assert.ok(result.messages[0].commands.includes('/任务面板'));
+  assert.ok(result.messages[0].commands.includes('/任务面板 待办'));
 });
 
 test('真实新人签到处理器展示奖励并提供当天历练入口', async t => {

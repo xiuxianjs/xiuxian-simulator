@@ -23,6 +23,8 @@ export default onResponse(selects, async e => {
     await message.send(FormatGui({ ...frame, content, footer: [[{ label: '重试', command: '/兑换码' }], [giftBack]] }));
   };
 
+  let pending: boolean | undefined;
+
   try {
     const loaded = await runRobotBusiness(
       e,
@@ -37,14 +39,19 @@ export default onResponse(selects, async e => {
       async error => {
         const reason = getCommandBusinessErrorMessage(error);
 
-        if (reason === undefined) { return false; }
+        if (reason === undefined) {
+          return false;
+        }
         await failure(reason === '入口暂不可用' ? reason : undefined);
 
         return true;
       }
     );
 
-    if (loaded.handled) { return; }
+    if (loaded.handled) {
+      return;
+    }
+    pending = loaded.data.hasPendingRewards;
   } catch {
     await failure();
 
@@ -55,7 +62,11 @@ export default onResponse(selects, async e => {
       ...frame,
       sections: [
         { lines: ['状态：请选择兑换方式。', ...giftRequirements], actions: [giftInput] },
-        { title: '邀请奖励', lines: ['说明：领取邀请好友累积奖励。'], actions: [{ label: '领取邀请奖励', command: '/领取邀请奖励' }] },
+        {
+          title: '邀请奖励',
+          lines: [pending === undefined ? '请到我的邀请核对奖励进度' : pending ? '有奖励可领，包含所有达标好友' : '暂无可领取的邀请奖励'],
+          actions: pending ? [{ label: '一键领取邀请奖励', command: '/领取邀请奖励' }] : [{ label: '我的邀请', command: '/我的邀请' }]
+        },
         { title: '公测预约', lines: ['说明：公测预约登记与查看。'] }
       ],
       footer: [[giftMail], [giftBack]]

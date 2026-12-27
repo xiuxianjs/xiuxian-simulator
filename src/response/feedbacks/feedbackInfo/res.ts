@@ -1,3 +1,4 @@
+import { detailOrigin } from '@src/response/detailOrigin';
 import { useMessage } from '@src/utils/useMessage';
 import { parseFeedbackId } from '@src/api/bot/feedback-robot';
 import { runRobotBusiness } from '@src/response/robotBusiness';
@@ -11,7 +12,9 @@ import { backToFeedback, feedbackEntry, submitFeedback } from '../view';
 export default onResponse(selects, async e => {
   const [message] = useMessage();
   const [, next] = useEvent();
-  const feedbackId = parseFeedbackId(e.MessageText ?? '');
+  const origin = detailOrigin(e.MessageText ?? '');
+  const back = { ...backToFeedback, command: origin.back(backToFeedback.command) };
+  const feedbackId = parseFeedbackId(origin.input);
   const frame = { isPrivate: isPrivateEvent(e), bid: e.UserId, title: '反馈详情' };
   const validId = feedbackId !== null && Number.isSafeInteger(feedbackId) && feedbackId > 0;
   const failure = (reason?: string) => message.send(
@@ -28,7 +31,10 @@ export default onResponse(selects, async e => {
             ]
           }
         ],
-        footer: [[...(validId ? [{ label: '重试', command: `/查看反馈 ${feedbackId}` }] : []), submitFeedback], [backToFeedback]]
+        footer: [
+          [...(validId && reason !== '反馈信息\\反馈id 不存在' ? [{ label: '重试', command: `/查看反馈 ${feedbackId}${origin.suffix}` }] : []), submitFeedback],
+          [back]
+        ]
       })
     );
   let loaded;
@@ -66,7 +72,7 @@ export default onResponse(selects, async e => {
           lines: [feedback.isReplied ? (feedback.reply?.trim() ? `内容：${feedback.reply}` : '状态：已回复，暂无可显示的回复内容。') : '状态：等待管理员回复。']
         }
       ],
-      footer: [[submitFeedback], [backToFeedback]]
+      footer: [[submitFeedback], [back]]
     })
   );
 });

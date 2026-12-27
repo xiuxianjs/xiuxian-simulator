@@ -106,7 +106,7 @@ for (const entry of frames) for (const isPrivate of [false, true]) {
       if ('battleWon' in entry.data && !entry.data.battleWon) {
         assert.ok(view.text.includes('消耗元力：15'));
         assert.ok(view.text.includes('今日剩余：98/99'));
-        assert.ok(view.text.includes('获得修为：+10'));
+        assert.ok(view.text.includes('修为：10'));
       }
     }
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);

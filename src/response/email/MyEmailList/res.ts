@@ -58,7 +58,9 @@ export default onResponse(selects, async e => {
       }),
       undefined,
       async error => {
-        if (getCommandBusinessErrorMessage(error) === undefined) { return false; }
+        if (getCommandBusinessErrorMessage(error) === undefined) {
+          return false;
+        }
         await failure();
 
         return true;
@@ -69,7 +71,9 @@ export default onResponse(selects, async e => {
 
     return;
   }
-  if (loaded.handled) { return; }
+  if (loaded.handled) {
+    return;
+  }
   const result = loaded.data;
 
   if (result.code === 'EMPTY') {
@@ -99,7 +103,7 @@ export default onResponse(selects, async e => {
       sections: result.list.map(mail => {
         const { goods, ...facts } = emailFacts(mail);
 
-        return { ...facts, lines: [...facts.lines, `附件：${goods}`], actions: emailActions(mail, true) };
+        return { ...facts, lines: [...facts.lines, `附件：${goods}`], actions: emailActions(mail, true, result.page) };
       }),
       nav: { current: result.page, total: result.totalPage, count: result.total, command: '/我的邮件 {page}' },
       footer: [batch, [backToMore]]

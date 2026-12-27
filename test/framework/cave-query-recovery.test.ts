@@ -110,7 +110,7 @@ for (const isPrivate of [false, true]) for (const text of ['/灵田', '/灵田 �
 
     assert.equal(result.actions[sent.actionIndex].results?.[0].code, ResultCode.Ok);
     assert.ok(markdown);
-    const tendIndex = markdown.value.findIndex(node => node.type === 'MD.button' && node.options?.data === '/一键打理灵田');
+    const tendIndex = markdown.value.findIndex(node => node.type === 'MD.button' && node.options?.data === '/一键日常');
 
     assert.ok(tendIndex >= 0);
     const accelerateIndex = markdown.value.findIndex(node => node.type === 'MD.button' && node.options?.data === '/一键加速');
@@ -124,10 +124,11 @@ for (const isPrivate of [false, true]) for (const text of ['/灵田', '/灵田 �
     assert.equal(view.commands.filter(command => command === '/一键催熟').length, 1);
     assert.ok(!view.commands.includes('/一键灵田加速'));
     assert.ok(!view.commands.includes('/一键灵田催熟'));
-    assert.ok(view.commands.includes('/浇灌 2'));
+    assert.equal(view.commands.filter(command => command === '/一键日常').length, 1);
+    assert.ok(!view.commands.some(command => /^\/(一键)?(浇灌|除虫|除草|收割)/.test(command)));
     if (text === '/灵田') {
       assert.match(view.text, /返回洞府/);
-      assert.match(view.text, /‹一键打理›\s*\n\s*‹一键加速›\s*‹一键催熟›\s*\n\s*‹返回洞府›\s*‹阵法›\s*‹访友›/);
+      assert.match(view.text, /‹一键日常含打理›\s*\n\s*‹一键加速›\s*‹一键催熟›\s*\n\s*‹返回洞府›\s*‹阵法›\s*‹访友›/);
       assert.ok(view.commands.includes('/我的阵法'));
       assert.ok(view.commands.includes('/附近灵田'));
       assert.ok(view.commands.includes('/我的洞府'));
@@ -183,6 +184,6 @@ for (const text of ['/灵田', '/灵田 操作']) for (const state of cropStates
     assert.equal(view.commands.includes('/一键加速'), state.canAccelerate);
     assert.equal(view.commands.includes('/一键催熟'), state.canRipen);
     assert.ok(!view.commands.includes('/一键灵田催熟'));
-    assert.equal(view.commands.includes('/一键打理灵田'), state.matureCount > 0);
+    assert.equal(view.commands.includes('/一键日常'), state.matureCount > 0);
   });
 }

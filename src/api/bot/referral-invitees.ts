@@ -15,6 +15,7 @@ export interface ReferralInvitee {
   nextVipReward: ReferralNextReward | null;
 }
 export interface ReferralInviteePage {
+  hasPendingRewards?: boolean;
   items: ReferralInvitee[];
   total: number;
   page: number;
@@ -55,6 +56,7 @@ export function parseReferralInvitees(value: unknown, page: number): ReferralInv
     data.pageSize !== 5 ||
     !Array.isArray(data.items) ||
     data.items.length > 5 ||
+    (data.hasPendingRewards !== undefined && typeof data.hasPendingRewards !== 'boolean') ||
     data.items.length > data.total
   ) {
     throw new Error('邀请列表分页响应不完整');

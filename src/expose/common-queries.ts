@@ -139,6 +139,8 @@ export const caveSchema = object(
     ...fields(number, 'maxPlots cultivatedCount plantedCount matureCount abnormalCount auraScore'),
     ...fields(text, 'auraLevel auraLabel'),
     cultivationCostText: text,
+    petCareCapacity: number,
+    batchActions: object(fields(boolean, 'canAccelerate canRipen canCultivate canUpgrade'), ['canCultivate', 'canUpgrade']),
     plots: list(
       object(
         {
@@ -155,7 +157,7 @@ export const caveSchema = object(
     activeFormations: list(object(fields(text, 'formationKey formationCategory formationName formationEffect expiresAt'))),
     stasisFormation: object({ name: text, remainingText: text })
   },
-  ['cultivationCostText', 'stasisFormation']
+  ['cultivationCostText', 'stasisFormation', 'petCareCapacity', 'batchActions']
 );
 
 const meridianItem = object({

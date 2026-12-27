@@ -49,6 +49,8 @@ for (const [kind, label, handler] of [['daily', '日常', dailyPanel], ['weekly'
     assert.equal(result.messages.length, 1);
     const message = result.messages[0];
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
-    assert.ok(inspectMessage(message.nodes).commands.includes(`/一键领取${label}活跃奖励`));
+    const commands = inspectMessage(message.nodes).commands;
+    assert.ok(commands.includes('/一键日常'));
+    assert.ok(!commands.includes(`/一键领取${label}活跃奖励`));
   });
 }

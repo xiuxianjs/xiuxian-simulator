@@ -3,7 +3,7 @@ import { parseBackendWeeklyRebate } from '@src/api/bot/weekly-rebate-queries';
 import { WEEKLY_CUMULATIVE_MODE, type CumulativeWeeklyRebateQueryData } from '@src/api/schemas/weekly-rebate-query';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
-import { addOptions, createQuoteMarkdown, FormatGui, type GuiFooter } from '@src/utils/messageHelper';
+import { createQuoteMarkdown, FormatGui, type GuiFooter } from '@src/utils/messageHelper';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
 
 const packNavigation = [
@@ -36,9 +36,6 @@ function cumulativeView(data: CumulativeWeeklyRebateQueryData, showAll: boolean)
     if (!tier.claimed && tier.remainingAmount > 0) {
       card.addNewline().addText(`距本档还差：${tier.remainingText}元`);
     }
-    if (claimable) {
-      addOptions(card, [{ label: '领取', command: `/周周返利领取 ${tier.thresholdYuan} ${data.weekStart}`, autoEnter: false }]);
-    }
     md.addBlockquote(card);
   }
   const loop = data.loop;
@@ -47,14 +44,13 @@ function cumulativeView(data: CumulativeWeeklyRebateQueryData, showAll: boolean)
   loopCard.addText(`状态：${loop.statusTag}`).addNewline();
   loopCard.addText(`累计可得：${loop.totalCount}次 · 已领：${loop.claimedCount}次 · 当前可领：${loop.claimableCount}次`).addNewline();
   loopCard.addText(`奖励：${loop.configured ? loop.rewardText : '奖励待配置'}`);
-  if (data.eligible && loop.configured && loop.canClaim && loop.claimableCount > 0) {
-    addOptions(loopCard, [{ label: '领取全部', command: `/周周返利领取 循环 ${data.weekStart} ${loop.expectedLoopCount}`, autoEnter: false }]);
-  }
   md.addBlockquote(loopCard);
   md.addText('648元以上每累计10元可得1张藏宝图，不足10元部分不跨周结转。').addNewline();
   md.addText('本轮截止后，未领取的达标奖励将通过个人邮件发放（含循环返利）。');
 
-  return md;
+  const canClaim = data.eligible && (claimableTiers.length > 0 || (loop.configured && loop.canClaim && loop.claimableCount > 0));
+
+  return { md, canClaim };
 }
 
 export default onResponse(selects, async e => {
@@ -96,8 +92,16 @@ export default onResponse(selects, async e => {
     if (data.mode === WEEKLY_CUMULATIVE_MODE) {
       const showAll = /\s全部$/.test(e.MessageText.trim());
 
-      await send('周周返利', cumulativeView(data, showAll), {
-        footer: [[{ label: showAll ? '待领与下一档' : '查看全部档位', command: showAll ? '/周周返利' : '/周周返利 全部', autoEnter: false }], packNavigation]
+      const { md, canClaim } = cumulativeView(data, showAll);
+      const actions = canClaim
+        ? [{ label: '一键领取全部返利', command: `/周周返利领取 全部 ${data.weekStart} ${data.loop.expectedLoopCount}`, autoEnter: false }]
+        : [];
+
+      await send('周周返利', md, {
+        footer: [
+          [...actions, { label: showAll ? '待领与下一档' : '查看全部档位', command: showAll ? '/周周返利' : '/周周返利 全部', autoEnter: false }],
+          packNavigation
+        ]
       });
 
       return;
@@ -106,6 +110,7 @@ export default onResponse(selects, async e => {
 
     const md = Format.createMarkdown();
 
+    md.addText('当前为旧版逐日返利，暂不支持累充批领。').addNewline();
     md.addText(`今日：${result.todayLabel}`);
     md.addNewline();
     md.addText(`今日充值：${result.todayRechargeText}元/${result.thresholdYuan}元`);
@@ -114,15 +119,16 @@ export default onResponse(selects, async e => {
     for (const day of result.dayRewards) {
       const title = day.canClaim ? `${day.label} · 可领取` : `${day.label} · ${day.statusTag}`;
 
-      md.addBlockquote(
-        createQuoteMarkdown([title, day.rewardText], day.canClaim ? [{ label: '领取', command: `/周周返利领取 ${day.day}`, autoEnter: false }] : [])
-      );
+      md.addBlockquote(createQuoteMarkdown([title, day.rewardText]));
     }
 
     md.addNewline();
 
     await send('周周返利', md, {
-      footer: [{ label: '充值', command: '/充值', autoEnter: false }]
+      footer: [
+        { label: '刷新周周返利', command: '/周周返利', autoEnter: false },
+        { label: '充值', command: '/充值', autoEnter: false }
+      ]
     });
   } catch (error) {
     logger.error('查询周周返利信息失败:', error);

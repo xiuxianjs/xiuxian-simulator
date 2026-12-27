@@ -95,3 +95,31 @@ test('反馈提交校验、审核、每日上限和未知结果均提供安全�
   }
   assert.equal(requests.length, 15);
 });
+
+test('反馈详情保留第二页，重试同页，旧消息仍可用', async t => {
+  const item = { id: 12, content, feedbackTime: '2026-12-10T12:00:00Z', isReplied: false, categoryName: null, reply: null };
+  let broken = false;
+  const { app } = await gameFixture(t, request => {
+    if (request.path.endsWith('/feedback.mine')) {
+      return businessEnvelope(request.bid, { items: [item], total: 6, page: 2, pageSize: 5 });
+    }
+    assert.deepEqual(request.body.arguments, { feedbackId: 12 });
+    return businessEnvelope(request.bid, broken ? {} : item);
+  });
+  await app.mount({ responseRouter: app.run(createGameRouter).router });
+  const send = async (text: string) => {
+    const result = await app.dispatch(app.events.privateMessage({ text, platform: 'qq-bot' }));
+    assert.deepEqual(result.errors, []);
+    return inspectMessage(result.messages[0].nodes);
+  };
+  const cmd = '/查看反馈 12 p2';
+  assert.ok((await send('/我的反馈 2')).commands.includes(cmd));
+  assert.ok((await send('/查看反馈 12')).commands.includes('/我的反馈'));
+  const ok = await send(cmd);
+  assert.ok(ok.text.includes(content));
+  assert.ok(ok.commands.includes('/我的反馈 2'));
+  broken = true;
+  const failure = await send(cmd);
+  assert.ok(failure.commands.includes(cmd));
+  assert.ok(failure.commands.includes('/我的反馈 2'));
+});

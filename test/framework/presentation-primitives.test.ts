@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test as nodeTest, after } from 'node:test';
+import { Format } from 'alemonjs';
+import { FormatGui } from '../../src/utils/messageHelper';
 import { createTestApp } from 'alemonjs/testing';
 const app = createTestApp();
 after(() => app.dispose());
@@ -160,4 +162,19 @@ test('通知气泡：标题追加通知、正文逐行保留、按钮与键盘�
   assert.ok(commands.includes('/出关'), commands.join('|'));
   assert.deepEqual(commands, ['/出关']);
   assert.equal(out.blockquotes, 1);
+});
+
+test('头图替代页面标题，正文插图不影响标题和条目名', () => {
+  const image = { url: 'https://offline.example.test/banner.png', width: 400, height: 200 };
+  const banner = buildBubble({ title: '开街', image, sections: [{ title: '渡口', lines: ['状态：已亮'] }] });
+  const out = emptyNodes();
+
+  collect(banner.format.value, out);
+  assert.deepEqual(out.bolds, ['渡口']);
+  const content = Format.createMarkdown().addText('灵宠').addImage(image.url, image);
+  const inline = FormatGui({ title: '主页', content });
+  const other = emptyNodes();
+
+  collect(inline.format.value, other);
+  assert.ok(other.bolds.includes('主页'));
 });

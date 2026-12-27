@@ -484,14 +484,14 @@ export const caveActions = {
   remove_cave_worms: care('cave.worm', '除虫', '对本人灵田除虫；指定 plotIndex 操作一块，省略时批量处理。'),
   remove_cave_weeds: care('cave.weed', '除草', '对本人灵田除草；指定 plotIndex 操作一块，省略时批量处理。'),
   harvest_cave_plots: care('cave.harvest', '收割', '收割本人已成熟灵田；指定 plotIndex 操作一块，省略时批量处理。以服务端实际收获回执为准。'),
-  tend_companion_cave_plots: mutation<{ harvest?: boolean; intentId?: string; taskInput?: string }>(
+  tend_companion_cave_plots: mutation<{ expectedOwnerId: number; harvest?: boolean; intentId?: string; taskInput?: string }>(
     '一键照料道侣灵田；harvest=true 时代收成熟作物，收获归道侣所有。各步骤可能部分失败，应检查 message 和实际数量。同消息中新操作使用新 intentId，同次重试沿用原编号。 连锁任务可传入一致的 taskInput，分别检查任务和业务回执。',
     'cave.companion-tend-all',
-    object({ harvest: boolean, intentId: intentIdSchema, taskInput: taskInputSchema }, ['harvest', 'intentId', 'taskInput']),
+    object({ expectedOwnerId: integer, harvest: boolean, intentId: intentIdSchema, taskInput: taskInputSchema }, ['harvest', 'intentId', 'taskInput']),
     tendResult,
-    input => `/一键照料道侣灵田${input.harvest ? ' 代收割' : ''}`,
+    input => `/一键照料道侣灵田 ${input.expectedOwnerId}${input.harvest ? ' 代收割' : ''}`,
     parseTendResult,
-    input => ({ harvest: input.harvest ?? false }),
+    input => ({ expectedOwnerId: input.expectedOwnerId, harvest: input.harvest ?? false }),
     input => validateIntentId(input.intentId),
     { intentId: input => input.intentId, taskInput: input => input.taskInput }
   ),

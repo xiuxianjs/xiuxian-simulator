@@ -37,5 +37,7 @@ export function parseRobotGiftHub(value: unknown) {
     throw new Error('兑换码入口响应不完整');
   }
 
-  return { outcome: 'menu' as const };
+  const pending = (value as Record<string, unknown>).hasPendingRewards;
+
+  return { outcome: 'menu' as const, ...(typeof pending === 'boolean' ? { hasPendingRewards: pending } : {}) };
 }

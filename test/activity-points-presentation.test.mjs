@@ -39,9 +39,9 @@ test('daily and weekly pages preserve tasks, exact completion, reward status and
     const claimable=tiers.some(r=>r.canClaim);
     const status=claimable?'🔓':tiers.every(r=>r.claimed)?'✅':'🔒';
     assert.ok(text.includes(`${status}${points}点 → ${tiers.map(r=>r.name+' x'+r.quantity).join('、')}`));
-    assert.equal(commands(nodes).includes(`/领取${label}活跃奖励 ${points}`),claimable);
+    assert.equal(commands(nodes).includes(`/领取${label}活跃奖励 ${points}`),false);
   }
-  assert.equal(commands(nodes).includes(`/一键领取${label}活跃奖励`),data.rewards.some(r=>r.canClaim));assert.ok(commands(nodes).includes('/日常活跃'));assert.ok(commands(nodes).includes('/周常活跃'));
+  assert.equal(commands(nodes).includes(`/一键日常`),!!data.taskRewardsCanClaim||data.rewards.some(r=>r.canClaim||r.treasureMapClaimable));assert.ok(commands(nodes).includes('/日常活跃'));assert.ok(commands(nodes).includes('/周常活跃'));
  }
 });
 test('single claims preserve player, threshold, reward order and navigation',async()=>{
@@ -57,11 +57,11 @@ test('all refusals and usage keep original text and page-specific return navigat
 });
 test('transport and invalid DTO failures stop with original fixed prompts',async()=>{
  for(const op of ['activity-points.daily','activity-points.weekly','activity-points.claim-daily','activity-points.claim-weekly','activity-points.claim-all-daily','activity-points.claim-all-weekly']){
-  const label=op.endsWith('weekly')?'周常':'日常',expected=op.includes('claim-all')?'一键领取失败，请稍后再试。':op.includes('claim')?`领取${label}活跃奖励失败，请稍后再试。`:`查看${label}活跃失败，请稍后再试。`;
+  const label=op.endsWith('weekly')?'周常':'日常',expected=op.includes('claim')?`${label}活跃奖励领取结果待核对，请先查看领取状态。`:`查看${label}活跃失败，请稍后再试。`;
   state.transport='DISCONNECTED';try{assert.ok(textOf(await render(op,{})).includes(expected));}finally{state.transport=false;}
   assert.ok(textOf(await render(op,{})).includes(expected));
  }
 });
 test('single claim idempotency busy retains original busy feedback without retries',async()=>{
- state.transport='IDEMPOTENCY_IN_PROGRESS';try{for(const kind of ['daily','weekly'])assert.ok(textOf(await render(`activity-points.claim-${kind}`,{})).includes('操作繁忙，请稍后再试。'));}finally{state.transport=false;}
+ state.transport='IDEMPOTENCY_IN_PROGRESS';try{for(const kind of ['daily','weekly'])assert.ok(textOf(await render(`activity-points.claim-${kind}`,{})).includes('领取处理中，请先查看活跃奖励状态。'));}finally{state.transport=false;}
 });

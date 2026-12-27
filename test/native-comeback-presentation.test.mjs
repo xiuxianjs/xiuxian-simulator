@@ -39,7 +39,7 @@ test('disabled and inactive comeback overview retain original availability and s
   const nodes=await render('overview','/回归奖励',row.data),text=textOf(nodes);
   assert.ok(text.includes(row.data.enabled?'当前未触发本服回归活动。':'本服回归活动暂未开启。'));
   if(row.data.enabled){assert.ok(text.includes(`小回归：沉默${row.data.rules.smallSilentDays}天及以上`));assert.ok(text.includes(`大回归：沉默${row.data.rules.largeSilentDays}天及以上`));}
-  assert.ok(commands(nodes).includes('/我的信息'));assert.ok(!commands(nodes).includes('/领取回归奖励'));
+  assert.ok(commands(nodes).includes('/我的信息'));assert.ok(!commands(nodes).includes('/一键日常'));
  }
 });
 test('active small and large cycles preserve bonus, expiry, ordered days and claim shortcut',async()=>{
@@ -49,7 +49,7 @@ test('active small and large cycles preserve bonus, expiry, ordered days and cla
   for(const part of [`${c.comebackTypeText} · 离开 ${c.silentDays} 天`,`活动剩余 ${c.remainingText} · 修为 +${c.expBonusPercent}%`,`回归签到 · 今日第 ${c.signIn.currentDayIndex} 天`])assert.ok(text.includes(part));
   for(const day of c.signIn.days){assert.ok(text.includes(`第${day.dayIndex}天【${day.statusText}】`));assert.ok(text.includes(day.rewardsPreviewText));}
   assert.ok(!text.includes('已错过'));
-  assert.equal(commands(nodes).includes('/领取回归奖励'),c.signIn.canClaimToday);assert.ok(commands(nodes).includes('/我的信息'));
+  assert.equal(commands(nodes).includes('/一键日常'),c.signIn.canClaimToday);assert.ok(commands(nodes).includes('/我的信息'));
  }
 });
 test('claim receipts preserve granted summaries, day numbers and original navigation',async()=>{

@@ -68,7 +68,14 @@ for (const entry of cases) for (const isPrivate of [false, true]) for (const mod
       ? app.events.privateMessage({ text: entry.command, platform: 'qq-bot' })
       : app.events.groupMessage({ text: entry.command, platform: 'qq-bot' });
     const result = await app.runHandler(entry.handler, event);
-    assert.equal(requests.length, 1);
+    if (entry.handler === grade && entry.reason.startsWith('需要 3 个同名')) {
+      assert.deepEqual(requests.map(request => request.path.split('/').at(-1)), [
+        'soul-artifacts.grade-upgrade', 'soul-artifacts.grade-synthesis-preview'
+      ]);
+      assert.deepEqual(requests[1].body.arguments, { instanceId: '2' });
+    } else {
+      assert.equal(requests.length, 1);
+    }
     assert.ok(requests[0].idempotencyKey);
     assert.equal(result.messages.length, 1);
     const message = result.messages[0];

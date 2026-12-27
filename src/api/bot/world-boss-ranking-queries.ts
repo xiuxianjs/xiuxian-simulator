@@ -32,6 +32,9 @@ export function parseWorldBossRanking(value: unknown): WorldBossRankingQuery {
 
   return {
     stageLevel: integer(data.stageLevel),
+    ...(typeof data.challengeAttempts === 'number' && Number.isSafeInteger(data.challengeAttempts) && data.challengeAttempts > 0
+      ? { challengeAttempts: data.challengeAttempts }
+      : {}),
     stageName:
       typeof data.stageName === 'string'
         ? data.stageName

@@ -32,6 +32,10 @@ export async function showFirstRecharge(e: Parameters<typeof runRobotBusiness>[0
     }
 
     const { tiers } = response.data;
+
+    if (tiers.some(tier => tier.status === 'claimable')) {
+      common.footer.unshift({ label: '一键领取全部首充奖励', command: '/领取礼包奖励 全部', autoEnter: false });
+    }
     const content = Format.createMarkdown().addText('条件：按首次充值金额解锁').addNewline();
     const requestedPage = Number(e.MessageText.trim().match(/\s+(\d+)$/)?.[1] ?? 1);
     const total = Math.max(1, Math.ceil(tiers.length / 5));
@@ -45,8 +49,7 @@ export async function showFirstRecharge(e: Parameters<typeof runRobotBusiness>[0
       content.addBlockquote(
         section({
           title: `${tier.tierAmountYuan}元档`,
-          lines: [`状态：${statusText[tier.status]}`, `奖励：${displayCurrencyText(tier.rewardText)}`],
-          actions: tier.status === 'claimable' ? [{ label: '领取本档', command: `/领取礼包奖励 ${tier.tierAmountYuan}`, autoEnter: false }] : []
+          lines: [`状态：${statusText[tier.status]}`, `奖励：${displayCurrencyText(tier.rewardText)}`]
         })
       );
     }

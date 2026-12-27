@@ -84,7 +84,8 @@ export async function sendMiddlewareReply(
   useDefaultBar: boolean | 'footer' | 'footer-only' | 'keyboard' = false,
   preserveReason = false,
   resolveLink?: InlineLinkResolver,
-  header?: GuiButton[]
+  header?: GuiButton[],
+  renderTreasureEffects = appendTreasureEffects
 ): Promise<void> {
   reply = presentMiddlewareReply(reply, preserveReason);
   const [message] = useMessage(event);
@@ -116,7 +117,7 @@ export async function sendMiddlewareReply(
       }
       md.addText(line);
     });
-    appendTreasureEffects(md, reply.treasureEffects);
+    renderTreasureEffects(md, reply.treasureEffects);
     await message.send({ format: Format.create().addMarkdown(md) });
 
     return;
@@ -141,7 +142,7 @@ export async function sendMiddlewareReply(
     md.addNewline().addBlockquote(Format.createMarkdown().addText(reply.quote));
   }
   appendMiddlewareBlocks(md, reply.blocks, resolveLink);
-  appendTreasureEffects(md, reply.treasureEffects);
+  renderTreasureEffects(md, reply.treasureEffects);
   appendMiddlewareAdvice(md, reply.advice);
   // Legacy servers also send page actions as buttons. Standard nav renders
   // those actions itself; retain only the module actions in the footer.

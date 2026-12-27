@@ -50,17 +50,16 @@ const response = onResponse(selects, async e => {
       return;
     }
 
-    const sections: { title?: string; lines: string[]; actions?: { label: string; command: string }[] }[] = [];
+    const sections: { title?: string; lines: string[] }[] = [];
     const rankingLine = result.data.userRank > result.data.maxRank ? '当前排名：未上榜' : `当前排名：第 ${result.data.userRank} 名`;
 
     sections.push({ title: '首通排名奖励', lines: [rankingLine] });
 
     for (const reward of result.data.rewards) {
       const lines = [`【第 ${reward.ranking} 名】`];
-      let actions: { label: string; command: string }[] | undefined;
 
       if (reward.state === 'CLAIMABLE') {
-        actions = [{ label: '可领取', command: `/领取首通奖励 ${reward.ranking}` }];
+        lines.push('可领取');
       } else if (reward.state === 'CLAIMED') {
         lines.push('✅ 已领取');
       } else if (reward.state === 'REACHABLE') {
@@ -71,7 +70,7 @@ const response = onResponse(selects, async e => {
       if (reward.description) {
         lines.push(reward.description);
       }
-      sections.push({ lines, actions });
+      sections.push({ lines });
     }
 
     sections.push({ lines: ['💡首次达到对应排名即可领取'] });
@@ -79,7 +78,7 @@ const response = onResponse(selects, async e => {
     const footer: GuiButton[] = [];
 
     if (result.data.hasClaimableReward) {
-      footer.push({ label: '全部领取', command: '/领取首通奖励 全部' });
+      footer.push({ label: '一键领取', command: '/领取首通奖励 全部' });
     }
     footer.push({ label: '月度奖励', command: '/月度排名奖励' });
     footer.push({ label: '通天塔', command: '/通天塔' });

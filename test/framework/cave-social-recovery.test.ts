@@ -22,7 +22,7 @@ const cases = [
   { handler: social, command: '/偷药 9', reason: '对方今日已被成功偷药过', expected: '/灵田记录', text: '目标当日保护' },
   { handler: social, command: '/偷药 9', reason: '今日已对该道友发起过偷药', expected: '/灵田记录', text: '不把失败当成未发生过尝试' },
   { handler: social, command: '/协作灵田', reason: '格式错误，示例：/协作灵田 123 浇灌 2 或 /协作灵田 @目标 浇灌 2', expected: '/我的好友', text: '不使用示例编号' },
-  { handler: tend, command: '/一键照料道侣灵田', reason: '当前没有道侣', expected: '/我的道侣', text: '当前仍有效的道侣关系' }
+  { handler: tend, command: '/一键照料道侣灵田 2', reason: '当前没有道侣', expected: '/我的道侣', text: '当前仍有效的道侣关系' }
 ];
 for (const entry of cases) for (const isPrivate of [false, true]) for (const mode of ['http', 'feedback']) {
   test(`${entry.command} ${isPrivate} ${mode} ${entry.reason}`, async t => {
@@ -53,11 +53,11 @@ for (const entry of cases) for (const isPrivate of [false, true]) for (const mod
 }
 
 const partials = [
-  { command: '/一键照料道侣灵田', lines: ['浇灌：2 项', '除虫：该灵植数据异常，暂时无法照料', '除草：1 项', '收获归道侣所有'], expected: '/我的道侣', text: '部分失败不代表整批回滚' },
+  { command: '/一键照料道侣灵田 2', lines: ['浇灌：2 项', '除虫：该灵植数据异常，暂时无法照料', '除草：1 项', '收获归道侣所有'], expected: '/我的道侣', text: '部分失败不代表整批回滚' },
   { command: '/一键打理灵田', lines: ['浇灌：2 项', '除虫：操作失败，请稍后重试', '除草：1 项', '收割：暂无成熟灵植'], expected: '/灵田', text: '部分失败不等于整批回滚' },
-  { command: '/一键照料道侣灵田', lines: ['浇灌：2 项', '除虫：操作失败，请稍后重试', '除草：1 项', '收获归道侣所有'], expected: '/我的道侣', text: '部分失败不代表整批回滚' },
-  { command: '/一键照料道侣灵田 代收割', lines: ['浇灌：2 项', '除虫：0 项', '除草：1 项', '收割：当前没有可收割的成熟灵植', '收获归道侣所有'], expected: '/我的道侣', text: '目标灵田' },
-  { command: '/一键照料道侣灵田', lines: ['浇灌：2 项', '除虫：当前没有道侣', '除草：当前没有道侣', '收获归道侣所有'], expected: '/我的道侣', text: '当前仍有效的道侣关系' }
+  { command: '/一键照料道侣灵田 2', lines: ['浇灌：2 项', '除虫：操作失败，请稍后重试', '除草：1 项', '收获归道侣所有'], expected: '/我的道侣', text: '部分失败不代表整批回滚' },
+  { command: '/一键照料道侣灵田 2 代收割', lines: ['浇灌：2 项', '除虫：0 项', '除草：1 项', '收割：当前没有可收割的成熟灵植', '收获归道侣所有'], expected: '/我的道侣', text: '目标灵田' },
+  { command: '/一键照料道侣灵田 2', lines: ['浇灌：2 项', '除虫：当前没有道侣', '除草：当前没有道侣', '收获归道侣所有'], expected: '/我的道侣', text: '当前仍有效的道侣关系' }
 ];
 for (const entry of partials) for (const isPrivate of [false, true]) {
   test(`一键照料部分完成保留原行且不重放 ${entry.command} private=${isPrivate}`, async t => {
@@ -88,7 +88,7 @@ for (const receipt of ['none', 'legacy', 'summary']) for (const isPrivate of [fa
       '收割完成，获得 凝气草 x3，灵植经验 5，本轮种植：完美照料1块。'
     ] : []), '收获归道侣所有'];
     const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, { message: lines.join('\n') }));
-    const command = '/一键照料道侣灵田' + (harvest ? ' 代收割' : '');
+    const command = '/一键照料道侣灵田 2' + (harvest ? ' 代收割' : '');
     const event = isPrivate
       ? app.events.privateMessage({ text: command, platform: 'qq-bot' })
       : app.events.groupMessage({ text: command, platform: 'qq-bot' });
@@ -98,7 +98,7 @@ for (const receipt of ['none', 'legacy', 'summary']) for (const isPrivate of [fa
     const message = result.messages[0];
     const view = inspectMessage(message.nodes);
     for (const line of lines) assert.ok(view.text.includes(line));
-    assert.equal(view.commands.includes('/一键照料道侣灵田 代收割'), !harvest);
+    assert.equal(view.commands.includes('/一键照料道侣灵田 2 代收割'), !harvest);
     assert.ok(!view.text.includes('建议：'));
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
   });

@@ -54,7 +54,7 @@ test('single round retains summary, remaining attempts and battle links',async()
     assert.ok(text.includes('战斗类型：1v1'));
     assert.ok(commands(nodes).includes(`/查看战斗过程 ${raw.logId}`));
     assert.ok(commands(nodes).includes(`https://tatian-online.alemonjs.com/components/battle-memory/${raw.logId}`));
-    assert.equal(commands(nodes).includes('/挑战凶兽 全部'),raw.remainingAttempts>0);
+    assert.equal(commands(nodes).includes('/挑战凶兽 全部'),raw.remainingAttempts>1);
   }
 });
 test('partial and completed batches keep per-round lines, stopped hint and record buttons',async()=>{
@@ -67,7 +67,7 @@ test('partial and completed batches keep per-round lines, stopped hint and recor
     assert.ok(text.includes(`剩余次数：${raw.remainingAttempts}`));
     assert.equal(text.includes('后续挑战已停止'),Boolean(raw.stopReason));
     for(const round of raw.rounds.slice(0,3))assert.ok(commands(nodes).includes(`/查看战斗过程 ${round.logId}`));
-    assert.equal(commands(nodes).includes('/挑战凶兽 全部'),raw.remainingAttempts>0);
+    assert.equal(commands(nodes).includes('/挑战凶兽 全部'),raw.remainingAttempts>1);
   }
 });
 test('business failures retain original plain feedback and repeated hint',async()=>{

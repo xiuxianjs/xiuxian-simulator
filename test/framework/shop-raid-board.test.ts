@@ -442,7 +442,7 @@ test('旁观者从旧劫货回执点击，用本人身份读取当前持货人�
 test('持货后协守需本人确认，反抢确认携带守货阵容', async t => {
   const stamp = 'a1b2c3d4a1b2c3d4';
   const { app, requests } = await gameFixture(t, request => {
-    if (request.path.endsWith('/shop-raid.crew')) return businessEnvelope(request.bid, {});
+    if (request.path.endsWith('/shop-raid.crew')) return businessEnvelope(request.bid, { viewerId: 302, crews: [] });
     if (request.path.endsWith('/shop-raid.guard-preview')) {
       return businessEnvelope(request.bid, { mainGuardId: 301, holderBattle: true, reverseEligible: true, defenders: [301, 302], defenderStamp: stamp, baseQiCost: 15 });
     }
@@ -850,3 +850,39 @@ for (const banUntil of ['2026-11-20 00:00', undefined]) {
     assert.ok(rendered.commands.includes('/打劫队 我的'), rendered.commands.join(' '));
   });
 }
+
+test('打劫队旧入口能翻完所有队伍，队伍减少后旧页码回落到末页', async t => {
+  const crews = Array.from({ length: 17 }, (_, i) => ({ id: i + 1, leaderId: i + 1, members: [i + 1] }));
+  const { app } = await gameFixture(t, request => businessEnvelope(request.bid, { crews, viewerId: 99 }));
+  await app.mount({ responseRouter: app.run(createGameRouter).router });
+  const send = async (text: string) => {
+    const result = await app.dispatch(app.events.groupMessage({ text, platform: 'qq-bot' }));
+    assert.deepEqual(result.errors, []);
+    return inspectMessage(result.messages[0].nodes);
+  };
+  for (const entry of ['/打劫队', '/打劫队 列表']) {
+    const first = await send(entry);
+    assert.ok(first.commands.includes('/打劫队 列表 2'));
+    assert.ok(!first.commands.includes('/打劫队 加入 9'));
+  }
+  const second = await send('/打劫队 列表 2');
+  assert.ok(second.commands.includes('/打劫队 加入 9'));
+  assert.ok(second.commands.includes('/打劫队 列表 3'));
+  assert.ok((await send('/打劫队 列表 3')).commands.includes('/打劫队 加入 17'));
+  crews.pop();
+  assert.ok((await send('/打劫队 列表 3')).commands.includes('/打劫队 加入 16'));
+});
+
+test('打劫队缺失回执不宣告成功或空列表，只提供只读核对入口', async t => {
+  const { app } = await gameFixture(t, request => businessEnvelope(request.bid, {}));
+  await app.mount({ responseRouter: app.run(createGameRouter).router });
+  for (const text of ['/打劫队 列表', '/打劫队 创建', '/打劫队 协守 81 12']) {
+    const result = await app.dispatch(app.events.groupMessage({ text, platform: 'qq-bot' }));
+    assert.deepEqual(result.errors, []);
+    const view = inspectMessage(result.messages[0].nodes);
+    assert.doesNotMatch(view.text, /已加入本车协守|当前没有打劫队/);
+    assert.match(view.text, text.endsWith('列表') ? /暂时无法读取/ : /待核对/);
+    assert.ok(view.commands.includes(text.includes('协守') ? '/商运 81' : '/打劫队'));
+    assert.ok(!view.commands.includes(text));
+  }
+});

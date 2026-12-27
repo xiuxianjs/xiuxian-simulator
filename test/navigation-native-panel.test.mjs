@@ -133,7 +133,7 @@ test('more root pagination and category return retain the visible ancestry', asy
   const second=await render(more,'/更多 分类 2');
   const commands=payload=>buttons(md(payload)).map(button=>button.options.data);
   assert.equal(md(first).filter(node=>node.type==='MD.blockquote').length,5);
-  assert.equal(md(second).filter(node=>node.type==='MD.blockquote').length,4);
+  assert.equal(md(second).filter(node=>node.type==='MD.blockquote').length,3);
   assert.ok(commands(first).includes('/更多 分类 2'));
   assert.ok(commands(second).includes('/更多 分类 1'));
   assert.ok(commands(second).includes('/更多 福利'));

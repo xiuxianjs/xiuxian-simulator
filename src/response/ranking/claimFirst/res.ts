@@ -36,18 +36,15 @@ const response = onResponse(selects, async e => {
     const result = loaded.data;
 
     if (result.code === 'PARAM_ERROR') {
-      const md = Format.createMarkdown();
-
-      md.addText('❌ 参数错误');
-      md.addNewline();
-      md.addNewline();
-      md.addText('使用方法:');
-      md.addNewline();
-      md.addText('/领取首通奖励 [排名]');
-      md.addNewline();
-      md.addText('/领取首通奖励 全部');
-
-      void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
+      await message.send(
+        buildBubble({
+          isPrivate,
+          bid,
+          title: '首通奖励',
+          sections: [{ lines: ['参数错误，请返回奖励页查看当前可领档位。'] }],
+          footer: [{ label: '返回奖励页', command: '/首通排名奖励' }]
+        })
+      );
 
       return;
     }
@@ -82,11 +79,15 @@ const response = onResponse(selects, async e => {
       })
     );
   } catch {
-    const md = Format.createMarkdown();
-
-    md.addText('领取通天塔奖励失败，请稍后再试或联系运营。');
-
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
+    await message.send(
+      buildBubble({
+        isPrivate,
+        bid,
+        title: '首通奖励',
+        sections: [{ lines: ['领取结果待核对，请先查看奖励页的领取状态。'] }],
+        footer: [{ label: '查看奖励', command: '/首通排名奖励' }]
+      })
+    );
   }
 });
 

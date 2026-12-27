@@ -140,7 +140,7 @@ for (const settings of [{ commandPrefix: '**' }, { commandPrefix: '++' }, { comm
       const result = await app.dispatch(event);
       assert.deepEqual(result.errors, []);
       assert.equal(result.messages.length, 1);
-      assert.equal(result.messages[0].text, '请私聊机器人使用客服功能。');
+      assert.equal(result.messages[0].text.split('请私聊机器人使用客服功能。').length - 1, 1);
       assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
       assert.equal(event.MessageText, text);
     }

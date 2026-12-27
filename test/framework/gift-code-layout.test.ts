@@ -10,7 +10,7 @@ after(() => shutdownLogger());
 test('礼包码原路由区分兑换、过期、未开始、已兑换及待核对，保留五键', async t => {
   let mode = 'hub';
   const { app, requests } = await gameFixture(t, request => {
-    if (mode === 'hub') return businessEnvelope(request.bid, { outcome: 'menu' });
+    if (mode === 'hub') return businessEnvelope(request.bid, { outcome: 'menu', hasPendingRewards: true });
     if (mode === 'usage') return businessEnvelope(request.bid, { outcome: 'usage' });
     if (mode === 'success') return businessEnvelope(request.bid, { outcome: 'result', kind: 'custom', data: {
       message: '兑换成功，奖励已发送至邮件', status: 'SUCCEEDED', rewardSummary: ['灵石 ×11'], emailId: 42

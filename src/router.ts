@@ -727,6 +727,7 @@ export function createGameRouter() {
       const captchaMatch = xiuxian.group({});
 
       captchaMatch.use(['签到日历', '签到概览'], () => import('@src/response/signIn/calendar/res'));
+      captchaMatch.use('一键日常', () => import('@src/response/taskPanel/daily/res'));
       captchaMatch.use('签到', () => import('@src/response/signIn/hub/res'));
       captchaMatch.use('突破', () => import('@src/response/breakthrough/perform/res'));
       captchaMatch.use('冲脉', () => import('@src/response/meditation/pulse/res'));
@@ -1242,6 +1243,7 @@ export function createGameRouter() {
           seclusion.use('一键分解装备', () => import('@src/response/equipment/batchDecompose/res'));
           seclusion.use(['出关', '打坐结束', '结束打坐'], () => import('@src/response/meditation/end/res'));
           seclusion.use('领取日常活跃奖励', () => import('@src/response/activityPoints/claimDaily/res'));
+          seclusion.use('一键领取活跃奖励', () => import('@src/response/activityPoints/claimAll/res'));
           seclusion.use(['领取全部日常活跃奖励', '一键领取日常活跃奖励'], () => import('@src/response/activityPoints/claimAll/res'));
           seclusion.use(
             { path: '双修', schema: { args: [{ name: '操作', rules: [{ type: 'rest' }] }], usage: '/双修 [60|120|240|确认|记录]' } },
@@ -1312,7 +1314,7 @@ export function createGameRouter() {
           seclusion.use('领取宗门俸禄', () => import('@src/response/guild/stipend/res'));
           seclusion.use(['领取宗门日活奖励', '领取宗门周活奖励'], () => import('@src/response/guild/claimMilestone/res'));
           seclusion.use(
-            ['领取全部宗门日活奖励', '领取全部宗门周活奖励', '一键领取宗门日活奖励', '一键领取宗门周活奖励'],
+            ['一键领取宗门活跃奖励', '领取全部宗门日活奖励', '领取全部宗门周活奖励', '一键领取宗门日活奖励', '一键领取宗门周活奖励'],
             () => import('@src/response/guild/claimAllMilestones/res')
           );
           seclusion.use('发红包', () => import('@src/response/guild/sendRedPacket/res'));

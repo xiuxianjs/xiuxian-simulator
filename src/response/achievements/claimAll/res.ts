@@ -38,7 +38,7 @@ export default onResponse(selects, async e => {
       md.addText('成就领取结果未获完整确认，请先核对进度和奖励。');
       appendMiddlewareAdvice(md, achievementRecoveryTips('achievements.claim-all', '一键领取成就失败，请稍后再试。'));
     } else {
-      md.addBold(`成功领取 ${result.data.claimedCount} 个成就奖励`);
+      md.addBold(`全部分类 · 成功领取 ${result.data.claimedCount} 个成就奖励`);
       md.addNewline();
 
       for (const item of result.data.claimed) {

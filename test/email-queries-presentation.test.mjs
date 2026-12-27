@@ -41,7 +41,7 @@ const receipts = [...output.matchAll(/ROBOT_EMAIL_QUERY_RESPONSE=([^|]+)\|player
 
 
 
-test('email list preserves empty and page-specific action buttons within each quote',async()=>{
+test('email list shows details and groups claim and delete once',async()=>{
   for(const {result:row} of receipts.filter(r=>r.op==='emails.list'&&r.result.success)){
     const nodes=await render('list',`/我的邮件 ${row.data.pageText}`,row.data),d=row.data.data;
     if(!d.list.length){assert.ok(textOf(nodes).includes('暂无邮件'));continue;}
@@ -49,12 +49,12 @@ test('email list preserves empty and page-specific action buttons within each qu
       assert.ok(textOf(nodes).includes(`${item.name} #${item.id}`));
       assert.ok(textOf(nodes).includes(`阅读状态：${item.state===1?'未读':'已读'}`));
       assert.ok(textOf(nodes).includes(`附件状态：${!item.goods.length?'无附件':item.state===3?'已领取':'待领取'}`));
-      assert.ok(commands(nodes).includes(`/查看邮件 ${item.id}`));
-      assert.equal(commands(nodes).includes(`/领取邮件 ${item.id}`),item.canClaim);
-      assert.equal(commands(nodes).includes(`/删除邮件 ${item.id}`),item.canDelete);
+      assert.ok(commands(nodes).includes(`/查看邮件 ${item.id}${d.page > 1 ? ' p'+d.page : ''}`));
+      assert.equal(commands(nodes).includes(`/领取邮件 ${item.id}`),false);
+      assert.equal(commands(nodes).includes(`/删除邮件 ${item.id}`),false);
     }
-    assert.equal(commands(nodes).includes('/一键领取邮件'),d.hasClaimable);
-    assert.equal(commands(nodes).includes('/一键删除邮件'),d.hasDeletable);
+    assert.equal(commands(nodes).filter(c=>c==='/一键领取邮件').length,Number(d.hasClaimable));
+    assert.equal(commands(nodes).filter(c=>c==='/一键删除邮件').length,Number(d.hasDeletable));
     assert.ok(!commands(nodes).includes('/查看邮件 3'));
   }
 });

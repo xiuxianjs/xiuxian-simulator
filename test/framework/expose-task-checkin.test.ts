@@ -316,7 +316,7 @@ test('修炼和灵田步骤只接受与所选操作一致的任务指令', async
     { action: 'plant_all_cave_plots', op: 'cave.plant', command: '播种 灵种', args: { plotIndex: null, seedName: '灵种' }, input: { seedName: '灵种' } },
     { action: 'plant_cave_seed', op: 'cave.plant', command: '播种 1 灵种', args: { plotIndex: '1', seedName: '灵种' }, input: { plotIndex: 1, seedName: '灵种' } },
     { action: 'tend_cave_plots', op: 'cave.tend-all', command: '一键打理灵田', args: { harvest: false }, input: {} },
-    { action: 'tend_companion_cave_plots', op: 'cave.companion-tend-all', command: '一键照料道侣灵田 代收割', args: { harvest: true }, input: { harvest: true } },
+    { action: 'tend_companion_cave_plots', op: 'cave.companion-tend-all', command: '一键照料道侣灵田 2 代收割', args: { expectedOwnerId: 2, harvest: true }, input: { expectedOwnerId: 2, harvest: true } },
     { action: 'consume_item', op: 'items.consume', command: '消耗 培元丹 2', args: { itemName: '培元丹', quantity: 2, mode: 'expose' }, input: { itemName: '培元丹', quantity: 2 } },
     { action: 'consume_item', op: 'items.consume', command: '服用 培元丹', args: { itemName: '培元丹', quantity: 1, mode: 'expose' }, input: { itemName: '培元丹', quantity: 1 } },
     { action: 'consume_item', op: 'items.consume', command: '炼化 培元丹 2', args: { itemName: '培元丹', quantity: 2, mode: 'expose' }, input: { itemName: '培元丹', quantity: 2 } },

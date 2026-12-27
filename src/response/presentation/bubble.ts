@@ -115,6 +115,9 @@ export const buildBubble = (input: BubbleInput) => {
     if (index > 0) {
       md.addNewline();
     }
+    if (index > 0 && item.paragraph) {
+      md.addNewline();
+    }
     if (item.plain) {
       md.absorb(section(item));
     } else {

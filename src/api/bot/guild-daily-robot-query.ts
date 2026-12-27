@@ -28,6 +28,8 @@ export function presentGuildWeekly(result: ReturnType<typeof parseGuildWeeklyTas
       weeklyActivity: result.weeklyActivity,
       weeklyActivityMax: result.weeklyActivityMax,
       stipendThreshold: result.stipendThreshold,
+      stipendStatus: typeof result.stipendStatus === 'string' ? result.stipendStatus : '',
+      canClaimStipend: result.canClaimStipend === true,
       stipendPreviewAmount: result.stipendPreviewAmount,
       stipendBaseAmount: result.stipendBaseAmount,
       stipendGuildLevel: result.stipendGuildLevel,
@@ -36,6 +38,8 @@ export function presentGuildWeekly(result: ReturnType<typeof parseGuildWeeklyTas
       weeklyCheckinCount: result.weeklyCheckinCount,
       weeklyMiningCount: result.weeklyMiningCount,
       weeklyExchangeCount: result.weeklyExchangeCount,
+      todayCheckinDone: result.todayCheckinDone,
+      miningAction: result.miningAction,
       weeklyTasks: result.weeklyTasks,
       claimAllAvailable: result.claimAllAvailable,
       milestones: result.milestones.map(milestone => ({ ...milestone, description: milestone.description ?? '' }))

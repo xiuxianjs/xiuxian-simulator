@@ -260,3 +260,17 @@ for (const isPrivate of [true, false]) {
     assert.equal(receipt.actions[receipt.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   });
 }
+
+test('分类页只列本分类数量，领取回执列出两个分类',async t=>{
+ const page={access,validCategory:true,category:'storyline',label:'主线',total:1,completed:1,claimableCount:1,items:[{id:1,name:'原成就',description:'原条件',completed:true,rewardText:'灵石×12',progressText:'可领取'}]};
+ const claimed=[['storyline','主线'],['master','师门']].map(([category,categoryLabel])=>({category,categoryLabel,achievementName:categoryLabel+'成就',issued:[{type:'currency',name:'灵石',amount:12}]}));
+ const {app,requests}=await gameFixture(t,r=>businessEnvelope(r.bid,r.path.endsWith('claim-all')?guarded({claimedCount:2,claimed}):page));
+ const run=async(handler:typeof category,text:string)=>inspectMessage((await app.runHandler(handler,app.events.privateMessage({text,platform:'qq-bot'}))).messages[0].nodes);
+ const view=await run(category,'/成就 主线');
+ assert.match(view.text,/本分类可领 1 个，领取时包含所有分类/);
+ assert.deepEqual(view.commands.filter(c=>c.includes('领取成就')),['/一键领取成就']);
+ const result=await run(claim,'/一键领取成就');
+ assert.match(result.text,/全部分类 · 成功领取 2 个/);
+ for(const title of ['主线','师门'])assert.ok(result.text.includes('【'+title+'】'));
+ assert.equal(requests.length,2);
+});

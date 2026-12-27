@@ -25,7 +25,7 @@ for(const isPrivate of [false,true]){
   for(const message of result.messages)assert.equal(result.actions[message.actionIndex].results?.[0].code,ResultCode.Ok);
   const rows=cards(result.messages[0].nodes);assert.equal(rows.length,3);
   assert.match(rows[0].text,/道友 · 打劫成功/);assert.match(rows[0].text,/元力 -15 · 今日剩余7\/10次/);assert.match(rows[0].text,/3回合/);
-  assert.match(rows[1].text,/灵石\+60.*灵晶\+2/s);assert.match(rows[1].text,/煞气 \+1（当前5）/);assert.match(rows[1].text,/修为 \+12/);assert.match(rows[1].text,/连胜奖励 \+2/);
+  assert.match(rows[1].text,/灵石\+60.*灵晶\+2/s);assert.match(rows[1].text,/煞气 \+1（当前5）/);assert.match(rows[1].text,/修为：12/);assert.match(rows[1].text,/连胜奖励 \+2/);
   assert.doesNotMatch(rows[1].text,/青锋剑/);assert.match(rows[2].text,/暂存：青锋剑×1（尚未到手）/);assert.match(rows[2].text,/2026-10-20 18:00:00/);
   const view=inspectMessage(result.messages[0].nodes);assert.ok(view.commands.includes('/争夺回放 71 原战 1'));assert.ok(view.commands.includes('/争夺战报 71'));
   assert.doesNotMatch(view.text,/战斗类型：|胜负：|原物暂存|即时取得/);
@@ -37,7 +37,7 @@ test('失败保留修为和连败状态，不展示获胜奖励或群播报',asy
  const {app}=await gameFixture(t,r=>businessEnvelope(r.bid,data));
  const result=await app.runHandler(robbery,app.events.groupMessage({text:'/打劫 2',platform:'qq-bot'}));
  assert.equal(result.messages.length,1);const message=result.messages[0];assert.equal(result.actions[message.actionIndex].results?.[0].code,ResultCode.Ok);
- const view=inspectMessage(message.nodes);assert.match(view.text,/打劫失败/);assert.match(view.text,/修为 \+12/);assert.match(view.text,/连败保护已生效/);assert.doesNotMatch(view.text,/灵石\+|灵晶\+|青锋剑|煞气 \+/);
+ const view=inspectMessage(message.nodes);assert.match(view.text,/打劫失败/);assert.match(view.text,/修为：12/);assert.match(view.text,/连败保护已生效/);assert.doesNotMatch(view.text,/灵石\+|灵晶\+|青锋剑|煞气 \+/);
 });
 test('新版无暂存物的打劫只展示结算和战报', async t => {
   const data = { ...receipt, pkRulesVersion: 2, pkState: 'ordinary_settled', pkDeliveryState: 'none', counterDeadline: undefined, droppedItem: null };
@@ -86,7 +86,7 @@ for (const isPrivate of [false, true]) {
    assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
    const view = inspectMessage(message.nodes);
    assert.match(view.text, /免费反击 · 本次机会已使用/);
-   assert.match(view.text, /修为 \+42/);
+   assert.match(view.text, /修为：42/);
    assert.ok(view.text.includes(won ? '反击成功' : '反击失败'));
    assert.doesNotMatch(view.text, /免费反击回执包含不应有的消耗或奖励/);
    assert.ok(view.commands.includes('/争夺回放 71 反击 1'));
@@ -254,7 +254,7 @@ for (const [label, patch] of [
   assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
   const view = inspectMessage(message.nodes);
   assert.match(view.text, /反击结果暂时无法展示/);
-  assert.doesNotMatch(view.text, /反击失败|免费反击回执包含|反击响应不完整|修为 \+|灵石\+/);
+  assert.doesNotMatch(view.text, /反击失败|免费反击回执包含|反击响应不完整|修为(?:：| \+)|灵石\+/);
   assert.ok(view.commands.includes('/争夺战报 3393'));
   assert.ok(view.commands.includes('/争夺回放 3393 反击 1'));
   assert.ok(view.commands.includes('/打劫记录'));

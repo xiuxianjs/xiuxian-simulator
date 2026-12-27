@@ -14,7 +14,7 @@ test('道侣主页和任务状态、角色关系与入口均按真实查询展�
  const {app,requests}=await gameFixture(t,req=>reply?businessEnvelope(req.bid,undefined,[reply]):businessEnvelope(req.bid,raw));
  await app.mount({responseRouter:app.run(createGameRouter).router});
  for(const [cmd,data,texts,actions] of [
- ['/我的道侣',{access,companion:partner,noCompanionMessage:null},['青禾 #12','已结为道侣','结缘日期：2026-12-01','同心值：10','双修：0/1'],['/道侣任务','/双修','/赠送 12','/道侣签到','/道侣月卡','/一键照料道侣灵田','/升级誓约','/解除道侣','/更多 社交']],
+ ['/我的道侣',{access,companion:partner,noCompanionMessage:null},['青禾 #12','已结为道侣','结缘日期：2026-12-01','同心值：10','双修：0/1'],['/道侣任务','/双修','/赠送 12','/道侣签到','/道侣月卡','/一键照料道侣灵田 12','/升级誓约','/解除道侣','/更多 社交']],
  ['/道侣',{access,companion:{...partner,oathType:'advanced'},noCompanionMessage:null},['高级誓约'],['/解除道侣','/更多 社交']],
  ['/道侣任务',{mode:'tasks',access,hasCompanion:true,tasks:[task,{...task,taskType:'dual_cultivation',limit:1,completedCount:1},{...task,taskType:'gift',limit:2,completedCount:0}]},['进行中','进度：2/5','已完成','未开始','已获得：4 同心值'],['/双修','/我的道侣']],
  ['/道侣任务',{mode:'tasks',access,hasCompanion:true,tasks:[{...task,completedCount:5}]},['今日任务全部完成'],['/我的道侣']],

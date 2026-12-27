@@ -1,3 +1,4 @@
+import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
 import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
@@ -25,10 +26,35 @@ const flatten=nodes=>nodes.flatMap(n=>Array.isArray(n.value)?flatten(n.value):[n
 const textOf=nodes=>flatten(nodes).map(n=>String(n.value??'')).join('');
 const commands=nodes=>flatten(nodes).filter(n=>['MD.button','Button'].includes(n.type)).map(n=>n.options.data);
 async function render(name,text){state.sent=[];state.calls=0;state.next=0;const e={name:'message.create',UserId:'player',uid:1,MessageText:text,isPrivate:true};await framework.run(handlers[name], e, ()=>{state.next++});return state.sent;}
-test('newcomer overview and day details render exactly like the original res',async()=>{
+test('newcomer overview and day details preserve facts with one claim action',async()=>{
  for(const row of receipts.filter(r=>r.op==='newcomer-activity.overview'&&r.result.branch==='business'&&r.result.success)){state.result=row.result;state.legacy={code:'OK',data:row.result.data};
  for(const text of ['/新人狂欢','/初入仙途','/新人狂欢 1','/新人狂欢 2','/新人狂欢 7','/新人狂欢 8']){
-  const current=await render('overview',text);assert.equal(state.calls,1);assert.deepEqual(state.args,{});assert.equal(state.next,0);assert.equal(current.length,1);comparePanel('newcomer-activity', current,await render('oldOverview',text),text,{timeRange:row.result.data.timeRange,nextUnlock:row.result.data.nextUnlockText});
+  const current=await render('overview',text);assert.equal(state.calls,1);assert.deepEqual(state.args,{});assert.equal(state.next,0);assert.equal(current.length,1);
+  const old=bubbleSemantics(await render('oldOverview',text)), now=bubbleSemantics(current);
+  const data=row.result.data, buttons=commands(current[0]);
+  assert.equal(buttons.filter(c=>c==='/一键日常').length,data.claimAllCommand||data.signInCommand?1:0);
+  if(data.claimAllCommand)assert.ok(!buttons.some(c=>/^\/新人任务领取 \d/.test(c)));
+  assert.ok(!buttons.includes('/签到')&&!buttons.includes('/新人任务领取 全部'));
+  old.commands=old.commands.filter(c=>!/^\/新人任务领取 \d/.test(c)&&c!=='/初入仙途签到');
+  now.commands=now.commands.filter(c=>c!=='/一键日常');
+  if (text === '/新人狂欢' || text === '/初入仙途') {
+    for (const day of data.overviewDays.filter(day => day.status === 'CLAIMED')) {
+      assert.ok(now.text.includes(day.theme + ' #' + day.day + ' ✅'), now.text);
+    }
+    for (const day of data.overviewDays.filter(day => day.status === 'AVAILABLE')) {
+      const label = data.signInCommand ? '待签到' : '签到暂不可用';
+      const title = day.theme + ' #' + day.day;
+      assert.ok(now.text.includes(title + ' ' + label), now.text);
+      assert.ok(!now.text.includes(title + ' ✅'));
+    }
+  }
+  const detail = data.detailDays.find(day => text.endsWith(' ' + day.day));
+  if (detail && !detail.configExists && detail.status === 'LOCKED') {
+    const expected = '第' + detail.day + '天 - ' + detail.theme + ' ' + (detail.flavor ? detail.flavor + ' ' : '') + '⏳ 此重试炼尚未开启，请静心等待。';
+    old.text = old.text.replace('第' + detail.day + '天配置不存在。', expected);
+  }
+  now.text=now.text.replaceAll('· 可领取','').replace(/\s+/g,' ').trim();
+  comparePanel('newcomer-activity',now,old,text,{timeRange:data.timeRange,nextUnlock:data.nextUnlockText});
  }}
 });
 test('newcomer committed rewards preserve the original bubble including explicit zero rewards',async()=>{
@@ -60,4 +86,37 @@ test('newcomer transport and bad DTO are terminal and retain original error bubb
 });
 test('newcomer backend middleware branches only pass to the parent fallback',async()=>{
  for(const row of receipts.filter(r=>r.result.branch==='middleware')){state.result=row.result;const name=row.op.endsWith('overview')?'overview':'claim';const sent=await render(name,name==='overview'?'/新人狂欢':'/新人任务领取 21');assert.equal(state.calls,1);assert.equal(state.next,1);assert.equal(sent.length,0);}
+});
+
+test('all eligible newcomer milestones use a single explicit request',async()=>{
+ state.transport=false;
+ state.result=JSON.parse(output.match(/ROBOT_NEWCOMER_BATCH=(.+)/)[1]).data;
+ const current=await render('claim','/新人任务领取 全部');
+ assert.equal(state.calls,1);assert.deepEqual(state.args,{claimAll:true});
+ assert.match(textOf(current[0]),/已领取 2 档历练奖励/);assert.match(textOf(current[0]),/灵晶×7、VIP经验\+5/);
+ assert.ok(commands(current[0]).includes('/新人狂欢'));
+});
+
+test('缺签到配置时仍能核对历练，旧回执不生成单档领取按钮', async () => {
+  const row = receipts.find(r => r.op === 'newcomer-activity.overview' && r.result.data?.currentDayIndex === 2);
+  assert.ok(row);
+  for (const batch of [true, false]) {
+    state.result = structuredClone(row.result);
+    const data = state.result.data;
+    delete data.signInCommand;
+    if (batch) data.claimAllCommand = '/新人任务领取 全部';
+    else delete data.claimAllCommand;
+    const day = data.detailDays.find(day => day.day === 2);
+    day.configExists = false;
+    day.tasks = [{ label: '主线', progressText: '完成 1 次', milestones: [
+      { status: 'CLAIMABLE', text: '历练奖励', command: '/新人任务领取 23' }
+    ] }];
+    const [nodes] = await render('overview', '/初入仙途 2');
+    assert.equal(state.calls, 1);
+    assert.match(textOf(nodes), /签到奖励暂未配置/);
+    assert.match(textOf(nodes), /历练奖励/);
+    assert.ok(!commands(nodes).some(cmd => cmd === '/签到' || /^\/新人任务领取 \d/.test(cmd)));
+    assert.equal(commands(nodes).includes('/一键日常'), batch);
+    if (!batch) assert.match(textOf(nodes), /可手动发送 \/新人任务领取 23/);
+  }
 });

@@ -432,7 +432,9 @@ export type TreasureMerchantSku = (typeof treasureMerchantSkus)[number];
 export function parseTreasureMerchant(value: unknown) {
   const data = row(value);
 
-  if (!['treasure-merchant-v1-20261031', 'treasure-merchant-v2-box-prices-20261031', 'treasure-merchant-v3-tiers-20261215'].includes(String(data.rulesVersion))) {
+  if (
+    !['treasure-merchant-v1-20261031', 'treasure-merchant-v2-box-prices-20261031', 'treasure-merchant-v3-tiers-20261215'].includes(String(data.rulesVersion))
+  ) {
     return invalid();
   }
   const products = array(data.products, value => {
@@ -956,5 +958,11 @@ export function parseSpiritVeinCalendar(value: unknown) {
     return invalid();
   }
 
-  return { page, totalPages, totalDays, items };
+  const claimableDays = data.claimableDays === undefined ? undefined : integer(data.claimableDays);
+
+  if (claimableDays !== undefined && (claimableDays < 0 || claimableDays > totalDays)) {
+    return invalid();
+  }
+
+  return { page, totalPages, totalDays, items, claimableDays };
 }

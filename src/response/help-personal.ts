@@ -9,8 +9,13 @@ const topics = {
   experience: ['现在去哪攒修为', 'profile', '/任务面板 修炼', '比较当前可推进的主线和修炼入口。'],
   exploration: ['秘境探索怎么开始', 'exploration', '/探索秘境', '先选秘境，再核对各时长的精力消耗和可得资源。已出发时，打开同一入口查看进度和返程条件。'],
   dungeon: ['今天还能打哪些秘境', 'dungeons', '/秘境列表', '先核对境界、今日次数和精力；扫荡另有通关要求。'],
-  resources: ['怎么获取资源', 'checkin', '/签到', '先查今天可领的奖励。缺特定材料时，再按已开放的渠道找来源。'],
-  rewards: ['今天有什么奖励能领', 'checkin', '/签到', '发送 /签到 可一并领取本人月卡、回归签到以及开放中的半月和时空签到奖励。付费补签和开礼盒需自行操作。'],
+  resources: ['怎么获取资源', 'checkin', '/一键日常', '先办签到、灵田、采矿结算和活跃领奖。缺特定材料时，再按已开放的渠道找来源。'],
+  rewards: [
+    '今天有什么奖励能领',
+    'checkin',
+    '/一键日常',
+    '发送 /一键日常 统一签到、打理本人灵田、结算已开采的整小时收益，再领个人和宗门日周活跃、新人历练达标奖励。付费补签和开礼盒需自行操作。'
+  ],
   power: ['怎么提升战力', 'equipment', '/我的装备', '先补空装备位。装备齐了就检查已装备的功法，再按当前开放的培养项补材料。'],
   equipment: ['怎么补装备', 'equipment', '/我的装备', '先检查空装备位，再比较储物袋里满足穿戴条件的装备。'],
   skills: ['功法怎么提升', 'skill-books', '/我的功法', '查看已学功法及可培养项，按当前搭配、材料和实际预览决定。'],
@@ -639,6 +644,7 @@ export function personalHelpBubble(context: { bid?: string; isPrivate: boolean }
     const checked =
       signed === true && (!has('story') || story?.chests === 0) && progress.activityRewards?.daily === 0 && progress.activityRewards?.weekly === 0;
     const hasTaskPanel = progress.features.includes('task-panel');
+    const ready = signed === false || Boolean(progress.activityRewards?.daily) || Boolean(progress.activityRewards?.weekly);
     const hint = [
       !sections.length && checked ? '状态：签到已完成，当前没有待领的主线宝箱和活跃奖励。' : '',
       hasTaskPanel ? '邮件和活动奖励可到任务面板核对。' : '邮件和活动奖励可在对应入口查看。'
@@ -648,7 +654,13 @@ export function personalHelpBubble(context: { bid?: string; isPrivate: boolean }
       ...context,
       title,
       sections: [...sections, { lines: [hint] }],
-      footer: [[hasTaskPanel ? { label: '任务面板', command: '/任务面板' } : { label: '查看活动', command: '/活动大厅' }], [backToHelp]]
+      footer: [
+        [
+          ...(ready ? [{ label: '一键日常', command }] : []),
+          hasTaskPanel ? { label: '今日待办', command: '/任务面板 待办' } : { label: '查看活动', command: '/活动大厅' }
+        ],
+        [backToHelp]
+      ]
     });
   }
   if (topic === 'farm') {

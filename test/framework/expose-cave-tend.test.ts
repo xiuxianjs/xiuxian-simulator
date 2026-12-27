@@ -18,18 +18,18 @@ test('本人和道侣打理保留实际数量、收获归属和幂等键', async
   t.mock.method(axios, 'create', () => ({ request: async (request: any) => {
     assert.equal(new URL(request.url).pathname, `/api/v2/robot/business/${current.op}`);
     const body = typeof request.data === 'string' ? JSON.parse(request.data) : request.data;
-    assert.deepEqual(body.arguments, { harvest: current.harvest }); keys.push(request.headers['idempotency-key']);
+    assert.deepEqual(body.arguments, { ...(current.op === 'cave.companion-tend-all' ? {expectedOwnerId:2}:{}), harvest: current.harvest }); keys.push(request.headers['idempotency-key']);
     return { status: 200, headers: {}, data: JSON.stringify(current.envelope) };
   } }));
   const event = app.events.privateMessage({ platform: 'qq-bot', userId: 'player' });
   for (current of rows) {
     const companion = current.op === 'cave.companion-tend-all';
-    const call = () => app.invoke(event, () => Expose.create().call(GAME_EXPOSE_PROTOCOL, 'xiuxian-game', companion ? 'tend_companion_cave_plots' : 'tend_cave_plots', companion ? { harvest: current.harvest } : {}), 'ai-plugin');
+    const call = () => app.invoke(event, () => Expose.create().call(GAME_EXPOSE_PROTOCOL, 'xiuxian-game', companion ? 'tend_companion_cave_plots' : 'tend_cave_plots', companion ? { expectedOwnerId: 2, harvest: current.harvest } : {}), 'ai-plugin');
     const run = await call(); assert.deepEqual(run.errors, []); assert.equal(run.value.ok, true, JSON.stringify(run.value));
     if (run.value.ok) assert.deepEqual((run.value.data as any).result, current.envelope.data.data);
     await call(); assert.equal(keys.at(-1), keys.at(-2));
     if (companion) {
-      const invokeIntent = (intentId: string) => app.invoke(event, () => Expose.create().call(GAME_EXPOSE_PROTOCOL, 'xiuxian-game', 'tend_companion_cave_plots', { harvest: current.harvest, intentId }), 'ai-plugin');
+      const invokeIntent = (intentId: string) => app.invoke(event, () => Expose.create().call(GAME_EXPOSE_PROTOCOL, 'xiuxian-game', 'tend_companion_cave_plots', { expectedOwnerId: 2, harvest: current.harvest, intentId }), 'ai-plugin');
       assert.equal((await invokeIntent('first')).value.ok, true);
       const first = keys.at(-1);
       assert.equal((await invokeIntent('first')).value.ok, true);

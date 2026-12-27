@@ -1,3 +1,4 @@
+import { claimReceipts } from '../claimReceipts';
 import { useMessage } from '@src/utils/useMessage';
 import { parseRobotWeeklyRebateClaim } from '@src/api/bot/weekly-rebate-claim';
 import { runRobotBusiness } from '@src/response/robotBusiness';
@@ -34,14 +35,15 @@ export default onResponse(selects, async e => {
       })
     );
   };
-  let data: ReturnType<typeof parseRobotWeeklyRebateClaim>;
+  const batch = /^[/!！#＃]?周周返利领取\s+全部(?:\s|$)/u.test(e.MessageText.trim());
+  let claims: ReturnType<typeof parseRobotWeeklyRebateClaim>[];
 
   try {
     const response = await runRobotBusiness(
       e,
       'recharge.weekly-rebate-claim',
       { input: e.MessageText ?? '' },
-      parseRobotWeeklyRebateClaim,
+      value => claimReceipts(value, batch, parseRobotWeeklyRebateClaim),
       parentNext,
       async reply => {
         await message.send(
@@ -50,7 +52,8 @@ export default onResponse(selects, async e => {
             isPrivate,
             bid,
             title: '周周返利',
-            content: Format.createMarkdown().addText(reply.text)
+            content: Format.createMarkdown().addText(reply.text),
+            ...(batch ? { footer: [{ label: '刷新周周返利', command: '/周周返利', autoEnter: false }] } : {})
           })
         );
       }
@@ -59,10 +62,34 @@ export default onResponse(selects, async e => {
     if (response.handled) {
       return;
     }
-    data = response.data;
+    claims = response.data;
   } catch (error) {
     logger.error('领取周周返利奖励失败:', error);
     await send('周周返利', Format.createMarkdown().addText(error instanceof Error ? error.message : '领取失败，请稍后再试。'));
+
+    return;
+  }
+  const data = claims[0];
+
+  if (batch) {
+    const md = Format.createMarkdown();
+    const tiers = claims.filter(item => 'kind' in item && item.kind === 'tier').length;
+    const loop = claims.find(item => 'kind' in item && item.kind === 'loop');
+    const parts = tiers ? [`固定奖励 ${tiers} 档`] : [];
+
+    if (loop && 'kind' in loop && loop.kind === 'loop') {
+      parts.push(`循环返利 ${loop.claimedCount} 次`);
+    }
+    md.addText(`已领取${parts.join('、')}`).addNewline();
+    for (const item of claims) {
+      if (!('kind' in item)) {
+        await send('周周返利', Format.createMarkdown().addText('批领回执不完整，请返回周周返利核对。'));
+
+        return;
+      }
+      md.addBlockquote(createQuoteMarkdown([item.label, `${item.delivery === 'mail' ? '邮件奖励' : '获得'}：${issuedRewardText(item.issued)}`]));
+    }
+    await send('周周返利', md, true);
 
     return;
   }

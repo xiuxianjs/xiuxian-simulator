@@ -21,6 +21,7 @@ export interface NewcomerLoginView {
   timeRange: string;
   nextUnlockText: string;
   signInCommand?: string;
+  claimAllCommand?: string;
   totalText: string;
   overviewDays: Array<{ day: number; theme: string; status: 'LOCKED' | 'MISSED' | 'AVAILABLE' | 'CLAIMED'; taskSummary: string; command?: string }>;
   detailDays: Array<{

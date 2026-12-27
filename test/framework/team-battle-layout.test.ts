@@ -15,7 +15,7 @@ test('队伍历史列表保留分页，逐条详情使用记录编号，区分�
   const {app,requests}=await gameFixture(t, request=>businessEnvelope(request.bid,data));
   await app.mount({responseRouter:app.run(createGameRouter).router});
   const cases = [
-    ['/队伍战斗记录 2',{ items:[record,{...record,id:32,battleResult:'lose',targetLabel:'秘境 灵溪',battleMode:'dungeon'}], total:12,page:2,totalPages:3 }, ['主线 7-3 #31','秘境 灵溪 #32','结果：胜利','结果：失败','结算时间：2026-12-18 16:30:00','当时队长编号：12'], ['/队伍战斗详情 31','/队伍战斗详情 32','/队伍战斗记录 1','/队伍战斗记录 3']],
+    ['/队伍战斗记录 2',{ items:[record,{...record,id:32,battleResult:'lose',targetLabel:'秘境 灵溪',battleMode:'dungeon'}], total:12,page:2,totalPages:3 }, ['主线 7-3 #31','秘境 灵溪 #32','结果：胜利','结果：失败','结算时间：2026-12-18 16:30:00','当时队长编号：12'], ['/队伍战斗详情 31 p2','/队伍战斗详情 32 p2','/队伍战斗记录 1','/队伍战斗记录 3']],
     ['/队伍战斗记录 3',{items:[],total:1,page:3,totalPages:1},['本页暂无队伍战斗记录'],['/队伍战斗记录 1']],
     ['/队伍战斗记录',{items:[],total:0,page:1,totalPages:0},['暂无队伍战斗记录'],[]],
     ['/队伍战斗记录 2',{},['加载失败'],['/队伍战斗记录 2']],
@@ -33,7 +33,7 @@ test('队伍历史列表保留分页，逐条详情使用记录编号，区分�
     assert.ok(view.commands.includes('/我的队伍'));
     assert.deepEqual(view.commands.slice(-5),globalNavigationCommands);
     assert.ok(!view.commands.some(command=>command.startsWith('/查看战斗过程')));
-    if(!commands.some(command=>command==='/队伍战斗详情 31')) assert.ok(!view.commands.some(command=>command.startsWith('/队伍战斗详情')));
+    if(!commands.some(command=>command==='/队伍战斗详情 31 p2')) assert.ok(!view.commands.some(command=>command.startsWith('/队伍战斗详情')));
   }
   assert.equal(requests.length,cases.length*2);
 });
@@ -74,4 +74,23 @@ test('队伍详情使用历史成员、奖励快照、原战报与五键，失�
     if('found' in raw || 'error' in raw || ('id' in raw && raw.id===32)) assert.doesNotMatch(view.text,/青云|白露|battle-31/);
   }
   assert.equal(requests.length,cases.length*2);
+});
+
+test('队伍战斗详情正常、失效或异常均回来源页，重试保留页码', async t => {
+  let data: unknown;
+  const { app } = await gameFixture(t, request => {
+    assert.deepEqual(request.body.arguments, { recordId: '31' });
+    return businessEnvelope(request.bid, data);
+  });
+  await app.mount({ responseRouter: app.run(createGameRouter).router });
+  for (data of [detail, { found: false }, {}]) {
+    const text = '/队伍战斗详情 31 p2';
+    const result = await app.dispatch(app.events.groupMessage({ text, platform: 'qq-bot' }));
+    assert.deepEqual(result.errors, []);
+    const view = inspectMessage(result.messages[0].nodes);
+    assert.ok(view.commands.includes('/队伍战斗记录 2'));
+    assert.ok(!view.commands.includes('/队伍战斗记录'));
+    if (data === detail) assert.match(view.text, /青云/);
+    else if (!view.text.includes('记录不存在')) assert.ok(view.commands.includes(text));
+  }
 });

@@ -24,6 +24,8 @@ export interface GuildWeeklyTaskQueryData {
   weeklyActivity: number;
   weeklyActivityMax: number;
   stipendThreshold: number;
+  stipendStatus?: string;
+  canClaimStipend?: boolean;
   stipendPreviewAmount: number;
   stipendBaseAmount: number;
   stipendGuildLevel: number;
@@ -32,6 +34,8 @@ export interface GuildWeeklyTaskQueryData {
   weeklyCheckinCount: number;
   weeklyMiningCount: number;
   weeklyExchangeCount: number;
+  todayCheckinDone?: boolean;
+  miningAction?: 'start' | 'collect';
   weeklyTasks: GuildWeeklyTaskProgressItem[];
   claimAllAvailable: boolean;
   milestones: GuildWeeklyMilestoneQueryItem[];

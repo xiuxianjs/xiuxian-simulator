@@ -1,3 +1,4 @@
+import { routine } from '@src/response/taskPanel/routine';
 import { onResponse } from 'alemonjs';
 import { requestBackend, writeContext } from '@src/api/bot/client';
 import { createBackendRequestContext } from '@src/api/bot/context';
@@ -281,7 +282,7 @@ export default onResponse(selects, async event => {
           }
         ],
         footer: [
-          ...(overview.phase === 'active' && !overview.signed ? [{ label: '签到领奖', command: `/时空活动 签到 ${overview.date}` }] : []),
+          ...(overview.phase === 'active' && !overview.signed ? [routine] : []),
           ...(overview.phase === 'preview' || overview.phase === 'active' ? [tasks, shop] : overview.phase === 'redeem' ? [shop, history] : [history]),
           hub
         ]

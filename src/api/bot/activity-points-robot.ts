@@ -65,7 +65,7 @@ export function activityClaimFailureText(error: unknown, type: 'daily' | 'weekly
 
   if (error instanceof BackendAPIError) {
     const reasons: Record<string, string> = {
-      IDEMPOTENCY_IN_PROGRESS: '操作繁忙，请稍后再试。',
+      IDEMPOTENCY_IN_PROGRESS: '领取处理中，请先查看活跃奖励状态。',
       ACTIVITY_ALREADY_CLAIMED: `${label}活跃度 ${requiredPoints} 点奖励已领取。`,
       ACTIVITY_INSUFFICIENT_POINTS: `${label}活跃度不足，当前活跃度未达到 ${requiredPoints} 点。`,
       ACTIVITY_REWARD_NOT_FOUND: '未找到对应的活跃度奖励配置。',
@@ -77,5 +77,5 @@ export function activityClaimFailureText(error: unknown, type: 'daily' | 'weekly
     }
   }
 
-  return `领取${label}活跃奖励失败，请稍后再试。`;
+  return `${label}活跃奖励领取结果待核对，请先查看领取状态。`;
 }

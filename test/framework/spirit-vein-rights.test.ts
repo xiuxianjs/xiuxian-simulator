@@ -100,7 +100,7 @@ for (const privateChat of [true, false]) test(`我的权益总览保留月卡并
   assert.match(view.text, /灵脉租契生效中/);
   assert.match(view.text, /待领取：月卡 1 天/);
   assert.match(view.text, /待领取：灵脉租契 2 天 ‹领取租契灵晶›/);
-  for (const command of ['/一键领取月卡', '/我的权益 月卡', '/我的权益 灵脉租契', '/充值', '/灵脉租契 领取']) {
+  for (const command of ['/一键日常', '/我的权益 月卡', '/我的权益 灵脉租契', '/充值', '/灵脉租契 领取']) {
     assert.ok(view.commands.includes(command), command);
   }
   assert.equal(requests.length, 4);
@@ -114,7 +114,7 @@ test('总览租契查询失败保留原月卡权益，不把未知状态冒充�
   assert.match(view.text, /有效期：月卡剩 23 天/);
   assert.match(view.text, /状态：灵脉租契暂未获取/);
   assert.doesNotMatch(view.text, /灵脉租契未开通/);
-  assert.ok(view.commands.includes('/一键领取月卡'));
+  assert.ok(view.commands.includes('/一键日常'));
   assert.ok(!view.commands.includes('/灵脉租契 领取'));
 });
 
@@ -253,3 +253,15 @@ test('收益日历非法页码在请求前拒绝，不悄悄打开旧权益总�
   assert.match(view.text, /日历页码须为正整数/);
   assert.equal(requests.length, 0);
 });
+
+for (const claimableDays of [0, 1, 8]) {
+  test('收益日历末页按全局可领天数显示唯一入口 ' + claimableDays, async t => {
+    const { view, requests } = await selected(t, '/我的权益 灵脉租契日历 5', {
+      page: 5, totalPages: 5, totalDays: 30, claimableDays,
+      items: [{ day: 29, rewardDate: '2026-11-24', spiritCrystal: 6000, state: 'upcoming' }]
+    }, 'spirit-vein.calendar');
+    assert.equal(requests.length, 1);
+    assert.ok(view.text.includes(`全部页面可领取 ${claimableDays} 天`));
+    assert.equal(view.commands.filter(cmd => cmd === '/灵脉租契 领取').length, claimableDays ? 1 : 0);
+  });
+}

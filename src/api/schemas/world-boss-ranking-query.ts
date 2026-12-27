@@ -1,5 +1,6 @@
 export interface WorldBossRankingQuery {
   stageLevel: number;
+  challengeAttempts?: number;
   stageName: string;
   available: boolean;
   unavailableMessage: string;

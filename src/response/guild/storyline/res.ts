@@ -52,7 +52,7 @@ export default onResponse(selects, e => runStory(e, 'guild.storyline-home', {}, 
         const rewards = state.stageRewards;
         const claims = rewards.filter(item => item.state === 'claimable');
         const total = claims.reduce((sum, item) => sum + item.spiritCrystal, 0);
-        const rewardLine = claims.length ? `奖励：第${stageLabels(claims.map(item => item.stage))}关可领，共${total}灵晶` : '奖励：暂无可领取奖励';
+        const rewardLine = claims.length ? `奖励：第${stageLabels(claims.map(item => item.stage))}关可领，共${total}灵晶` : '奖励：当前无可领取关卡';
         const claimButtons = claims.length ? [{ label: '一键领取', command: '/领取宗门主线奖励' }] : [];
 
         if (showRewards) {
@@ -91,12 +91,7 @@ export default onResponse(selects, e => runStory(e, 'guild.storyline-home', {}, 
       md.addBlockquote(
         createQuoteMarkdown(
           [...(claims.length ? [] : ['暂无可领取奖励']), '宗门攻破对应关卡后可领取，每人每关一次', ...rewards],
-          claims.length
-            ? [
-                { label: '一键领取', command: '/领取宗门主线奖励' },
-                ...claims.map(item => ({ label: `领取第${item.stage}关`, command: `/领取宗门主线奖励 ${item.slot}` }))
-              ]
-            : []
+          claims.length ? [{ label: '一键领取', command: '/领取宗门主线奖励' }] : []
         )
       );
 
@@ -140,10 +135,7 @@ export default onResponse(selects, e => runStory(e, 'guild.storyline-home', {}, 
       md.addBlockquote(
         createQuoteMarkdown(
           [`可领取关卡：${result.data.claimableStagesText}`, '宗门攻破对应关卡后解锁', '关卡灵晶每人每关仅可领取一次'],
-          [
-            { label: '一键领取', command: '/领取宗门主线奖励' },
-            ...result.data.claimableStages.map(stageIndex => ({ label: `第${stageIndex}关`, command: `/领取宗门主线奖励 ${stageIndex}` }))
-          ]
+          [{ label: '一键领取', command: '/领取宗门主线奖励' }]
         )
       );
     } else {

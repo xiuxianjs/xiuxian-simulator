@@ -44,14 +44,18 @@ export default onResponse(selects, async e => {
     md.addNewline();
 
     for (const day of result.dayRewards) {
-      const title = day.canClaim ? `第${day.day}天 · 可领取` : `第${day.day}天 · ${day.statusTag}`;
+      const title = day.canClaim && day.day === result.currentDay ? `第${day.day}天 · 可领取` : `第${day.day}天 · ${day.statusTag}`;
 
-      md.addBlockquote(
-        createQuoteMarkdown([title, `奖励：${day.rewardText}`], day.canClaim ? [{ label: '领取', command: `/新人返利领取 ${day.day}`, autoEnter: false }] : [])
-      );
+      md.addBlockquote(createQuoteMarkdown([title, `奖励：${day.rewardText}`]));
     }
 
     md.addNewline();
+
+    const available = result.dayRewards.some(day => day.canClaim);
+
+    if (result.dayRewards.some(day => day.canClaim && day.day < result.currentDay)) {
+      md.addText('一键领取包含历史未领返利。');
+    }
 
     await message.send(
       FormatGui({
@@ -60,7 +64,7 @@ export default onResponse(selects, async e => {
         bid,
         title: '新人返利',
         content: md,
-        footer: [{ label: '充值', command: '/充值' }]
+        footer: [...(available ? [{ label: '一键领取', command: '/新人返利领取 全部', autoEnter: false }] : []), { label: '充值', command: '/充值' }]
       })
     );
   } catch (error) {

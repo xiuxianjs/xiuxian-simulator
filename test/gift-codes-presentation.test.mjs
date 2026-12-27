@@ -24,7 +24,8 @@ for (const isPrivate of [true, false]) {
     assert.equal(requests.length, 1);
     assert.equal(result.messages.length, 1);
     const view = inspectMessage(result.messages[0].nodes);
-    for (const command of ['/领取邀请奖励', '/我']) assert.ok(view.commands.includes(command));
+    assert.ok(!view.commands.includes('/领取邀请奖励'));
+    for (const command of ['/我的邀请', '/我']) assert.ok(view.commands.includes(command));
     assert.ok(view.text.includes('公测预约'));
     assert.doesNotMatch(view.text + view.commands.join(' '), retired);
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
@@ -55,5 +56,16 @@ for (const isPrivate of [true, false]) {
         assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
       });
     }
+  });
+}
+
+for (const pending of [true,false]) {
+  test('兑换码按服务端邀请资格展示入口 ' + pending, async t => {
+    const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, { outcome: 'menu', hasPendingRewards: pending }));
+    const result = await app.runHandler(hub, app.events.groupMessage({ text: '/兑换码', platform: 'qq-bot' }));
+    const view = inspectMessage(result.messages[0].nodes);
+    assert.equal(requests.length, 1);
+    assert.equal(view.commands.filter(c=>c==='/领取邀请奖励').length, pending ? 1 : 0);
+    assert.equal(view.commands.includes('/我的邀请'), !pending);
   });
 }

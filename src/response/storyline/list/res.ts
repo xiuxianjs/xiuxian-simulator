@@ -179,9 +179,8 @@ export default onResponse(selects, async e => {
             detailMd.addText(`🎁(${chest.requiredStars}⭐)灵晶×${chest.reward} ✅`);
             detailMd.addNewline();
           } else if (chest.unlocked) {
-            detailMd.addText(`🎁(${chest.requiredStars}⭐)灵晶×${chest.reward} `);
-
-            addOptions(detailMd, [{ label: '领取', command: `/领取宝箱 ${chapter.chapterNumber} ${chest.index}` }]);
+            detailMd.addText(`🎁(${chest.requiredStars}⭐)灵晶×${chest.reward} 🔓`);
+            detailMd.addNewline();
           } else {
             detailMd.addText(`🎁(${chest.requiredStars}⭐)灵晶×${chest.reward} 🔒`);
             detailMd.addNewline();
@@ -189,8 +188,7 @@ export default onResponse(selects, async e => {
         }
         detailMd.addNewline();
 
-        // 如果有多个可领取的宝箱，显示一键领取
-        if (result.data.canClaimChestCount > 1 && !false) {
+        if (result.data.canClaimChestCount > 0) {
           detailMd.addButton(markdownButtonLabel('一键领取'), { data: commandText(`领取宝箱 ${chapter.chapterNumber}`) });
           detailMd.addText(' ');
         }

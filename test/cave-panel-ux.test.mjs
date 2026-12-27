@@ -33,7 +33,16 @@ const samples=[];
 function capture(name,fn){state.sent=[];renderApp.run(fn);assert.equal(state.sent.length,1);const p=state.sent[0];samples.push({name,p});return p;}
 const plots=[{plotIndex:1,plotState:'cultivated',title:'聚灵草',detail:'缺水，尚余1小时\n升级至2阶需消耗【灵土】x10。',actions:[{label:'浇灌',command:'/浇灌 1'},{label:'加速',command:'/灵田加速 1'},{label:'升级',command:'/升级灵田 1'}]},{plotIndex:2,plotState:'cultivated',title:'空闲灵田',detail:'可播种',actions:[{label:'播种',command:'/播种 2'}]},{plotIndex:3,plotState:'unlockable',title:'未开垦灵田',detail:'灵锄×1、灵土×5',actions:[{label:'开垦',command:'/开垦 3'}]},{plotIndex:4,plotState:'locked',title:'未解锁灵田',detail:'',actions:[]}];
 const options={bid:'fixture',isPrivate:true,title:'洞府灵田',plots,message:{send:m=>state.sent.push(m.format.value)}};
-test('daily home preserves server-provided care and acceleration while upgrades stay in detail',()=>{const p=capture('洞府灵田',()=>sendSelfCavePlotPage(options));const c=commands(p);for(const cmd of ['/开垦 3','/浇灌 1','/一键打理灵田','/播种','/灵药师','/我的洞府','/我的阵法'])assert.ok(c.includes(cmd),c.join(","));for(const cmd of ['/一键浇灌','/一键除虫','/一键除草'])assert.ok(!c.includes(cmd));assert.ok(c.includes('/灵田加速 1'));assert.ok(!c.includes('/升级灵田 1'));assert.match(render(nodes(p)),/待照料1块 · 空闲1块/);assert.match(render(nodes(p)),/已开垦2块 · 当前可开垦1块（需备齐材料）/);assert.doesNotMatch(render(nodes(p)),/未解锁灵田/);});
+test('personal tending replaces all care and harvest buttons even in detail',()=>{
+ const field=[{...plots[0],actions:['浇灌','除虫','除草'].map(label=>({label,command:'/'+label+' 1'}))},{...plots[1],actions:[{label:'收割',command:'/收割 2'}]}];
+ for(const extra of [{},{showOperations:true},{selectedPlotIndex:1},{selectedPlotIndex:2}]){
+  const page=capture('一键打理',()=>sendSelfCavePlotPage({...options,plots:field,...extra}));
+  assert.equal(commands(page).filter(c=>c==='/一键日常').length,1);
+  assert.ok(!commands(page).some(c=>/^\/(一键)?(浇灌|除草|除虫|收割)/.test(c)));
+  if(extra.selectedPlotIndex)assert.match(render(nodes(page)),/一键日常含打理/);
+ }
+});
+test('daily home groups care and preserves acceleration while upgrades stay in detail',()=>{const p=capture('洞府灵田',()=>sendSelfCavePlotPage(options));const c=commands(p);for(const cmd of ['/开垦 3','/一键日常','/播种','/灵药师','/我的洞府','/我的阵法'])assert.ok(c.includes(cmd),c.join(","));for(const cmd of ['/浇灌 1','/一键浇灌','/一键除虫','/一键除草'])assert.ok(!c.includes(cmd));assert.ok(c.includes('/灵田加速 1'));assert.ok(!c.includes('/升级灵田 1'));assert.match(render(nodes(p)),/待照料1块 · 空闲1块/);assert.match(render(nodes(p)),/已开垦2块 · 当前可开垦1块（需备齐材料）/);assert.doesNotMatch(render(nodes(p)),/未解锁灵田/);});
 test('plot detail retains exact server actions and cost text; management retains history and formations',()=>{const p=capture('地块详情',()=>sendSelfCavePlotPage({...options,selectedPlotIndex:1}));assert.ok(commands(p).includes('/升级灵田 1'));assert.match(render(nodes(p)),/升级至2阶需消耗【灵土】x10。/);assert.ok(commands(p).includes('/灵田加速 1'));const m=capture('药圃经营',()=>sendSelfCavePlotPage({...options,showManagement:true}));for(const cmd of ['/洞府阵法','/附近灵田','/灵田记录','/我的灵田 操作'])assert.ok(commands(m).includes(cmd));});
 test('seed selection is focused, carries exact target, and offers inventory recovery when empty',()=>{const p=capture('播种灵种',()=>sendPlantSeedPromptPage({...options,targetLabel:'全部空闲灵田',remainingPlots:2,commandPrefix:'/播种',options:[{seedName:'聚灵草种',cropName:'聚灵草',quantity:3,matureHours:12}]}));assert.ok(commands(p).includes('/播种 聚灵草种'));assert.doesNotMatch(render(nodes(p)),/指令：|缺水/);const empty=capture('无灵种',()=>sendPlantSeedPromptPage({...options,targetLabel:'第2块灵田',remainingPlots:1,commandPrefix:'/播种 2',options:[]}));assert.ok(commands(empty).includes('/储物袋'));assert.ok(commands(empty).includes('/我的灵田 页 1'));});
 test('acceleration preview offers exact bounded quantities and never advertises unavailable items',async()=>{state.sent=[];const e={name:'message.create',UserId:'fixture',uid:1,isPrivate:true,MessageText:'/灵田加速 1'};await framework.run(action, e, ()=>{});const p=state.sent[0];samples.push({name:'灵田加速',p});assert.ok(commands(p).includes('/灵田加速 1 小绿瓶 1'));assert.ok(commands(p).includes('/灵田加速 1 小绿瓶 2'));assert.ok(!commands(p).some(c=>c.includes(' 灵肥')));});
@@ -103,14 +112,14 @@ const visitOverview={ownerUid:987,ownerName:'道友',relationLabel:'好友',aura
 test('field pagination keeps original plot targets, total count, full-scope batch actions and detail return page',()=>{
  const p=capture('灵田第2页',()=>sendSelfCavePlotPage({...options,plots:manyPlots,page:2}));
  assert.match(render(nodes(p)),/第2\/3页 · 共12条/);
- assert.deepEqual(commands(p).filter(c=>/^\/浇灌 /.test(c)),manyPlots.slice(5,10).map(p=>`/浇灌 ${p.plotIndex}`));
- for(const c of ['/我的灵田 页 1','/我的灵田 页 3','/一键打理灵田'])assert.ok(commands(p).includes(c));
+ assert.deepEqual(commands(p).filter(c=>/^\/浇灌 /.test(c)),[]);
+ for(const c of ['/我的灵田 页 1','/我的灵田 页 3','/一键日常'])assert.ok(commands(p).includes(c));
  const last=capture('灵田末页',()=>sendSelfCavePlotPage({...options,plots:manyPlots,page:99}));
- assert.match(render(nodes(last)),/第3\/3页/);assert.equal(commands(last).filter(c=>/^\/浇灌 /.test(c)).length,2);
+ assert.match(render(nodes(last)),/第3\/3页/);assert.equal(commands(last).filter(c=>/^\/浇灌 /.test(c)).length,0);
  const detail=capture('跨页详情',()=>sendSelfCavePlotPage({...options,plots:manyPlots,selectedPlotIndex:24}));
  assert.ok(commands(detail).includes('/我的灵田 页 2'));assert.equal(cavePageForPlot(manyPlots,24),2);
  const operations=capture('操作第2页',()=>sendSelfCavePlotPage({...options,plots:[...manyPlots,{...plots[2],plotIndex:99}],showOperations:true,page:2}));
- assert.equal(commands(operations).filter(c=>/^\/浇灌 /.test(c)).length,5);
+ assert.equal(commands(operations).filter(c=>/^\/浇灌 /.test(c)).length,0);
  assert.ok(commands(operations).includes('/我的灵田 操作 页 3'));assert.ok(commands(operations).includes('/开垦所有'));
 });
 test('visiting paginates visible cultivated plots only and never leaks hidden page counts',()=>{
@@ -155,6 +164,24 @@ test('single-plot mutation returns to the page containing its original plot',asy
   const e={name:'message.create',UserId:'fixture',isPrivate:true,MessageText:'/浇灌 24'};
   await framework.run(action, e, ()=>{});
   assert.equal(state.calls.length,1);assert.equal(state.calls[0].args.plotIndex,'24');
-  assert.match(render(nodes(state.sent[0])),/第2\/3页/);assert.ok(commands(state.sent[0]).includes('/浇灌 24'));
+  assert.match(render(nodes(state.sent[0])),/第2\/3页/);assert.ok(commands(state.sent[0]).includes('/一键日常'));assert.ok(!commands(state.sent[0]).includes('/浇灌 24'));
  } finally {delete state.calls;delete state.response;}
+});
+
+test('companion field has one action across plots and no hidden collaboration', () => {
+  for (const [canViewPlots,harvest,expected] of [[true,true,['/一键照料道侣灵田 2 代收割']],[true,false,['/一键照料道侣灵田 2']],[false,false,[]]]) {
+    const p=capture('道侣灵田',()=>sendVisitedCavePlotPage({...options,title:'道侣灵田',overview:{
+      ownerUid:2,ownerName:'道友',relation:'companion',relationLabel:'道侣',auraText:'充盈',stolenStatusText:'无人光顾',canViewPlots,summary:'仅概览',
+      plots:plots.slice(0,2).map((plot,i)=>({...plot,actions:[{label:'协作',command:`/协作灵田 2 ${harvest&&i?'收割':'浇灌'} ${i+1}`}]})),recentLogs:[]
+    }}));
+    assert.deepEqual(commands(p).filter(c=>/协作灵田|一键照料/.test(c)),expected);
+  }
+});
+
+test('construction and acceleration use one batch entry per list, with targeted choices in details',()=>{
+ for(const showOperations of [false,true]){
+  const page=capture('批量经营',()=>sendSelfCavePlotPage({...options,showOperations,batchActions:{canCultivate:true,canUpgrade:true,canAccelerate:true}}));
+  for(const cmd of ['/一键开垦','/一键升级','/一键加速','/播种'])assert.equal(commands(page).filter(c=>c===cmd).length,1,cmd);
+  assert.ok(!commands(page).some(c=>/^\/(开垦所有|开垦 |升级灵田 |灵田加速 |播种 )/.test(c)));
+ }
 });

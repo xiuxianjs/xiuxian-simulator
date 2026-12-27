@@ -1,3 +1,4 @@
+import { originSuffix } from '@src/response/detailOrigin';
 import { formatGameTime } from '@src/utils/gameTime';
 import type { parseBackendFeedbackDetail } from '@src/api/bot/queries';
 import type { BubbleSection } from '@src/response/presentation';
@@ -8,7 +9,7 @@ export const backToMore = { label: '返回更多', command: '/更多' };
 
 type Feedback = Pick<ReturnType<typeof parseBackendFeedbackDetail>, 'id' | 'content' | 'isReplied' | 'feedbackTime'>;
 
-export function feedbackEntry(item: Feedback, detail = false): BubbleSection {
+export function feedbackEntry(item: Feedback, detail = false, page = 1): BubbleSection {
   const preview = [...item.content];
 
   return {
@@ -19,6 +20,6 @@ export function feedbackEntry(item: Feedback, detail = false): BubbleSection {
       `提交时间：${formatGameTime(item.feedbackTime)}`,
       `内容：${detail || preview.length <= 20 ? item.content : preview.slice(0, 20).join('') + '...'}`
     ],
-    actions: !detail ? [{ label: '查看详情', command: `/查看反馈 ${item.id}` }] : undefined
+    actions: !detail ? [{ label: '查看详情', command: `/查看反馈 ${item.id}${originSuffix(page)}` }] : undefined
   };
 }

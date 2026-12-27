@@ -43,7 +43,7 @@ export default onResponse(selects, async e => {
           footer: [
             { label: '签到概览', command: '/签到概览' },
             { label: '签到商店', command: '/商店 签到' },
-            { label: '任务面板', command: '/任务面板' },
+            { label: '今日待办', command: '/任务面板 待办' },
             { label: '主页', command: '/我' }
           ]
         })
@@ -57,7 +57,18 @@ export default onResponse(selects, async e => {
 
     settled = results.some(item => item.status === 'done' || item.status === 'skip');
 
-    for (const item of results) {
+    const pending = results.filter(item => item.status === 'error');
+    const done = results.filter(item => item.status === 'done').length;
+
+    if (results.length === 0) {
+      md.addText('未收到签到明细，请先查看签到概览核对。');
+    } else {
+      md.addText(`完成 ${done} 项 · 跳过 ${results.length - done - pending.length} 项 · 待处理 ${pending.length} 项`);
+    }
+    md.addNewline();
+    const linked = new Set<string>();
+
+    for (const item of [...pending, ...results.filter(row => row.status !== 'error')]) {
       const buttons: Array<{ label: string; command: string }> = [];
 
       if (calendars[item.name]) {
@@ -76,12 +87,19 @@ export default onResponse(selects, async e => {
           title: item.name,
           status: item.status === 'done' ? 'done' : item.status === 'skip' ? 'skip' : 'fail',
           lines: [item.message],
-          actions: buttons
+          actions: buttons.filter(({ command }) => {
+            if (linked.has(command)) {
+              return false;
+            }
+            linked.add(command);
+
+            return true;
+          })
         })
       );
     }
-  } catch (error) {
-    md.addText(`❌ 签到结果暂未确认，请先查看签到概览核对：${error instanceof Error ? error.message : '请稍后再试'}`);
+  } catch {
+    md.addText('签到结果暂未确认，请先查看签到概览核对。');
   }
   const sent = message.send(
     FormatGui({
@@ -93,7 +111,7 @@ export default onResponse(selects, async e => {
         [
           { label: '签到概览', command: '/签到概览' },
           { label: '签到商店', command: '/商店 签到' },
-          { label: '任务面板', command: '/任务面板' },
+          { label: '今日待办', command: '/任务面板 待办' },
           { label: '主页', command: '/我' }
         ]
       ]

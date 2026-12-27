@@ -38,11 +38,14 @@ export function parseGuildRedPacketSend(value: unknown): SendResult {
 
   return data as unknown as SendResult;
 }
-export function parseGuildRedPacketSettlement(value: unknown, action: string): ClaimResult | RecycleResult {
+export function parseGuildRedPacketSettlement(value: unknown, action: string, expectedId?: number | null): ClaimResult | RecycleResult {
   const data = record(value, `${action}红包响应不完整`);
 
   if (!integer(data.packetId) || !currency(data.currencyType) || typeof data.message !== 'string') {
     throw new Error(`${action}红包响应不完整`);
+  }
+  if (expectedId !== undefined && (!Number.isSafeInteger(expectedId) || !expectedId || expectedId !== data.packetId || !data.message.trim())) {
+    throw new Error(`${action}红包回执与请求不一致`);
   }
   if (action === '领取') {
     if (!integer(data.amount)) {

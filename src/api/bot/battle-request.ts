@@ -59,7 +59,7 @@ const fishingWriteOperations = new Set([
 // per-step transactions, so one command costs about as much as four single-plot
 // commands. Give them the same budget as a settling battle; the idempotency key
 // is unchanged, so a longer wait never authorizes a retry.
-const caveSettlementOperations = new Set(['cave.tend-all', 'cave.companion-tend-all', 'cave.harvest']);
+const caveSettlementOperations = new Set(['checkin.routine', 'cave.tend-all', 'cave.companion-tend-all', 'cave.harvest']);
 
 export function backendRequestTimeout(operation: OperationId, configured: number, parameters?: unknown): number {
   // Fishing writes can advance an existing session, reserve supplies and commit

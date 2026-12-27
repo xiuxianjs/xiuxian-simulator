@@ -1,3 +1,6 @@
+import { routine, partOfRoutine } from './routine';
+import { errands, errandsBubble } from './errands';
+import { parseTabKey } from './parseTab';
 import { commandText } from '@src/utils/commandPrefix';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { sendTaskPanelSubscriptionReminder } from './subscriptionReminder';
@@ -49,7 +52,7 @@ const buildQQContent = (
   md.addNewline();
 
   if (items.length === 0) {
-    md.addText('今日暂无待办');
+    md.addText('本页暂无待办');
 
     return md;
   }
@@ -62,12 +65,19 @@ const buildQQContent = (
     ERROR: '▲'
   };
 
+  let routineShown = false;
+
   for (const item of items) {
     const icon = statusIcon[item.status] ?? '○';
 
     const itemMd = Format.createMarkdown().addText(`${icon} ${item.label} — ${item.statusText}`);
 
-    if (item.command) {
+    if (item.command && partOfRoutine(item.command)) {
+      if (!routineShown) {
+        itemMd.addNewline().addButton(routine.label, { data: commandText(routine.command) });
+        routineShown = true;
+      }
+    } else if (item.command) {
       itemMd.addNewline();
       itemMd.addButton(markdownButtonLabel(item.actionLabel ?? item.label), { data: commandText(item.command) });
       for (const option of item.options ?? []) {
@@ -96,7 +106,7 @@ const response = onResponse(selects, (e, next) => measureTransportStage(
         .replace(/^(!|！|\/|#|＃)\s*/, '');
 
       /** 匹配 "任务面板" 或 "修仙面板" 开头的指令 */
-      const panelMatch = text.match(/^(?:任务面板|修仙面板)(?:\s+(.+))?$/);
+      const panelMatch = text.match(/^(?:任务面板|修仙面板|我的任务)(?:\s+(.+))?$/);
 
       if (!panelMatch) {
         next();
@@ -108,20 +118,47 @@ const response = onResponse(selects, (e, next) => measureTransportStage(
       const [message] = useMessage();
       const isPrivate = e.isPrivate ?? false;
       const [, parentNext] = useEvent();
-      const response = await runRobotBusiness(e, 'task-panel.view', { tab: panelMatch[1] ?? '' }, parseRobotTaskPanel, parentNext, async reply => {
-        const md = Format.createMarkdown().addText(reply.text);
+      const tab = panelMatch[1]?.trim() ?? '';
+      const pending = tab.match(/^待办(?:\s+(\d+))?$/);
+      const page = Number(pending?.[1] ?? 1);
+      const known = TAB_REGISTRY.find(item => item.key === parseTabKey(tab));
+      const refresh = pending
+        ? Number.isSafeInteger(page) && page > 1
+          ? `${errands.command} ${page}`
+          : errands.command
+        : known
+          ? `/任务面板 ${known.name}`
+          : '/任务面板';
+      const failure = async (reason: string) => {
+        const md = Format.createMarkdown().addText(reason);
 
-        await message.send(FormatGui({ isPrivate, bid, title: '任务面板', content: md }));
-      }).catch(async error => {
+        await message.send(
+          FormatGui({
+            isPrivate,
+            bid,
+            title: '任务面板',
+            content: md,
+            footer: [
+              { label: '重新查看', command: refresh },
+              { label: '返回主页', command: '/我' }
+            ]
+          })
+        );
+      };
+      const response = await runRobotBusiness(e, 'task-panel.view', { tab: pending ? '待办' : tab }, parseRobotTaskPanel, parentNext, reply => failure(reply.text)
+      ).catch(async error => {
         logger.error('任务面板查询失败:', error);
-        const md = Format.createMarkdown().addText(error instanceof Error ? error.message : '任务面板加载失败');
-
-        await message.send(FormatGui({ isPrivate, bid, title: '任务面板', content: md }));
+        await failure('任务进度暂未获取，请刷新核对。');
 
         return { handled: true as const };
       });
 
       if (response.handled) {
+        return;
+      }
+      if (pending && response.data.errands) {
+        await message.send(errandsBubble(response.data, page, { bid, isPrivate }));
+
         return;
       }
       const { tabs, defaultTabKey, requestedTab } = response.data;
@@ -148,7 +185,7 @@ const response = onResponse(selects, (e, next) => measureTransportStage(
       if (!currentTab) {
         const md = Format.createMarkdown();
 
-        md.addText('未找到对应的任务面板 Tab');
+        md.addText('当前没有开放的任务分类。');
 
         void message.send(FormatGui({ isPrivate, bid, title: '任务面板', content: md }));
 
@@ -172,7 +209,8 @@ const response = onResponse(selects, (e, next) => measureTransportStage(
             isPrivate,
             bid,
             title: '任务面板',
-            content: md
+            content: md,
+            footer: pending ? [{ label: '返回主页', command: '/我' }] : [errands]
           })
         );
         await sendTaskPanelSubscriptionReminder(e);

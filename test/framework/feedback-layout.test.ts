@@ -28,7 +28,7 @@ test('我的反馈按对象展示，分页与提交及返回依次排列，空�
     });
   });
   for (const [state, page, pattern, commands] of [
-    ['list', 2, /第2\/3页 · 共12条/, ['/查看反馈 12', '/查看反馈 13', '/我的反馈 1', '/我的反馈 3', '/提交反馈', '/更多']],
+    ['list', 2, /第2\/3页 · 共12条/, ['/查看反馈 12 p2', '/查看反馈 13 p2', '/我的反馈 1', '/我的反馈 3', '/提交反馈', '/更多']],
     ['empty', 1, /还没有提交过任何反馈/, ['/提交反馈', '/更多']],
     ['out', 99, /本页暂无反馈/, ['/我的反馈 1', '/提交反馈', '/更多']],
     ['error', 2, /查询反馈记录失败/, ['/我的反馈 2', '/提交反馈', '/更多']]
@@ -73,7 +73,7 @@ test('反馈详情保留完整原文和真实回复状态，无法查看时可�
     assert.equal(result.messages.length, 1);
     const view = inspectMessage(result.messages[0].nodes);
     assert.match(view.text, pattern);
-    assert.deepEqual(view.commands, [...(['refused', 'mismatch'].includes(state)
+    assert.deepEqual(view.commands, [...(state === 'mismatch'
       ? ['/查看反馈 12', '/提交反馈', '/我的反馈']
       : ['/提交反馈', '/我的反馈']), ...globalNavigationCommands]);
     if (['waiting', 'replied', 'missing'].includes(state)) {

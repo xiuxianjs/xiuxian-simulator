@@ -84,10 +84,7 @@ export default onResponse(selects, async e => {
         if (chest.claimed) {
           sections.push({ lines: [`🎁(${chest.requiredStars}⭐)：灵晶×${chest.reward} ✅`] });
         } else if (chest.unlocked) {
-          sections.push({
-            lines: [`🎁(${chest.requiredStars}⭐)：灵晶×${chest.reward} 🔓`],
-            actions: [{ label: '领取', command: `/领取宝箱 ${chapterNumber} ${chest.index}` }]
-          });
+          sections.push({ lines: [`🎁(${chest.requiredStars}⭐)：灵晶×${chest.reward} 🔓`] });
         } else {
           sections.push({ lines: [`🎁(${chest.requiredStars}⭐)：灵晶×${chest.reward} 🔒`] });
         }
@@ -103,7 +100,8 @@ export default onResponse(selects, async e => {
           { label: '返回', command: `/查看主线 ${chapterNumber}` },
           { label: '副本', command: '/副本列表' }
         ],
-        sections
+        sections,
+        footer: result.data.chests.some(chest => chest.unlocked && !chest.claimed) ? [{ label: '一键领取本章', command: `/领取宝箱 ${chapterNumber}` }] : []
       })
     );
   } catch (_error) {

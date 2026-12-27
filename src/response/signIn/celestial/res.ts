@@ -17,12 +17,7 @@ export default onResponse(selects, async e => {
         content: Format.createMarkdown().addBlockquote(
           createQuoteMarkdown([displayMsg, ritualText].filter(Boolean), [{ label: '时段', command: '/签到日历 时段' }])
         ),
-        footer: [
-          {
-            label: '我也要签到',
-            command: '/登仙台签到'
-          }
-        ]
+        footer: [{ label: '今日待办', command: '/任务面板 待办' }]
       })
     );
   };

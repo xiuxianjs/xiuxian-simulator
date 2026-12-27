@@ -48,15 +48,35 @@ test('guild check-in preserves settlement text and no-member eligibility navigat
 });
 test('guild daily preserves five tasks, activity rewards and action navigation',async()=>{
  const nodes=await render('daily','/宗门日常',success('guild.daily'));
+ assert.ok(!commands(nodes).includes('/领取宗门俸禄'));
  for(const part of ['贡献点：50','活跃度：45/45','【活跃度奖励】'])assert.ok(textOf(nodes).includes(part),part);
- for(const command of ['/宗门周常','/一键领取宗门日活奖励','/我的宗门'])assert.ok(commands(nodes).includes(command),command);
+ for(const command of ['/宗门周常','/一键日常','/我的宗门'])assert.ok(commands(nodes).includes(command),command);
  const reply=receipts.find(r=>r.op==='guild.daily'&&!r.result.success).result.middleware.replies.at(-1);
  const refused=await render('daily','/宗门日常',reply,true);for(const command of ['/宗门列表','/我的宗门'])assert.ok(commands(refused).includes(command),command);
 });
 test('guild weekly preserves authoritative counters, stipend multipliers and milestones',async()=>{
  const nodes=await render('weekly','/宗门周常',success('guild.weekly'));
  for(const part of ['活跃度：40/60','预计俸禄：120灵石','基础100','1.2倍','签到（3/3）','采矿结算（10/10小时）'])assert.ok(textOf(nodes).includes(part),part);
- for(const command of ['/宗门签到','/宗门采矿','/一键领取宗门周活奖励','/领取宗门俸禄'])assert.ok(commands(nodes).includes(command),command);
+ for(const command of ['/一键日常','/领取宗门俸禄'])assert.ok(commands(nodes).includes(command),command);
+ for(const command of ['/签到','/宗门采矿'])assert.ok(!commands(nodes).includes(command),command);
+ const states=receipts.filter(r=>r.op==='guild.weekly'&&r.result.success).map(r=>r.result.data);
+ for(const expected of ['本周俸禄已领取','宗门灵石需120，已有100，还差20','俸禄结算活跃需40点，已有30点，还差10点']){
+   const raw=states.find(s=>s.stipendStatus===expected);
+   assert.ok(raw,expected);
+   const other=await render('weekly','/宗门周常',raw);
+   assert.ok(textOf(other).includes(expected));
+   assert.ok(!commands(other).includes('/领取宗门俸禄'));
+ }
+ const reset=states.find(s=>s.weeklyActivity===0);
+ assert.equal(reset.stipendStatus,'本周俸禄已领取');
+ const resetNodes=await render('weekly','/宗门周常',reset);
+ assert.ok(commands(resetNodes).includes('/宗门采矿'));
+ assert.equal(typeof reset.todayCheckinDone,'boolean');
+ assert.equal(commands(resetNodes).includes('/一键日常'),!reset.todayCheckinDone);
+ for(const todayCheckinDone of [true,false,undefined]){
+   const page=await render('weekly','/宗门周常',{...reset,todayCheckinDone});
+   assert.equal(commands(page).includes('/一键日常'),todayCheckinDone===false);
+ }
  const reply=receipts.find(r=>r.op==='guild.weekly'&&!r.result.success).result.middleware.replies.at(-1);
  assert.ok(textOf(await render('weekly','/宗门周常',reply,true)).includes('你还没有加入宗门。'));
 });

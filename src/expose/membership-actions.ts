@@ -1,3 +1,4 @@
+import { claimReceipts } from '../response/recharge/claimReceipts';
 import { parseBackendFirstRechargeInfo } from '../api/bot/first-recharge-queries';
 import { parseRobotFirstRechargeClaim } from '../api/bot/first-recharge-claim';
 import { parseBackendNewcomerRechargeInfo } from '../api/bot/newcomer-recharge-queries';
@@ -58,8 +59,11 @@ function validateWeeklyClaim(input: WeeklyClaimInput) {
   }
   if (input.kind === 'loop') {
     if (
-      input.thresholdYuan !== undefined || input.dayIndex !== undefined || !input.expectedWeekStart ||
-      !Number.isSafeInteger(input.expectedLoopCount) || Number(input.expectedLoopCount) < 1
+      input.thresholdYuan !== undefined ||
+      input.dayIndex !== undefined ||
+      !input.expectedWeekStart ||
+      !Number.isSafeInteger(input.expectedLoopCount) ||
+      Number(input.expectedLoopCount) < 1
     ) {
       throw new Error('请先查询本周循环返利，使用原周次及累计可得次数领取');
     }
@@ -95,6 +99,17 @@ export const membershipActions = {
     () => '/礼包奖励',
     parseBackendFirstRechargeInfo
   ),
+  claim_all_first_recharge_reward: mutation<{ intentId?: string; taskInput?: string }>(
+    '一次领取首充全部达标未领档位，仅在明确要求全部领取时调用。',
+    'recharge.first-claim',
+    object({ intentId: intentIdSchema, taskInput: taskInputSchema }, ['intentId', 'taskInput']),
+    object({ claims: list(object({ tierYuan: number, issued })) }),
+    () => '/领取礼包奖励 全部',
+    value => ({ claims: claimReceipts(value, true, parseRobotFirstRechargeClaim) }),
+    () => commandArgs('/领取礼包奖励 全部'),
+    input => validateIntentId(input.intentId),
+    { intentId: input => input.intentId, taskInput: input => input.taskInput }
+  ),
   claim_first_recharge_reward: mutation<{ tierYuan: number; intentId?: string; taskInput?: string }>(
     '领取指定首充礼包档位，tierYuan 使用查询结果中的整数元档位；是否符合资格以服务端结果为准。',
     'recharge.first-claim',
@@ -126,6 +141,21 @@ export const membershipActions = {
     () => '/新人返利',
     parseBackendNewcomerRechargeInfo
   ),
+  claim_all_newcomer_recharge_rebate: mutation<{ intentId?: string; taskInput?: string }>(
+    '一次领取新人返利当日及历史达标未领档位，仅在明确要求全部领取时调用。',
+    'recharge.newcomer-claim',
+    object({ intentId: intentIdSchema, taskInput: taskInputSchema }, ['intentId', 'taskInput']),
+    object({
+      claims: list(
+        object({ dayIndex: integer, reward: object({ ...fields(integer, 'spiritStone spiritCrystal spiritMilk'), itemIds: text }), rewardText: text })
+      )
+    }),
+    () => '/新人返利领取 全部',
+    value => ({ claims: claimReceipts(value, true, parseBackendNewcomerRechargeClaim) }),
+    () => commandArgs('/新人返利领取 全部'),
+    input => validateIntentId(input.intentId),
+    { intentId: input => input.intentId, taskInput: input => input.taskInput }
+  ),
   claim_newcomer_recharge_rebate: mutation<{ dayIndex: number; intentId?: string; taskInput?: string }>(
     '领取新人返利指定天数奖励，服务端检查周期、充值门槛和领取状态。',
     'recharge.newcomer-claim',
@@ -141,31 +171,132 @@ export const membershipActions = {
     '查询周周返利资格、北京时间截止、本周累充档位及循环可领次数；mode为weekly_cumulative时使用新档位，缺少mode表示旧服务端逐日活动；Amount字段为分。',
     'recharge.weekly-info',
     object({}),
-    object({
-      mode: { type: 'string', enum: ['weekly_cumulative'] },
-      ...fields(boolean, 'eligible canClaimToday canClaimBonus'),
-      ...fields(number, 'minAccountDays dailyThresholdAmount daysSinceRegistration todayDayOfWeek todayRechargedAmount todayRechargedYuan thresholdYuan weekRechargedAmount weekRechargedYuan'),
-      ...fields(text, 'todayLabel weekStart todayRechargeText rulesVersion periodStart periodEnd deadlineText weekRechargeText'),
-      claimedDays: list(number),
-      claimedAmounts: list(integer),
-      loop: object({ ...fields(integer, 'baseAmount stepAmount itemId quantity totalCount claimedCount claimableCount expectedLoopCount'), ...fields(text, 'name statusTag rewardText'), ...fields(boolean, 'canClaim configured') }),
-      rewards: list(
-        object({
-          ...fields(number, 'day spiritStone spiritCrystal spiritMilk thresholdAmount thresholdYuan remainingAmount'),
-          ...fields(text, 'label statusTag rewardText remainingText'),
-          ...fields(boolean, 'canClaim configured claimed'),
-          items: list(object({ itemId: number, quantity: number, name: text }, ['name']))
-        }, ['day', 'thresholdAmount', 'thresholdYuan', 'remainingAmount', 'remainingText', 'configured', 'claimed'])
-      )
-    }, ['mode', 'canClaimToday', 'canClaimBonus', 'dailyThresholdAmount', 'todayDayOfWeek', 'todayRechargedAmount', 'todayRechargedYuan', 'thresholdYuan', 'todayLabel', 'todayRechargeText', 'claimedDays', 'rulesVersion', 'periodStart', 'periodEnd', 'deadlineText', 'weekRechargeText', 'weekRechargedAmount', 'weekRechargedYuan', 'claimedAmounts', 'loop']),
+    object(
+      {
+        mode: { type: 'string', enum: ['weekly_cumulative'] },
+        ...fields(boolean, 'eligible canClaimToday canClaimBonus'),
+        ...fields(
+          number,
+          'minAccountDays dailyThresholdAmount daysSinceRegistration todayDayOfWeek todayRechargedAmount todayRechargedYuan thresholdYuan weekRechargedAmount weekRechargedYuan'
+        ),
+        ...fields(text, 'todayLabel weekStart todayRechargeText rulesVersion periodStart periodEnd deadlineText weekRechargeText'),
+        claimedDays: list(number),
+        claimedAmounts: list(integer),
+        loop: object({
+          ...fields(integer, 'baseAmount stepAmount itemId quantity totalCount claimedCount claimableCount expectedLoopCount'),
+          ...fields(text, 'name statusTag rewardText'),
+          ...fields(boolean, 'canClaim configured')
+        }),
+        rewards: list(
+          object(
+            {
+              ...fields(number, 'day spiritStone spiritCrystal spiritMilk thresholdAmount thresholdYuan remainingAmount'),
+              ...fields(text, 'label statusTag rewardText remainingText'),
+              ...fields(boolean, 'canClaim configured claimed'),
+              items: list(object({ itemId: number, quantity: number, name: text }, ['name']))
+            },
+            ['day', 'thresholdAmount', 'thresholdYuan', 'remainingAmount', 'remainingText', 'configured', 'claimed']
+          )
+        )
+      },
+      [
+        'mode',
+        'canClaimToday',
+        'canClaimBonus',
+        'dailyThresholdAmount',
+        'todayDayOfWeek',
+        'todayRechargedAmount',
+        'todayRechargedYuan',
+        'thresholdYuan',
+        'todayLabel',
+        'todayRechargeText',
+        'claimedDays',
+        'rulesVersion',
+        'periodStart',
+        'periodEnd',
+        'deadlineText',
+        'weekRechargeText',
+        'weekRechargedAmount',
+        'weekRechargedYuan',
+        'claimedAmounts',
+        'loop'
+      ]
+    ),
     () => '/周周返利',
     parseBackendWeeklyRebate
+  ),
+  claim_all_weekly_recharge_rebate: mutation<{ expectedWeekStart: string; expectedLoopCount: number; intentId?: string; taskInput?: string }>(
+    '一次领取本周全部达标未领固定档和循环奖励，周次及循环累计次数须取自本周查询，未达到循环时传 0，仅在明确要求全部领取时调用。',
+    'recharge.weekly-rebate-claim',
+    object({ expectedWeekStart: text, expectedLoopCount: integer, intentId: intentIdSchema, taskInput: taskInputSchema }, ['intentId', 'taskInput']),
+    object({
+      claims: list(
+        object(
+          {
+            dayIndex: integer,
+            mode: { type: 'string', enum: ['weekly_cumulative'] },
+            kind: { type: 'string', enum: ['tier', 'loop'] },
+            delivery: { type: 'string', enum: ['inventory', 'mail'] },
+            ...fields(text, 'rulesVersion weekStart label'),
+            ...fields(integer, 'thresholdAmount thresholdYuan fromCount toCount claimedCount'),
+            issued
+          },
+          [
+            'dayIndex',
+            'mode',
+            'kind',
+            'rulesVersion',
+            'weekStart',
+            'label',
+            'thresholdAmount',
+            'thresholdYuan',
+            'fromCount',
+            'toCount',
+            'claimedCount',
+            'delivery'
+          ]
+        )
+      )
+    }),
+    input => `/周周返利领取 全部 ${input.expectedWeekStart} ${input.expectedLoopCount}`,
+    value => ({ claims: claimReceipts(value, true, parseRobotWeeklyRebateClaim) }),
+    input => commandArgs(`/周周返利领取 全部 ${input.expectedWeekStart} ${input.expectedLoopCount}`),
+    input => {
+      validateIntentId(input.intentId);
+      weeklyRebateWeekStart(input.expectedWeekStart);
+      if (!Number.isSafeInteger(input.expectedLoopCount) || input.expectedLoopCount < 0) {
+        throw new Error('请先查询本周循环累计次数');
+      }
+    },
+    { intentId: input => input.intentId, taskInput: input => input.taskInput }
   ),
   claim_weekly_recharge_rebate: mutation<WeeklyClaimInput>(
     '领取本周累充30/68/128/198/328/488/648元档；循环需kind=loop及查询返回的expectedWeekStart和expectedLoopCount，一次领取当前未领次数。dayIndex仅兼容旧服务端原1至8项，不代表新档位。',
     'recharge.weekly-rebate-claim',
-    object({ kind: { type: 'string', enum: ['tier', 'loop'] }, thresholdYuan: integer, dayIndex: day(8), expectedWeekStart: text, expectedLoopCount: integer, intentId: intentIdSchema, taskInput: taskInputSchema }, ['kind', 'thresholdYuan', 'dayIndex', 'expectedWeekStart', 'expectedLoopCount', 'intentId', 'taskInput']),
-    object({ dayIndex: integer, mode: { type: 'string', enum: ['weekly_cumulative'] }, kind: { type: 'string', enum: ['tier', 'loop'] }, delivery: { type: 'string', enum: ['inventory', 'mail'] }, ...fields(text, 'rulesVersion weekStart label'), ...fields(integer, 'thresholdAmount thresholdYuan fromCount toCount claimedCount'), issued }, ['dayIndex', 'mode', 'kind', 'rulesVersion', 'weekStart', 'label', 'thresholdAmount', 'thresholdYuan', 'fromCount', 'toCount', 'claimedCount', 'delivery']),
+    object(
+      {
+        kind: { type: 'string', enum: ['tier', 'loop'] },
+        thresholdYuan: integer,
+        dayIndex: day(8),
+        expectedWeekStart: text,
+        expectedLoopCount: integer,
+        intentId: intentIdSchema,
+        taskInput: taskInputSchema
+      },
+      ['kind', 'thresholdYuan', 'dayIndex', 'expectedWeekStart', 'expectedLoopCount', 'intentId', 'taskInput']
+    ),
+    object(
+      {
+        dayIndex: integer,
+        mode: { type: 'string', enum: ['weekly_cumulative'] },
+        kind: { type: 'string', enum: ['tier', 'loop'] },
+        delivery: { type: 'string', enum: ['inventory', 'mail'] },
+        ...fields(text, 'rulesVersion weekStart label'),
+        ...fields(integer, 'thresholdAmount thresholdYuan fromCount toCount claimedCount'),
+        issued
+      },
+      ['dayIndex', 'mode', 'kind', 'rulesVersion', 'weekStart', 'label', 'thresholdAmount', 'thresholdYuan', 'fromCount', 'toCount', 'claimedCount', 'delivery']
+    ),
     weeklyClaimCommand,
     parseRobotWeeklyRebateClaim,
     input => commandArgs(weeklyClaimCommand(input)),
@@ -267,17 +398,20 @@ export const membershipActions = {
     '查询本人 VIP 和月卡特权、等级资格、签到加倍日期及每日丹药限制；金额单位为分，特权开放状态以服务端为准。',
     'membership.privileges',
     object({}),
-    object({
-      found: boolean,
-      name: text,
-      ...fields(number, 'vipLevel totalRechargeAmount pillDailyLimit'),
-      ...fields(boolean, 'hasMonthCard canUseMeridian canUseSoulPath'),
-      levelEligibility: list(object({ minLevel: number, unlocked: boolean, needAmount: number })),
-      checkinDoubleDays: list(object({ key: text, days: list(number) })),
-      vipPrivileges: list(privilege),
-      monthCardPrivileges: list(privilege),
-      periodicPackResets: list(object({ period: { type: 'string', enum: ['weekly', 'monthly'] }, used: boolean }))
-    }, ['periodicPackResets']),
+    object(
+      {
+        found: boolean,
+        name: text,
+        ...fields(number, 'vipLevel totalRechargeAmount pillDailyLimit'),
+        ...fields(boolean, 'hasMonthCard canUseMeridian canUseSoulPath'),
+        levelEligibility: list(object({ minLevel: number, unlocked: boolean, needAmount: number })),
+        checkinDoubleDays: list(object({ key: text, days: list(number) })),
+        vipPrivileges: list(privilege),
+        monthCardPrivileges: list(privilege),
+        periodicPackResets: list(object({ period: { type: 'string', enum: ['weekly', 'monthly'] }, used: boolean }))
+      },
+      ['periodicPackResets']
+    ),
     () => '/我的特权',
     data => {
       const result = parseBackendVipPrivileges(data);

@@ -28,6 +28,7 @@ export function worldBossInfoView(info: WorldBossInfoQueryData) {
 export function worldBossRankingView(facts: WorldBossRankingQuery) {
   return {
     stageName: facts.stageName,
+    ...(facts.challengeAttempts === undefined ? {} : { challengeAttempts: facts.challengeAttempts }),
     ranking: facts.ranking.map(item => ({
       rank: item.rank,
       name: item.name,
@@ -49,6 +50,7 @@ export function worldBossRewardsView(facts: WorldBossRewardsPreviewData) {
     stageName,
     bossTitle: config.bossTitle,
     bossName: config.bossName,
+    ...(facts.challengeAttempts === undefined ? {} : { challengeAttempts: facts.challengeAttempts }),
     baseDamage: formatNumber(config.baseDamage),
     claimableRewardCount,
     tiers: tiers.map(tier => ({

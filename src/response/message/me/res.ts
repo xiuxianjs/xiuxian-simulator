@@ -1,3 +1,4 @@
+import { routine } from '@src/response/taskPanel/routine';
 import { trackAction } from '@src/analytics';
 import { getRobotHomeOverview } from '@src/api/bot/robot-business';
 import type { HomeNotificationItem, HomeNotificationType } from '@src/api/schemas/home-notification-query';
@@ -30,11 +31,22 @@ const notificationButtonMap: Record<Exclude<HomeNotificationType, 'UNREAD_NOTICE
   UNREAD_ROBBERY: { label: '⚔️被打劫', command: '/打劫记录' },
   UNREAD_COUNTER_ATTACK: { label: '🔄被反击', command: '/打劫记录' },
   ACTIVE_BOUNTY_ON_ME: { label: '🎯被悬赏', command: '/悬赏榜' },
-  MATURE_CAVE_PLOT: { label: '🌿成熟', command: '/灵田' },
+  MATURE_CAVE_PLOT: { label: '🌿灵田成熟', command: '/一键日常' },
   KILL_GOD: { label: '☠️杀神榜', command: '/煞气' },
   UNREAD_FLYMAIL: { label: '✉️未读飞信', command: '/飞信' },
   UNDELIVERED_NOTIFICATION: { label: '🔔未送达通知', command: '/我的通知' }
 };
+
+// Keep this aligned with MarkAllNotificationsRead. Requests, bounties and
+// ripe plots are actionable badges, not messages cleared by marking as read.
+const readable = new Set<HomeNotificationType>([
+  'UNREAD_EMAIL',
+  'UNREAD_NOTICE',
+  'UNREAD_ROBBERY',
+  'UNREAD_COUNTER_ATTACK',
+  'UNREAD_FLYMAIL',
+  'UNDELIVERED_NOTIFICATION'
+]);
 
 const appendButtons = (md: ReturnType<typeof Format.createMarkdown>, buttons: Array<{ label: string; command: string }>) => {
   buttons.forEach((button, index) => {
@@ -122,8 +134,8 @@ export const showPlayerHome = (e: GameEvent, page: 'home' | 'center' | 'assets' 
         }
 
         const header = [
-          { label: '签到', command: '/签到' },
-          { label: '任务', command: '/任务面板' },
+          routine,
+          { label: '今日待办', command: '/任务面板 待办' },
           { label: '天书', command: '/天书' },
           { label: '帮助', command: '/修仙帮助' }
         ];
@@ -173,17 +185,38 @@ export const showPlayerHome = (e: GameEvent, page: 'home' | 'center' | 'assets' 
             const isEarlyStarter = data.actions.isEarlyStarter;
             const pageTitle = data.profile.title !== '无' ? `主页 - ${data.profile.title}` : '主页 - 我的信息';
 
-            const noticeButtons = data.notifications.flatMap(notification => toNotificationButton(notification, data.actions.canUseFifthLayerFeature));
+            const noticeButtons = data.notifications
+              .flatMap(notification => toNotificationButton(notification, data.actions.canUseFifthLayerFeature))
+              .filter(button => {
+                if (button.command !== '/一键日常') {
+                  return true;
+                }
+                contentMd.addText(button.label + ' · 点一键日常收获').addNewline();
+
+                return false;
+              });
 
             if (data.bannerImageUrl) {
               contentMd.addImage(data.bannerImageUrl, { width: 400, height: 100 });
               contentMd.addNewline();
             }
 
-            if (noticeButtons.length > 0 || data.notifications.some(notification => notification.type === 'UNREAD_NOTICE' && notification.count > 0)) {
+            if (data.notifications.some(notification => readable.has(notification.type) && notification.count > 0)) {
+              noticeButtons.push({ label: '一键通知已读', command: '/一键通知已读' });
+            }
+            if (noticeButtons.length > 0) {
               const noticeMd = Format.createMarkdown();
+              const unique = new Map<string, string>();
 
-              appendButtons(noticeMd, [...noticeButtons, { label: '一键通知已读', command: '/一键通知已读' }]);
+              for (const { command, label } of noticeButtons) {
+                const previous = unique.get(command);
+
+                unique.set(command, previous ? `${previous} · ${label}` : label);
+              }
+              appendButtons(
+                noticeMd,
+                Array.from(unique, ([command, label]) => ({ command, label }))
+              );
               contentMd.addBlockquote(noticeMd);
             }
 

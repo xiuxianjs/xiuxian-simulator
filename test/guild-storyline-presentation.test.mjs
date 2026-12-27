@@ -49,7 +49,7 @@ test('storyline home retains all fields and conditional challenge/claim navigati
     assert.equal(buttons.includes('/领取宗门主线奖励'), h.hasClaimableStages);
     if (h.hasClaimableStages) assert.ok(text.includes(`可领取关卡：${h.claimableStagesText}`));
     assert.ok(buttons.includes('/宗门主线记录'));
-    for (const stage of row.data.claimableStages) assert.ok(buttons.includes(`/领取宗门主线奖励 ${stage}`));
+    for (const stage of row.data.claimableStages) assert.ok(!buttons.includes(`/领取宗门主线奖励 ${stage}`));
   }
 });
 test('storyline records retain empty text, order and every original record field', async () => {

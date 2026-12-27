@@ -56,6 +56,7 @@ export function parseWorldBossRewards(value: unknown): WorldBossRewardsPreviewDa
             throw new Error('凶兽奖励资格字段不完整');
           })(),
     unavailableMessage: text(data.unavailableMessage),
+    ...(data.challengeAttempts === undefined ? {} : { challengeAttempts: integer(data.challengeAttempts) }),
     claimableRewardCount: integer(data.claimableRewardCount),
     config:
       config === null

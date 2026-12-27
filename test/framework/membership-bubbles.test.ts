@@ -42,7 +42,7 @@ for (const privateChat of [false, true]) {
     assert.match(view.text, /灵脉租契暂未获取/);
     assert.doesNotMatch(view.text, /待领取：月卡|累计充值|距 VIP 3/);
     assert.doesNotMatch(view.text, /当前已领完|尚未开通|按规则|筑基初期后访问/);
-    assert.ok(!view.commands.includes('/一键领取月卡'));
+    assert.ok(!view.commands.includes('/一键日常'));
     assert.ok(view.commands.includes('/我的权益 月卡'));
     assert.ok(view.commands.includes('/我的订单'));
     assert.equal(requests.length, 4);
@@ -72,7 +72,7 @@ test('月卡可领按钮在对应引用块，详情日历沿用七天分页且�
   assert.equal(detail.messages.length, 1);
   assert.equal(detail.actions[detail.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   const quotes = detail.messages[0].nodes.flatMap(n => n.type === 'Markdown' ? n.value.filter(c => c.type === 'MD.blockquote') : []);
-  assert.ok(quotes.some(q => JSON.stringify(q).includes('/一键领取月卡') && JSON.stringify(q).includes('可领 2 天')));
+  assert.ok(quotes.some(q => JSON.stringify(q).includes('/一键日常') && JSON.stringify(q).includes('可领 2 天')));
   const calendar = await app.runHandler(rightsHandler, app.events.privateMessage({ text: '/我的权益 月卡日历 2', platform: 'qq-bot' }));
   assert.equal(calendar.messages.length, 1);
   assert.equal(calendar.actions[calendar.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
@@ -227,7 +227,7 @@ test('月卡未生效和无可领反馈精简闲聊，未知结果只引导查�
     const view = inspectMessage(result.messages[0].nodes);
     assert.ok(view.text.includes(expected)); assert.doesNotMatch(view.text, /找我玩|重复提示|记得来|稍后再试/);
     assert.ok(view.commands.includes('/我的权益 月卡'));
-    assert.ok(!view.commands.includes('/一键领取月卡'));
+    assert.ok(!view.commands.includes('/一键日常'));
     mode++;
   }
   assert.equal(requests.length, 3);
@@ -271,7 +271,7 @@ test('权益首页先显示待领取，过期月卡可补领且订单在底部',
   assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
   const view = inspectMessage(message.nodes);
   assert.deepEqual(view.commands, [
-    '/我的特权', '/一键领取月卡', '/我的权益 月卡', '/我的权益 金手指', '/我的权益 灵脉租契',
+    '/我的特权', '/一键日常', '/我的权益 月卡', '/我的权益 金手指', '/我的权益 灵脉租契',
     '/礼包奖励', '/新人返利', '/周周返利', '/里程碑', '/充值', '/我的订单'
   ]);
   const nodes = message.nodes.flatMap(n => n.type === 'Markdown' ? n.value : []);
@@ -344,7 +344,7 @@ test('历史预发奖励显示未解锁和已发说明，日历不提供重复�
   assert.match(view.text, /累计已发 120 天.*后续待发 0 天/);
   assert.match(view.text, /未解锁的 38 天奖励已历史发放，不会重复领取/);
   assert.match(view.text, /2026-10-24.*未解锁 · 历史已发/);
-  assert.ok(!view.commands.includes('/一键领取月卡'));
+  assert.ok(!view.commands.includes('/一键日常'));
 });
 
 test('购买记录不一致时显示待核对且没有领取按钮', async t => {
@@ -356,5 +356,5 @@ test('购买记录不一致时显示待核对且没有领取按钮', async t => 
   assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   const view = inspectMessage(result.messages[0].nodes);
   assert.match(view.text, /月卡购买记录待核对，暂不可领取/);
-  assert.ok(!view.commands.includes('/一键领取月卡'));
+  assert.ok(!view.commands.includes('/一键日常'));
 });
