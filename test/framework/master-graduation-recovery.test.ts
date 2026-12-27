@@ -47,6 +47,10 @@ for (const entry of cases) for (const isPrivate of [false, true]) for (const mod
     const message = result.messages[0];
     const view = inspectMessage(message.nodes);
     assert.ok(view.text.includes(entry.reason));
+    if(entry.handler!==title) {
+      assert.ok(view.commands.includes('/我的师门'));
+      assert.deepEqual(view.commands.slice(-5),['/我','/属性面板','/查看主线','/我的活动','/商店']);
+    }
     assert.ok(view.text.includes(entry.text), view.text);
     assert.ok(view.commands.includes(entry.expected));
     if (entry.handler === accept && entry.reason.includes('境界未达到')) assert.ok(!view.text.includes('推进主线修行'));
