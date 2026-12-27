@@ -149,7 +149,13 @@ export async function getBackendEquipmentDecomposeQuery(
 
 export type RobotEquipmentBatchQuery =
   | { mode: 'choose'; options: BackendEquipmentBatchPreview }
-  | { mode: 'preview'; options: BackendEquipmentBatchPreview; preview: BackendEquipmentBatchPreview; selectedGrade: { id: number; name: string } };
+  | {
+      mode: 'preview';
+      reference?: string;
+      options: BackendEquipmentBatchPreview;
+      preview: BackendEquipmentBatchPreview;
+      selectedGrade: { id: number; name: string };
+    };
 
 export function parseRobotEquipmentBatchQuery(value: unknown): RobotEquipmentBatchQuery {
   const row = record(value, '一键分解预览接口响应不完整');
@@ -165,6 +171,7 @@ export function parseRobotEquipmentBatchQuery(value: unknown): RobotEquipmentBat
 
   return {
     mode: 'preview',
+    reference: typeof row.reference === 'string' ? row.reference : undefined,
     options,
     preview: preview(row.preview),
     selectedGrade: { id: integer(selected.id, 'grade.id', true), name: text(selected.name, 'grade.name') }

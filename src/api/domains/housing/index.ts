@@ -48,6 +48,8 @@ export function createHousingApi(client: APIClient) {
     post_players_id_cave_plots_care: (...args: RequestArguments<'post_players_id_cave_plots_care'>) => {
       return client.request('post_players_id_cave_plots_care', ...args);
     },
+    post_players_id_cave_plots_delegated_harvest: (...args: RequestArguments<'post_players_id_cave_plots_delegated_harvest'>) => client.request('post_players_id_cave_plots_delegated_harvest', ...args),
+    get_players_id_cave_plots_delegated_harvest_operation: (...args: RequestArguments<'get_players_id_cave_plots_delegated_harvest_operation'>) => client.request('get_players_id_cave_plots_delegated_harvest_operation', ...args),
     post_players_id_cave_plots_harvest: (...args: RequestArguments<'post_players_id_cave_plots_harvest'>) => {
       return client.request('post_players_id_cave_plots_harvest', ...args);
     },

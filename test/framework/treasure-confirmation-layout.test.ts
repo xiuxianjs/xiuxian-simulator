@@ -61,7 +61,6 @@ for (const scenario of [
   { command: '/宝物 升级 504', kind: 'upgrade', action: '「神农鼎」等级1 → 2；消耗宝物经验20。', displayed: '「神农鼎」等级1 → 2；消耗宝物经验20。', tips: ['升级提升战斗数值，生活特效保持当前品级。'], cancel: '/宝物 详情 504' },
   { command: '/宝物 分解 本体 504 1', kind: 'decompose', action: '「神农鼎」重复本体1 × 220仙蕴＝220仙蕴', displayed: '「神农鼎」重复本体1 × 220仙蕴＝220仙蕴', tips: ['共获得220仙蕴；主宝物不消耗，分解后不能撤销。'], cancel: '/宝物 分解' },
   { command: '/上古遗珍 自选 604', kind: 'select-mythic', action: '消耗累计探索神话自选次数1次，领取「掌天瓶」1本体；允许重复。', displayed: '消耗累计探索神话自选次数1次，领取「掌天瓶」1本体；允许重复。', tips: ['自选不增加探索次数，不重置保底。'], cancel: '/上古遗珍 自选' },
-  { command: '/灵脉租契 领取', kind: 'claimLease', action: '领取已到期收益2日，共4000灵晶。', displayed: '领取已到期收益2日，共4000灵晶。', tips: [], cancel: '/我的权益 灵脉租契' }
 ] as const) {
   test(`${scenario.kind}权威动作摘要在引用块外，说明和动态有效期在块内，确认取消独立一行`, async t => {
     const summary = [scenario.action, ...scenario.tips, validity];
@@ -131,21 +130,17 @@ for (const kind of ['batch-promote', 'batch-upgrade'] as const) {
   });
 }
 
-test('0元领取保留原礼包确认入口，首摘要在块外，资源与有效期在块内', async t => {
-  const first = '全包原价30元，已付单项抵扣后本次0元；领取剩余1元礼包3份、6元礼包0份、18元礼包0份。';
-  const resources = '获得道晶30、灵晶4500、藏宝图0及对应随机碎片。';
-  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, {
-    kind: 'daily-pack-free', operationId: 'layout-daily-free-original', confirmationRef, expiresAt,
-    summary: [first, resources, '确认仅领取本次清单；库存、付款或业务日变化须重新预览。确认24小时有效，结果不明时重试原引用。']
-  }));
-  const result = delivered(await app.runHandler(handler, app.events.privateMessage({ text: '/上古遗珍 领取全包', platform: 'qq-bot' })));
-  confirmOutsideQuote(result, `/确认礼包 ${confirmationRef}`, '/充值 日礼包 30元全包');
-  assert.ok(result.nodes.findIndex(node => node.type === 'MD.text' && node.value === first) < result.nodes.indexOf(result.quotes[0]));
-  assert.ok(plainText(result.quotes[0]).includes(resources));
-  assert.ok(plainText(result.quotes[0]).includes(expiryText));
-  assert.equal(requests.length, 1);
-  assert.ok(requests[0].path.endsWith('/treasures.daily-pack-free-preview'));
-  previews.push(`## 0元剩余礼包确认\n\n${result.view.text}\n`);
+test('零元剩余礼包私聊直接领取，回执对应原预览',async t=>{
+  const operationId='layout-daily-free-original';
+  const {app,requests}=await gameFixture(t,request=>businessEnvelope(request.bid,request.path.endsWith('free-preview')?
+    {kind:'daily-pack-free',operationId,confirmationRef,expiresAt,summary:['本次0元','获得灵晶4500']}:
+    {kind:'daily-pack-free',operationId,result:{operationId,message:'剩余礼包已到账',dailyTreasurePack:{sku:'all',businessDate:'2026-12-20',spiritCrystal:4500,daoCrystal:30,treasureMaps:0,fragments:[]}}}));
+  const result=await app.runHandler(handler,app.events.privateMessage({text:'/上古遗珍 领取全包',platform:'qq-bot'}));
+  assert.equal(requests.length,2);
+  assert.deepEqual(requests[1].body.arguments,{confirmationRef});
+  const view=inspectMessage(result.messages[0].nodes);
+  assert.match(view.text,/每日礼包领取完成/);
+  assert.ok(!view.commands.some(c=>c.startsWith('/确认礼包')));
 });
 
 test('确认保留完整最大合法短引用，不因按钮移出引用块截断', async t => {

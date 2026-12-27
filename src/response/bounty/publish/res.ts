@@ -129,7 +129,7 @@ export default onResponse(selects, async e => {
     })
   );
 
-  void message.send(
+  await message.send(
     FormatGui({
       isPrivate,
       bid,

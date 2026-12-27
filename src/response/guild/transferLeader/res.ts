@@ -2,7 +2,7 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseGuildLeadershipTransfer } from '@src/api/bot/guild-member-lifecycle';
 import { selects } from '@src/response/config';
 import { onResponse, useEvent } from 'alemonjs';
-import { guildMemberView, backToGuild, guildMembers } from '../memberView';
+import { backToGuild, guildMemberView, guildMembers } from '../memberView';
 
 export default onResponse(selects, async e => {
   const [, next] = useEvent();
@@ -67,7 +67,7 @@ export default onResponse(selects, async e => {
             ]
           }
         ],
-        [[{ label: '确认转让', command: '/宗主转让 ' + index }], [{ ...backToGuild, label: '返回宗门，等待确认失效' }]]
+        [[{ label: '确认转让', command: '/宗主转让 ' + index }], [{ command: '/取消宗主转让', label: '取消宗主转让' }, backToGuild]]
       );
 
       return;

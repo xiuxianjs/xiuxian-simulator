@@ -231,7 +231,7 @@ function searchPage(event: SearchEvent, selection: SearchSelection) {
 }
 
 export default onResponse(selects, async e => {
-  const [message] = useMessage();
+  const [message] = useMessage(undefined, 'navigation');
   const bid = e.UserId;
   const selection = parseMoreNavigation(e.MessageText ?? '');
   const isPrivate = isPrivateEvent(e);

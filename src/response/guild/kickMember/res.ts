@@ -17,11 +17,18 @@ export default onResponse(selects, async e => {
   const view = guildMemberView(e, 'guild.kick', '踢出成员', Boolean(match[1]), [guildMembers]);
 
   try {
-    const target = match[1] ? await resolveRobotTarget(text, mention) : null;
+    const ref = match[1]?.match(/^确认\s+(r1_[a-z0-9]+_gk_[a-z0-9]+_[a-f0-9]{24})$/)?.[1];
+
+    if (match[1]?.startsWith('确认 ') && !ref) {
+      await view.send([{ lines: ['状态：确认编号无效，请重新选择成员。'] }], [[guildMembers, backToGuild]]);
+
+      return;
+    }
+    const target = !ref && match[1] ? await resolveRobotTarget(text, mention) : null;
     const loaded = await runRobotBusiness(
       e,
       'guild.kick',
-      { mode: match[1] ? 'action' : 'directory', target },
+      ref ? { mode: 'confirm', reference: ref } : { mode: match[1] ? 'preview' : 'directory', target },
       parseRobotGuildKick,
       next,
       view.render,
@@ -34,6 +41,21 @@ export default onResponse(selects, async e => {
     }
     const result = loaded.data;
 
+    if (result.outcome === 'preview') {
+      await view.send(
+        [
+          {
+            title: result.name || '宗门成员',
+            id: result.target,
+            lines: ['宗门：' + result.guildName, '影响：该成员将离开宗门，重新加入需再次申请。', '时限：60 秒内有效。'],
+            actions: [{ label: '确认踢出', command: '/踢出成员 确认 ' + result.reference }]
+          }
+        ],
+        [[{ label: '取消并返回成员列表', command: '/宗门成员列表' }, backToGuild]]
+      );
+
+      return;
+    }
     if (result.outcome === 'no_target') {
       await view.send(
         [{ lines: ['状态：未能确定操作对象。', '说明：请选择当前可踢出成员。'] }],
@@ -65,7 +87,7 @@ export default onResponse(selects, async e => {
         title: member.userName,
         id: member.userId,
         lines: ['当前职位：' + member.roleName],
-        actions: [{ label: '踢出', command: '/踢出成员 ' + member.userId }]
+        actions: [{ label: '预览踢出', command: '/踢出成员 ' + member.userId }]
       }))
     ]);
   } catch {

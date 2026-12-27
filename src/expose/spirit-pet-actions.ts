@@ -214,7 +214,7 @@ export const spiritPetActions = {
     '玩家确认原养成报价后执行，按 enhancement.succeeded 核对强化成败。'
   ),
   get_spirit_pet_training_options: observation<{ petId: number; kind: string; page?: number }>(
-    '查询指定灵宠喂养或吞噬候选。',
+    '查询指定灵宠的喂养材料或未入山的吞噬候选及详情。',
     'spirit-pet.training-options',
     object({ petId: positiveId, kind: choice('feed', 'devour'), page }, ['page']),
     pet.trainingOptions,
@@ -235,7 +235,7 @@ export const spiritPetActions = {
     i => ({ ...i, kind: 'feed' })
   ),
   preview_spirit_pet_devour: mutation<{ petId: number; materialPetId: number; clearMaterialSelection?: boolean }>(
-    '预览吞噬，材料灵宠会永久消失。仅明确要求时解除其出战。',
+    '预览吞噬。只能选择未入山的材料灵宠，确认后该灵宠将永久消失。',
     'spirit-pet.training-preview',
     object({ petId: positiveId, materialPetId: positiveId, clearMaterialSelection: boolean }, ['clearMaterialSelection']),
     pet.training,

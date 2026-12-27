@@ -45,6 +45,16 @@ export function parseBackendCaveView(value: unknown) {
 
   return { access: parsedAccess, overview: data.overview ? parseBackendCaveOverview(data.overview) : null };
 }
+export function requireCaveOverview(value: unknown) {
+  const { access, overview } = parseBackendCaveView(value);
+
+  if (!access.canUseCave || !access.hasCavePlot || !overview) {
+    throw new Error('当前角色没有可用的灵田概览');
+  }
+
+  return overview;
+}
+
 export async function getBackendCavePlantQuery(bid: string, uid: number, plotIndex?: number) {
   const data = record(await requestBackend(bid, 'get_players_id_cave_plant_query', { path: { id: uid }, query: { plotIndex: plotIndex ?? 0 } }));
 

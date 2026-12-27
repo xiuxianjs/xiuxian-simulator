@@ -65,9 +65,15 @@ test('从灵宠详情选材并确认喂养，突破预览显示暂缓出战条�
     input: { kind: 'breakthrough', petId: 15 }, petName: '赤纹狐', currentRealmName: '筑基初期', nextRealmName: '筑基中期',
     ownerRealmName: '筑基初期', canFightAfter: false, lifeDaysAdded: 2, cost: { materials: null, spiritStones: 0 }, confirmationRef: reference
   };
+  let legacy = false;
+  const material = {
+    realmName: '筑基初期', cultivation: 25, goal: 600, bloodline: 3, refinement: 2, affection: 42,
+    talent: { primary: 'life', primaryPercent: 15, secondary: 'speed', secondaryPercent: 10, generalPercent: 5 },
+    coTalent: '灵佑', expiresAt: Math.floor(Date.now() / 1000) + 90030
+  };
   const devour = {
     input: { kind: 'devour', petId: 15, materialPetId: 16 }, petName: '赤纹狐', materialPetName: '碧鳞蟾', before: 430, after: 580,
-    goal: 600, devoursAfter: 1, clearsSelection: true, cost: { materials: null, spiritStones: 0 }, confirmationRef: reference
+    goal: 600, devoursAfter: 1, material, cost: { materials: null, spiritStones: 0 }, confirmationRef: reference
   };
   const expand = {
     input: { kind: 'expand' }, before: 1, after: 2, capacityBefore: 4, capacityAfter: 6,
@@ -84,7 +90,7 @@ test('从灵宠详情选材并确认喂养，突破预览显示暂缓出战条�
       case 'spirit-pet.training-options':
         if (record(request.body.arguments).kind === 'devour') {
           return businessEnvelope(request.bid, { page: 1, pages: 1, total: 1, name: '赤纹狐', before: 430, goal: 600, items: [
-            { id: 16, name: '碧鳞蟾', gain: 150, selected: true }
+            { id: 16, name: '碧鳞蟾', gain: 150, ...(legacy ? { selected: true } : { material }) }
           ] });
         }
         return businessEnvelope(request.bid, { page: 1, pages: 1, total: 1, name: '赤纹狐', before: 590, goal: 600, items: [
@@ -92,7 +98,7 @@ test('从灵宠详情选材并确认喂养，突破预览显示暂缓出战条�
         ] });
       case 'spirit-pet.training-preview':
         return businessEnvelope(request.bid, new Map<string, unknown>([
-          ['feed', feed], ['breakthrough', breakthrough], ['devour', devour], ['expand', expand]
+          ['feed', feed], ['breakthrough', breakthrough], ['devour', legacy ? { ...devour, material: undefined, clearsSelection: true } : devour], ['expand', expand]
         ]).get(String(record(request.body.arguments).kind)));
       case 'spirit-pet.training-confirm':
         return businessEnvelope(request.bid, { training: record(request.body.arguments).acknowledgeOverRealm ? breakthrough : feed });
@@ -141,12 +147,26 @@ test('从灵宠详情选材并确认喂养，突破预览显示暂缓出战条�
   assert.match((await dispatch(overRealmConfirm)).text, /达到筑基中期后可出战/);
   assert.deepEqual(requests.at(-1)?.body.arguments, { confirmationRef: reference, acknowledgeOverRealm: true });
   const devourPicker = await dispatch('/灵宠培养 15 吞噬');
-  const devourAction = devourPicker.commands.find(command => command === '/灵宠吞噬 15 16 解除出战');
+  const devourAction = devourPicker.commands.find(command => command === '/灵宠吞噬 15 16');
   assert.ok(devourAction);
   const devourPreview = await dispatch(devourAction);
-  assert.match(devourPreview.text, /取消材料灵宠的出战，配装保留在出战位/);
+  assert.match(devourPicker.text, /仅显示未入山/);
+  assert.match(devourPreview.text, /保留灵宠：赤纹狐 #15/);
+  assert.match(devourPreview.text, /吞噬后无法找回/);
+  assert.ok(devourPreview.commands.includes('/灵宠详情 16'));
+  for (const message of [devourPicker, devourPreview]) {
+    assert.match(message.text, /筑基初期[\s\S]*25\/600[\s\S]*血脉：珍[\s\S]*强化等级：\+2[\s\S]*好感：42/);
+    assert.match(message.text, /天生天赋：生命[\s\S]*共斗天赋：灵佑[\s\S]*剩余寿命：1 天/);
+    assert.ok(message.commands.every(command => [...command].length <= 80 && !command.includes('解除出战')));
+  }
   assert.match(devourPreview.text, /消耗灵宠：碧鳞蟾 #16/);
-  assert.deepEqual(requests.at(-1)?.body.arguments, { kind: 'devour', petId: 15, materialPetId: 16, clearMaterialSelection: true });
+  assert.deepEqual(requests.at(-1)?.body.arguments, { kind: 'devour', petId: 15, materialPetId: 16 });
+  legacy = true;
+  const oldPicker = await dispatch('/灵宠培养 15 吞噬');
+  const oldPreview = await dispatch('/灵宠吞噬 15 16 解除出战');
+  assert.doesNotMatch(oldPicker.text, /碧鳞蟾/);
+  assert.ok(!oldPicker.commands.some(command => command.startsWith('/灵宠吞噬')));
+  assert.ok(!oldPreview.commands.some(command => command.startsWith('/确认灵宠培养')));
   const expansion = await dispatch('/扩建灵宠山');
   assert.match(expansion.text, /扩建灵宠山预览[\s\S]*饲养位：4 → 6/);
   assert.match(expansion.text, /灵石 ×4,800/);

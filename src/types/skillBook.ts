@@ -31,6 +31,9 @@ export interface UserSkillBookStorageData {
   critDamage?: number;
   antiCritRate?: number;
   critDamageImmunity?: number;
+  hitRate?: number;
+  dodgeRate?: number;
+  speedPercent?: number;
   maxPhysicalAttack?: number;
   maxMagicAttack?: number;
   maxPhysicalDefense?: number;
@@ -46,6 +49,9 @@ export interface UserSkillBookStorageData {
   maxCritDamage?: number;
   maxAntiCritRate?: number;
   maxCritDamageImmunity?: number;
+  maxHitRate?: number;
+  maxDodgeRate?: number;
+  maxSpeedPercent?: number;
   status?: number; // 功法状态
   statusText?: string; // 功法状态文本
   ids?: number[]; // 兼容旧实例ID列表
@@ -139,6 +145,9 @@ export interface LearnedSkillBookData {
   critDamage?: number;
   antiCritRate?: number;
   critDamageImmunity?: number;
+  hitRate?: number;
+  dodgeRate?: number;
+  speedPercent?: number;
   maxPhysicalAttack?: number;
   maxMagicAttack?: number;
   maxPhysicalDefense?: number;
@@ -154,6 +163,9 @@ export interface LearnedSkillBookData {
   maxCritDamage?: number;
   maxAntiCritRate?: number;
   maxCritDamageImmunity?: number;
+  maxHitRate?: number;
+  maxDodgeRate?: number;
+  maxSpeedPercent?: number;
   upgradeCount: number;
   proficiency: number;
   proficiencyFailStreak?: number;

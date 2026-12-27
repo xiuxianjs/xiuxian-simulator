@@ -44,7 +44,7 @@ export function parseCaveBatchAcceleration(messageText: string) {
   if (/^一键(?:灵田)?催熟$/.test(text)) {
     return { title: '一键催熟', accelerator: 'ripen', count: '1' };
   }
-  const match = text.match(/^一键(?:灵田)?加速(?:[ \t]+(?:(灵石|小绿瓶)(?:[ \t]+(\d+))?|(\d+)))?$/);
+  const match = text.match(/^一键(?:灵田)?加速(?:[ \t]+(?:(灵石|灵肥|小绿瓶)(?:[ \t]+(\d+))?|(\d+)))?$/);
 
   if (!match) {
     return null;
@@ -56,7 +56,7 @@ export function parseCaveBatchAcceleration(messageText: string) {
   if (count !== null && (!Number.isSafeInteger(count) || count <= 0)) {
     return null;
   }
-  const accelerator = item === '小绿瓶' ? 'greenBottle' : 'spiritStone';
+  const accelerator = item === '小绿瓶' ? 'greenBottle' : item === '灵肥' ? 'lingfei' : 'spiritStone';
 
   return { title: '一键灵田加速', accelerator: item || countText ? accelerator : null, count: count === null ? null : String(count) };
 }

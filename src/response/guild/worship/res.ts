@@ -1,93 +1,45 @@
-import { useMessage } from '@src/utils/useMessage';
-import { runRobotBusiness } from '@src/response/robotBusiness';
+import { onResponse } from 'alemonjs';
 import { parseRobotGuildWorship } from '@src/api/bot/guild-activity-robot-query';
 import { selects } from '@src/response/config';
-import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { runRoutine, receiptPage } from '../routineView';
 
 const WORSHIP_REG = /^[!！/#＃]?祭祀祖师(?:\s+(灵石|灵晶|道晶))?$/;
+const title = '祭祀祖师';
 
-export default onResponse(selects, async e => {
-  const [message] = useMessage();
-  const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
-  const [, next] = useEvent();
-  const text = (e.MessageText ?? '').trim();
-  const match = text.match(WORSHIP_REG);
+export default onResponse(selects, e => {
+  const offer = e.MessageText?.trim().match(WORSHIP_REG)?.[1] ?? '';
 
-  const offerName = match?.[1] as '灵石' | '灵晶' | '道晶' | undefined;
+  return runRoutine(
+    e,
+    'guild.worship',
+    { offer },
+    parseRobotGuildWorship,
+    false,
+    result => {
+      if (result.code === 'OK') {
+        const data = result.data;
+        const page = receiptPage(false, '祭祀成功 · 今日已完成', [data.offerText, data.dailyActivityText, data.contributionText, data.message]);
 
-  try {
-    const loaded = await runRobotBusiness(e, 'guild.worship', { offer: offerName ?? '' }, parseRobotGuildWorship, next, async reply => {
-      await message.send(FormatGui({ isPrivate, bid, title: reply.title, content: Format.createMarkdown().addText(reply.text), footer: reply.buttons }));
-    });
+        page.footer[0].push({ label: '宗门主线', command: '/宗门主线' });
 
-    if (loaded.handled) {
-      return;
-    }
-    const result = loaded.data;
-    const md = Format.createMarkdown();
-
-    if (result.code === 'GUIDE') {
-      md.addText(result.data.introText);
-      md.addNewline();
-      md.addNewline();
-
-      for (const offer of result.data.offers) {
-        md.addBlockquote(createQuoteMarkdown([offer.line], offer.canWorship ? [{ label: `祭祀${offer.name}`, command: `/祭祀祖师 ${offer.name}` }] : []));
+        return { ...page, title };
       }
+      const data = result.data;
+      const available = data.canWorship && !data.dailyWorshipDone;
+      const status = data.dailyWorshipDone ? '今日已完成 · 次数已达上限' : available ? '今日可祭祀' : '暂不可祭祀';
 
-      md.addNewline();
-      md.addText(result.data.noticeText);
-
-      const footer = !result.data.canWorship
-        ? [
-            { label: '宗门日常', command: '/宗门日常' },
-            { label: '我的宗门', command: '/我的宗门' }
-          ]
-        : [
-            { label: '灵石', command: '/祭祀祖师 灵石' },
-            { label: '灵晶', command: '/祭祀祖师 灵晶' },
-            { label: '道晶', command: '/祭祀祖师 道晶' },
-            { label: '宗门日常', command: '/宗门日常' }
-          ];
-
-      void message.send(FormatGui({ isPrivate, bid, title: '祭祀祖师', content: md, footer }));
-
-      return;
-    }
-
-    md.addText(result.data.message);
-
-    if (result.code === 'OK') {
-      md.addNewline();
-      md.addText(result.data.offerText);
-      md.addNewline();
-      md.addText(result.data.dailyActivityText);
-      md.addNewline();
-      md.addText(result.data.contributionText);
-    }
-
-    const footer = [
-      { label: '宗门日常', command: '/宗门日常' },
-      { label: '宗门主线', command: '/宗门主线' },
-      { label: '我的宗门', command: '/我的宗门' }
-    ];
-
-    void message.send(FormatGui({ isPrivate, bid, title: '祭祀祖师', content: md, footer }));
-  } catch (error) {
-    await message.send(
-      FormatGui({
-        isPrivate,
-        bid,
-        title: '祭祀祖师',
-        content: Format.createMarkdown().addText(error instanceof Error ? error.message : '祭祀祖师失败'),
-        footer: [
-          { label: '宗门日常', command: '/宗门日常' },
-          { label: '宗门主线', command: '/宗门主线' },
-          { label: '我的宗门', command: '/我的宗门' }
-        ]
-      })
-    );
-  }
+      return {
+        title,
+        sections: [
+          { lines: ['状态：' + status, data.introText, data.noticeText] },
+          ...data.offers.map(item => ({
+            lines: [item.line],
+            actions: available && item.canWorship ? [{ label: '祭祀' + item.name, command: '/祭祀祖师 ' + item.name }] : []
+          }))
+        ],
+        footer: [[{ label: '返回宗门日常', command: '/宗门日常' }], ...(!available ? [[{ label: '返回宗门', command: '/我的宗门' }]] : [])]
+      };
+    },
+    { title, readOnly: !offer }
+  );
 });

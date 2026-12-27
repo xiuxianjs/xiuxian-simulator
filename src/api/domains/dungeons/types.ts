@@ -131,6 +131,7 @@ export interface DungeonsOperations {
     response: unknown;
   };
   get_world_bosses: { path: never; query: never; headers: { 'X-Request-ID'?: string }; body: never; response: unknown };
+  get_players_id_scarecrow_comparison: { path: { id: number }; query: never; headers: { 'X-Request-ID'?: string }; body: never; response: unknown };
   post_players_id_scarecrow_challenge: {
     path: { id: number };
     query: never;

@@ -400,13 +400,19 @@ for (const [command, kind, input] of [
   ['/上古遗珍 自选 604', 'select-mythic', { treasureId: 604 }],
   ['/灵脉租契 领取', 'claimLease', {}]
 ] as const) {
-  test(`${kind === 'explore' ? '探索一次发送并按原操作重放' : '真实按钮预览到确认与重复回执'} ${command}`, async t => {
+  test(`${kind === 'explore' ? '免费直办或消耗确认后按原操作重放' : '真实按钮预览到确认与重复回执'} ${command}`, async t => {
     const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, r.path.endsWith('/treasures.preview') ? preview(kind, input) : receipt(kind,input)));
     await mount(app);
     const event = app.events.privateMessage({ text: command, platform: 'qq-bot' });
     if (kind === 'explore') {
+      const confirmEvent=app.events.privateMessage({text:'/确认宝物 '+confirmationRef,platform:'qq-bot'});
       for (let i = 0; i < 2; i++) {
-        const result = await completeExploration(app, app.runHandler(handler, event));
+        if(input.source!=='free'){
+          const plan=facts(await app.runHandler(handler,event));
+          assert.equal(requests.length,i*2+1);
+          assert.ok(plan.commands.includes('/确认宝物 '+confirmationRef));
+        }
+        const result = await completeExploration(app, app.runHandler(handler, input.source==='free'?event:confirmEvent));
         const done = facts(result, 2);
         assert.match(done.text, /上古遗珍探索完成/);
         assert.match(done.text, /乾坤鼎/);
@@ -433,6 +439,13 @@ for (const [command, kind, input] of [
       return;
     }
     const initial = facts(await app.dispatch(event));
+    if(kind==='claimLease'){
+      assert.equal(requests.length,2);
+      assert.deepEqual(requests[1].body.arguments,{confirmationRef});
+      assert.ok(!initial.commands.some(c=>c.startsWith('/确认宝物 ')));
+      assert.match(initial.text,/4000|领取成功|领取完成|回执/);
+      return;
+    }
     const confirm = initial.commands.find(c => c.startsWith('/确认宝物 '));
     assert.equal(confirm, `/确认宝物 ${confirmationRef}`);
     previews.set(`${command}（确认预览）`, initial);
@@ -465,7 +478,7 @@ for (const [command, kind, input] of [
     }
   });
 }
-test('一次发送后结算响应不明时使用原探索引用恢复', async t => {
+test('确认后结算响应不明时使用原探索引用恢复', async t => {
   const input = { source: 'dao_crystal', count: 1, quotedExploreCost: 12 };
   let fail = true;
   const { app, requests } = await gameFixture(t, request => {
@@ -474,7 +487,9 @@ test('一次发送后结算响应不明时使用原探索引用恢复', async t 
     return businessEnvelope(request.bid, receipt('explore', input));
   });
   await mount(app);
-  const first = facts(await app.dispatch(app.events.privateMessage({ text: '/上古遗珍 探索 道晶 费用 12', platform: 'qq-bot' })));
+  const plan = facts(await app.dispatch(app.events.privateMessage({ text: '/上古遗珍 探索 道晶 费用 12', platform: 'qq-bot' })));
+  assert.ok(plan.commands.includes('/确认宝物 '+confirmationRef));
+  const first=facts(await app.dispatch(app.events.privateMessage({ text:'/确认宝物 '+confirmationRef, platform:'qq-bot' })));
   assert.match(first.text, /操作结果尚未获完整确认/);
   assert.ok(first.commands.includes(`/确认宝物 ${confirmationRef}`));
   fail = false;

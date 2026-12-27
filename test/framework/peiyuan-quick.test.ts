@@ -138,6 +138,6 @@ test('一键服用用真实 Go 回执渲染汇总，确认和取消按钮提交�
 
   features.items = false;
   const restricted = await show(first, first.command, false);
-  assert.ok(!restricted.commands.includes(confirmCommand));
+  assert.ok(restricted.commands.includes(confirmCommand), '天书隐藏物品入口时，仍保留服务端给出的确认按钮');
   assert.ok(restricted.commands.some(command => command.startsWith('/一键服用 取消 ')));
 });

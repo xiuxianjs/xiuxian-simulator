@@ -156,7 +156,13 @@ export async function getBackendSkillBookDecomposeQuery(
 
 export type RobotSkillBookBatchQuery =
   | { mode: 'choose'; options: BackendSkillBookBatchPreview }
-  | { mode: 'preview'; options: BackendSkillBookBatchPreview; preview: BackendSkillBookBatchPreview; selectedGrade: { id: number; name: string } };
+  | {
+      mode: 'preview';
+      reference?: string;
+      options: BackendSkillBookBatchPreview;
+      preview: BackendSkillBookBatchPreview;
+      selectedGrade: { id: number; name: string };
+    };
 
 export function parseRobotSkillBookBatchQuery(value: unknown): RobotSkillBookBatchQuery {
   const row = record(value, '一键分解预览接口响应不完整');
@@ -172,6 +178,7 @@ export function parseRobotSkillBookBatchQuery(value: unknown): RobotSkillBookBat
 
   return {
     mode: 'preview',
+    reference: typeof row.reference === 'string' ? row.reference : undefined,
     options,
     preview: preview(row.preview),
     selectedGrade: { id: integer(selected.id, 'grade.id', true), name: text(selected.name, 'grade.name') }

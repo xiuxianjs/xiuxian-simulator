@@ -49,8 +49,11 @@ const footerRows = (footer?: GuiFooter): GuiButton[][] => {
 };
 
 /** 收集一条气泡内全部按钮（不含原生键盘）。 */
-const collectActions = (input: BubbleInput): Array<{ label: string; command: string }> => [...(input.header ?? []), ...input.sections.flatMap(item => [...(item.lineActions ?? []).flat(), ...(item.actions ?? [])]), ...footerRows(input.footer).flat()].flatMap(action => typeof action.command === 'string' ? [{ label: action.label, command: action.command }] : []
-  );
+const collectActions = (input: BubbleInput): Array<{ label: string; command: string }> => [
+    ...(input.header ?? []),
+    ...input.sections.flatMap(item => [...(item.lineActions ?? []).flat(), ...(item.actions ?? [])]),
+    ...footerRows(input.footer).flat()
+  ].flatMap(action => (typeof action.command === 'string' ? [{ label: action.label, command: action.command }] : []));
 
 /**
  * 校验气泡是否符合统一规范；返回空数组表示通过。
@@ -96,8 +99,7 @@ export const bubbleIssues = (input: BubbleInput, limit: number = BUBBLE_LIMITS.t
 /**
  * 统一气泡出口。
  *
- * 内部委托现有 FormatGui，因此出场过滤（featureVisibility）、
- * 按钮间距压缩与按钮文案格式保持不变；未迁移页面不受影响。
+ * FormatGui 标记公共快捷栏。服务端的业务操作保留，整页导航由发送方显式选择。
  */
 export const buildBubble = (input: BubbleInput) => {
   const md = Format.createMarkdown();

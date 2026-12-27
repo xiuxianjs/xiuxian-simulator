@@ -35,7 +35,7 @@ export function buildTreasureConfirmationView(kind: TreasurePreviewKind | 'daily
   const expiresAt = data.expiresAt.replace('T', ' ').replace(/\.\d+Z$/, 'Z');
 
   if (kind === 'explore') {
-    content.addBlockquote(createQuoteMarkdown([data.summary[0], `有效期：至 ${expiresAt}`]));
+    content.addBlockquote(createQuoteMarkdown([...data.summary, `有效期：至 ${expiresAt}`]));
   } else {
     const descriptions: string[] = [];
     const batch = kind === 'batch-upgrade' || kind === 'batch-promote';
@@ -62,7 +62,7 @@ export function buildTreasureConfirmationView(kind: TreasurePreviewKind | 'daily
   content.addNewline();
   const actions = [
     {
-      label: kind === 'promote' ? '确认升品' : '确认',
+      label: kind === 'explore' ? '确认探索' : kind === 'promote' ? '确认升品' : '确认',
       command: `/${kind === 'daily-pack-free' ? '确认礼包' : '确认宝物'} ${data.confirmationRef}`,
       autoEnter: false
     },

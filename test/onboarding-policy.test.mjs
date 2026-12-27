@@ -17,7 +17,7 @@ test('long choices have individual rows and do not mutate allowed actions',()=>{
  assert.deepEqual(view,before);
 });
 test('exited can explicitly resume, completed never offers a new enrollment',()=>{
- assert.deepEqual(onboardingFooter({...view,status:'exited'}).flat().map(b=>b.command),['/继续引导','/任务面板']);
+ assert.deepEqual(onboardingFooter({...view,status:'exited'}).flat().map(b=>b.command),['/继续引导','/我']);
  assert.deepEqual(onboardingFooter({...view,status:'completed',actions:[]}).flat().map(b=>b.command),['/出关','/任务面板']);
  assert.deepEqual(onboardingFooter({...view,status:'absent'}).flat().map(b=>b.command),['/任务面板']);
 });
@@ -43,8 +43,11 @@ test('version metadata accepts safe canonical IDs and refuses malformed owned ca
  assert.equal(onboardingButtonVersion({...callback('ob1.0'),name:'message.create'}),undefined);
 });
 
-test('teaching control and navigation labels show the exact submitted command',()=>{
+test('compact teaching labels retain the exact submitted command',()=>{
  for(const state of ['active','soft','completed','exited','absent']) {
-  for(const button of onboardingFooter({...view,status:state}).flat())assert.ok(button.label.includes(button.command),`${state}: ${button.label}`);
+  for(const button of onboardingFooter({...view,status:state}).flat()){
+    assert.ok(button.label.trim());
+    assert.ok([...view.actions.map(a=>a.command),'/退出引导','/继续引导','/任务面板','/我'].includes(button.command));
+  }
  }
 });

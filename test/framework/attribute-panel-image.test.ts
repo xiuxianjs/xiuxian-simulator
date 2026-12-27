@@ -103,9 +103,9 @@ for (const mode of ['group', 'private', 'render-failed', 'send-failed', 'text', 
       decodeURIComponent(command), decodeURIComponent(label)
     ]).filter(([command]) => command.startsWith('/服用 培元丹 ') || command.startsWith('/一键服用 '));
     assert.deepEqual(pillShortcuts, [
-      ['/服用 培元丹 3', '‹+3›'],
-      ['/服用 培元丹 5', '‹+5›'],
-      ['/一键服用 培元丹 99', '‹+N›']
+      ['/服用 培元丹 3', '‹服用3颗›'],
+      ['/服用 培元丹 5', '‹服用5颗›'],
+      ['/一键服用 培元丹 99', '‹一键服用›']
     ]);
     for (const command of ['/我的装备', '/我的功法', '/天师宝录', '/经络', '/道途印证']) {
       assert.ok(controls.commands.includes(command), command);

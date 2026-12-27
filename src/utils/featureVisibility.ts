@@ -2,6 +2,7 @@ import { parseFateCommand } from './fateCommand';
 import { recordBackendStatus } from '../api/bot/backend-availability';
 import { internalCommandText } from './commandPrefix';
 import { getQQBotAppIds } from './qqBotIdentity';
+import { isPublicNavigation } from './publicNavigation';
 import { Format, logger, type DataEnums, type OutgoingMessage } from 'alemonjs';
 import { getBackendConfig } from '../api/bot/config';
 import { getBackendPresentationAccess, parseBackendTianshuContent, type TianshuContent } from '../api/bot/tianshu-content';
@@ -38,6 +39,7 @@ function policyFrom(content: TianshuContent): Policy {
   // Older catalogues only register ordinary use. Inherit its access rules for
   // the equivalent quick actions until the server advertises them explicitly.
   for (const [alias, ordinary] of [
+    ['引气入体', '继续引导'],
     ['一键服用 培元丹', '服用'],
     ['一键服用 陪元丹', '服用'],
     ['一键服用 确认', '确认培元丹'],
@@ -213,23 +215,26 @@ function filterFeatureText(text: string, allowed: CommandFilter): string {
     .join('\n');
 }
 
-export function filterFeatureFormat(format: Format, allowed: CommandFilter): Format {
-  const walk = (nodes: unknown[]): unknown[] => nodes.flatMap(raw => {
+export function filterFeatureFormat(format: Format, allowed: CommandFilter | undefined, wholeMenu = true): Format {
+  const walk = (nodes: unknown[], menu: boolean): unknown[] => nodes.flatMap(raw => {
       if (!raw || typeof raw !== 'object') {
         return [raw];
       }
       const node = raw as { type: string; value?: unknown; options?: { type?: string; data?: string } };
 
+      const filter = menu || isPublicNavigation(node);
+
+      // Empty commands are invalid even when the server owns visibility.
       if (node.type === 'MD.button' || node.type === 'Button') {
         if (node.options?.type === 'link') {
           return [raw];
         }
-        if (typeof node.options?.data !== 'string' || !node.options.data.trim() || !allowed(node.options.data)) {
+        if (typeof node.options?.data !== 'string' || !node.options.data.trim() || (filter && allowed && !allowed(node.options.data))) {
           return [];
         }
       }
       if (Array.isArray(node.value)) {
-        const value = walk(node.value);
+        const value = walk(node.value, filter);
 
         if (!value.length) {
           return [];
@@ -237,6 +242,7 @@ export function filterFeatureFormat(format: Format, allowed: CommandFilter): For
         // A navigation row starts with its entry button. Hide its description too;
         // owned-object quotes start with their data and remain readable.
         if (
+          filter &&
           node.type === 'MD.blockquote' &&
           (node.value[0] as { type?: string })?.type === 'MD.button' &&
           !value.some(child => (child as { type?: string })?.type === 'MD.button')
@@ -246,7 +252,7 @@ export function filterFeatureFormat(format: Format, allowed: CommandFilter): For
 
         return [{ ...node, value }];
       }
-      if (typeof node.value === 'string' && ['Text', 'MD.text', 'MD.content', 'MD.blockquote', 'MarkdownOriginal'].includes(node.type)) {
+      if (filter && allowed && typeof node.value === 'string' && ['Text', 'MD.text', 'MD.content', 'MD.blockquote', 'MarkdownOriginal'].includes(node.type)) {
         const value = filterFeatureText(node.value, allowed);
 
         return value || node.value === '' ? [{ ...node, value }] : [];
@@ -256,7 +262,7 @@ export function filterFeatureFormat(format: Format, allowed: CommandFilter): For
     });
   const result = Format.create();
 
-  result.value.push(...(walk(format.value) as DataEnums[]));
+  result.value.push(...(walk(format.value, wholeMenu) as DataEnums[]));
 
   return result;
 }

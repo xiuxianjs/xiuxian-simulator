@@ -76,7 +76,8 @@ test('宗门成员管理真实路由保留权限及成员对象、回执和常�
     { cmd: '/卸任 1', data: confirmation, lines: ['确认要卸任当前职位', '60秒', '自动选择继任者'], actions: ['/卸任 1'] },
     { cmd: '/卸任 19', data: receipt('appointed', '已卸任青竹'), lines: ['卸任成功', '新职位：弟子'], actions: ['/宗门成员列表'] },
     { cmd: '/踢出成员', data: { outcome: 'directory', data: options }, lines: ['请选择可踢出成员', '长老'], actions: ['/踢出成员 19'] },
-    { cmd: '/踢出成员 19', data: receipt('kicked', '已踢出青竹'), lines: ['踢出成功', '青竹 #19', '宗门：青云门 #12'], actions: ['/宗门成员列表'] },
+    { cmd:'/踢出成员 19',data:{outcome:'preview',quote:{name:'青竹',target:19,guildName:'青云门',reference:'r1_1_gk_abc_0123456789abcdef01234567'}},lines:['青竹 #19','60 秒内有效'],actions:['/踢出成员 确认 r1_1_gk_abc_0123456789abcdef01234567'] },
+    { cmd: '/踢出成员 确认 r1_1_gk_abc_0123456789abcdef01234567', data: receipt('kicked', '已踢出青竹'), lines: ['踢出成功', '青竹 #19', '宗门：青云门 #12'], actions: ['/宗门成员列表'] },
     { cmd: '/踢出成员 19', data: { outcome: 'no_target' }, lines: ['未能确定操作对象'], actions: ['/踢出成员'] },
     { cmd: '/踢出成员 19', data: {}, lines: ['结果待核对'], actions: ['/宗门成员列表'] }
   ];

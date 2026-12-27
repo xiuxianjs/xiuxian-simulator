@@ -15,6 +15,16 @@ import { sendTeachingMessage, startOnboardingAfterPrologue, showOnboardingRecove
 export default async (event: GameEvent, result: RobotMiddlewareResult): Promise<boolean> => {
   const action = result.guide;
 
+  // Restoring a mortal cursor only offers the action. Do not start the
+  // next lesson or request a promotion until the player taps the button.
+  if (result.reason === 'GUIDE' && !action && result.replies.length) {
+    for (const reply of result.replies) {
+      // Use a dedicated bar so the default home shortcut cannot hide /我 (重试).
+      await sendMiddlewareReply(event, { ...reply, buttons: reply.buttons.map(button => ({ ...button, autoEnter: true })) });
+    }
+
+    return false;
+  }
   if (result.reason !== 'GUIDE' || !action || action.action === 'cleared') {
     return true;
   }
@@ -33,7 +43,7 @@ export default async (event: GameEvent, result: RobotMiddlewareResult): Promise<
 
   if (action.action === 'completed' || action.action === 'skipped' || action.action === 'entered') {
     try {
-      if (await startOnboardingAfterPrologue(event, presentation.text)) {
+      if (await startOnboardingAfterPrologue(event, presentation.text, action.action === 'entered')) {
         return false;
       }
     } catch (error) {

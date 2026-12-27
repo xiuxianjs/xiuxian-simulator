@@ -99,7 +99,7 @@ for (const privateChat of [true, false]) test(`我的权益总览保留月卡并
   assert.match(view.text, /状态：金手指未开通/);
   assert.match(view.text, /灵脉租契生效中/);
   assert.match(view.text, /待领取：月卡 1 天/);
-  assert.match(view.text, /待领取：灵脉租契 2 天 ‹预览租契领取›/);
+  assert.match(view.text, /待领取：灵脉租契 2 天 ‹领取租契灵晶›/);
   for (const command of ['/一键领取月卡', '/我的权益 月卡', '/我的权益 灵脉租契', '/充值', '/灵脉租契 领取']) {
     assert.ok(view.commands.includes(command), command);
   }

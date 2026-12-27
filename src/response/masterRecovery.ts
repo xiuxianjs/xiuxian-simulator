@@ -135,7 +135,7 @@ export function masterRecoveryTips(operation: string, text: string): RecoveryTip
     }
     if (/已持有|已领取/.test(text)) {
       return [
-        { label: '查看已持有称号', command: '/我的称号', description: '在称号列表核对“桃李满天下”及佩戴状态；已持有时无需重复领取，领取本身不会自动佩戴' }
+        { label: '查看已持有称号', command: '/我的称号', description: '在称号列表核对师门称号及佩戴状态；已持有时无需重复领取，领取本身不会自动佩戴' }
       ];
     }
     if (/领取失败|操作繁忙|处理中|IDEMPOTENCY_IN_PROGRESS/.test(text)) {

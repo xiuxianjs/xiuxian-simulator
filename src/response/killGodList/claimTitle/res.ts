@@ -52,7 +52,11 @@ export default onResponse(selects, async e => {
       e,
       'pvp.kill-god-title-claim',
       {},
-      parseRobotKillGodTitleClaim,
+      value => {
+        parseRobotKillGodTitleClaim(value);
+
+        return (value as { title?: string }).title;
+      },
       next,
       adviceRenderer(async reply => {
         await sendMiddlewareReply(e, {
@@ -77,7 +81,7 @@ export default onResponse(selects, async e => {
       bid,
       title: '领取杀神称号',
       status: 'done',
-      sections: [{ lines: ['已获得称号「杀神」'] }],
+      sections: [{ lines: [result.data ? `已获得称号「${result.data}」` : '已获得杀神榜称号'] }],
       footer: back
     })
   );

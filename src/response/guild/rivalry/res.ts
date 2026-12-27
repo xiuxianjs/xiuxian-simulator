@@ -1,3 +1,8 @@
+import { createBackendRequestContext } from '@src/api/bot/context';
+import { compactLines } from './compactLines';
+import { placeFactActions } from './factActions';
+import { rivalryNavigation } from './navigation';
+import { rivalryBlocks } from './layout';
 import { useEvent } from 'alemonjs';
 import { isPrivateEvent } from '@src/utils/privateEvent';
 import type { GameEvent } from '@src/types/event';
@@ -8,30 +13,6 @@ import { useMessage } from '@src/utils/useMessage';
 import { actionsByName, reference, type Reply, parse, publicLines, privatePages, rivalryCommand } from './contract';
 export { rivalryCommand, weeklyNames } from './contract';
 
-const confirmLabels = new Map(
-  Object.entries({
-    踢馆预览: '开始踢馆',
-    攻擂预览: '开始攻擂',
-    神兽切磋: '开始对决',
-    镖车出发: '立即发车',
-    拦截镖车: '开始拦截',
-    同门救援: '出战救援',
-    同门协助: '授权出战',
-    神兽游历: '出发游历',
-    确认血脉: '选定血脉',
-    确认血脉重选: '确认重选',
-    神兽进化: '开启投票',
-    投入灵粮: '确认投入',
-    供养材料: '确认购买',
-    攻擂补给: '领取补给',
-    选择镖旗: '兑换镖旗',
-    续写奇遇: '选定结局',
-    古道探碑: '收录碑文',
-    补录残篇: '确认补录',
-    商店定向到货: '指定商品'
-  })
-);
-
 export function rivalryBubble(v: Reply, isPrivate: boolean, bid: string): BubbleInput {
   const privateAction = privatePages.get(v.Title);
 
@@ -41,39 +22,47 @@ export function rivalryBubble(v: Reply, isPrivate: boolean, bid: string): Bubble
       bid,
       isPrivate,
       sections: [{ lines: ['私聊机器人发送：' + rivalryCommand(privateAction)] }],
-      footer: [{ label: '返回活动', command: rivalryCommand('home') }]
+      footer: [{ autoEnter: false, label: '返回活动', command: rivalryCommand('home') }]
     };
   }
   const kick = v.Title === '宗门踢馆' && !v.Ref;
-  const targets: BubbleAction[] = [];
-  const actions: BubbleAction[] = [];
-  let defense: BubbleAction | undefined;
+  const { back, buttons: options } = rivalryNavigation(v);
+  const buttons = options.filter(b => isPrivate || !((v.Title === '投票成功' && b.Action === 'vote') || (v.Title === '照料完成' && b.Action === 'feed')));
 
-  for (const b of v.Buttons ?? []) {
-    if (!isPrivate && ((v.Title === '投票成功' && b.Action === 'vote') || (v.Title === '照料完成' && b.Action === 'feed'))) {
-      continue;
+  type Button = NonNullable<Reply['Buttons']>[number];
+  const buttonLabel = (b: Button) => {
+    if (b.Action === 'stone') {
+      return '供养·3000灵石';
     }
-    const button = { label: b.Action === 'peers' ? '推荐对手' : b.Label, command: rivalryCommand(b.Action, b.Target) };
+    if (b.Action === 'crystal' || b.Action === 'trade') {
+      return '购粮·500灵晶';
+    }
+    if (b.Action === 'peers') {
+      return '推荐对手';
+    }
+    if (b.Action === 'spar' && b.Label !== '练习') {
+      return '对决' + b.Label;
+    }
 
-    if (kick && b.Action === 'defend' && !b.Target) {
-      defense = button;
-    } else if ((kick && b.Action === 'gate') || (v.Title === '我的山门' && !v.Ref && b.Action === 'guard' && b.Target > 0)) {
-      targets.push(button);
-    } else {
-      actions.push(button);
-    }
-  }
+    return b.Label;
+  };
+  const sources = new Map<BubbleAction, Button>();
+  const toAction = (b: Button) => {
+    const action = { label: buttonLabel(b), command: rivalryCommand(b.Action, b.Target), autoEnter: false };
 
-  if (v.Ref) {
-    if (v.Title === '踢馆预览') {
-      actions.push({ label: '换个对手', command: rivalryCommand('peers') });
-    }
-    actions.unshift({ label: confirmLabels.get(v.Title) ?? '确认', command: '/宗门活动 确认 ' + v.Ref });
-  }
+    sources.set(action, b);
+
+    return action;
+  };
+  const defense = kick && buttons.find(b => b.Action === 'defend' && !b.Target);
+  const body = buttons.filter(b => b !== defense);
+  const grouped = !v.Ref && v.Title !== '神兽进化' && v.Title !== '宗门灵晶';
+  const actions: BubbleAction[] = grouped ? [] : body.map(toAction);
+
   const sections: BubbleSection[] = [];
-  const lines = isPrivate ? (v.Lines ?? []) : publicLines(v.Title, v.Lines ?? []);
-  const pursuit = v.Title === '复仇追镖';
-  const prefix = pursuit ? '目标：' : '镖车：';
+  const visible = isPrivate ? (v.Lines ?? []) : publicLines(v.Title, v.Lines ?? []);
+
+  const lines = v.Ref ? visible : compactLines(v.Title, visible);
 
   if (v.Title === '神兽进化' && !v.Ref && lines.filter(line => line.startsWith('效果：')).length === 2) {
     const first = lines.findIndex(line => line.startsWith('效果：')) - 1;
@@ -81,38 +70,6 @@ export function rivalryBubble(v: Reply, isPrivate: boolean, bid: string): Bubble
     sections.push({ lines: lines.slice(0, first) });
     sections.push({ lines: lines.slice(first, first + 2) });
     sections.push({ lines: lines.slice(first + 2), actions: actions.splice(0, 3) });
-  } else if (v.Title === '神兽对决' && !v.Ref && lines.some(line => line.startsWith('对手：'))) {
-    const first = lines.findIndex(line => line.startsWith('对手：'));
-
-    sections.push({ lines: lines.slice(0, first) });
-    for (const line of lines.slice(first)) {
-      sections.push({ lines: [line], actions: line.startsWith('对手：') ? actions.splice(0, 1) : [] });
-    }
-  } else if (targets.length) {
-    sections.push({ lines, actions: targets.splice(0, 3) });
-    while (targets.length) {
-      sections.push({ lines: [], actions: targets.splice(0, 3), plain: true });
-    }
-  } else if (v.Title === '同门救援' && !v.Ref && lines.some(line => line.startsWith('求援：'))) {
-    const first = lines.findIndex(line => line.startsWith('求援：'));
-
-    sections.push({ lines: lines.slice(0, first), actions: actions.splice(0, 1) });
-    for (const line of lines.slice(first)) {
-      sections.push({ lines: [line], actions: actions.splice(0, 1) });
-    }
-  } else if ((v.Title === '天下镖行' || pursuit) && lines.some(line => line.startsWith(prefix))) {
-    const first = lines.findIndex(line => line.startsWith(prefix));
-
-    sections.push({ lines: lines.slice(0, first) });
-    for (let i = first; i < lines.length;) {
-      let end = i + 1;
-
-      while (end < lines.length && !lines[end].startsWith(prefix)) {
-        end++;
-      }
-      sections.push({ lines: lines.slice(i, end), actions: actions.splice(0, pursuit ? 3 : 2) });
-      i = end;
-    }
   } else if (v.Title === '宗门灵晶') {
     const last = lines.findIndex(line => line.startsWith('上周：'));
 
@@ -126,15 +83,9 @@ export function rivalryBubble(v: Reply, isPrivate: boolean, bid: string): Bubble
     if (last >= 0) {
       sections.push({ lines: lines.slice(last), actions: actions.splice(0, 3) });
     }
-  } else if (v.Title === '宗门动态') {
-    const firstRank = lines.findIndex(line => line.startsWith('踢馆：'));
-
-    sections.push({
-      lines: lines.slice(0, firstRank < 0 ? lines.length : firstRank),
-      actions: actions.splice(0, Math.min(3, Math.max(0, actions.length - 5)))
-    });
-    if (firstRank >= 0) {
-      sections.push({ lines: lines.slice(firstRank), actions: actions.splice(0, 3) });
+  } else if (grouped) {
+    for (const block of rivalryBlocks(v.Title, lines, body)) {
+      sections.push({ lines: block.lines, actions: block.buttons.map(toAction), plain: !block.lines.length });
     }
   } else {
     sections.push({ lines, actions: actions.splice(0, 3) });
@@ -147,19 +98,19 @@ export function rivalryBubble(v: Reply, isPrivate: boolean, bid: string): Bubble
     title: v.Title === '旗鼓相当' ? '推荐对手' : v.Title,
     bid,
     isPrivate,
-    sections,
-    footer: [...(defense ? [defense] : []), { label: v.Back === 'rankings' ? '返回宗门榜' : '返回', command: rivalryCommand(v.Back) }]
+    sections: v.Ref ? sections : placeFactActions(v.Title, sections, sources),
+    footer: [...(defense ? [toAction(defense)] : []), { autoEnter: false, label: back === 'rankings' ? '返回宗门榜' : '返回', command: rivalryCommand(back) }]
   };
 
   if (isPrivate && v.Title === '宗门灵晶' && !v.Ref && lines.some(line => line.startsWith('到账：'))) {
     input.footer = [
-      { label: '上古遗珍', command: '/上古遗珍' },
-      { label: '时空商店', command: '/时空活动 商店' },
-      { label: '返回', command: rivalryCommand(v.Back) }
+      { autoEnter: false, label: '上古遗珍', command: '/上古遗珍' },
+      { autoEnter: false, label: '时空商店', command: '/时空活动 商店' },
+      { autoEnter: false, label: '返回', command: rivalryCommand(back) }
     ];
   }
   if (v.List) {
-    input.nav = { current: v.Current, total: v.Pages, count: v.Count, command: rivalryCommand(v.List) + ' {page}' };
+    input.nav = { autoEnter: false, current: v.Current, total: v.Pages, count: v.Count, command: rivalryCommand(v.List) + ' {page}' };
   }
   if (bubbleIssues(input).length) {
     throw Error('宗门活动气泡格式异常');
@@ -185,7 +136,9 @@ export async function guildActivityAction(e: GameEvent, weekly?: { action: strin
         isPrivate,
         bid,
         sections: [{ lines: ['状态：入口已过期或暂时不可用，请刷新查看战绩'] }],
-        footer: weekly ? [{ label: '返回宗门榜', command: '/排行榜 宗门榜' }] : [{ label: '返回活动', command: '/宗门活动' }]
+        footer: weekly
+          ? [{ autoEnter: false, label: '返回宗门榜', command: '/排行榜 宗门榜' }]
+          : [{ autoEnter: false, label: '返回活动', command: '/宗门活动' }]
       })
     );
   };
@@ -223,8 +176,27 @@ export async function guildActivityAction(e: GameEvent, weekly?: { action: strin
     return fail();
   }
   try {
-    const loaded = await runRobotBusiness(e, 'guild.rivalry', { action, target, ref, private: isPrivate }, parse, next, fail);
+    let loaded = await runRobotBusiness(e, 'guild.rivalry', { action, target, ref, private: isPrivate }, parse, next, fail);
 
+    if (!loaded.handled && loaded.data.Ref && (isPrivate || !privatePages.has(loaded.data.Title))) {
+      if (ref || !reference.test(loaded.data.Ref)) {
+        return fail();
+      }
+      loaded = await runRobotBusiness(
+        e,
+        'guild.rivalry',
+        { action: '', target: 0, ref: loaded.data.Ref, private: isPrivate },
+        parse,
+        next,
+        fail,
+        createBackendRequestContext(e, 'guild.rivalry.finish'),
+        undefined,
+        false
+      );
+      if (!loaded.handled && loaded.data.Ref) {
+        return fail();
+      }
+    }
     if (!loaded.handled) {
       await message.send(buildBubble(rivalryBubble(loaded.data, isPrivate, bid)));
     }

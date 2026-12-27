@@ -761,7 +761,10 @@ export async function requestRobotBusiness<T>(
         }
       }
     }
-    const recoverable = operation === 'skill-books.batch-decompose' || (operation === 'cave.accelerate' && args.mode === 'all' && args.accelerator === 'ripen');
+    const recoverable =
+      operation === 'skill-books.batch-decompose' ||
+      operation === 'skill-books.batch-decompose-confirm-reference' ||
+      (operation === 'cave.accelerate' && args.mode === 'all' && args.accelerator === 'ripen');
 
     if (!recoverable || !(error instanceof BackendAPIError) || (error.code !== 'SDK_TIMEOUT' && error.status !== 504)) {
       throw error;

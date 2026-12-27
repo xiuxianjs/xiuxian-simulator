@@ -1191,6 +1191,18 @@ export const dungeonsOperationDefinitions = {
       }
     ]
   },
+  get_players_id_scarecrow_comparison: {
+    method: 'GET',
+    path: '/api/v1/players/{id}/scarecrow/comparison',
+    security: [{ RobotBearer: [], RobotBid: [] }, { UserBearer: [] }],
+    requestContentType: null,
+    bodyRequired: false,
+    responseKind: 'json',
+    responseEnvelope: true,
+    pathParams: [{ schema: { type: 'integer', minimum: 1 }, name: 'id', required: true, style: 'simple', explode: false }],
+    queryParams: [],
+    headerParams: [{ name: 'X-Request-ID', required: false, style: 'simple', explode: false }]
+  },
   post_players_id_scarecrow_challenge: {
     method: 'POST',
     path: '/api/v1/players/{id}/scarecrow/challenge',

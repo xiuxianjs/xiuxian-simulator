@@ -8,14 +8,22 @@ export const hasBoundReturnChoices = (view: OnboardingView): boolean => view.sta
 
 const immediateCommands = new Set(['/签到', '/查看主线 1', '/我的境界', '/我', '/任务面板', '/继续引导', '/退出引导', '/普攻', '/自动']);
 
-export function onboardingKeyboard(buttons: { label: string; command: string }[][]) {
+export function onboardingKeyboard(buttons: { label: string; command: string }[][], view?: OnboardingView) {
   const group = Format.createButtonGroup();
 
   buttons.flat().forEach(button => {
+    const confirmed =
+      view?.status === 'active' &&
+      view.screen &&
+      view.actions.some(a => a.command === button.command) &&
+      ((view.phase === 'explore' && /^\/(?:主线挑战 1-[123]|领取宝箱 1)$/.test(button.command)) ||
+        (view.phase === 'farm' && /^\/(?:主线挑战 1-1|主线扫荡 1-1 [1-9]\d{0,3})$/.test(button.command)) ||
+        (view.phase === 'break' && button.command === '/突破' && view.screen === 'break'));
+
     group.addRow().addButton(button.label, commandText(button.command), {
       type: 'command',
-      // Keep purchases, resource use and irreversible choices on the original confirmation path.
-      autoEnter: immediateCommands.has(button.command)
+      // A quoted, current lesson action is itself the confirmation.
+      autoEnter: immediateCommands.has(button.command) || Boolean(confirmed)
     });
   });
 

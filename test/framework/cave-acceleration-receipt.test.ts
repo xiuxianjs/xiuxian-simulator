@@ -58,6 +58,8 @@ for (const text of ['/一键灵田催熟', '/一键催熟']) test(text + ' submi
 });
 
 const countedBatches = [
+  ['/一键加速 灵肥 2', 'lingfei', '2', '合计消耗2份灵肥。第2块未执行：灵肥至少需要1份，现有0份，还差1份。请查看储物袋。'],
+  ['/一键灵田加速 灵肥 9007199254740991', 'lingfei', '9007199254740991', '合计消耗1份灵肥。'],
   ['/一键加速 3', 'spiritStone', '3', '合计消耗100灵石。第3块未执行：灵石不足'],
   ['/一键加速 小绿瓶 1', 'greenBottle', '1', '合计消耗1瓶小绿瓶。第3块未执行：小绿瓶不足'],
   ['/一键加速 小绿瓶 4', 'greenBottle', '4', '合计消耗4瓶小绿瓶。'],
@@ -86,6 +88,10 @@ for (const [text, accelerator, count, receipt] of countedBatches) {
 
     assert.ok(view.text.includes(message), view.text);
     assert.ok(view.commands.includes('/一键加速'));
+    if (receipt.includes('还差1份')) {
+      assert.ok(view.commands.includes('/储物袋'));
+      assert.ok(view.commands.includes('/灵田'));
+    }
     const nodes = JSON.stringify(sent.nodes);
     assert.match(nodes, /"autoEnter":false/);
     assert.doesNotMatch(nodes, /"autoEnter":true|"show":/);
@@ -93,8 +99,9 @@ for (const [text, accelerator, count, receipt] of countedBatches) {
 }
 
 const methods = [
-  ['/一键加速', ['灵石', '小绿瓶']],
-  ['/一键灵田加速', ['灵石', '小绿瓶']],
+  ['/一键加速', ['灵石', '灵肥', '小绿瓶']],
+  ['/一键灵田加速', ['灵石', '灵肥', '小绿瓶']],
+  ['/一键加速 灵肥', ['灵肥']],
   ['/一键加速 灵石', ['灵石']],
   ['/一键灵田加速 小绿瓶', ['小绿瓶']]
 ] as const;

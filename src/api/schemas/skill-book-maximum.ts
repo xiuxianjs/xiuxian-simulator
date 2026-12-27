@@ -36,17 +36,15 @@ export function parseSkillBookMaximum(value: unknown): SkillBookMaximum | undefi
     maximum.speedPercent = speedPercent;
   }
 
-  if (row.antiCritRate !== undefined) {
-    if (typeof row.antiCritRate !== 'number' || !Number.isFinite(row.antiCritRate)) {
-      return undefined;
+  for (const key of ['antiCritRate', 'critDamageImmunity', 'hitRate', 'dodgeRate'] as const) {
+    const value = row[key];
+
+    if (value !== undefined) {
+      if (typeof value !== 'number' || !Number.isFinite(value)) {
+        return undefined;
+      }
+      maximum[key] = value;
     }
-    maximum.antiCritRate = row.antiCritRate;
-  }
-  if (row.critDamageImmunity !== undefined) {
-    if (typeof row.critDamageImmunity !== 'number' || !Number.isFinite(row.critDamageImmunity)) {
-      return undefined;
-    }
-    maximum.critDamageImmunity = row.critDamageImmunity;
   }
 
   return maximum;

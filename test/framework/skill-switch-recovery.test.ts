@@ -16,7 +16,7 @@ for (const entry of entries) for (const isPrivate of [false,true]) {
       const command='/切换'+entry.type+' 0002';
       const event=isPrivate?app.events.privateMessage({text:command,platform:'qq-bot'}):app.events.groupMessage({text:command,platform:'qq-bot'});
       const result=await app.runHandler(entry.handler,event);const view=inspectMessage(result.messages[0].nodes);
-      assert.equal(requests.length,1);assert.ok(requests[0].path.endsWith('/skill-books.switch'));assert.deepEqual(requests[0].body.arguments,{skillType:entry.type,bookId:'0002',confirm:null});assert.ok(requests[0].idempotencyKey);
+      assert.equal(requests.length,1);assert.ok(requests[0].path.endsWith('/skill-books.switch'));assert.deepEqual(requests[0].body.arguments,{skillType:entry.type,bookId:'0002',confirm:'确认'});assert.ok(requests[0].idempotencyKey);
       if(['malformed','wrong-type','internal'].includes(wire))assert.ok(view.text.includes('结果未获完整确认'));else assert.ok(view.text.includes(reason));
       if(['feedback','structured'].includes(wire)){for(const text of ['原抬头','原引用','原说明'])assert.ok(view.text.includes(text));for(const command of ['/我','/丹方'])assert.ok(view.commands.includes(command));}
       if(wire==='structured')assert.ok(view.text.includes('原服务建议'));
@@ -50,8 +50,8 @@ for (const entry of entries) for (const isPrivate of [false,true]) {
       const resultData={outcome:force?'switched':'confirmation_required',skillBook:{id:2,name:'新功法',skillType:entry.type},oldSkillBook:{id:3,name:'旧功法',skillType:entry.type},targetMaximum:maximum,oldMaximum:maximum,comparisonLines:['服务端比较'],confirmationMessage:'旧功法 → 新功法，服务端比较'};
       const {app,requests}=await gameFixture(t,request=>businessEnvelope(request.bid,{code:'OK',skillType:entry.type,result:resultData}));
       const text='/切换'+entry.type+' 0002'+(force?' 确认':'');const result=await app.runHandler(entry.handler,isPrivate?app.events.privateMessage({text,platform:'qq-bot'}):app.events.groupMessage({text,platform:'qq-bot'}));const view=inspectMessage(result.messages[0].nodes);
-      assert.equal(requests.length,1);assert.deepEqual(requests[0].body.arguments,{skillType:entry.type,bookId:'0002',confirm:force?'确认':null});
-      if(force){assert.ok(view.text.includes('切换成功'));assert.ok(view.text.includes('旧功法'));assert.ok(!view.commands.some(command=>command.endsWith(' 确认')));}
+      assert.equal(requests.length,1);assert.deepEqual(requests[0].body.arguments,{skillType:entry.type,bookId:'0002',confirm:'确认'});
+      if(force){assert.ok(view.commands.includes('/切换'+entry.type+' 3'));assert.ok(view.text.includes('切换成功'));assert.ok(view.text.includes('旧功法'));assert.ok(!view.commands.some(command=>command.endsWith(' 确认')));}
       else{assert.ok(view.text.includes('尚未切换'));assert.doesNotMatch(view.text, /服务器重新检查/);assert.ok(view.commands.includes('/切换'+entry.type+' 2 确认'));}
       assert.ok(view.commands.includes('/我的功法'));assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code,ResultCode.Ok);
     });

@@ -6,7 +6,8 @@ import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRecycle, recycleCommand, type Result, type RecycleItem } from './contract';
 
 const home = { label: '返回回收', command: '/回收' };
-const backList = (book: boolean) => ({ label: '返回列表', command: book ? '/回收 功法' : '/回收 本命物' });
+const gear = { label: '装备', command: '/回收 装备' };
+const backList = (book: boolean, equipment: boolean) => ({ label: '返回列表', command: equipment ? gear.command : book ? '/回收 功法' : '/回收 本命物' });
 
 const rules = { label: '回收说明', command: '/回收说明' };
 const numberText = (value: number) => value.toLocaleString('zh-CN');
@@ -15,11 +16,20 @@ const percent = (rate: number) => String(rate / 100) + '%';
 
 const money = (dao: number, crystal = 0) => [dao && `${numberText(dao)} 道晶`, crystal && `${numberText(crystal)} 灵晶`].filter(Boolean).join(' + ');
 
-function bubble(v: Result, detailPage: number, requestedBook: boolean): BubbleInput {
+function growth(i: RecycleItem) {
+  return [
+    ...(i.ore ? ['矿石精华：' + numberText(i.ore)] : []),
+    ...(i.refineMaterial ? ['精炼石：' + numberText(i.refineMaterial)] : []),
+    ...(i.stone ? ['灵石：' + numberText(i.stone)] : [])
+  ];
+}
+
+function bubble(v: Result, detailPage: number, requestedBook: boolean, requestedEquipment: boolean): BubbleInput {
+  const equipment = requestedEquipment || v.category === 'equipment' || v.item?.category === 'equipment';
   const book = requestedBook || !!v.book || !!v.item?.book;
-  const kind = book ? '功法' : '本命物';
-  const list = backList(book);
-  const bag = { label: '储物袋', command: book ? '/储物袋 功法' : '/储物袋 本命' };
+  const kind = equipment ? '装备' : book ? '功法' : '本命物';
+  const list = backList(book, equipment);
+  const bag = { label: '储物袋', command: equipment ? '/储物袋 装备' : book ? '/储物袋 功法' : '/储物袋 本命' };
 
   switch (v.mode) {
     case 'home':
@@ -28,10 +38,7 @@ function bubble(v: Result, detailPage: number, requestedBook: boolean): BubbleIn
         sections: [
           {
             lines: ['回收闲置物品可获得道晶或灵晶。旧活动仙玉兑换物按道晶计价。', '请选择回收类型。'],
-            actions: [
-              { label: '本命物', command: '/回收 本命物' },
-              { label: '功法', command: '/回收 功法' }
-            ]
+            actions: [gear, { label: '本命物', command: '/回收 本命物' }, { label: '功法', command: '/回收 功法' }]
           }
         ],
         footer: [rules, bag]
@@ -55,16 +62,17 @@ function bubble(v: Result, detailPage: number, requestedBook: boolean): BubbleIn
               '已绑定、已转手、已锁定、已上架、交易中、已隐藏、托管中或洗涤待确认、功法重置或重洗待确认时，均不能回收。',
               '本人旧活动兑换每 1 仙玉折算 10 道晶，再按原取得日期折价。补退品继承原订单，单独回收。',
               '只计入可核实的本人投入，免费获取不计价。',
-              '回收后物品永久消失，养成资源不返还。'
+              '装备须卸下并解除灵宠配装。升级矿石精华返还90%，精炼石返还80%，两项灵石分别返还60%。',
+              '回收后物品永久消失，装备不额外发放本体分解材料。功法和本命物养成资源不返还。'
             ]
           }
         ],
-        footer: [{ label: '本命物', command: '/回收 本命物' }, { label: '功法', command: '/回收 功法' }, home]
+        footer: [[gear, { label: '本命物', command: '/回收 本命物' }, { label: '功法', command: '/回收 功法' }], [home]]
       };
     case 'usage':
       return {
         title: '物品回收',
-        sections: [{ lines: ['列表：/回收 本命物 或 /回收 功法', '查价时在类型后加物品编号。', '确认或取消请使用报价中的完整按钮。'] }],
+        sections: [{ lines: ['列表：/回收 装备、/回收 本命物 或 /回收 功法', '查价时在类型后加物品编号。', '确认或取消请使用报价中的完整按钮。'] }],
         footer: [list, home]
       };
     case 'list':
@@ -74,20 +82,22 @@ function bubble(v: Result, detailPage: number, requestedBook: boolean): BubbleIn
           ? v.items.map(i => ({
               ...objectLine(i),
               lines: [
-                book ? '已鉴定 · 未学习' : `洗涤：${i.wash}次`,
+                equipment ? '状态：已卸下' : book ? '已鉴定 · 未学习' : `洗涤：${i.wash}次`,
                 ...(i.jadeDao ? [i.returned ? '来源：升品补退 · 原仙玉订单' : '来源：含旧活动仙玉兑换'] : []),
                 { bold: `回收价格：${money(i.amount, i.crystalAmount)}` }
               ],
               actions: [
                 { label: '回收', command: `/回收 ${kind} ${i.id}` },
-                { label: '详情', command: book ? `/回收明细 功法 ${i.id}` : `/本命物详情 ${i.id}` }
+                { label: '详情', command: equipment ? `/回收明细 装备 ${i.id}` : book ? `/回收明细 功法 ${i.id}` : `/本命物详情 ${i.id}` }
               ]
             }))
           : [
               {
-                lines: book
-                  ? ['暂无可回收的功法书。', '仅列出有本人购买或兑换记录、已鉴定、未学习且状态正常的可交易功法书。']
-                  : ['暂无可回收的本命物。', '仅列出状态正常、未炼化且有可核实购买或兑换记录的本命物。']
+                lines: equipment
+                  ? ['暂无可回收的装备。', '仅列出本人实付、未转手且已卸下的可交易装备，锁定或占用中的装备不显示。']
+                  : book
+                    ? ['暂无可回收的功法书。', '仅列出有本人购买或兑换记录、已鉴定、未学习且状态正常的可交易功法书。']
+                    : ['暂无可回收的本命物。', '仅列出状态正常、未炼化且有可核实购买或兑换记录的本命物。']
               }
             ],
         nav: v.pages > 1 ? { current: v.page, total: v.pages, command: `/回收 ${kind} p{page}` } : undefined,
@@ -101,6 +111,7 @@ function bubble(v: Result, detailPage: number, requestedBook: boolean): BubbleIn
             ...objectLine(v.item),
             lines: [
               { bold: `获得：${money(v.item.amount, v.item.crystalAmount)}` },
+              ...growth(v.item),
               ...(v.item.amount ? [`当前道晶：${numberText(v.balance)}`] : []),
               ...(v.item.crystalAmount ? [`当前灵晶：${numberText(v.crystalBalance!)}`] : [])
             ]
@@ -123,7 +134,7 @@ function bubble(v: Result, detailPage: number, requestedBook: boolean): BubbleIn
   const pages = Math.ceil(i.lines.length / 3);
   const page = Math.min(detailPage, pages);
   const lines = [
-    book ? '已鉴定 · 未学习' : `洗涤：${i.wash}次`,
+    equipment ? '状态：已卸下' : book ? '已鉴定 · 未学习' : `洗涤：${i.wash}次`,
     ...(i.returned ? ['来源：升品补退 · 沿用原料兑换日期'] : []),
     ...(i.jadeBody ? [`${book ? '功法兑换' : '本体兑换'}：${numberText(i.jadeBody)} 仙玉`] : []),
     ...(i.jadeMaterials ? [`升品材料：${numberText(i.jadeMaterials)} 仙玉`] : []),
@@ -153,9 +164,10 @@ function bubble(v: Result, detailPage: number, requestedBook: boolean): BubbleIn
   }
   sections[sections.length - 1].lines.push(
     { bold: `回收获得：${money(i.amount, i.crystalAmount)}` },
+    ...growth(i),
     ...(i.upgraded ? ['仅计入可核实的本人投入，已补退材料不重复计价。'] : []),
     '报价有效期：5分钟',
-    '回收后物品永久消失，养成资源不返还，无法撤销。'
+    equipment ? '装备永久消失，无法撤销。不额外发放本体分解材料。' : '回收后物品永久消失，养成资源不返还，无法撤销。'
   );
 
   return {
@@ -163,7 +175,7 @@ function bubble(v: Result, detailPage: number, requestedBook: boolean): BubbleIn
     sections,
     nav: !preview && pages > 1 ? { current: page, total: pages, command: details + ' p{page}' } : undefined,
     footer: [
-      [confirm, ...(preview && (i.upgraded || i.jadeDao) ? [{ label: '回收明细', command: details }] : [])],
+      [confirm, ...(preview && (equipment || i.upgraded || i.jadeDao) ? [{ label: '回收明细', command: details }] : [])],
       [cancel, list]
     ]
   };
@@ -177,13 +189,14 @@ export default onResponse(selects, async e => {
     return next();
   }
   const [message] = useMessage();
+  const equipment = command.category === 'equipment';
   const book = command.category === 'skill_book';
   const common = { bid: e.UserId, isPrivate: e.isPrivate ?? e.name.startsWith('private.') };
   const result = await runRobotBusiness(
     e,
     'recycle.command',
     { category: 'soul_artifact', ...command },
-    data => parseRecycle(data, command.action, command.id, command.reference ? undefined : book),
+    data => parseRecycle(data, command.action, command.id, command.reference ? undefined : book, equipment),
     next
   ).catch(async () => {
     await message.send(
@@ -191,7 +204,7 @@ export default onResponse(selects, async e => {
         ...common,
         title: '物品回收',
         sections: [{ lines: [command.action === 'confirm' ? '暂未确认回收结果，可再次点击原确认按钮核对回执。' : '暂时无法获取回收信息，请稍后重试。'] }],
-        footer: [backList(book), home]
+        footer: [backList(book, equipment), home]
       })
     );
 
@@ -199,6 +212,6 @@ export default onResponse(selects, async e => {
   });
 
   if (!result.handled) {
-    await message.send(buildBubble({ ...common, ...bubble(result.data, command.page ?? 1, book) }));
+    await message.send(buildBubble({ ...common, ...bubble(result.data, command.page ?? 1, book, equipment) }));
   }
 });

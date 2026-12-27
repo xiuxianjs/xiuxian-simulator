@@ -21,7 +21,7 @@ test('current full frozen handler accepts one selected tab with metadata retaine
  
  let raw:any,calls=0,format:any,lastConfig:any;t.mock.method(axios,'create',()=>({request:async(c:any)=>{calls++;lastConfig=c;assert.match(new URL(c.url).pathname,/task-panel\/view$/);return{status:200,headers:{},data:JSON.stringify({data:raw})};}}));
  const prior=getDirectSend();t.after(()=>{if(prior)setDirectSend(prior)});
- setDirectSend(e=>{format=clone(e.payload.input.params.format);setImmediate(()=>{clearTimeout(actionRequestTimeouts.get(e.id));actionRequestTimeouts.delete(e.id);const done=actionRequestResolves.get(e.id);actionRequestResolves.delete(e.id);done?.([{code:2000,message:'synthetic',data:null}]);});});
+ setDirectSend(e=>{format=clone(e.payload.input.params.format);setImmediate(()=>{clearTimeout(actionRequestTimeouts.get(e.id));actionRequestTimeouts.delete(e.id);const done=actionRequestResolves.get(e.id);actionRequestResolves.delete(e.id);done?.([{code:2000,message:'synthetic',data:null}]);}); return true; });
  let serial=0;const event=(param:string,priv:boolean):any=>{const e={name:'message.create',Platform:'qq-bot',BotId:'synthetic',UserId:'synthetic-one',uid:1,MessageId:`synthetic-${++serial}`,MessageText:`/任务面板 ${param}`,isPrivate:priv,Target:{scope:priv?'c2c':'group',targetId:'synthetic-target'}};seedEventBackendRobotIdentity(e,{bid:e.UserId,account:{status:'registered',playerId:1}} as any);return e;};
  const run=async(h:typeof current,e:any)=>{calls=0;format=undefined;await withEventContext(e,()=>{},()=>h.current(e,()=>{}));await new Promise<void>(r=>setImmediate(r));assert.equal(calls,1);return format;};
  let cases=0;const byteCases: Array<{full_bytes:number;proposal_bytes:number;full_items:number;selected_items:number}>=[];

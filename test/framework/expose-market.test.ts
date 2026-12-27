@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import axios from 'axios';
-import { Expose, shutdownLogger } from 'alemonjs';
+import sell from '../../src/response/market/sell/res';
+import { Expose, ResultCode, shutdownLogger } from 'alemonjs';
 import { createTestApp } from 'alemonjs/testing';
 import { goTestFixture } from '../helpers/go-fixture.mjs';
 import { gameExpose, GAME_EXPOSE_PROTOCOL } from '../../src/expose';
@@ -98,11 +99,22 @@ test('精确上架数量与价格，重试复用当前消息幂等键', async t 
   assert.equal(saleRows.length, 2);
   const app = createTestApp({ config: { 'qq-bot': { app_id: '123' }, 'xiuxian-game': { backend: { api_url: 'https://offline.invalid', robot_auth_token: 'offline' } } } });
   t.after(() => app.dispose()); await app.mount({ expose: gameExpose }, undefined, 'xiuxian-game');
-  const event = app.events.privateMessage({ platform: 'qq-bot', userId: 'player' }); let index = 0; const keys: string[] = [];
+  const event = app.events.privateMessage({ platform: 'qq-bot', botId: '123', userId: 'player' }); let index = 0; const keys: string[] = [];
+  const client = Expose.create();
+  const events: unknown[] = [];
+  const subscription = await app.invoke(event, () => client.subscribe('agent.public-alert.v1', entry => {
+    events.push(entry.data);
+  }), 'ai-plugin');
+  assert.deepEqual(subscription.errors, []);
+  t.after(() => subscription.value());
   const inputs = [{ category: 'prop', userItemId: 2, quantity: 2, unitPrice: 20 }, { category: 'equipment', userItemId: 1, quantity: 1, unitPrice: 20 }];
   t.mock.method(axios, 'create', () => ({ request: async (request: any) => {
     assert.equal(new URL(request.url).pathname, '/api/v2/robot/business/market.sell');
     const body = typeof request.data === 'string' ? JSON.parse(request.data) : request.data;
+    if (index === inputs.length) {
+      assert.deepEqual(body.arguments, {mode:'start',category:'equipment',userItemId:1,firstNumber:20,secondNumber:null});
+      return {status:200,headers:{},data:JSON.stringify(saleRows[1])};
+    }
     assert.deepEqual(body.arguments, { ...inputs[index], mode: 'expose' }); keys.push(request.headers['idempotency-key']);
     return { status: 200, headers: {}, data: JSON.stringify(saleRows[index]) };
   } }));
@@ -110,8 +122,23 @@ test('精确上架数量与价格，重试复用当前消息幂等键', async t 
     const call = () => app.invoke(event, () => Expose.create().call(GAME_EXPOSE_PROTOCOL, 'xiuxian-game', 'create_market_listing', inputs[index]), 'ai-plugin');
     const result = await call(); assert.equal(result.value.ok, true, JSON.stringify(result.value));
     if (result.value.ok) assert.equal((result.value.data as any).result.listingId, saleRows[index].data.data.listingId);
+    const data = events.at(-1) as Record<string, unknown>;
+    assert.equal(data.key, String(saleRows[index].data.data.listingId));
+    assert.equal(data.botId, '123');
+    assert.equal(data.value, 20);
+    assert.equal(data.category, index ? '装备' : '道具');
+    assert.deepEqual(Object.keys(data).sort(), ['botId','category','key','summary','unit','value']);
     await call(); assert.equal(keys.at(-1), keys.at(-2));
   }
+  const before = events.length;
+  const manual = await app.runHandler(sell, app.events.privateMessage({
+    platform: 'qq-bot', botId: '123', userId: 'player', text: '/交易上架 装备 1 20'
+  }), 'xiuxian-game');
+  assert.deepEqual(manual.errors, []);
+  assert.equal(manual.actions.find(item => item.name === 'message.send')?.results?.[0]?.code, ResultCode.Ok);
+  assert.match(manual.messages[0].text, /上架ID/);
+  assert.equal(events.length, before + 1);
+  assert.deepEqual(events.at(-1), events.at(-2));
 });
 
 test('购买原报价引用与结算回执贯通', async t => {

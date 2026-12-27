@@ -10,6 +10,7 @@ export const lootboxOpenResult = object({
   lootboxId: integer,
   lootboxName: text,
   openCount: integer,
+  skippedTitles: list(text),
   rewards: list(object({ category: text, rewardId: integer, name: text, quantity: integer })),
   selection: lootboxSelection
-}, ['lootboxId', 'selection']);
+}, ['lootboxId', 'selection', 'skippedTitles']);

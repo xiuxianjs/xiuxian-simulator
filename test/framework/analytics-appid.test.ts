@@ -371,6 +371,9 @@ test('教学只上报真实状态变化，隔离身份并去重回放', async t 
     const step = { ...start, name: 'onboarding_exited', version: 2 };
     trackTeachingReceipt({ onboardingEvents: [start, step] }, null);
     trackTeachingReceipt({ onboardingEvents: [step, step, { ...step, playerId: 43 }, { ...step, phase: 'private text', version: 9 }] }, 42);
+    const recovery = { ...start, phase: 'arrival', name: 'guide_recovered' };
+    trackTeachingReceipt({ onboardingEvents: [{ ...recovery, name: 'guide_init_failed' }, recovery] }, null);
+    trackTeachingReceipt({ onboardingEvents: [recovery, recovery, { ...recovery, name: 'guide_recovery_failed' }] }, 42);
     trackTeachingReceipt({ onboarding: { status: 'completed' } }, 42);
   });
   const event = app.events.groupMessage({ text: '/退出引导', platform: 'qq-bot' });
@@ -381,8 +384,12 @@ test('教学只上报真实状态变化，隔离身份并去重回放', async t 
   assert.equal(requests.length, 1);
   assert.deepEqual(requests[0].body.events.map(e => [e.action, e.category, e.uid]), [
     ['onboarding_started', '教学/checkin', 42],
-    ['onboarding_exited', '教学/checkin', 42]
+    ['onboarding_exited', '教学/checkin', 42],
+    ['guide_init_failed', '教学/arrival', 42],
+    ['guide_recovered', '教学/arrival', 42],
+    ['guide_recovery_failed', '教学/arrival', 42]
   ]);
+  assert.deepEqual(requests[0].body.events.map(e => e.result), ['success', 'success', 'fail', 'success', 'fail']);
 });
 
 function migrationFixture(t: TestContext) {

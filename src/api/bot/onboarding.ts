@@ -4,6 +4,10 @@ export type OnboardingBranchMenu = {
 };
 export type OnboardingView = {
   status: 'absent' | 'active' | 'soft' | 'completed' | 'exited';
+  outcome?: 'success' | 'pending' | 'defeat' | 'partial' | 'refused' | 'stale' | 'unlisted';
+  screen?: string;
+  stars?: number;
+  blockReason?: string;
   phase: string;
   version: number;
   title: string;
@@ -24,6 +28,12 @@ export function parseOnboarding(value: unknown): OnboardingView {
 
   if (
     !['absent', 'active', 'soft', 'completed', 'exited'].includes(String(row.status)) ||
+    (row.outcome !== undefined &&
+      (typeof row.outcome !== 'string' || !['success', 'pending', 'defeat', 'partial', 'refused', 'stale', 'unlisted'].includes(row.outcome))) ||
+    (row.screen !== undefined &&
+      (typeof row.screen !== 'string' || !/^(checkin|chapter|explore_[0-3]|farm|retry|realm|break|battle|breakthrough_done)$/.test(row.screen))) ||
+    (row.stars !== undefined && (!Number.isInteger(row.stars) || Number(row.stars) < 0 || Number(row.stars) > 3)) ||
+    (row.blockReason !== undefined && (typeof row.blockReason !== 'string' || !/^[a-z_]{1,48}$/.test(row.blockReason))) ||
     typeof row.phase !== 'string' ||
     typeof row.title !== 'string' ||
     !Number.isSafeInteger(row.version) ||

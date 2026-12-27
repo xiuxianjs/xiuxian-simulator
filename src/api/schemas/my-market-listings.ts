@@ -22,6 +22,9 @@ export interface MyMarketInstance {
   critDamage: number | null;
   antiCritRate?: number | null;
   critDamageImmunity?: number | null;
+  hitRate?: number | null;
+  dodgeRate?: number | null;
+  speedPercent?: number | null;
   maxPhysicalAttack: number | null;
   maxMagicAttack: number | null;
   maxPhysicalDefense: number | null;
@@ -37,6 +40,9 @@ export interface MyMarketInstance {
   maxCritDamage: number | null;
   maxAntiCritRate?: number | null;
   maxCritDamageImmunity?: number | null;
+  maxHitRate?: number | null;
+  maxDodgeRate?: number | null;
+  maxSpeedPercent?: number | null;
 }
 export interface MyMarketListing {
   spiritPet?: MarketSpiritPet;
@@ -81,7 +87,18 @@ export function assertMyMarketInstance(value: unknown, message: string): asserts
   const attrs = value as Record<string, unknown>;
 
   if (
-    !['antiCritRate', 'maxAntiCritRate', 'critDamageImmunity', 'maxCritDamageImmunity'].every(key => attrs[key] === undefined || attrs[key] === null || Number.isFinite(attrs[key])) ||
+    ![
+      'antiCritRate',
+      'maxAntiCritRate',
+      'critDamageImmunity',
+      'maxCritDamageImmunity',
+      'hitRate',
+      'maxHitRate',
+      'dodgeRate',
+      'maxDodgeRate',
+      'speedPercent',
+      'maxSpeedPercent'
+    ].every(key => attrs[key] === undefined || attrs[key] === null || Number.isFinite(attrs[key])) ||
     !['status', 'gradeId', 'washCount', 'hasUpgraded'].every(
       key => attrs[key] === null || (typeof attrs[key] === 'number' && Number.isSafeInteger(attrs[key]))
     ) ||

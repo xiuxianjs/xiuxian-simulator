@@ -181,7 +181,7 @@ export function publicLines(title: string, lines: string[]): string[] {
       continue;
     }
     if (
-      (title === '照料完成' && line.startsWith('获得：')) ||
+      (title === '照料完成' && /^(获得|喂养)：/u.test(line)) ||
       (title === '宗门押镖' && /^(镖车：.*保底|货物：|奇遇：附带神秘货物)/u.test(line)) ||
       (title === '镖车出发' && /^(品质|预计|货物)：/u.test(line)) ||
       (['神兽进化', '投票成功'].includes(title) && /^(投给|选择)：/u.test(line)) ||
@@ -224,6 +224,7 @@ export const privatePages = new Map(
     供养神兽: 'feed',
     供养材料: 'feed',
     投入灵粮: 'feed',
+    投入成功: 'feed',
     宗门战利品: 'rewards',
     领取战利品: 'rewards',
     攻擂补给: 'supply',

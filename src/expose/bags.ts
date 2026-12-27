@@ -50,10 +50,26 @@ export const books = object({
         attributeParts: list(text),
         ...attributes,
         ...maxAttributes,
-        ...fields(number, 'antiCritRate maxAntiCritRate critDamageImmunity maxCritDamageImmunity'),
+        ...fields(
+          number,
+          'antiCritRate maxAntiCritRate critDamageImmunity maxCritDamageImmunity hitRate maxHitRate dodgeRate maxDodgeRate speedPercent maxSpeedPercent'
+        ),
         capabilities: list(kind)
       },
-      ['gradeId', 'realm', 'antiCritRate', 'maxAntiCritRate', 'critDamageImmunity', 'maxCritDamageImmunity']
+      [
+        'gradeId',
+        'realm',
+        'antiCritRate',
+        'maxAntiCritRate',
+        'critDamageImmunity',
+        'maxCritDamageImmunity',
+        'hitRate',
+        'maxHitRate',
+        'dodgeRate',
+        'maxDodgeRate',
+        'speedPercent',
+        'maxSpeedPercent'
+      ]
     )
   )
 });
@@ -88,12 +104,15 @@ export const tools = object(
 export const lootboxes = object({
   ...fields(integer, 'page total pageSize'),
   items: list(
-    object({
-      ...fields(integer, 'id lootboxId quantity'),
-      ...fields(text, 'name description'),
-      capabilities: list(object({ kind: text, valid: boolean, options: list(object(fields(integer, 'requestedCount effectiveCount'))) })),
-      selection: lootboxSelection
-    }, ['selection'])
+    object(
+      {
+        ...fields(integer, 'id lootboxId quantity'),
+        ...fields(text, 'name description'),
+        capabilities: list(object({ kind: text, valid: boolean, options: list(object(fields(integer, 'requestedCount effectiveCount'))) })),
+        selection: lootboxSelection
+      },
+      ['selection']
+    )
   )
 });
 

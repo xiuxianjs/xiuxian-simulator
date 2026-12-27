@@ -96,7 +96,7 @@ for (const entry of [
   { ...entries[1], data: { id: 101, title: '青云', isActive: true }, expected: '已佩戴称号「青云」' },
   { ...entries[2], data: { removed: true }, expected: '已卸下称号' },
   { ...entries[2], data: { removed: false }, expected: '当前没有佩戴称号' },
-  { ...entries[3], data: { code: 'OK', title: '杀神' }, expected: '已获得称号「杀神」' }
+  { ...entries[3], data: { code: 'OK', title: '新榜首' }, expected: '已获得称号「新榜首」' }
 ]) for (const isPrivate of [false, true]) {
   test(`${entry.command} authoritative outcome ${entry.expected} private=${isPrivate}`, async t => {
     const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, entry.data));
@@ -161,5 +161,22 @@ for (const entry of entries) for (const isPrivate of [false, true]) {
     assert.ok(view.commands.includes(entry.handler === overview ? '/我的信息' : '/我的称号'));
     if (entry.handler === activate || entry.handler === deactivate) assert.ok(view.text.includes('状态可能已经写入'));
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
+  });
+}
+
+for (const [page, count, first, last] of [[1, 8, 1, 8], [1, 17, 1, 8], [2, 17, 9, 16], [99, 17, 17, 17]]) {
+  test(`title pagination ${page} of ${count}`, async t => {
+    const titles = Array.from({ length: count }, (_, i) => ({
+      id: i + 1, title: `称号${i + 1}`, isActive: false, actionLabel: '佩戴', actionCommand: `/佩戴称号 ${i + 1}`
+    }));
+    const { app } = await gameFixture(t, request => businessEnvelope(request.bid, { moodText: '称号', titles }));
+    const text = page === 1 ? '/我的称号' : `/我的称号 ${page}`;
+    const event = page === 2 ? app.events.groupMessage({ text, platform: 'qq-bot' }) : app.events.privateMessage({ text, platform: 'qq-bot' });
+    const result = await app.runHandler(overview, event);
+    const { commands } = inspectMessage(result.messages[0].nodes);
+    assert.deepEqual(commands.filter(c => c.startsWith('/佩戴称号 ')), titles.slice(first - 1, last).map(t => t.actionCommand));
+    const current = Math.ceil(first / 8);
+    assert.equal(commands.includes(`/我的称号 ${current - 1}`), first > 1);
+    assert.equal(commands.includes(`/我的称号 ${current + 1}`), last < count);
   });
 }

@@ -21,7 +21,7 @@ export function soulArtifactActions(capabilities: SoulArtifactOverviewCapability
       case 'upgradeLevel':
         return upgradeActions(capability);
       case 'wash':
-        return [{ label: '洗涤×1', command: '/本命物洗涤' }];
+        return [{ label: '洗涤×1（不退石）', command: '/本命物洗涤' }];
       case 'unequip':
         return [{ label: '分离', command: '/分离' }];
       case 'lock':

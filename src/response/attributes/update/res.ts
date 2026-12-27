@@ -13,9 +13,9 @@ import { Format, logger, onResponse, ResultCode, useEvent } from 'alemonjs';
 const formatBattlePercent = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format;
 
 const pillActions = [
-  { label: '+3', command: '/服用 培元丹 3' },
-  { label: '+5', command: '/服用 培元丹 5' },
-  { label: '+N', command: '/一键服用 培元丹 99' }
+  { label: '服用3颗', command: '/服用 培元丹 3' },
+  { label: '服用5颗', command: '/服用 培元丹 5' },
+  { label: '一键服用', command: '/一键服用 培元丹 99' }
 ];
 
 /**
@@ -101,7 +101,7 @@ const response = onResponse(selects, async e => {
     if (imageSent) {
       const content = Format.createMarkdown();
 
-      content.addBlockquote(section({ lines: ['服用培元丹'], actions: pillActions }));
+      content.addBlockquote(section({ lines: ['说明：服用即消耗培元丹，放弃效果不退丹。'], actions: pillActions }));
       await message.send(FormatGui({ isPrivate, bid, title: '属性面板操作', content, footer }));
 
       return;
@@ -130,7 +130,7 @@ const response = onResponse(selects, async e => {
 
     return `${label}（${percent}%）\u3000${formatPanelNumber(value)} / ${formatPanelNumber(max)}`;
   });
-  const attributeQuote = section({ lines: [...attributeLines, '', '服用培元丹'] });
+  const attributeQuote = section({ lines: [...attributeLines, '', '说明：服用即消耗培元丹，放弃效果不退丹。'] });
 
   contentMd.addBlockquote(addOptions(attributeQuote, pillActions));
   contentMd.addNewline().addBold('战斗属性').addNewline().addNewline();

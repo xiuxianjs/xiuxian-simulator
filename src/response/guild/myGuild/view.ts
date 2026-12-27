@@ -34,10 +34,12 @@ export function buildGuildHomePage(data: GuildHomeQueryData, section?: GuildHome
     const name = { level: '宗门', vein: '灵脉', shop: '商店' }[kind];
     const command = { level: '/提升宗门等级', vein: '/提升宗门灵脉', shop: '/提升宗门商店' }[kind];
     const cost = guild.upgrades?.find(item => item.kind === kind);
+    const currentLevel = { level: guild.level, vein: guild.veinLevel, shop: guild.shopLevel }[kind];
     const lines =
       !cost || cost.status === 'unavailable'
-        ? [`状态：${cost?.reason ?? '升级条件暂不可用，请稍后查看'}`]
+        ? [`状态：${cost?.reason ?? '升级条件暂不可用，请稍后查看'}`, `当前等级：${currentLevel ?? '未开放'}`]
         : [
+            cost.status === 'ready' ? '状态：可升级，待确认。' : '状态：暂不可升级。',
             `等级：${cost.currentLevel} → ${cost.targetLevel}`,
             ...(kind === 'vein' && cost.miningQuota ? [`灵石收益：采矿每小时基础入池 ${cost.miningQuota.current} → ${cost.miningQuota.target} 灵石`] : []),
             `消耗：宗门声望${cost.prestigeCost} · 当前${guild.prestige}`,
@@ -47,14 +49,19 @@ export function buildGuildHomePage(data: GuildHomeQueryData, section?: GuildHome
                   `还差：${[cost.prestigeMissing ? `声望${cost.prestigeMissing}` : '', cost.spiritStoneMissing ? `灵石${cost.spiritStoneMissing}` : ''].filter(Boolean).join('、')}`
                 ]
               : []),
-            ...(cost.status === 'blocked' ? [`条件：${cost.reason}`] : [])
+            ...(cost.status === 'blocked' ? [`条件：${cost.reason}`] : ['说明：确认后由服务端重新校验条件和费用。']),
+            ...(kind === 'level'
+              ? ['收益：宗门等级及相应容量、设施等级上限按新等级配置生效。']
+              : kind === 'shop'
+                ? ['收益：商店等级提高，商品开放条件以商店实际显示为准。']
+                : [])
           ];
 
     md.addBlockquote(
       bubbleSection({
         title: `${name}升级`,
         lines,
-        actions: permissions.upgrade && cost?.status === 'ready' ? [{ label: `升至${cost.targetLevel}级`, command }] : []
+        actions: permissions.upgrade && cost?.status === 'ready' ? [{ label: `确认升至${cost.targetLevel}级`, command }] : []
       })
     );
   };
@@ -172,7 +179,7 @@ export function buildGuildHomePage(data: GuildHomeQueryData, section?: GuildHome
       quote(['【入宗要求】', guild.minRealmName ? `${guild.minRealmName}及以上` : '无境界要求'], [{ label: '入宗门槛', command: '/设置申请宗门最低境界' }]);
     }
 
-    return { title: '宗门 · 议事', header, content: md, footer: back };
+    return { title: '宗门 · 议事', header, content: md, footer: permissions.upgrade ? [{ label: '返回宗门（取消升级）', command: '/我的宗门' }] : back };
   }
   if (section === '资料') {
     quote([

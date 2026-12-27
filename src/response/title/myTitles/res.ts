@@ -3,7 +3,7 @@ import { titleRecoveryTips } from '@src/response/titleRecovery';
 import { useMessage } from '@src/utils/useMessage';
 /**
  * 我的称号指令处理器
- * 指令格式: /我的称号
+ * 指令格式: /我的称号 [页码]
  * 展示玩家拥有的所有称号，通过蓝色按钮佩戴/卸下
  */
 import { validateBackendTitleOverview, type BackendTitleOverview } from '@src/api/bot/title-overview-query';
@@ -69,7 +69,11 @@ const response = onResponse(selects, async e => {
 
   const sections: BubbleSection[] = [{ lines: [moodText] }];
 
-  titles.forEach(row => {
+  const pageSize = 8;
+  const pages = Math.ceil(titles.length / pageSize);
+  const requested = Number(String(e.MessageText ?? '').trim().match(/我的称号\s+(\d+)$/)?.[1] ?? 1);
+  const page = Math.min(pages, Math.max(1, requested));
+  titles.slice((page - 1) * pageSize, page * pageSize).forEach(row => {
     sections.push({
       title: row.title,
       id: row.id,
@@ -83,6 +87,15 @@ const response = onResponse(selects, async e => {
     });
   });
 
+  if (pages > 1) {
+    sections.push({
+      lines: [`第 ${page}/${pages} 页 · 共 ${titles.length} 个称号`],
+      actions: [
+        ...(page > 1 ? [{ label: '上一页', command: `/我的称号 ${page - 1}` }] : []),
+        ...(page < pages ? [{ label: '下一页', command: `/我的称号 ${page + 1}` }] : [])
+      ]
+    });
+  }
   void message.send(buildBubble({ isPrivate, bid, title: '我的称号', sections }));
 });
 

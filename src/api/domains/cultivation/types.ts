@@ -21,6 +21,13 @@ import type {
 import type { PublicTribulationEvent, PublicTribulationQuery, TribulationDisruptionResult } from '../../schemas/public-tribulation';
 
 export interface CultivationOperations {
+  get_players_id_meditation_forecast: {
+    path: { id: number };
+    query: { dungeonId?: number };
+    headers: { 'X-Request-ID'?: string };
+    body: never;
+    response: unknown;
+  };
   post_players_id_seclusion_command: {
     path: { id: number };
     query: never;
@@ -176,6 +183,13 @@ export interface CultivationOperations {
   get_players_id_spirit_root_materials: {
     path: { id: number };
     query: never;
+    headers: { 'X-Request-ID'?: string };
+    body: never;
+    response: unknown;
+  };
+  get_players_id_state_events: {
+    path: { id: number };
+    query: { topic: 'market' | 'realm' | 'cave' | 'review'; after?: string; category?: 'material' | 'skill_book'; name?: string };
     headers: { 'X-Request-ID'?: string };
     body: never;
     response: unknown;

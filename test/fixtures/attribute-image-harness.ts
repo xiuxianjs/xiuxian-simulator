@@ -42,6 +42,7 @@ test('full frozen handlers preserve HTML, fresh captions/footer, keys, concurren
   setDirectSend(raw => {
     messages.push({ event: raw.payload.input.event as GameEvent, format: clone(raw.payload.input.params.format) });
     setImmediate(() => { clearTimeout(actionRequestTimeouts.get(raw.id)); actionRequestTimeouts.delete(raw.id); const done = actionRequestResolves.get(raw.id); actionRequestResolves.delete(raw.id); done?.([{ code: 2000, message: 'synthetic', data: null }]); });
+    return true;
   });
   let uid = 99000000, serial = 0;
   const event = (id: number, privateChat = false, target = 'synthetic-group', avatar = '') => ({ name: 'message.create', Platform: 'qq-bot', UserId: `synthetic-${id}`, BotId: 'synthetic-bot', uid: id, MessageId: `synthetic-${++serial}`, MessageText: '/属性面板', UserAvatar: avatar, isPrivate: privateChat, Target: { scope: privateChat ? 'c2c' : 'group', targetId: target } }) as unknown as GameEvent;

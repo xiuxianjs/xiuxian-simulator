@@ -76,9 +76,17 @@ test('real bot HTTP bridge to isolated Go registration fixture', { skip: !proces
     const index = view.actions.findIndex(action => action.command === command);
     assert.ok(index >= 0, `unavailable choice ${command}`);
     const id = `ob${view.version.toString(36)}.${index}`;
-    if (rendered) assert.ok(buttons().some(button => button.options?.rawData?.id === id), raw());
-    await deliverCallback({ options: { data: command, rawData: { id } } });
-    assert.ok(text().includes(`你选择了：${command}`), text());
+    if (rendered) {
+      const button = buttons().find(button => button.options?.data === command);
+      assert.ok(button, raw());
+      assert.equal(button.options.type, 'command');
+      if (view.status === 'active' && view.screen) assert.equal(button.options.autoEnter, true);
+      await dispatch(command);
+    } else {
+      // Replay a legacy versioned callback. Current QQ keyboards send commands.
+      await deliverCallback({ options: { data: command, rawData: { id } } });
+      assert.match(text(), /本次未执行旧操作/);
+    }
     assert.ok(!text().includes('连接暂时中断'), text());
     return read('/任务面板');
   };
@@ -86,12 +94,12 @@ test('real bot HTTP bridge to isolated Go registration fixture', { skip: !proces
     await app.mount(game);
     for (const [i, command] of ['/踏入仙途', '/我是 初行', '/我是 初行 女'].entries()) {
       const result = await request(command, 'account.register', { region: process.env.ONBOARDING_BRIDGE_REGION }, parseBackendRegistration);
-      assert.equal(result.success, true); assert.equal(result.branch, 'business');
+      assert.equal(result.success, true, JSON.stringify([i,result.middleware.reason,result.middleware.replies.map(r=>r.title)])); assert.equal(result.branch, 'business');
       assert.equal(result.data.code, ['NEED_NAME', 'NEED_GENDER', 'OK'][i]);
     }
-    const e = event('/跳过引导');
-    const prologue = (await app.invoke(e, () => requestRobotBusiness(e, 'guide.skip', {}, () => { throw new Error('prologue must use middleware'); }))).value;
-    assert.equal(prologue.branch, 'middleware'); assert.equal(prologue.middleware.guide.action, 'skipped');
+    const e = event('/引气入体');
+    const prologue = (await app.invoke(e, () => requestRobotBusiness(e, 'guide.enter', {}, () => { throw new Error('prologue must use middleware'); }))).value;
+    assert.equal(prologue.branch, 'middleware'); assert.equal(prologue.middleware.guide.action, 'entered');
     remember(await app.invoke(e, () => resGuide(e, prologue.middleware)));
     assert.ok(raw().includes('/签到'), raw());
     let view = await read();
@@ -113,6 +121,11 @@ test('real bot HTTP bridge to isolated Go registration fixture', { skip: !proces
       const action = view.actions.find(action => action.command === '/领取宝箱 1') ?? view.actions.find(action => action.command === '/闭关') ?? view.actions[0];
       assert.ok(action, `stuck at ${JSON.stringify(view)}`);
       trace.push(action.command); view = await choose(view, action.command);
+      if (action.command === '/突破') {
+        assert.match(text(), /突破成功/);
+        assert.deepEqual(buttons().map(b => b.options.data), ['/继续引导','/我'],raw());
+        await dispatch('/继续引导');
+      }
     }
     assert.equal(view.status, 'completed');
     assert.deepEqual(view.actions.map(action => action.command), ['/闭关']);
@@ -124,19 +137,39 @@ test('real bot HTTP bridge to isolated Go registration fixture', { skip: !proces
     assert.equal(returnResponse.status, 200); const preview = await returnResponse.json();
     assert.equal(preview.xp, early ? 62 : 200);
     const counts = async () => (await fetch(new URL('/__test/counts', url))).json();
-    const before = await counts(); const returnTrace = [];
-    for (const [command, receipt, next] of [
+    const before = await counts(); const returnTrace = []; let probes = 0; let sweeps = early ? 10 : 4;
+    for (let [command, receipt, next] of [
       ['/出关', `累计修为：${preview.xp}`, early ? '/服用 精力丹 2' : '/主线扫荡 1-1 4'],
       ...(early ? [['/服用 精力丹 2', '50 → 110 (+60)', '/主线扫荡 1-1 10']] : []),
       [early ? '/主线扫荡 1-1 10' : '/主线扫荡 1-1 4', early ? '消耗精力：100' : '消耗精力：40', '/突破'],
       ['/突破', '当前境界：炼气三层', '/我的境界']
     ]) {
-      const button = buttons().find(button => button.type === 'Button' && button.options.type === 'call' && button.options.data === command);
+      if (command.startsWith('/主线扫荡')) {
+        command = '/主线扫荡 1-1 ' + sweeps;
+        receipt = '消耗精力：' + sweeps*10;
+      }
+      const rendered = buttons().find(b=>b.options.data===command);
+      let button;
+      if (command !== '/出关') {
+        assert.ok(rendered,raw());
+        assert.equal(rendered.options.type,'command');
+        // Explicit probe for the old callback revision, not a bot followup read.
+        const bound = await read('/任务面板');
+        probes++;
+        const index = bound.actions.findIndex(a=>a.command===command);
+        assert.ok(index>=0);
+        button = {options:{data:command, rawData:{id:'ob'+bound.version.toString(36)+'.'+index}}};
+      }
       const beforeBubbles = bubbles;
       if (button && !(manualPill && command.startsWith('/服用'))) await deliverCallback(button);
       else await dispatch(command);
       assert.equal(bubbles, beforeBubbles + 1, 'receipt and next step share one bubble');
-      assert.ok(text().includes(receipt), text());
+      if (command === '/出关') {
+        const settled = Number(text().match(/累计修为：(\d+)/)?.[1]);
+        assert.ok(settled >= preview.xp && settled <= Math.ceil(preview.xp*1.15),text());
+        sweeps = Math.ceil((300-settled)/25);
+        if (!early) next = '/主线扫荡 1-1 ' + sweeps;
+      } else assert.ok(text().includes(receipt), text());
       if (command === '/出关') assert.ok(text().includes(`累计真气：${preview.qi}`), text());
       assert.deepEqual(buttons().map(button => button.options.data), command === '/突破' ? [next, '/任务面板'] : [next]);
       if (command.startsWith('/主线扫荡') || command.startsWith('/服用 精力丹')) {
@@ -151,9 +184,9 @@ test('real bot HTTP bridge to isolated Go registration fixture', { skip: !proces
     assert.equal((after['meditation.end'] ?? 0) - (before['meditation.end'] ?? 0), 1);
     assert.equal(after['onboarding.action'] - before['onboarding.action'], early ? (manualPill ? 4 : 5) : 3);
     assert.equal((after['items.consume'] ?? 0) - (before['items.consume'] ?? 0), manualPill ? 1 : 0);
-    assert.equal(after['onboarding.view'], before['onboarding.view'], 'followup must not read the course again');
+    assert.equal(after['onboarding.view'], before['onboarding.view']+probes, 'followup must not read the course again');
     const businessTotal = values => Object.entries(values).filter(([key]) => !key.startsWith('HTTP ')).reduce((sum, [, count]) => sum + count, 0);
-    assert.equal(businessTotal(after) - businessTotal(before), early ? 6 : 4, 'only deliberate gameplay requests and replay checks');
+    assert.equal(businessTotal(after) - businessTotal(before)-probes, early ? 6 : 4, 'only deliberate gameplay requests and replay checks');
     assert.ok(after['HTTP /api/v1/content/tianshu'] > 1, 'real startup and send-time feature checks must run');
     for (const bad of [{}, null, { ...view, status: 'exited' }, { ...view, actions: [{}, {}, {}] }]) {
       const parsed = parseRobotBusinessEnvelope({ success: true, branch: 'business', middleware, data: { committed: true }, onboarding: bad }, process.env.ONBOARDING_BRIDGE_BID, data => data);

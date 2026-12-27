@@ -231,7 +231,10 @@ const response = onResponse(selects, async e => {
         isPrivate,
         bid,
         title: '储物袋 · ' + activeType,
-        header: [{ label: '装备分类', command: '/储物袋 装备 分类' }],
+        header: [
+          { label: '装备分类', command: '/储物袋 装备 分类' },
+          { label: '回收', command: '/回收 装备' }
+        ],
         content: md,
         nav: {
           current: page,

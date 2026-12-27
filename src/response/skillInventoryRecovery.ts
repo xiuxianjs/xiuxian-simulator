@@ -177,8 +177,12 @@ export function skillInventoryRecoveryTips(operation: string, text: string): Rec
       }
     ];
   }
-  if (operation === 'skill-books.batch-decompose-query' || operation === 'skill-books.batch-decompose') {
-    if (operation === 'skill-books.batch-decompose' && !/没有符合条件|暂无可分解/.test(text)) {
+  if (
+    operation === 'skill-books.batch-decompose-query' ||
+    operation === 'skill-books.batch-decompose' ||
+    operation === 'skill-books.batch-decompose-confirm-reference'
+  ) {
+    if (operation !== 'skill-books.batch-decompose-query' && !/没有符合条件|暂无可分解/.test(text)) {
       return [
         {
           label: '核对原范围与当前背包',
@@ -202,7 +206,7 @@ export function skillInventoryRecoveryTips(operation: string, text: string): Rec
       {
         label: '重新查看分解范围',
         command: '/一键分解功法',
-        description: '只打开当前可选品级，新预览仍需你确认；确认时重新筛选当前范围，取消或超时后不沿用旧确认，品级配置不一致时保留原回执联系运营'
+        description: '只打开当前可选品级，新预览仍需你确认；清单变化时需重新预览，取消或超时后不沿用旧确认，品级配置不一致时保留原回执联系运营'
       }
     ];
   }

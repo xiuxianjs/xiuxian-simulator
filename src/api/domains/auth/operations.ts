@@ -28,7 +28,7 @@ export const authOperationDefinitions = {
         required: true,
         style: 'simple',
         explode: false,
-        schema: { type: 'string', enum: ['cave.accelerate', 'skill-books.batch-decompose'] }
+        schema: { type: 'string', enum: ['cave.accelerate', 'skill-books.batch-decompose', 'skill-books.batch-decompose-confirm-reference'] }
       }
     ]
   },

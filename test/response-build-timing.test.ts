@@ -76,7 +76,7 @@ void test('real handlers preserve frozen complete format and one send; build end
   const originalSend = getDirectSend();
   let formats: unknown[] = []; let pending: string[] = [];
 
-  setDirectSend((raw: Envelope) => { assert.equal(raw.payload.action, 'message.send'); formats.push(structuredClone(raw.payload.input.params.format)); pending.push(raw.id); });
+  setDirectSend((raw: Envelope) => { assert.equal(raw.payload.action, 'message.send'); formats.push(structuredClone(raw.payload.input.params.format)); pending.push(raw.id);  return true; });
   t.after(() => setDirectSend(originalSend as Parameters<typeof setDirectSend>[0]));
   const run = async (handler: typeof mainline, text: string, isPrivate: boolean) => {
     facts.length = 0; formats = []; pending = []; queries = 0;

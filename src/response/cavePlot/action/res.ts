@@ -22,6 +22,7 @@ import { Format, onResponse, useEvent, logger } from 'alemonjs';
 
 const batchMethods = [
   { title: '灵石', accelerator: 'spiritStone' },
+  { title: '灵肥', accelerator: 'lingfei' },
   { title: '小绿瓶', accelerator: 'greenBottle' }
 ];
 

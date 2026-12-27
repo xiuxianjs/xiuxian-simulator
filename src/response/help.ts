@@ -7,7 +7,7 @@ import { useMessage } from '@src/utils/useMessage';
 import { onResponse, useEvent } from 'alemonjs';
 
 export default onResponse(selects, async e => {
-  const [message] = useMessage();
+  const [message] = useMessage(undefined, 'navigation');
   const [, next] = useEvent();
   const context = { isPrivate: e.isPrivate ?? false, bid: e.UserId };
   const argument =

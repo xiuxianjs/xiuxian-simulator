@@ -14,11 +14,11 @@ globalThis.__registrationError=class BackendAPIError extends Error {constructor(
 const output=goTestFixture(['test','./internal/httpapi','-run','^TestRobotBusinessRegistration','-v','-count=1'], {cwd:fileURLToPath(new URL('../../xiuxian-game-server/',import.meta.url)),encoding:'utf8',maxBuffer:64*1024*1024});
 const rows=[...output.matchAll(/ROBOT_REGISTRATION=(.+)/g)].map(m=>JSON.parse(m[1]));assert.equal(rows.length,78);
 async function load(flow){
-const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`export {default as current} from './src/response/start/res.ts';export {default as old} from 'old-catalog';`},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'catalog',setup(b){
+const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`export {default as current} from './src/response/start/res.ts';export {default as old} from 'old-catalog';`},banner:{js:`import {createRequire} from 'node:module'; const require=createRequire(${JSON.stringify(import.meta.url)});`},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'catalog',setup(b){
  b.onResolve({filter:/^alemonjs$/},()=>({path:pathToFileURL(resolve('node_modules/alemonjs/lib/index.js')).href,external:true}));
  b.onResolve({filter:/^old-catalog$/},()=>({path:'old',namespace:'legacy'}));
  b.onLoad({filter:/.*/,namespace:'legacy'},()=>({loader:'ts',contents:readFileSync(new URL(`./fixtures/registration-before-v2.ts.txt`,import.meta.url),'utf8'),resolveDir:resolve('src/response/start')}));
- b.onResolve({filter:/^@src\/(utils\/useMessage|response\/(config|robotBusiness))$/},a=>({path:a.path,namespace:'seam'}));
+ b.onResolve({filter:/^@src\/(analytics|utils\/useMessage|response\/(config|robotBusiness))$/},a=>({path:a.path,namespace:'seam'}));
  b.onResolve({filter:/^@src\/api$/},()=>({path:'api',namespace:'barrel'}));
  b.onLoad({filter:/.*/,namespace:'barrel'},()=>({resolveDir:process.cwd(),contents:`export {issueBackendLoginWindow} from ${JSON.stringify(resolve('src/api/bot/account.ts'))};export {createBackendRequestContext} from ${JSON.stringify(resolve('src/api/bot/context.ts'))};export {BackendAPIError} from ${JSON.stringify(resolve('src/api/bot/client.ts'))};`}));
  b.onResolve({filter:/^@src\/api\/bot\/identity$/},()=>({path:'identity',namespace:'seam'}));
@@ -27,8 +27,11 @@ const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`export {defa
  b.onLoad({filter:/.*/,namespace:'seam'},()=>({contents:`
  export const fetchBackendRobotIdentity = (...args) => getBackendRobotIdentity(...args);
 
+ export const canTrackFeature=()=>false;
+ export const trackTeachingReceipt=()=>{}, trackAction=()=>{}, setTrackContext=()=>{}, trackFeatureEvent=()=>{};
  export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];
  export const getBackendRobotIdentity=async()=>{const s=globalThis.__registration;s.legacy.push({operation:'identity'});return{account:s.row.state==='existing'?{status:'registered',playerId:1}:{status:'unregistered',playerId:null}}};
+ export const fetchBackendRobotIdentity=getBackendRobotIdentity;
  export const invalidateEventBackendRobotIdentity=()=>{};
  export const BackendAPIError=globalThis.__registrationError;
  export const writeContext=()=>({});
@@ -49,7 +52,12 @@ test('registration retains feedback and guide actions after explicit gender sele
  for(const row of rows)for(const isPrivate of [false,true]){
   const actual=await run('current',row,isPrivate);
   assert.deepEqual(state.calls,[{operation:'account.register',args:row.arguments}]);
-  assert.equal(state.legacy.length,0);if(row.code==='EXISTING_USER'){assert.equal(state.next,1);assert.equal(state.forwarded,'/我');assert.equal(actual.length,0);continue;}assert.equal(state.next,0,row.code+row.command);assert.equal(actual.length,1,row.code+row.command);
+  assert.equal(state.legacy.length,0);
+  if (row.code==='EXISTING_USER') {
+   assert.equal(state.next,1);assert.equal(state.forwarded,'/我');assert.equal(actual.length,0);
+   continue;
+  }
+  assert.equal(state.next,0,row.code);assert.equal(actual.length,1);
   const text=JSON.stringify(actual);
   if(row.code==='OK') {
    assert.ok(text.includes(row.result.data.data.playerName));

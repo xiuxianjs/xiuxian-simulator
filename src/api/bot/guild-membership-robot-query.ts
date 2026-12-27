@@ -10,6 +10,30 @@ function record(value: unknown) {
 export function parseRobotGuildCreate(value: unknown) {
   const row = record(value);
 
+  if (row.outcome === 'preview') {
+    const q = record(row.quote);
+
+    if (
+      typeof q.name !== 'string' ||
+      !q.name ||
+      typeof q.cost !== 'number' ||
+      !Number.isSafeInteger(q.cost) ||
+      q.cost < 1 ||
+      typeof q.reference !== 'string' ||
+      !/^r1_[a-z0-9]+_gc_[a-z0-9]+_[a-f0-9]{24}$/.test(q.reference) ||
+      [...('/创建宗门 确认 ' + q.reference)].length > 80
+    ) {
+      throw new Error('创建宗门预览无效');
+    }
+
+    return {
+      outcome: 'preview' as const,
+      name: q.name,
+      cost: q.cost,
+      balance: typeof q.balance === 'number' && Number.isSafeInteger(q.balance) ? q.balance : undefined,
+      reference: q.reference
+    };
+  }
   if (row.outcome === 'usage') {
     return { outcome: 'usage' as const };
   }

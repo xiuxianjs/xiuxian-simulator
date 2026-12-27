@@ -40,7 +40,9 @@ export function equipmentRecoveryTips(operation: string, text: string): Recovery
       }
     ];
   }
-  if (['equipment.decompose', 'equipment.batch-decompose-query', 'equipment.batch-decompose'].includes(operation)) {
+  if (
+    ['equipment.decompose', 'equipment.batch-decompose-query', 'equipment.batch-decompose', 'equipment.batch-decompose-confirm-reference'].includes(operation)
+  ) {
     if (/参数错误|装备ID必须|instanceId 必须/.test(text)) {
       return [
         {
@@ -76,7 +78,7 @@ export function equipmentRecoveryTips(operation: string, text: string): Recovery
         {
           label: '重新查看分解范围',
           command: '/一键分解装备',
-          description: '按当前装备状态重新选择范围并核对预估产出，新预览仍需你确认；旧预览不锁定具体实例，不沿用过期确认或自动执行'
+          description: '按当前装备状态重新选择范围并核对预估产出，新预览仍需你确认；仅处理原清单内的装备，不沿用过期确认或自动执行'
         }
       ];
     }

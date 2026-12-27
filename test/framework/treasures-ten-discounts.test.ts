@@ -135,7 +135,10 @@ for (const [name, source, cost] of [['灵晶', 'spirit_crystal', 6000], ['道晶
       }
     }));
     const command = `/上古遗珍 十连探索 ${name} 费用 ${cost}`;
-    const execution = app.runHandler(treasures, app.events.privateMessage({ text: command, platform: 'qq-bot' }));
+    const plan = await app.runHandler(treasures, app.events.privateMessage({ text: command, platform: 'qq-bot' }));
+    assert.equal(requests.length,1);
+    assert.ok(inspectMessage(plan.messages[0].nodes).commands.includes('/确认宝物 '+reference));
+    const execution = app.runHandler(treasures, app.events.privateMessage({ text: '/确认宝物 '+reference, platform: 'qq-bot' }));
     let completed = false;
     void execution.then(() => { completed = true; }, () => { completed = true; });
     const deadline = performance.now() + 2000;

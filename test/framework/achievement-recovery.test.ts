@@ -238,3 +238,25 @@ for (const isPrivate of [false, true]) {
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   });
 }
+
+for (const isPrivate of [true, false]) {
+  test(`师门成就查看与一键领取使用服务端称号名称 private=${isPrivate}`, async t => {
+    const item = { id: 100, name: '累计出师10人', description: '累计培养 10 名弟子出师', completed: true, rewardText: '称号「桃满天」×1', progressText: '可领取 10/10' };
+    const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid,
+      request.path.endsWith('achievements.category')
+        ? { access, validCategory: true, category: 'master', label: '师门', total: 1, completed: 1, claimableCount: 1, items: [item] }
+        : guarded({ claimedCount: 1, claimed: [{ category: 'master', categoryLabel: '师门', achievementName: item.name, issued: [{ type: 'title', name: '改名后称号', amount: 1 }] }] })
+    ));
+    const event = (text: string) => isPrivate ? app.events.privateMessage({ text, platform: 'qq-bot' }) : app.events.groupMessage({ text, platform: 'qq-bot' });
+    const preview = await app.runHandler(category, event('/成就 师门'));
+    const view = inspectMessage(preview.messages[0].nodes);
+    assert.ok(view.text.includes('桃满天'), view.text);
+    assert.ok(view.commands.includes('/一键领取成就'));
+    assert.ok(!view.commands.includes('/领取师门称号'));
+    const receipt = await app.runHandler(claim, event('/一键领取成就'));
+    const issued = inspectMessage(receipt.messages[0].nodes);
+    assert.ok(issued.text.includes('改名后称号×1'), issued.text);
+    assert.equal(requests.length, 2);
+    assert.equal(receipt.actions[receipt.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
+  });
+}

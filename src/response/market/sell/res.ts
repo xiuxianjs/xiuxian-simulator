@@ -1,3 +1,4 @@
+import { publishMarketListing } from '@src/expose/market-events';
 import { useMessage } from '@src/utils/useMessage';
 import { DEFAULT_PAGE, EMPTY_STRING, MIN_PAGE } from '@src/constants';
 import { isUnifiedItemCategory, type MarketCategoryKey } from '@src/constants/marketCategories';
@@ -429,6 +430,15 @@ export default onResponse(selects, async e => {
       if (Number(item.critDamageImmunity) > 0) {
         attrs.push(`暴伤减免:${+Number(item.critDamageImmunity).toFixed(2)}%`);
       }
+      if (Number(item.hitRate) > 0) {
+        attrs.push(`命中率:${+Number(item.hitRate).toFixed(2)}%`);
+      }
+      if (Number(item.dodgeRate) > 0) {
+        attrs.push(`闪避率:${+Number(item.dodgeRate).toFixed(2)}%`);
+      }
+      if (Number(item.speedPercent) > 0) {
+        attrs.push(`速度加成:${+Number(item.speedPercent).toFixed(2)}%`);
+      }
 
       md.addText(`   类型: ${item.skillType} | 品级: ${item.grade} | 境界: ${item.realm}`);
       if (attrs.length > 0) {
@@ -650,16 +660,28 @@ export default onResponse(selects, async e => {
     const md = Format.createMarkdown();
 
     const validReference = hasReference && REF_PRICE >= MIN_UNIT_PRICE && REF_PRICE <= MAX_UNIT_PRICE;
+
     if (range.upgradeValue || range.refineValue) {
       const cmd = '/交易上架 ' + categoryCN + ' ' + userItemId + ' ';
       const fmt = (v: number) => v.toLocaleString('zh-CN');
       const suggested = range.suggestedPrice;
-      md.addBold(range.itemName || categoryCN).addText(' #' + userItemId);
-      if (range.equipmentGrade && range.equipmentSlot) md.addNewline().addText('品级：' + range.equipmentGrade + ' · ' + range.equipmentSlot);
-      if (hasReference) md.addNewline().addText('基础参考价：' + fmt(REF_PRICE) + ' 灵晶');
-      if (range.refineValue) md.addNewline().addText('精炼附加值：' + fmt(range.refineValue) + ' 灵晶');
-      if (range.upgradeValue) md.addNewline().addText('升级附加值：' + fmt(range.upgradeValue) + ' 灵晶');
-      if (suggested) md.addNewline().addText('建议售价：' + fmt(suggested) + ' 灵晶');
+
+      md.addBold(range.itemName?.length ? range.itemName : categoryCN).addText(' #' + userItemId);
+      if (range.equipmentGrade && range.equipmentSlot) {
+        md.addNewline().addText('品级：' + range.equipmentGrade + ' · ' + range.equipmentSlot);
+      }
+      if (hasReference) {
+        md.addNewline().addText('基础参考价：' + fmt(REF_PRICE) + ' 灵晶');
+      }
+      if (range.refineValue) {
+        md.addNewline().addText('精炼附加值：' + fmt(range.refineValue) + ' 灵晶');
+      }
+      if (range.upgradeValue) {
+        md.addNewline().addText('升级附加值：' + fmt(range.upgradeValue) + ' 灵晶');
+      }
+      if (suggested) {
+        md.addNewline().addText('建议售价：' + fmt(suggested) + ' 灵晶');
+      }
       md.addNewline().addText('可售范围：' + fmt(MIN_UNIT_PRICE) + '～' + fmt(MAX_UNIT_PRICE) + ' 灵晶');
       addOptions(md, [
         { label: '最低价', command: cmd + MIN_UNIT_PRICE },
@@ -678,6 +700,7 @@ export default onResponse(selects, async e => {
           ]
         })
       );
+
       return;
     }
     md.addText(`分类：${categoryCN} | 背包ID：${userItemId}`);
@@ -719,6 +742,9 @@ export default onResponse(selects, async e => {
 
     const md = Format.createMarkdown();
 
+    if (loaded.data.message && unitPriceAmount) {
+      publishMarketListing(loaded.data.listingId, parsed.categoryKey.type, unitPriceAmount, quantity);
+    }
     md.addText(loaded.data.message);
     md.addNewline();
     md.addText(`上架ID：${loaded.data.listingId ?? '-'}`);

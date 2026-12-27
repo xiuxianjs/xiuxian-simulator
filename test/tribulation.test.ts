@@ -291,7 +291,7 @@ test('confirmation retains cost and irreversible risk beside the original write 
   const quote = markdown.value.find(node => node.type === 'MD.blockquote' && Array.isArray(node.value) && JSON.stringify(node.value).includes(tribulationStartCommand(confirmation)));
   assert.ok(quote && quote.type === 'MD.blockquote' && Array.isArray(quote.value));
   const view = inspectMessage([{ type: 'Markdown', value: quote.value }]);
-  for (const value of ['渡劫石 ×1', '按当前修为预估，失败后剩余：90', '落雷时修为保留90%', '等待期间新增修为也计入', '生命、灵力与复活次数不重置', '确认开始即扣材料', '30分钟后落雷', '系统取消返还', '成功或失败后6小时']) assert.ok(view.text.includes(value), value);
+  for (const value of ['渡劫石 ×1', '按当前修为预估，失败后剩余：90', '落雷时修为保留90%', '等待期间新增修为也计入', '生命、灵力与复活次数不重置', '确认开始即扣材料', '30分钟后落雷', '系统取消返还', '失败后恢复时间以结算回执为准']) assert.ok(view.text.includes(value), value);
   assert.ok(view.commands.includes(tribulationStartCommand(confirmation)));
   const restored = await app.runHandler(handler, app.events.privateMessage({ text: '/渡劫结算 7', platform: 'qq-bot' }));
   assert.equal(restored.messages.length, 1);

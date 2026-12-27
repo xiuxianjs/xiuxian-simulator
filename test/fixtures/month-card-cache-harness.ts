@@ -96,6 +96,7 @@ function setup(t: TestContext, data: Record<string, unknown>) {
       assert.ok(resolve);
       resolve([{ code: 2000, message: 'synthetic local receipt', data: null }]);
     });
+    return true;
   });
   t.after(() => setDirectSend(originalSend as Parameters<typeof setDirectSend>[0]));
   const run = async (handler: typeof rights, e: GameEvent) => {

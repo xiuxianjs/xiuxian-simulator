@@ -314,9 +314,11 @@ test('储物袋渔获沿装备命令查看鱼种、原单尾和预览操作', as
 
   assert.deepEqual(fish.commands.slice(0, -5), [instancesCommand]);
   assert.ok(fish.text.includes(catchId));
-  assert.ok((await open(`/锁定 渔获 ${catchId}`)).commands.includes(`/垂钓 确认 ${confirmRef}`));
-  await open(`/垂钓 确认 ${confirmRef}`);
-  await open(`解锁 渔获 ${catchId}`);
+  for(const verb of ['锁定','解锁']){
+    const result=await open('/'+verb+' 渔获 '+catchId);
+    assert.ok(!result.commands.includes('/垂钓 确认 '+confirmRef));
+    assert.match(result.text,/已完成/);
+  }
   await open(`/出售 渔获 ${catchId}`);
   const oneClick = await open(sellSpeciesCommand);
   assert.ok(oneClick.commands.includes(`/垂钓 确认 ${confirmRef}`));
@@ -356,7 +358,7 @@ test('储物袋渔获沿装备命令查看鱼种、原单尾和预览操作', as
     { view: 'instances', speciesId, page: 2, returnPage: 3, fishRealm: 0 },
     { view: 'instances', speciesName: '银纹小鲫', page: 2, returnPage: 3, fishRealm: 0 },
     { view: 'fish', catchId, page: 2, returnPage: 3, fishRealm: 0 },
-    { kind: 'fish-lock', catchId, lock: true }, { ref: confirmRef }, { kind: 'fish-lock', catchId, lock: false },
+    { kind: 'fish-lock', catchId, lock: true }, { ref: confirmRef }, { kind: 'fish-lock', catchId, lock: false }, {ref:confirmRef},
     { kind: 'sell-fish', fishIds: [catchId], preserveUpgrade: false },
     { kind: 'sell-fish', speciesName: '银纹小鲫' },
     { view: 'sell-realm' }, { kind: 'sell-fish', fishRealm: 0 },
@@ -370,7 +372,7 @@ test('储物袋渔获沿装备命令查看鱼种、原单尾和预览操作', as
 
     assert.ok(rejected.commands.includes(fishCommand));
   }
-  assert.equal(requests.filter(request => request.path.includes('/api/v2/robot/business/')).length, 18);
+  assert.equal(requests.filter(request => request.path.includes('/api/v2/robot/business/')).length, 19);
   assert.deepEqual(parseFishingCommand('/出售 渔获 境界 2'), { operation: 'fishing.query', input: { view: 'sell-realm', page: 2 } });
   assert.deepEqual(parseFishingCommand('/出售 渔获 境界 仙'), { operation: 'fishing.preview', input: { kind: 'sell-fish', fishRealm: 9 } });
   assert.equal(parseFishingCommand('/物品详情 装备 42'), undefined);
