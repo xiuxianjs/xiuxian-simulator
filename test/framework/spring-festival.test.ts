@@ -127,7 +127,7 @@ test('新春回归首页解锁满九个入口仍保留三项快捷操作，拒�
 test('新春首页把当日操作、周礼与补办分段，保留服务端额外提示', async t => {
   const data = {
     title: '仙岁长歌 · 封卷传灯',
-    lines: ['时间：02.27', '进度：0/9 灯', '今日：传灯', '周礼：灵晶888、灵石50000、精力丹和元力丹各7',
+    lines: ['时间：02.27', '进度：0/9 灯', '今日：传灯', '周礼：灵晶1688、灵石10万、精力丹和元力丹各9', '本周加赠：高级功法残页×6',
       '九灯可点9盏 · 节日历待办12项 · 02.27 截止', '新春券：已结束', '下一份：再亮3灯得装备自选'],
     header: [{ label: '今日节俗', command: '/新春 旧事 63' }],
     buttons: [{ label: '九灯', command: '/新春 九灯' }],
@@ -137,14 +137,14 @@ test('新春首页把当日操作、周礼与补办分段，保留服务端额�
   const result = await app.runHandler(spring, app.events.groupMessage({ text: '/新春', platform: 'qq-bot' }));
   const { text, commands } = inspectMessage(result.messages[0].nodes);
 
-  assert.match(text, /今日：传灯.*进度：0.*丹药：精力丹和元力丹各7.*下一份：.*九灯可点9盏.*期限：02.27.*新春券：已结束/su);
+  assert.match(text, /今日：传灯.*进度：0.*丹药：精力丹和元力丹各9.*本周加赠：高级功法残页×6.*下一份：.*九灯可点9盏.*期限：02.27.*新春券：已结束/su);
   assert.ok(commands.includes('/新春 旧事 63') && commands.includes('/新春 九灯'));
 });
 
 test('开街图与地点选择同一气泡，图片不可用仍可挂灯', async t => {
   const data = {
     title: '仙岁长歌 · 雪夜开街', opening: '开街', welcome: { label: '领开街见面礼', command: '/新春 开街礼' },
-    lines: ['本服：0 盏', '见面礼：灵晶×888、藏宝图×3、洗涤石×3、精力丹×3、元力丹×3', '今日：选一处挂灯'],
+    lines: ['本服：0 盏', '见面礼：灵晶×1888、藏宝图×5、洗涤石×5、精力丹×5、元力丹×5', '今日：选一处挂灯'],
     header: ['山门', '渡口', '长街'].map((place, i) => ({ label: '挂在' + place, command: '/新春 参与 1 ' + (i + 1) })),
     buttons: [{ label: '年街', command: '/新春 年街' }], back: '/我的活动'
   };
@@ -178,8 +178,8 @@ test('开街图与地点选择同一气泡，图片不可用仍可挂灯', async
   for (const action of [data.welcome, ...data.header, ...data.buttons]) {
     assert.ok(inspectMessage(fallback).commands.includes(action.command));
   }
-  assert.match(inspectMessage(fallback).text, /见面礼：灵晶×888/);
-  assert.match(inspectMessage(fallback).text, /丹药：精力丹×3、元力丹×3/);
+  assert.match(inspectMessage(fallback).text, /见面礼：灵晶×1888/);
+  assert.match(inspectMessage(fallback).text, /丹药：精力丹×5、元力丹×5/);
   data.welcome.command = '/新春 传火';
   const invalid = await app.runHandler(spring, app.events.groupMessage({ text: '/新春', platform: 'qq-bot' }));
   assert.match(inspectMessage(invalid.messages[0].nodes).text, /新春菜单已更新/);

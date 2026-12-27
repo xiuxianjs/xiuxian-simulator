@@ -22,6 +22,7 @@ export interface RechargeRightsCalendarState {
 }
 
 export interface RechargeRightsDaily {
+  springNote?: string;
   prepaidCount?: number;
   reviewRequired?: boolean;
   total: number;

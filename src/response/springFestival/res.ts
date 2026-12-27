@@ -12,7 +12,7 @@ import { koiImages, type KoiArt } from './koiImages';
 type Panel = { fair?: BubbleAction[]; welcome?: BubbleAction; koi?: KoiArt; opening?: OpeningPlace; art?: 'report'|'painting'|'street'; lamps?: number; title: string; lines: string[]; buttons: BubbleAction[]; header?: BubbleAction[]; back: string; week?: number; weeks?: number };
 
 const original = new Set([
-  '/半月活动 商店', '/半月活动 商店 灵晶', '/半月活动 商店 道晶', '/半月活动 商店 仙玉', '/我的装备', '/半月活动 任务', '/我的优惠券', '/我的活动',
+  '/半月活动 商店', '/半月活动 商店 灵晶', '/半月活动 商店 道晶', '/半月活动 商店 仙玉', '/我的装备', '/半月活动 任务', '/我的优惠券', '/我的活动', '/新人狂欢', '/回归活动',
   '/上古遗珍', '/宗门活动', '/签到', '/垂钓', '/垂钓 鱼谱', '/商店', '/我的奇遇', '/我的灵宠', '/我的灵田', '/我的锻造', '/炼丹',
   '/秘境列表', '/妖塔', '/宗门活动 押镖', '/背包', '/背包 礼盒', '/礼包码 X2027', '/我的邮件'
 ]);
@@ -87,7 +87,7 @@ function springLayout({ fair = [], koi, opening, title, welcome, lines: inputLin
       if (/^(周礼|进度|预告|归渡)：/u.test(line)) {
         row('');
       }
-      row(/^(本服|今日|归渡)：/u.test(line) ? { bold: line } : line);
+      row(/^(本服|今日|归渡|本周加赠)：/u.test(line) ? { bold: line } : line);
       if (line.startsWith('今日：')) {
         menu(header);
         showGift();
@@ -104,7 +104,7 @@ function springLayout({ fair = [], koi, opening, title, welcome, lines: inputLin
     menu(buttons);
   } else if (back === '/我的活动' && header.length) {
     const today = /^(时间|今日|今日已办)：/u;
-    const progress = /^(进度|下一份|周礼)：/u;
+    const progress = /^(进度|下一份|周礼|本周加赠)：/u;
     const pending = /^(九灯可点|已点齐本期灯)/u;
 
     for (const line of lines.filter(l => today.test(l))) {
@@ -119,7 +119,7 @@ function springLayout({ fair = [], koi, opening, title, welcome, lines: inputLin
       if (reward) {
         row(reward[1]);
         row('丹药：' + reward[2]);
-      } else if (line.startsWith('下一份：')) {
+      } else if (line.startsWith('下一份：') || line.startsWith('本周加赠：')) {
         row({ bold: line });
       } else {
         row(line);
