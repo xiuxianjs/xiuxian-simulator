@@ -25,8 +25,6 @@ const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`export {defa
  b.onResolve({filter:/^\.\/useMessage$/},()=>({path:'message',namespace:'seam'}));
  b.onResolve({filter:/^@src\/api\/bot\/client$|^\.\/client$|\/src\/api\/bot\/client\.ts$/},()=>({path:'client',namespace:'seam'}));
  b.onLoad({filter:/.*/,namespace:'seam'},()=>({contents:`
- export const fetchBackendRobotIdentity = (...args) => getBackendRobotIdentity(...args);
-
  export const canTrackFeature=()=>false;
  export const trackTeachingReceipt=()=>{}, trackAction=()=>{}, setTrackContext=()=>{}, trackFeatureEvent=()=>{};
  export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];

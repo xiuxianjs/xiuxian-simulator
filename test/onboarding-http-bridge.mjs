@@ -8,6 +8,7 @@ import { parseBackendRegistration } from '../src/api/bot/registration.ts';
 import { parseOnboarding } from '../src/api/bot/onboarding.ts';
 import { backendConnectionPools } from '../src/api/bot/connection-pools.ts';
 import { showOnboarding } from '../src/response/onboarding/context.ts';
+import { presentationCommandFilter, startFeatureVisibility } from '../src/utils/featureVisibility.ts';
 import resGuide from '../src/response/resGuide.ts';
 
 // The Go parent owns disposable SQLite/miniredis and checks the final ledgers.
@@ -187,7 +188,18 @@ test('real bot HTTP bridge to isolated Go registration fixture', { skip: !proces
     assert.equal(after['onboarding.view'], before['onboarding.view']+probes, 'followup must not read the course again');
     const businessTotal = values => Object.entries(values).filter(([key]) => !key.startsWith('HTTP ')).reduce((sum, [, count]) => sum + count, 0);
     assert.equal(businessTotal(after) - businessTotal(before)-probes, early ? 6 : 4, 'only deliberate gameplay requests and replay checks');
-    assert.ok(after['HTTP /api/v1/content/tianshu'] > 1, 'real startup and send-time feature checks must run');
+    // The startup catalogue and event-bound player access have different lifetimes.
+    const policyPath = 'HTTP /api/v1/content/tianshu';
+    assert.ok(before[policyPath] >= 1, 'real startup catalogue must load');
+    const fresh = event('/新春');
+    await app.invoke(fresh, startFeatureVisibility);
+    const cached = await counts();
+    const allowed = (await app.invoke(fresh, () => presentationCommandFilter(fresh))).value;
+    assert.equal(allowed.known('/新春'), true);
+    assert.equal(allowed('/新春'), allowed('/我的活动'));
+    assert.equal(allowed('/无此活动测试指令'), false);
+    await app.invoke(fresh, () => presentationCommandFilter(fresh));
+    assert.equal((await counts())[policyPath], cached[policyPath] + 1, 'fresh event reads access exactly once');
     for (const bad of [{}, null, { ...view, status: 'exited' }, { ...view, actions: [{}, {}, {}] }]) {
       const parsed = parseRobotBusinessEnvelope({ success: true, branch: 'business', middleware, data: { committed: true }, onboarding: bad }, process.env.ONBOARDING_BRIDGE_BID, data => data);
       assert.equal(parsed.data.committed, true); assert.equal(parsed.onboardingPending, true); assert.equal(parsed.onboarding, undefined);
