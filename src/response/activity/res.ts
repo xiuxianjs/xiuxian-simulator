@@ -106,6 +106,7 @@ export default onResponse(selects, async e => {
       ? GUILD_ROWS
       : [
           ...(fishingBoss ? [{ label: '垂钓奇遇', command: fishingBoss, introduction: '上古龙鲤现身，查看挑战' }] : []),
+          ...(loaded.data.springVisible ? [{ label: '新春', command: '/新春', introduction: '仙岁长歌，每周点灯，旧事可补' }] : []),
           ...(loaded.data.planeActivityVisible ? [{ label: '时空活动', command: '/时空活动', introduction: '签到与时空任务' }] : []),
           ...PERSONAL_ROWS
         ]

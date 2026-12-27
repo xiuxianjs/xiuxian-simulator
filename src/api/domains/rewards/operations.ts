@@ -1981,7 +1981,7 @@ export const rewardsOperationDefinitions = {
     responseKind: 'json',
     responseEnvelope: true,
     pathParams: [{ schema: { type: 'integer', minimum: 1 }, name: 'id', required: true, style: 'simple', explode: false }],
-    queryParams: [{ schema: { type: 'string' }, name: 'month', required: false, style: 'form', explode: true }],
+    queryParams: [{ schema: { type: 'string' }, name: 'month', required: false, style: 'form', explode: true }, { schema: { type: 'string' }, name: 'notice', required: false, style: 'form', explode: true }],
     headerParams: [{ name: 'X-Request-ID', required: false, style: 'simple', explode: false }]
   },
   post_players_id_half_month_activity_sign: {

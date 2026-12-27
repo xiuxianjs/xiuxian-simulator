@@ -1,3 +1,4 @@
+import { setSpringHint } from '@src/utils/springHint';
 import { withBountyContinuation } from './bountyRecovery';
 import { withTribulationRecovery } from '@src/response-apps/tribulation/recovery';
 import { getCommandBusinessErrorMessage } from '@src/utils/commandError';
@@ -191,6 +192,8 @@ export async function finishRobotBusiness<T>(
   if (!result.success) {
     return { handled: true };
   }
+
+  if (result.springHint) { setSpringHint(event, result.springHint); }
 
   return {
     handled: false,
