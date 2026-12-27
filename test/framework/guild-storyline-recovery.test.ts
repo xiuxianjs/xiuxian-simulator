@@ -5,7 +5,7 @@ import { inspectMessage } from 'alemonjs/testing';
 import home from '../../src/response/guild/storyline/res';
 import challenge from '../../src/response/guild/storyline/challengeRes';
 import claim from '../../src/response/guild/storyline/claimRes';
-import { businessEnvelope, gameFixture } from './fixture';
+import { businessEnvelope, gameFixture, globalNavigationCommands } from './fixture';
 
 before(() => mock.timers.enable({ apis: ['setTimeout'] }));
 after(async () => { mock.timers.reset(); await shutdownLogger(); });
@@ -34,6 +34,12 @@ for (const entry of cases) for (const isPrivate of [false, true]) for (const mod
     const message = result.messages[0];
     const view = inspectMessage(message.nodes);
     assert.ok(view.text.includes(entry.reason));
+    assert.deepEqual(view.commands.slice(-5), globalNavigationCommands);
+    assert.ok(view.commands.includes("/宗门主线记录"));
+    assert.ok(view.commands.includes("/宗门主线"));
+    if (entry.reason.includes("次数已达上限")) assert.ok(view.text.includes("状态：今日挑战次数已达上限"));
+    if (entry.reason === "奖励已领取") assert.ok(view.text.includes("状态：已领取"));
+    if (entry.reason.includes("没有可领取")) assert.ok(view.text.includes("状态：暂无可领取奖励"));
     assert.ok(view.text.includes(entry.text));
     assert.ok(view.commands.includes(entry.expected));
     assert.ok(!view.commands.some(command => /^\/(?:宗门主线挑战|领取宗门主线奖励)(?:\s|$)/.test(command)));
@@ -80,7 +86,8 @@ for (const isPrivate of [false, true]) {
     assert.ok(view.text.includes('已领取第1关奖励，获得灵晶17'));
     assert.ok(view.text.includes('第2关领取中断：主线奖励配置不存在'));
     assert.ok(view.text.includes('后续中断不代表整批回滚'));
-    assert.deepEqual(view.commands.filter(command => command.includes('宗门主线')), ['/宗门主线']);
+    assert.ok(view.commands.includes('/宗门主线'));
+    assert.ok(!view.commands.some(command=>command.startsWith('/领取宗门主线奖励')));
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
   });
 }
@@ -94,6 +101,8 @@ for (const patch of [{ claimedStages: [] }, { claimedStages: [1, 1] }, { failedS
     const message = result.messages[0];
     const view = inspectMessage(message.nodes);
     assert.ok(view.text.includes('响应不完整'));
+    assert.ok(view.text.includes('结果待核对'));
+    assert.ok(view.commands.includes('/宗门主线记录'));
     assert.ok(!view.text.includes('获得灵晶17'));
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
   });

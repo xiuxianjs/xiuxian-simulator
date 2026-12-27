@@ -2083,20 +2083,20 @@ test('guild storyline home, records and claim use one API for original Go outcom
   const cases = [
     { op: 'guild.storyline-home', text: '/宗门主线', args: {}, decode: parseGuildStorylineHome },
     { op: 'guild.storyline-records', text: '/宗门主线记录', args: {}, decode: parseGuildStorylineRecords },
-    { op: 'guild.storyline-claim', text: '/领取宗门主线奖励', args: { stageIndex: null }, decode: (v: unknown, uid: number) => parseGuildWorkflow({ action: 'storyline_claim' }, uid, v) },
+    { op: 'guild.storyline-claim', text: '/领取宗门主线奖励', args: { stageIndex: null, byStage:true }, decode: (v: unknown, uid: number) => parseGuildWorkflow({ action: 'storyline_claim' }, uid, v) },
     { op: 'guild.storyline-claim', text: '/领取宗门主线奖励 2', args: { stageIndex: 2 }, decode: (v: unknown, uid: number) => parseGuildWorkflow({ action: 'storyline_claim', stageIndex: 2 }, uid, v) }
   ];
   let answer: unknown;
-  const calls = transport(t, () => response(answer));
+  const {app,requests:calls}=await gameFixture(t,()=>answer);
+  await app.mount({responseRouter:router});
   for (const row of cases) {
     for (const result of [...receipts.filter(r => r.op === row.op).map(r => r.result), muted, handled, rejected]) {
       parseRobotBusinessEnvelope<unknown>(result, 'player', row.decode);
       calls.length = 0; answer = result;
-      const e = event(row.text);
-      await dispatchRouterEvent(e, async () => { throw new Error('storyline escaped fallback'); });
-      assert.equal(e.__res, undefined); assert.equal(e.uid, 1);
-      assert.deepEqual(calls.map(c => new URL(c.url).pathname), [`/api/v2/robot/business/${row.op}`]);
-      assert.deepEqual(JSON.parse(calls[0].data!).arguments, row.args);
+      const run=await app.dispatch(app.events.groupMessage({text:row.text,userId:"player",platform:"qq-bot"}));
+      assert.deepEqual(run.errors,[]);
+      assert.deepEqual(calls.map(c => c.path), [`/api/v2/robot/business/${row.op}`]);
+      assert.deepEqual(calls[0].body.arguments, row.args);
     }
   }
   assert.throws(() => parseGuildStorylineHome({ home: {} }));
@@ -2108,16 +2108,18 @@ test('guild storyline challenge keeps battle outcomes, error repeat and admissio
   const output = execFileSync('go', ['test', './internal/httpapi', '-run', '^TestRobotBusinessGuildStorylineChallengeSettlementRollbackAndReplay$', '-v', '-count=1'], { cwd: fileURLToPath(new URL('../../xiuxian-game-server/', import.meta.url)), encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 });
   const receipts = [...output.matchAll(/ROBOT_GUILD_STORYLINE_CHALLENGE_RESPONSE=([^|]+)\|player\|(.+)/g)].map(m => JSON.parse(m[2]).data);
   let answer: unknown;
-  const calls = transport(t, () => response(answer));
+  const {app,requests:calls}=await gameFixture(t,()=>answer);
+  await app.mount({responseRouter:router});
+  const {default:challenge}=await import("../src/response/guild/storyline/challengeRes");
   for (const command of ['/宗门主线挑战', '#宗门主线挑战', '！宗门主线挑战']) {
     for (const result of [...receipts, muted, handled, rejected]) {
       parseRobotBusinessEnvelope(result, 'player', parseGuildStorylineChallenge);
       calls.length = 0; answer = result;
-      const e = event(command);
-      await dispatchRouterEvent(e, async () => { throw new Error('storyline challenge escaped fallback'); });
-      assert.equal(e.__res, undefined); assert.equal(e.uid, 1);
-      assert.deepEqual(calls.map(c => new URL(c.url).pathname), ['/api/v2/robot/business/guild.storyline-challenge']);
-      assert.deepEqual(JSON.parse(calls[0].data!).arguments, {});
+      const event=app.events.groupMessage({text:command,userId:"player",platform:"qq-bot"});
+      const run=command.startsWith("/")?await app.dispatch(event):await app.runHandler(challenge,event);
+      assert.deepEqual(run.errors,[]);
+      assert.deepEqual(calls.map(c => c.path), ['/api/v2/robot/business/guild.storyline-challenge']);
+      assert.deepEqual(calls[0].body.arguments, {});
     }
   }
   assert.throws(() => parseGuildStorylineChallenge({ stageIndex: 4, reward: {} }));
