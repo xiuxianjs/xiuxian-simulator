@@ -2022,7 +2022,8 @@ test('guild red packet reads, claim and recycle keep one API through all domain 
 
   for (const row of receipts) { parseRobotBusinessEnvelope<unknown>(row.result, 'player', value => decode(row.op, value)); }
   let answer: unknown;
-  const calls = transport(t, () => response(answer));
+  const {app,requests:calls}=await gameFixture(t,()=>answer);
+  await app.mount({responseRouter:router});
   const cases = [
     { op: 'guild.red-packets', text: '/宗门红包', args: {} },
     { op: 'guild.red-packets', text: '/宗门红包 99', args: {} },
@@ -2035,20 +2036,17 @@ test('guild red packet reads, claim and recycle keep one API through all domain 
   for (const row of cases) {
     for (const result of [...receipts.filter(r => r.op === row.op).map(r => r.result), muted, handled, rejected]) {
       calls.length = 0; answer = result;
-      const e = event(row.text);
-
-      await dispatchRouterEvent(e, async () => { throw new Error('guild red packet escaped fallback'); });
-      assert.equal(e.__res, undefined); assert.equal(e.uid, 1);
-      assert.deepEqual(calls.map(c => new URL(c.url).pathname), [`/api/v2/robot/business/${row.op}`]);
-      assert.deepEqual(JSON.parse(calls[0].data!).arguments, row.args);
+      const output=await app.dispatch(app.events.groupMessage({text:row.text,userId:"player",platform:"qq-bot"}));
+      assert.deepEqual(output.errors,[]);
+      assert.deepEqual(calls.map(c => c.path), [`/api/v2/robot/business/${row.op}`]);
+      assert.deepEqual(calls[0].body.arguments, row.args);
     }
   }
   calls.length = 0; answer = receipts.find(r => r.op === 'guild.red-packets' && !r.result.success)!.result;
-  const invalid = event('/宗门红包 1 多余');
-  await dispatchRouterEvent(invalid, async () => { throw new Error('invalid guild red packets escaped fallback'); });
-  assert.equal(invalid.__res, undefined);
-  assert.deepEqual(calls.map(c => new URL(c.url).pathname), ['/api/v2/robot/business/guild.red-packets']);
-  assert.deepEqual(JSON.parse(calls[0].data!).arguments, {});
+  const invalid=await app.dispatch(app.events.groupMessage({text:'/宗门红包 1 多余',userId:"player",platform:"qq-bot"}));
+  assert.deepEqual(invalid.errors,[]);
+  assert.deepEqual(calls.map(c => c.path), ['/api/v2/robot/business/guild.red-packets']);
+  assert.deepEqual(calls[0].body.arguments, {});
   assert.throws(() => parseGuildRedPackets({ hasGuild: true, packets: [] }));
   assert.throws(() => parseGuildMyRedPackets({ hasGuild: true, packets: [] }));
   assert.throws(() => parseGuildRedPacketSettlement({ packetId: 1, message: 'ok' }, '领取'));
@@ -2060,18 +2058,17 @@ test('red packet send keeps one API for usage, invalid inputs, settlement and ad
 
   for (const row of receipts) { parseRobotBusinessEnvelope(row, 'player', parseRobotGuildRedPacketSend); }
   let answer: unknown;
-  const calls = transport(t, () => response(answer));
+  const {app,requests:calls}=await gameFixture(t,()=>answer);
+  await app.mount({responseRouter:router});
   const commands = ['/发红包', '/发红包 灵石 5', '/发红包 金币 5 100', '/发红包 灵石 7 100', '/发红包 灵石 5 1', '/发红包 灵石 5.5 100', '/发红包 灵石 Infinity 100', '/发红包 灵石 0x5 1e2 多余', '/发红包 灵石 5 100', '/发红包 贡献点 5 100', '/发红包 spirits_crystal 5 100'];
 
   for (const command of commands) {
     for (const result of [...receipts, muted, handled, rejected]) {
       calls.length = 0; answer = result;
-      const e = event(command);
-
-      await dispatchRouterEvent(e, async () => { throw new Error('red packet send escaped fallback'); });
-      assert.equal(e.__res, undefined); assert.equal(e.uid, 1);
-      assert.deepEqual(calls.map(c => new URL(c.url).pathname), ['/api/v2/robot/business/guild.red-packet-send']);
-      assert.deepEqual(JSON.parse(calls[0].data!).arguments, guildRedPacketSendArguments(command.slice(1).split(/\s+/).slice(1)));
+      const output=await app.dispatch(app.events.groupMessage({text:command,userId:"player",platform:"qq-bot"}));
+      assert.deepEqual(output.errors,[]);
+      assert.deepEqual(calls.map(c => c.path), ['/api/v2/robot/business/guild.red-packet-send']);
+      assert.deepEqual(calls[0].body.arguments, guildRedPacketSendArguments(command.slice(1).split(/\s+/).slice(1)));
     }
   }
   assert.deepEqual(guildRedPacketSendArguments(['灵石', '0x5', '1e2']), { currency: '灵石', count: { text: '0x5', value: 5 }, amount: { text: '1e2', value: 100 } });

@@ -19,6 +19,7 @@ export function parseGuildMyRedPackets(data: unknown): GuildMyRedPacketsQueryDat
     value.packets.some(
       p => !p ||
         ![p.id, p.packetCount, p.perAmount, p.status, p.claimedCount, p.recycled, p.recycleAmount].every(Number.isSafeInteger) ||
+        (p.remainingAmount !== undefined && !Number.isSafeInteger(p.remainingAmount)) ||
         typeof p.currencyType !== 'string' ||
         typeof p.currencyName !== 'string' ||
         typeof p.statusText !== 'string' ||

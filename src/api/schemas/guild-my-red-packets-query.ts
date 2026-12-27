@@ -14,5 +14,6 @@ export interface GuildMyRedPacketsQueryData {
     statusText: string;
     canRecycle: boolean;
     recycleAmount: number;
+    remainingAmount?: number;
   }>;
 }
