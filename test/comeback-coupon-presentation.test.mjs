@@ -37,10 +37,10 @@ test('normal checkout shows both prices and lets the player change or remove a c
 });
 test('coupon list has no wallet funding buttons and expired offers cannot be selected', () => {
   const list = render({ ...quote, Due: 0, Tiers: [30], Offer: { ...offer, Package: 0 } }, true);
-  assert.match(list.text, /八折充值券 ×3/);
-  assert.match(list.text, /六折充值券 ×1/);
+  assert.match(list.text, /回归八折券 ×3/);
+  assert.match(list.text, /回归六折券 ×1/);
   assert.ok(!list.commands.some(c => c.startsWith('/充值 创世结晶')));
-  assert.match(render({ ...quote, Due: 0, Offer: undefined }, true).text, /暂无可用回归券/);
+  assert.match(render({ ...quote, Due: 0, Offer: undefined }, true).text, /暂无可用充值券/);
 });
 test('wallet protections, expiry and coupon history are reflected by the real buttons', () => {
   const discounted = { ...offer, WalletDue: 45360, EightDue: 0, Seconds: 60 };
@@ -59,14 +59,17 @@ test('wallet protections, expiry and coupon history are reflected by the real bu
   assert.ok(history.commands.includes('/我的优惠券'));
 });
 
-test('新春券单列封顶和原价，已选择时仍可改用别的券', () => {
-  const promotion = { ...offer, Spring: true, SpringDue: 61800 };
+test('除夕七折无封顶，周累充按实付预览，可切换回归券', () => {
+  const promotion = { ...offer, Spring: true, SpringDue: 45360, SpringOptions: [
+    { Key: 202705, Name: '除夕', Rate: 70, Due: 45360, Expiry: '02-06 23:59:59' }
+  ] };
   const list = render({ ...quote, Due: 0, Offer: { ...promotion, Package: 0 } }, true);
-  assert.match(list.text, /新春八折券 ×1 · 最多减 30 元/);
-  assert.doesNotMatch(list.text, /抵扣不限额/);
-  assert.ok(render({ ...quote, Offer: promotion }).commands.includes('/充值购买 5 新春八折'));
-  const selected = render({ ...quote, Due: 61800, Offer: { ...promotion, Selected: 2027, Saved: 3000 } });
-  assert.match(selected.text, /已选新春八折券 · 优惠 ¥30.00/);
-  assert.match(selected.text, /应付 618.00/);
+  assert.match(list.text, /除夕7折券 ×1/);
+  assert.match(list.text, /优惠不封顶/);
+  assert.ok(render({ ...quote, Offer: promotion }).commands.includes('/充值购买 5 除夕券'));
+  const selected = render({ ...quote, Due: 45360, WeeklyHint: '预计本周累充 ¥0.00 → ¥453.60', Offer: { ...promotion, Selected: 202705, Saved: 19440 } });
+  assert.match(selected.text, /已选除夕7折券 · 优惠 ¥194.40/);
+  assert.match(selected.text, /预计本周累充 ¥0.00 → ¥453.60/);
+  assert.match(selected.text, /应付 453.60/);
   assert.ok(selected.commands.includes('/充值购买 5 六折'));
 });

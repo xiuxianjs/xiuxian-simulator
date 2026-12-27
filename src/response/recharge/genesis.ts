@@ -29,6 +29,7 @@ type Offer = {
   Original: number;
 };
 type Quote = {
+  WeeklyHint?: string;
   History?: CouponRecord[];
   Offer?: Offer;
   Name: string;
@@ -164,6 +165,7 @@ export function genesisBubble(bid: string, { quote: q, ref, paid }: NonNullable<
         }
         if (offer.Selected || options.length) {
           lines.push('用券保留首充双倍资格。', '累计充值与返利按折后金额计算。');
+          if (typeof q.WeeklyHint === 'string' && q.WeeklyHint.length <= 80) lines.push(q.WeeklyHint);
         }
       }
       lines.push((offer?.Recommended && !offer.Selected ? '当前未用券 · 应付 ' : '应付 ') + money(q.Due) + ' 元', '结晶余额 ' + money(q.Balance));
