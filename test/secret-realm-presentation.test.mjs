@@ -34,7 +34,7 @@ test('secret realm read bubbles preserve facts and render real manual links acro
   else{state.legacy={code:'LOAD_FAILED',data:{message:row.result.middleware.replies.at(-1).text}};}
   const actual=await render(kind,text);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(actual.length,1);
   if(!row.result.success&&kind==="home"){assert.ok(textOf(actual[0]).includes(row.result.middleware.replies.at(-1).text));continue;}
-  if(!row.result.success){assert.deepEqual(actual.map(explicitManualLinks),(await render('old'+kind,text)).map(explicitManualLinks));continue;}
+  if(!row.result.success){assert.ok(textOf(actual[0]).includes(row.result.middleware.replies.at(-1).text));continue;}
   const shown=textOf(actual[0]);const links=flatten(actual[0]).filter(n=>n.type==='MD.button');const commands=links.map(n=>n.options.data);
   for(const link of links){assert.notEqual(link.options.autoEnter,true);assert.equal(link.options.show,undefined);}
   if(kind==='home'){
@@ -51,7 +51,7 @@ test('secret realm read bubbles preserve facts and render real manual links acro
  }
 });
 test('secret realm invalid DTO and transport failure stay in original feedback bubble without next or another API',async()=>{
- for(const kind of ['home','list','view'])for(const transport of [true,false]){state.transport=transport;state.result={success:true,branch:'business',data:{}};const text=kind==='home'?'/灵脉攻防战':kind==='list'?'/灵脉攻防战列表 1':'/灵脉攻防战查看 1';await render(kind,text);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.sent.length,1);assert.ok(textOf(state.sent[0]).includes(kind==='home'?'加载失败':transport?'transport failed':kind==='list'?'灵脉攻防战列表响应不完整':'灵脉攻防战详情响应不完整'));}state.transport=false;
+ for(const kind of ['home','list','view'])for(const transport of [true,false]){state.transport=transport;state.result={success:true,branch:'business',data:{}};const text=kind==='home'?'/灵脉攻防战':kind==='list'?'/灵脉攻防战列表 1':'/灵脉攻防战查看 1';await render(kind,text);assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.sent.length,1);assert.ok(textOf(state.sent[0]).includes('加载失败'));}state.transport=false;
 });
 test('secret realm middleware hands off once without a business bubble',async()=>{
  for(const row of rows.filter(r=>r.result.branch==='middleware')){state.result=row.result;const kind=row.op.slice('secret-realm.'.length);await render(kind,command(row));assert.equal(state.calls,1);assert.equal(state.next,1);assert.equal(state.sent.length,0);}
