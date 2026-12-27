@@ -87,6 +87,9 @@ for (const privateChat of [false, true]) {
     extra = [{ type: 'PENDING_FRIEND', count: 1 }, { type: 'MATURE_CAVE_PLOT', count: 2 }];
     const ripe = (await app.runHandler(handler, event())).messages[0];
 
+    const ripeText = inspectMessage(ripe.nodes).text;
+    assert.ok(ripeText.includes('‹日常›‹待办›‹天书›‹帮助›'));
+    assert.ok(ripeText.includes('点「日常」收获'));
     assert.ok(ripe.commands.includes('/好友申请'));
     assert.equal(ripe.commands.filter(c => c === '/一键日常').length, 1);
     assert.ok(!ripe.commands.includes('/一键打理灵田'));

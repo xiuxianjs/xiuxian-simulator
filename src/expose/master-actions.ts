@@ -338,7 +338,42 @@ export const masterActions = {
     '查询本人收到的待处理出师申请；出师申请记录可能复用，编号不能单独视作申请版本。',
     'master.graduation-accept',
     object({}),
-    object({ received: list(object({ id: integer, fromUserId: integer, fromName: text, fromRealm: text, createdAt: text })) }),
+    object({
+      received: list(
+        object(
+          {
+            id: integer,
+            fromUserId: integer,
+            fromName: text,
+            fromRealm: text,
+            createdAt: text,
+            graduation: object({
+              masterId: integer,
+              masterName: text,
+              masterRealm: text,
+              discipleId: integer,
+              discipleName: text,
+              discipleRealm: text,
+              progress: object({
+                relationDays: integer,
+                requiredRelationDays: integer,
+                activeDays: integer,
+                requiredActiveDays: integer,
+                interactionCount: integer,
+                requiredInteractionCount: integer,
+                targetRealm: text,
+                targetReached: boolean,
+                reachedGoldenCore: boolean,
+                breakthroughRewarded: boolean,
+                canGraduate: boolean,
+                statusText: text
+              })
+            })
+          },
+          ['graduation']
+        )
+      )
+    }),
     () => '/同意出师',
     data => proposalList(data),
     () => ({ discipleArg: '' })
