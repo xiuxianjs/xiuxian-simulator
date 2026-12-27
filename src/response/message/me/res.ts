@@ -134,8 +134,8 @@ export const showPlayerHome = (e: GameEvent, page: 'home' | 'center' | 'assets' 
         }
 
         const header = [
-          routine,
-          { label: '今日待办', command: '/任务面板 待办' },
+          { ...routine, label: '日常' },
+          { label: '待办', command: '/任务面板 待办' },
           { label: '天书', command: '/天书' },
           { label: '帮助', command: '/修仙帮助' }
         ];
@@ -191,7 +191,7 @@ export const showPlayerHome = (e: GameEvent, page: 'home' | 'center' | 'assets' 
                 if (button.command !== '/一键日常') {
                   return true;
                 }
-                contentMd.addText(button.label + ' · 点一键日常收获').addNewline();
+                contentMd.addText(button.label + ' · 点「日常」收获').addNewline();
 
                 return false;
               });
