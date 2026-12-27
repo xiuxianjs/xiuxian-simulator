@@ -14,13 +14,13 @@ after(async () => {
 test('交易记录完整和精简响应保留匿名、金额与翻页', async t => {
   const item = {
     listingId: 42, itemCategoryLabel: '材料', itemName: '玄铁', currencyName: '灵晶',
-    displayQuantity: 2, displayUnitPrice: 5, displayTotalPrice: 10, displayFee: 1, displaySellerReceive: 9,
+    displayQuantity: 2, displayUnitPrice: 5, displayTotalPrice: 10,
     createdAt: '2026-10-21T09:00:00+08:00'
   };
   const native = {
     id: 7, sellerUserId: 2, sellerName: '卖家修士', sellerExists: true, itemCategory: 'item',
     quantity: 2, unitPriceAmount: 5, totalPriceAmount: 10, currencyCode: 'SPIRIT_CRYSTAL',
-    feeAmount: 1, sellerReceivedAmount: 9, feeRate: '0.10'
+    feeAmount: 1, sellerReceivedAmount: 9, feeRate: '0.10', displayFee: 1, displaySellerReceive: 9
   };
   const paging = { total: 12, currentPage: 2, totalPages: 3 };
   const full = {
@@ -35,7 +35,7 @@ test('交易记录完整和精简响应保留匿名、金额与翻页', async t 
     ...paging,
     items: [
       { ...item, role: 'buy', counterpartyName: '卖家修士' },
-      { ...item, role: 'sell', listingId: 43, counterpartyName: '匿名' },
+      { ...item, role: 'sell', listingId: 43, counterpartyName: '匿名', displayFee: 1, displaySellerReceive: 9 },
       { ...item, role: 'buy', listingId: 44, counterpartyName: '999' }
     ]
   };

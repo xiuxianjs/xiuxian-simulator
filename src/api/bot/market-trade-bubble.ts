@@ -49,8 +49,8 @@ export function parseMarketTradesBubble(value: unknown) {
         displayQuantity: integer(item.displayQuantity),
         displayUnitPrice: integer(item.displayUnitPrice),
         displayTotalPrice: integer(item.displayTotalPrice),
-        displayFee: integer(item.displayFee),
-        displaySellerReceive: integer(item.displaySellerReceive),
+        displayFee: role === 'sell' ? integer(item.displayFee) : 0,
+        displaySellerReceive: role === 'sell' ? integer(item.displaySellerReceive) : 0,
         created_at: createdAt
       };
     })
