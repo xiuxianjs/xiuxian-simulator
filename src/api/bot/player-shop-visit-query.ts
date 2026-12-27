@@ -77,3 +77,67 @@ function isExactBalance(value: unknown): boolean {
     return false;
   }
 }
+
+/** QQ display facts. The shared V1 and Expose parser still accepts the full model. */
+export function parsePlayerShopBubble(value: unknown) {
+  const invalid = () => new Error('逛店响应不完整');
+
+  if (!record(value) || !record(value.currencies) || !record(value.shop) || !record(value.pagination) || !Array.isArray(value.items)) {
+    throw invalid();
+  }
+
+  const { shop, pagination, items, currencies } = value;
+  const { userId, heatScore, totalSales, ownerName, shopName, levelName, description } = shop;
+  const { currentPage, totalPages } = pagination;
+
+  if (
+    !integer(userId) ||
+    !integer(heatScore) ||
+    !integer(totalSales) ||
+    typeof ownerName !== 'string' ||
+    typeof shopName !== 'string' ||
+    typeof levelName !== 'string' ||
+    (description !== undefined && description !== null && typeof description !== 'string') ||
+    !integer(currentPage) ||
+    !integer(totalPages)
+  ) {
+    throw invalid();
+  }
+
+  return {
+    shop: { userId, heatScore, totalSales, ownerName, shopName, levelName, description },
+    pagination: { currentPage, totalPages },
+    currencies: {
+      spiritStone: exactInteger(currencies.spiritStone),
+      spiritsCrystal: exactInteger(currencies.spiritsCrystal),
+      spiritsMilk: exactInteger(currencies.spiritsMilk),
+      signInCoin: exactInteger(currencies.signInCoin),
+      towerScore: exactInteger(currencies.towerScore),
+      reputation: exactInteger(currencies.reputation),
+      tongxin: exactInteger(currencies.tongxin),
+      greenBottle: exactInteger(currencies.greenBottle)
+    },
+    items: items.map(item => {
+      if (!record(item)) {
+        throw invalid();
+      }
+      const { listingId, itemCategoryLabel, itemName, quantity, unitPriceAmount, currencyName, canPurchase } = item;
+      const attributeText = item.attributeText ?? (record(item.attributeView) ? item.attributeView.attrText : undefined);
+
+      if (
+        !integer(listingId) ||
+        !integer(quantity) ||
+        !integer(unitPriceAmount) ||
+        typeof itemCategoryLabel !== 'string' ||
+        typeof itemName !== 'string' ||
+        typeof currencyName !== 'string' ||
+        typeof canPurchase !== 'boolean' ||
+        (attributeText !== undefined && attributeText !== null && typeof attributeText !== 'string')
+      ) {
+        throw invalid();
+      }
+
+      return { listingId, itemCategoryLabel, itemName, quantity, unitPriceAmount, currencyName, canPurchase, attributeText };
+    })
+  };
+}

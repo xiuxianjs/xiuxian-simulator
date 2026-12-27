@@ -1,6 +1,6 @@
 import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
-import { parseBackendPlayerShopVisit } from '@src/api/bot/player-shop-visit-query';
+import { parsePlayerShopBubble } from '@src/api/bot/player-shop-visit-query';
 import { selects } from '@src/response/config';
 import { appendCurrencyCardToMd } from '@src/utils/currencyCardHelper';
 import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
@@ -39,8 +39,8 @@ export default onResponse(selects, async e => {
     const result = await runRobotBusiness(
       e,
       'player-shop.visit',
-      { mode: m ? 'visit' : 'usage', target, page: String(page) },
-      parseBackendPlayerShopVisit,
+      { mode: m ? 'visit' : 'usage', target, page: String(page), projection: 'bubble' },
+      parsePlayerShopBubble,
       next,
       async reply => {
         await sendFailure(reply.text);
@@ -53,9 +53,6 @@ export default onResponse(selects, async e => {
 
     const { shop, items: listings, pagination, currencies } = result.data;
 
-    if (!shop) {
-      throw new Error('店铺响应缺少店铺信息');
-    }
     const contentMd = Format.createMarkdown();
 
     appendCurrencyCardToMd(contentMd, currencies);
@@ -79,10 +76,9 @@ export default onResponse(selects, async e => {
         const typeLabel = it.itemCategoryLabel;
 
         const lines = [`【${it.listingId}】【${typeLabel}】 ${it.itemName} ×${it.quantity}`];
-        const extra = it.attributeView;
 
-        if (extra?.attrText) {
-          lines.push(`属性：${extra.attrText}`);
+        if (it.attributeText) {
+          lines.push(`属性：${it.attributeText}`);
         }
         lines.push(`单价：${it.unitPriceAmount} ${it.currencyName}`);
         contentMd.addBlockquote(createQuoteMarkdown(lines, canBuy ? [{ label: '购买', command: `/选购 ${it.listingId}` }] : []));
