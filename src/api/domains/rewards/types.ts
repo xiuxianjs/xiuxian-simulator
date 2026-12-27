@@ -359,7 +359,7 @@ export interface RewardsOperations {
   };
   get_players_id_half_month_activity: {
     path: { id: number };
-    query: { month?: string };
+    query: { notice?: string; month?: string };
     headers: { 'X-Request-ID'?: string };
     body: never;
     response: unknown;

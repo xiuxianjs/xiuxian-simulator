@@ -58,3 +58,15 @@ test('wallet protections, expiry and coupon history are reflected by the real bu
   assert.match(history.text, /388\.80/);
   assert.ok(history.commands.includes('/我的优惠券'));
 });
+
+test('新春券单列封顶和原价，已选择时仍可改用别的券', () => {
+  const promotion = { ...offer, Spring: true, SpringDue: 61800 };
+  const list = render({ ...quote, Due: 0, Offer: { ...promotion, Package: 0 } }, true);
+  assert.match(list.text, /新春八折券 ×1 · 最多减 30 元/);
+  assert.doesNotMatch(list.text, /抵扣不限额/);
+  assert.ok(render({ ...quote, Offer: promotion }).commands.includes('/充值购买 5 新春八折'));
+  const selected = render({ ...quote, Due: 61800, Offer: { ...promotion, Selected: 2027, Saved: 3000 } });
+  assert.match(selected.text, /已选新春八折券 · 优惠 ¥30.00/);
+  assert.match(selected.text, /应付 618.00/);
+  assert.ok(selected.commands.includes('/充值购买 5 六折'));
+});

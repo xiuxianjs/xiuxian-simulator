@@ -27,6 +27,8 @@ type Sign = { crystals: number; jade: number; fullAttendanceCrystals?: number };
 type SignResult = { signs: Array<Sign | null>; boxPool?: unknown[]; boxResult?: unknown[] };
 type Task = { name: string; action: string; tiers: Array<{ count: number; jade: number }> };
 type Overview = {
+  springSale?: boolean;
+  springNotice?: string;
   month: string;
   day: number;
   startsAt: string;
@@ -194,7 +196,7 @@ export default onResponse(selects, async event => {
 
     const overview = (await requestBackend(bid, 'get_players_id_half_month_activity', {
       path,
-      ...(mode === '记录' && value && monthPattern.test(value) ? { query: { month: value } } : {})
+      ...(mode === '记录' && value && monthPattern.test(value) ? { query: { month: value } } : !mode ? { query: { notice: '1' } } : {})
     })) as Overview;
 
     if (mode === '补签' || mode === '兑换') {
@@ -292,7 +294,8 @@ export default onResponse(selects, async event => {
                 ...(currency === 'JADE' ? [`余额：${overview.jade} 仙玉`] : []),
                 `时间：兑换至 ${formatGameTime(overview.endsAt, 'M 月 D 日 HH:mm')}`,
                 ...(!products.length ? ['状态：当前没有开放商品'] : [])
-              ]
+              ],
+              actions: overview.springSale ? [{ label: '新春折扣', command: '/新春 年货' }, ...(currency === 'SPIRIT_CRYSTAL' ? [{ label: '补齐套装', command: '/新春 补齐' }] : [])] : []
             },
             ...items
           ],
@@ -311,6 +314,8 @@ export default onResponse(selects, async event => {
       `时间：${formatGameTime(overview.startsAt, 'MM-DD HH:mm')} 至 ${formatGameTime(overview.endsAt, 'MM-DD HH:mm')}`,
       `进度：签到 ${signed}/7 · 当月仙玉 ${overview.jade}`
     ];
+
+    if (overview.springNotice) { lines.push('提醒：' + overview.springNotice); }
     const footer: BubbleAction[] = [];
 
     if (overview.task) {
@@ -346,7 +351,7 @@ export default onResponse(selects, async event => {
       lines.push('宝箱：签到凑齐 7 天可获得随机礼盒');
     }
 
-    return await send(buildBubble({ ...base, title: '半月活动', sections: [{ lines }], footer }));
+    return await send(buildBubble({ ...base, title: '半月活动', sections: [{ lines, actions: overview.springSale ? [{ label: '新春折扣', command: '/新春 年货' }, ...(overview.springNotice ? [{ label: '查看报价', command: '/新春 年货 5' }] : [])] : [] }], footer }));
   } catch (error) {
     return await send(errorBubble({ ...base, title: '半月活动', reason: `说明：${getCommandErrorMessage(error)}`, footer: [back] }), false);
   }

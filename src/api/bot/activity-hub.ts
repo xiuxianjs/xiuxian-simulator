@@ -17,6 +17,7 @@ export interface RobotActivityHub {
   giftCodesVisible: boolean;
   fishingBossEventId?: string;
   pursuitAvailable?: boolean;
+  springVisible?: boolean;
   planeActivityVisible?: boolean;
 }
 
@@ -63,6 +64,7 @@ export function parseRobotActivityHub(value: unknown): RobotActivityHub {
     giftCodesVisible: row.giftCodesVisible,
     fishingBossEventId: row.fishingBossEventId,
     pursuitAvailable: row.pursuitAvailable,
+    ...(row.springVisible === true ? { springVisible: true } : {}),
     planeActivityVisible: row.planeActivityVisible
   };
 }

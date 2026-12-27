@@ -1,8 +1,10 @@
 import { addOptions, createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
 import { Format } from 'alemonjs';
 
-type CouponRecord = { Rate: number; State: string; Date: string; Order: string; Original: number; Paid: number };
+type CouponRecord = { Spring?: boolean; Rate: number; State: string; Date: string; Order: string; Original: number; Paid: number };
 type Offer = {
+  Spring?: boolean;
+  SpringDue?: number;
   WalletDue?: number;
   Saved?: number;
   Seconds?: number;
@@ -57,8 +59,8 @@ export function parseGenesis(value: unknown) {
   if (
     offer &&
     (![offer.Eight, offer.Six, offer.Package, offer.EightDue, offer.SixDue, offer.Original].every(n => Number.isSafeInteger(n) && n >= 0) ||
-      ![0, 60, 80].includes(offer.Selected) ||
-      [offer.Saved, offer.WalletDue, offer.Seconds].some(n => n !== undefined && (!Number.isSafeInteger(n) || n < 0)) ||
+      ![0, 60, 80, 2027].includes(offer.Selected) || (offer.Spring !== undefined && typeof offer.Spring !== 'boolean') ||
+      [offer.Saved, offer.WalletDue, offer.Seconds, offer.SpringDue].some(n => n !== undefined && (!Number.isSafeInteger(n) || n < 0)) ||
       [offer.SixExpiry, offer.EightExpiry].some(v => v !== undefined && v !== '' && !/^\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(v)) ||
       !/^\d{2}-\d{2} \d{2}:\d{2}$/.test(offer.Expiry))
   ) {
@@ -92,7 +94,7 @@ export function genesisBubble(bid: string, { quote: q, ref, paid }: NonNullable<
     title = '购买成功';
     lines.push(q.Name, '已支付 ' + money(q.Due) + ' 创世结晶');
     if (offer?.Selected && offer.Saved) {
-      lines.push(`回归券已使用 · 已优惠 ¥${money(offer.Saved)}`);
+      lines.push(`${offer.Selected === 2027 ? '新春券' : '回归券'}已使用 · 已优惠 ¥${money(offer.Saved)}`);
     }
     lines.push('订单号：' + paid);
     rows.push([btn('到账明细', '/查询充值订单 ' + paid)]);
@@ -108,7 +110,7 @@ export function genesisBubble(bid: string, { quote: q, ref, paid }: NonNullable<
         if (offer.Selected) {
           lines.push(
             '套餐原价 ¥' + money(offer.Original),
-            `已选${offer.Selected === 60 ? '六' : '八'}折券${offer.Saved ? ' · 优惠 ¥' + money(offer.Saved) : ''}`
+            `已选${offer.Selected === 2027 ? '新春八' : offer.Selected === 60 ? '六' : '八'}折券${offer.Saved ? ' · 优惠 ¥' + money(offer.Saved) : ''}`
           );
           options.push(btn('不用券', '/充值购买 ' + offer.Package));
         } else if (offer.WalletDue && offer.WalletDue < offer.Original) {
@@ -120,10 +122,14 @@ export function genesisBubble(bid: string, { quote: q, ref, paid }: NonNullable<
         if (offer.Eight && offer.EightDue && offer.Selected !== 80) {
           options.push(btn('八折 ¥' + money(offer.EightDue), `/充值购买 ${offer.Package} 八折`));
         }
+        if (offer.Spring && offer.SpringDue && offer.Selected !== 2027) {
+          options.push(btn('新春 ¥' + money(offer.SpringDue), `/充值购买 ${offer.Package} 新春八折`));
+        }
+        if (offer.Spring) { lines.push('新春八折券最多减 30 元。'); }
         if (options.length) {
           rows.push(options);
         }
-        const retained = [offer.Six && !offer.SixDue && '六折券', offer.Eight && !offer.EightDue && '八折券'].filter(Boolean);
+        const retained = [offer.Spring && !offer.SpringDue && '新春券', offer.Six && !offer.SixDue && '六折券', offer.Eight && !offer.EightDue && '八折券'].filter(Boolean);
 
         if (retained.length) {
           lines.push(`${retained.join('、')}不比钱包价便宜，已为你保留。`);
@@ -153,7 +159,7 @@ export function genesisBubble(bid: string, { quote: q, ref, paid }: NonNullable<
     } else {
       lines.push('最近 12 张券的使用、占用与过期记录');
       for (const r of q.History) {
-        lines.push(`${r.Date} 领取 · ${r.Rate === 60 ? '六' : '八'}折 · ${r.State}`);
+        lines.push(`${r.Date} 领取 · ${r.Spring ? '新春八' : r.Rate === 60 ? '六' : '八'}折 · ${r.State}`);
         if (r.Order) {
           lines.push(`原价 ¥${money(r.Original)} · 折后 ¥${money(r.Paid)}`, '订单号：' + r.Order);
         }
@@ -169,7 +175,8 @@ export function genesisBubble(bid: string, { quote: q, ref, paid }: NonNullable<
       if (offer.Eight) {
         lines.push(`八折充值券 ×${offer.Eight}`, '有效至 ' + (offer.EightExpiry ?? offer.Expiry));
       }
-      lines.push('以上为北京时间。普通充值每单限用一张，抵扣不限额。', '不叠加钱包折扣，保留首充双倍资格。');
+      if (offer.Spring) { lines.push('新春八折券 ×1 · 最多减 30 元', '有效至 02-11 23:59:59'); }
+      lines.push(offer.Spring ? '以上为北京时间。普通充值每单限用一张。' : '以上为北京时间。普通充值每单限用一张，抵扣不限额。', '不叠加钱包折扣，保留首充双倍资格。');
     } else {
       lines.push('暂无可用回归券。');
     }

@@ -1,3 +1,4 @@
+import { takeSpringHint } from './springHint';
 import { commandText } from '@src/utils/commandPrefix';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { markPublicNavigation } from './publicNavigation';
@@ -294,6 +295,13 @@ export const FormatGui = (params: {
   } else if (content) {
     // 吸收外部传入的 Markdown 对象内容
     md.absorb(content);
+  }
+  const hint = takeSpringHint(getCurrentEvent());
+
+  if (hint) {
+    md.addNewline();
+    md.addText(hint + ' ');
+    md.addButton(markdownButtonLabel('九灯'), { data: commandText('新春 九灯') });
   }
   // nav
   if (nav) {
