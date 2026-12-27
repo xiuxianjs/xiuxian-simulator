@@ -12,6 +12,8 @@ export type OnboardingView = {
   version: number;
   title: string;
   lines: string[];
+  sinceCheckinMs?: number;
+  summary?: string[];
   feedback: string[];
   actions: { label: string; command: string }[];
   choiceBound?: boolean;
@@ -42,6 +44,8 @@ export function parseOnboarding(value: unknown): OnboardingView {
     (row.choiceBound === true && (row.status !== 'completed' || Number(row.version) < 1)) ||
     !lines(row.lines) ||
     !lines(row.feedback) ||
+    (row.sinceCheckinMs !== undefined && (!Number.isSafeInteger(row.sinceCheckinMs) || Number(row.sinceCheckinMs) < 0)) ||
+    (row.summary !== undefined && !lines(row.summary)) ||
     (row.branchMenu !== undefined &&
       (!row.branchMenu ||
         typeof row.branchMenu !== 'object' ||

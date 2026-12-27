@@ -19,6 +19,26 @@ export default async (event: GameEvent, result: RobotMiddlewareResult): Promise<
   // next lesson or request a promotion until the player taps the button.
   if (result.reason === 'GUIDE' && !action && result.replies.length) {
     for (const reply of result.replies) {
+      if (reply.buttons.some(button => button.command === '/引气入体')) {
+        const lines = [reply.heading, reply.text, reply.quote].filter((line): line is string => Boolean(line));
+        const buttons = reply.buttons.map(button => ({ ...button, autoEnter: true }));
+
+        await sendTeachingMessage(
+          event,
+          FormatGui({
+            isPrivate: event.isPrivate ?? event.name.startsWith('private.'),
+            bid: event.UserId,
+            title: reply.title,
+            content: Format.createMarkdown().addText(lines.join('\n')),
+            bar: buttons
+          }),
+          [reply.title, ...lines, ...buttons.map(button => button.command)],
+          undefined,
+          'arrival',
+          Promise.resolve(result.identity?.account.playerId ?? event.uid)
+        );
+        continue;
+      }
       // Use a dedicated bar so the default home shortcut cannot hide /我 (重试).
       await sendMiddlewareReply(event, { ...reply, buttons: reply.buttons.map(button => ({ ...button, autoEnter: true })) });
     }

@@ -6,17 +6,19 @@ const protectedCommand = (command: string) => /^\/主线扫荡\s/.test(command) 
 
 export const hasBoundReturnChoices = (view: OnboardingView): boolean => view.status === 'completed' && view.choiceBound === true && view.actions.some(button => protectedCommand(button.command));
 
-const immediateCommands = new Set(['/签到', '/查看主线 1', '/我的境界', '/我', '/任务面板', '/继续引导', '/退出引导', '/普攻', '/自动']);
+const immediateCommands = new Set(['/教学详情', '/签到', '/查看主线 1', '/我的境界', '/我', '/任务面板', '/继续引导', '/退出引导', '/普攻', '/自动']);
 
 export function onboardingKeyboard(buttons: { label: string; command: string }[][], view?: OnboardingView) {
   const group = Format.createButtonGroup();
 
   buttons.flat().forEach(button => {
     const confirmed =
-      view?.status === 'active' &&
+      (view?.status === 'active' || view?.status === 'soft') &&
       view.screen &&
       view.actions.some(a => a.command === button.command) &&
-      ((view.phase === 'explore' && /^\/(?:主线挑战 1-[123]|领取宝箱 1)$/.test(button.command)) ||
+      ((view.phase === 'chapter' && view.screen === 'chapter' && button.command === '/主线挑战 1-1') ||
+        (view.phase === 'realm' && view.screen === 'realm' && button.command === '/突破') ||
+        (view.phase === 'explore' && /^\/(?:主线挑战 1-[123]|领取宝箱 1)$/.test(button.command)) ||
         (view.phase === 'farm' && /^\/(?:主线挑战 1-1|主线扫荡 1-1 [1-9]\d{0,3})$/.test(button.command)) ||
         (view.phase === 'break' && button.command === '/突破' && view.screen === 'break'));
 

@@ -1,4 +1,5 @@
-import { guestStep, lessonResult } from './telemetry';
+import { randomUUID } from 'node:crypto';
+import { guestStep, lessonResult, teachingButtons } from './telemetry';
 import { trackAction } from '@src/analytics';
 import trackFeature, { trackFeatureOutcome } from '../mwFeatureTrack';
 import { getCommandPrefix, internalCommandText } from '@src/utils/commandPrefix';
@@ -36,7 +37,7 @@ const onboarding = createContext({
   scope: ['Platform', 'UserId'],
   expiresIn: '30m',
   onError: 'keep',
-  initialState: (payload: unknown) => ({ view: payload as OnboardingView }),
+  initialState: (payload: unknown) => payload as { view: OnboardingView; uid?: number; receiptId?: string },
   handlers: {
     async listen(event, state, action) {
       const gameEvent = event as GameEvent;
@@ -56,6 +57,19 @@ const onboarding = createContext({
       const command = canonical(text, getCommandPrefix());
       const buttonVersion = onboardingButtonVersion(gameEvent, getCommandPrefix());
 
+      if (command === '教学详情' && state.view.summary?.length && (buttonVersion === undefined || buttonVersion === state.view.version)) {
+        if (state.uid) {
+          gameEvent.uid = state.uid;
+          trackAction(state.uid, 'onboarding_detail', teachingCategory(state.view.phase), 'success', state.view.version, {
+            flow: 3,
+            receiptId: state.receiptId,
+            screen: state.view.screen
+          });
+        }
+        await showOnboarding(gameEvent, { ...state.view, summary: undefined });
+
+        return;
+      }
       if (isOnboardingResolution(command, state.view) && buttonVersion === undefined) {
         action.close();
         action.pass();
@@ -139,11 +153,31 @@ const onboarding = createContext({
         if (execute && uid !== null) {
           const receipt = result.success && result.branch === 'business' ? result.data : undefined;
 
+          trackAction(
+            uid,
+            'onboarding_button_action',
+            teachingCategory(state.view.phase),
+            receipt && ['success', 'pending'].includes(receipt.outcome ?? '') ? 'success' : 'fail',
+            buttonVersion ?? state.view.version,
+            {
+              flow: 3,
+              receiptId: state.receiptId,
+              screen: state.view.screen,
+              source: gameEvent.name.includes('interaction') ? 'interaction' : 'command',
+              outcome: receipt?.outcome ?? 'unknown',
+              next: receipt?.screen,
+              elapsedMs: Math.round(performance.now() - startedAt)
+            }
+          );
           lessonResult(uid, command, receipt, buttonVersion ?? state.view.version);
           trackFeature(gameEvent, Boolean(receipt && (!receipt.outcome || ['success', 'pending'].includes(receipt.outcome))), startedAt, uid);
         }
         if (!execute && uid !== null) {
-          trackAction(uid, 'onboarding_blocked', teachingCategory(state.view.phase), 'fail', state.view.version, { flow: 2, screen: state.view.screen });
+          trackAction(uid, 'onboarding_blocked', teachingCategory(state.view.phase), 'fail', state.view.version, {
+            flow: 3,
+            receiptId: state.receiptId,
+            screen: state.view.screen
+          });
         }
         if (result.success && result.branch === 'business') {
           if (!execute) {
@@ -170,8 +204,8 @@ const onboarding = createContext({
 
 export const onboardingContent = configureContext({ contexts: { onboarding } });
 
-export function listenOnboarding(view: OnboardingView): void {
-  onboarding.listen(view);
+export function listenOnboarding(view: OnboardingView, uid?: number, receiptId?: string): void {
+  onboarding.listen({ view, uid, receiptId });
 }
 
 type TeachingMessage = Parameters<ReturnType<typeof useMessage>[0]['send']>[0];
@@ -206,9 +240,13 @@ export async function sendTeachingMessage(
   afterDelivery?: (receipts: TeachingDelivery) => Promise<void>,
   phase = 'unknown',
   identity?: Promise<number | undefined>,
-  view?: OnboardingView
+  view?: OnboardingView,
+  receiptId = randomUUID()
 ): Promise<void> {
-  const [message] = useMessage(event);
+  let buttons: ReturnType<typeof teachingButtons> | undefined;
+  const [message] = useMessage(event, 'business', format => {
+    buttons = teachingButtons(format.value, view, phase);
+  });
   const deliveryContext = { platform: event.Platform, isPrivate: isPrivateEvent(event) };
   // A positive transport receipt does not mean the player read the message.
   const report = (format: 'bubble' | 'text', outcome: 'ok' | 'exception' | 'empty' | 'rejected') => {
@@ -225,11 +263,22 @@ export async function sendTeachingMessage(
 
         return;
       }
+      const meta = { flow: 3, receiptId, screen: view?.screen ?? phase, version: view?.version };
+
+      if (format === 'bubble') {
+        trackAction(uid, 'onboarding_screen', teachingCategory(phase), 'success', view?.version ?? 0, meta);
+        trackAction(
+          uid,
+          'onboarding_button_render',
+          teachingCategory(phase),
+          buttons && buttons.renderedActions === buttons.expectedActions ? 'success' : 'fail',
+          buttons?.rendered ?? 0,
+          { ...meta, ...buttons }
+        );
+      }
       trackAction(uid, `onboarding_${format}_delivery`, teachingCategory(phase), outcome === 'ok' ? 'success' : 'fail', 0, {
-        flow: 2,
+        ...meta,
         outcome,
-        screen: view?.screen ?? phase,
-        version: view?.version,
         status: view?.status,
         block: view?.blockReason,
         operation: view?.outcome,
@@ -294,6 +343,7 @@ export async function showOnboarding(event: GameEvent, view: OnboardingView, int
     ...view,
     title: await guideText(view.title),
     lines: await Promise.all(view.lines.map(guideText)),
+    summary: view.summary && (await Promise.all(view.summary.map(guideText))),
     feedback: await Promise.all(view.feedback.map(guideText))
   };
   if (introduction) {
@@ -309,8 +359,10 @@ export async function showOnboarding(event: GameEvent, view: OnboardingView, int
   if (introduction) {
     md.addBlockquote(createQuoteMarkdown(introduction.split('\n')));
   }
-  if (view.feedback.length) {
-    md.addBlockquote(createQuoteMarkdown(view.feedback.flatMap(line => line.split('\n'))));
+  const feedback = view.summary?.length ? view.summary : view.feedback;
+
+  if (feedback.length) {
+    md.addBlockquote(createQuoteMarkdown(feedback.flatMap(line => line.split('\n'))));
   }
   const displayLines = view.branchMenu ? [] : onboardingDisplayLines(view);
 
@@ -325,11 +377,12 @@ export async function showOnboarding(event: GameEvent, view: OnboardingView, int
   }
   const active = view.status === 'active' || view.status === 'soft';
   const buttons = onboardingFooter(view);
+  const receiptId = randomUUID();
 
   // Each action opens a fresh Context instance; carry the current server view
   // explicitly instead of assuming state survives a handler transition.
   if (active) {
-    listenOnboarding(view);
+    listenOnboarding(view, event.uid, receiptId);
   } else {
     onboarding.cancel();
   }
@@ -367,7 +420,8 @@ export async function showOnboarding(event: GameEvent, view: OnboardingView, int
     undefined,
     view.phase,
     undefined,
-    view
+    view,
+    receiptId
   );
 }
 

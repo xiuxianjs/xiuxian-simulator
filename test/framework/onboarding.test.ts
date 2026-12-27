@@ -567,7 +567,7 @@ test('注册后的引气预览复用一次身份解析，气泡发送失败只�
   await new Promise<void>(resolve => setImmediate(resolve));
   assert.deepEqual(requests.map(r => r.path.split('/').at(-1)), ['account.register', 'identity']);
   assert.deepEqual(batches.map(e => [e.action ?? e.feature_name, e.uid, e.result ?? e.success]), [
-    ['创建角色', 42, true], ['onboarding_bubble_delivery', 42, 'fail'], ['onboarding_text_delivery', 42, 'success']
+    ['创建角色', 42, true], ['onboarding_screen',42,'success'], ['onboarding_button_render',42,'success'], ['onboarding_bubble_delivery', 42, 'fail'], ['onboarding_text_delivery', 42, 'success']
   ]);
   assert.ok(!JSON.stringify(batches).includes('青禾'));
 });
@@ -619,11 +619,15 @@ test('引气后签到与查看首章自动发送，教学指令只上报一次�
   assert.deepEqual(batches.filter(e => e.feature_name).map(e => [e.feature_name, e.uid, e.success]), [['签到', 1, true]]);
   assert.deepEqual(batches.filter(e => e.action).map(e => [e.action, e.category, e.result, e.uid]), [
     ['onboarding_arrival', '教学/entered', 'success', 1],
+    ['onboarding_screen','教学/checkin','success',1], ['onboarding_button_render','教学/checkin','success',1],
     ['onboarding_bubble_delivery', '教学/checkin', 'success', 1],
+    ['onboarding_button_action','教学/checkin','success',1],
     ['onboarding_operation', '教学/checkin', 'success', 1],
+    ['onboarding_screen','教学/chapter','success',1], ['onboarding_button_render','教学/chapter','success',1],
     ['onboarding_bubble_delivery', '教学/chapter', 'fail', 1],
     ['onboarding_text_delivery', '教学/chapter', 'success', 1],
     ['onboarding_blocked', '教学/chapter', 'fail', 1],
+    ['onboarding_screen','教学/chapter','success',1], ['onboarding_button_render','教学/chapter','success',1],
     ['onboarding_bubble_delivery', '教学/chapter', 'fail', 1],
     ['onboarding_text_delivery', '教学/chapter', 'fail', 1]
   ]);
@@ -758,3 +762,52 @@ for (const [label, command, text] of [
     assert.ok(JSON.stringify(buttons).includes(label));
   });
 }
+
+test('V3 暂离接续后五步直达首突，明细只读，逐屏核对实际按钮和送达', async t => {
+  const commands = ['/签到','/主线挑战 1-1','/领取宝箱 1','/主线扫荡 1-1 7','/突破'];
+  const screens = ['checkin','chapter','explore_1','farm','realm','breakthrough_done'];
+  const view = (i: number): OnboardingView => ({
+    ...initial, status:'soft', phase: i === 5 ? 'rest' : screens[i].split('_')[0], screen:screens[i],
+    version:i+10, outcome:i ? 'success' : undefined, title:screens[i],
+    sinceCheckinMs:i===5?95000:undefined,
+    summary:[1,2,5].includes(i) ? ['结算摘要'] : undefined, feedback:['完整明细'],
+    actions:[{label:'操作',command:commands[i] ?? '/闭关'}]
+  });
+  assert.throws(()=>parseOnboarding({...view(1),summary:[{}]}));
+  let index = 0;
+  const {app,requests} = await gameFixture(t, r => businessEnvelope(r.bid,view(++index)),200,
+    {analytics_api_url:'https://analytics.invalid',analytics_api_key:'offline-key'});
+  await app.mount({ responseContent:onboardingContent });
+  const batches = captureTeachingEvents(t);
+  const event = (text: string) => Object.assign(app.events.groupMessage({text,platform:'qq-bot'}),{BotId:'100017',uid:1});
+  const start = event('/我');
+  let message = (await app.invoke(start,()=>showOnboarding(start as GameEvent,view(0)))).messages[0];
+  for (const command of commands) {
+    const buttons = message.nodes.flatMap(node => node.type === 'ButtonGroup' || node.type === 'BT.group' ? node.value.flatMap(row => row.value) : []);
+    assert.equal(buttons.find(b => b.options?.data === command)?.options?.autoEnter,true,command);
+    message=(await app.dispatch(event(command))).messages[0];
+    if ([1,2,5].includes(index)) {
+      assert.match(message.text,/结算摘要/);
+      assert.doesNotMatch(message.text,/完整明细/);
+      assert.match(JSON.stringify(message.nodes),/教学详情/);
+      const count=requests.length;
+      message=(await app.dispatch(event('/教学详情'))).messages[0];
+      assert.match(message.text,/完整明细/);
+      assert.equal(requests.length,count);
+    }
+  }
+  assert.deepEqual(requests.map(r=>r.body.arguments),commands.map((command,i)=>({version:i+10,command})));
+  t.mock.timers.tick(8000);
+  await new Promise<void>(resolve=>setImmediate(resolve));
+  const details=(name:string)=>batches.filter(e=>e.action===name).map(e=>JSON.parse(String(e.detail)));
+  const renders=details('onboarding_button_render');
+  assert.equal(renders.length,9);
+  assert.ok(renders.every(row=>row.flow===3 && row.renderedActions===row.expectedActions && row.rendered>=2));
+  assert.equal(renders[1].renderedActions,1);
+  assert.deepEqual(renders.map(r=>r.receiptId),details('onboarding_bubble_delivery').map(r=>r.receiptId));
+  assert.deepEqual(details('onboarding_button_action').map(d=>d.screen),screens.slice(0,-1));
+  assert.deepEqual(details('onboarding_breakthrough').map(d=>d.sinceCheckinMs),[95000]);
+  assert.deepEqual(details('onboarding_button_action').map(d=>d.receiptId),[0,2,4,5,6].map(i=>renders[i].receiptId));
+  assert.equal(details('onboarding_detail').length,3);
+  assert.doesNotMatch(JSON.stringify(batches),/完整明细|结算摘要|宋玉/);
+});

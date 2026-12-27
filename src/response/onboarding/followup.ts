@@ -48,7 +48,7 @@ export async function sendOnboardingFollowup(
   const active = !pending && (view.status === 'active' || view.status === 'soft');
 
   if (active) {
-    listenOnboarding(view);
+    listenOnboarding(view, event.uid);
   }
   const native = !pending && !view.branchMenu && event.Platform === 'qq-bot' && (active || hasBoundReturnChoices(view));
   const bubble = FormatGui({
