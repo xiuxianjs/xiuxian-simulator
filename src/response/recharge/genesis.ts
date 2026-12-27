@@ -1,8 +1,19 @@
 import { addOptions, createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
 import { Format } from 'alemonjs';
 
-type CouponRecord = { Rate: number; State: string; Date: string; Order: string; Original: number; Paid: number };
+type SpringOption = { Key: number; Name: string; Rate: number; Due: number; Expiry: string };
+const holidays = ['开街', '元旦', '腊八', '小年', '除夕', '初一', '元宵'];
+const validSpring = (v: SpringOption) => v && Number.isInteger(v.Key) && v.Key >= 202701 && v.Key <= 202707 &&
+  v.Name === holidays[v.Key - 202701] && [70, 80, 85, 88, 90].includes(v.Rate) && Number.isSafeInteger(v.Due) && v.Due >= 0 &&
+  /^\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/u.test(v.Expiry);
+const springLabel = (v: SpringOption) => v.Name + v.Rate / 10 + '折券';
+
+type CouponRecord = { Festival?: string; Spring?: boolean; Rate: number; State: string; Date: string; Order: string; Original: number; Paid: number };
 type Offer = {
+  SpringOptions?: SpringOption[];
+  Recommended?: number;
+  Spring?: boolean;
+  SpringDue?: number;
   WalletDue?: number;
   Saved?: number;
   Seconds?: number;
@@ -45,7 +56,7 @@ export function parseGenesis(value: unknown) {
       q.History.length > 12 ||
       q.History.some(
         r => !r ||
-          ![60, 80].includes(r.Rate) ||
+          (r.Spring ? !holidays.includes(r.Festival ?? '') || ![70, 80, 85, 88, 90].includes(r.Rate) : ![60, 80].includes(r.Rate)) ||
           !['订单占用', '已支付待发放', '已使用', '已退款', '待核对', '已过期'].includes(r.State) ||
           !/^\d{4}-\d{2}-\d{2}$/.test(r.Date) ||
           !/^([A-Za-z0-9_-]{1,64})?$/.test(r.Order) ||
@@ -57,8 +68,12 @@ export function parseGenesis(value: unknown) {
   if (
     offer &&
     (![offer.Eight, offer.Six, offer.Package, offer.EightDue, offer.SixDue, offer.Original].every(n => Number.isSafeInteger(n) && n >= 0) ||
-      ![0, 60, 80].includes(offer.Selected) ||
-      [offer.Saved, offer.WalletDue, offer.Seconds].some(n => n !== undefined && (!Number.isSafeInteger(n) || n < 0)) ||
+      (offer.SpringOptions !== undefined &&
+        (!Array.isArray(offer.SpringOptions) || offer.SpringOptions.length > 2 || !offer.SpringOptions.every(validSpring))) ||
+      (!!offer.Spring !== !!offer.SpringOptions?.length) ||
+      (![0, 60, 80].includes(offer.Selected) && !offer.SpringOptions?.some(c => c.Key === offer.Selected && c.Due > 0 && c.Due === q.Due)) ||
+      (offer.Spring !== undefined && typeof offer.Spring !== 'boolean') ||
+      [offer.Saved, offer.WalletDue, offer.Seconds, offer.SpringDue].some(n => n !== undefined && (!Number.isSafeInteger(n) || n < 0)) ||
       [offer.SixExpiry, offer.EightExpiry].some(v => v !== undefined && v !== '' && !/^\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(v)) ||
       !/^\d{2}-\d{2} \d{2}:\d{2}$/.test(offer.Expiry))
   ) {
@@ -82,6 +97,10 @@ export function genesisBubble(bid: string, { quote: q, ref, paid }: NonNullable<
   const lines: string[] = [];
   const rows: ReturnType<typeof btn>[][] = [];
   const offer = q.Offer;
+  const springs = offer?.SpringOptions ?? [];
+  const paymentLabel = offer?.Recommended ? ' ¥' + money(q.Due) : '';
+  const selected = springs.find(c => c.Key === offer?.Selected);
+  const selectedLabel = selected ? springLabel(selected) : offer?.Selected === 60 ? '回归六折券' : '回归八折券';
   const back = btn('返回充值', '/充值');
   const orders = btn('我的订单', '/我的订单');
   const coupons = btn('我的优惠券', '/我的优惠券');
@@ -92,7 +111,7 @@ export function genesisBubble(bid: string, { quote: q, ref, paid }: NonNullable<
     title = '购买成功';
     lines.push(q.Name, '已支付 ' + money(q.Due) + ' 创世结晶');
     if (offer?.Selected && offer.Saved) {
-      lines.push(`回归券已使用 · 已优惠 ¥${money(offer.Saved)}`);
+      lines.push(`${selectedLabel}已使用 · 已优惠 ¥${money(offer.Saved)}`);
     }
     lines.push('订单号：' + paid);
     rows.push([btn('到账明细', '/查询充值订单 ' + paid)]);
@@ -108,39 +127,54 @@ export function genesisBubble(bid: string, { quote: q, ref, paid }: NonNullable<
         if (offer.Selected) {
           lines.push(
             '套餐原价 ¥' + money(offer.Original),
-            `已选${offer.Selected === 60 ? '六' : '八'}折券${offer.Saved ? ' · 优惠 ¥' + money(offer.Saved) : ''}`
+            `已选${selectedLabel}${offer.Saved ? ' · 优惠 ¥' + money(offer.Saved) : ''}`
           );
           options.push(btn('不用券', '/充值购买 ' + offer.Package));
         } else if (offer.WalletDue && offer.WalletDue < offer.Original) {
           lines.push('套餐原价 ¥' + money(offer.Original) + ' · 已享钱包折扣');
         }
-        if (offer.Six && offer.SixDue && offer.Selected !== 60) {
-          options.push(btn('六折 ¥' + money(offer.SixDue), `/充值购买 ${offer.Package} 六折`));
+        const choices = [
+          ...springs.map(c => ({ key: c.Key, due: c.Due, name: springLabel(c), token: c.Name + '券' })),
+          ...(offer.Six ? [{ key: 60, due: offer.SixDue, name: '回归六折券', token: '六折' }] : []),
+          ...(offer.Eight ? [{ key: 80, due: offer.EightDue, name: '回归八折券', token: '八折' }] : [])
+        ];
+        const best = choices.find(c => c.key === offer.Recommended && c.due > 0);
+
+        if (best && best.key !== offer.Selected) {
+          lines.push('推荐：' + best.name + ' · 券后 ¥' + money(best.due), '点击下方优惠券切换价格。');
         }
-        if (offer.Eight && offer.EightDue && offer.Selected !== 80) {
-          options.push(btn('八折 ¥' + money(offer.EightDue), `/充值购买 ${offer.Package} 八折`));
+        for (const c of choices) {
+          if (c.due && c.key !== offer.Selected) {
+            const option = btn(c.name + ' ¥' + money(c.due), '/充值购买 ' + offer.Package + ' ' + c.token);
+
+            if (c === best) {
+              options.unshift(option);
+            } else {
+              options.push(option);
+            }
+          }
         }
-        if (options.length) {
-          rows.push(options);
+        for (const option of options) {
+          rows.push([option]);
         }
-        const retained = [offer.Six && !offer.SixDue && '六折券', offer.Eight && !offer.EightDue && '八折券'].filter(Boolean);
+        const retained = choices.filter(c => !c.due).map(c => c.name);
 
         if (retained.length) {
           lines.push(`${retained.join('、')}不比钱包价便宜，已为你保留。`);
         }
         if (offer.Selected || options.length) {
-          lines.push('用券保留首充双倍资格，充值进度按折后金额计算。');
+          lines.push('用券保留首充双倍资格。', '累计充值与返利按折后金额计算。');
         }
       }
-      lines.push('应付 ' + money(q.Due) + ' 元', '结晶余额 ' + money(q.Balance));
+      lines.push((offer?.Recommended && !offer.Selected ? '当前未用券 · 应付 ' : '应付 ') + money(q.Due) + ' 元', '结晶余额 ' + money(q.Balance));
     }
     const seconds = offer?.Seconds ?? 180;
     const deadline = seconds < 180 ? `${seconds} 秒` : '3 分钟';
-    const methods = [btn('现金支付', '/创世结晶 现金 ' + ref)];
+    const methods = [btn('现金支付' + paymentLabel, '/创世结晶 现金 ' + ref)];
 
     if (!q.Yuan && q.Balance >= q.Due) {
       lines.push(`请在 ${deadline}内确认，结晶支付将立即扣除 ${money(q.Due)} 结晶。`);
-      methods.push(btn('结晶支付', '/创世结晶 结晶 ' + ref));
+      methods.push(btn('结晶支付' + (paymentLabel ? ' ' + money(q.Due) : ''), '/创世结晶 结晶 ' + ref));
     } else {
       lines.push(`请在 ${deadline}内确认支付。`);
     }
@@ -153,7 +187,7 @@ export function genesisBubble(bid: string, { quote: q, ref, paid }: NonNullable<
     } else {
       lines.push('最近 12 张券的使用、占用与过期记录');
       for (const r of q.History) {
-        lines.push(`${r.Date} 领取 · ${r.Rate === 60 ? '六' : '八'}折 · ${r.State}`);
+        lines.push(`${r.Date} 领取 · ${r.Spring ? r.Festival + String(r.Rate / 10) : r.Rate === 60 ? '回归六' : '回归八'}折 · ${r.State}`);
         if (r.Order) {
           lines.push(`原价 ¥${money(r.Original)} · 折后 ¥${money(r.Paid)}`, '订单号：' + r.Order);
         }
@@ -164,14 +198,17 @@ export function genesisBubble(bid: string, { quote: q, ref, paid }: NonNullable<
     title = '我的优惠券';
     if (offer) {
       if (offer.Six) {
-        lines.push(`六折充值券 ×${offer.Six}`, '有效至 ' + (offer.SixExpiry ?? offer.Expiry));
+        lines.push(`回归六折券 ×${offer.Six}`, '有效至 ' + (offer.SixExpiry ?? offer.Expiry));
       }
       if (offer.Eight) {
-        lines.push(`八折充值券 ×${offer.Eight}`, '有效至 ' + (offer.EightExpiry ?? offer.Expiry));
+        lines.push(`回归八折券 ×${offer.Eight}`, '有效至 ' + (offer.EightExpiry ?? offer.Expiry));
       }
-      lines.push('以上为北京时间。普通充值每单限用一张，抵扣不限额。', '不叠加钱包折扣，保留首充双倍资格。');
+      for (const c of springs) {
+        lines.push(springLabel(c) + ' ×1', '有效至 ' + c.Expiry);
+      }
+      lines.push('以上为北京时间 · 仅限普通充值。', '每单限一张，优惠不封顶。', '不叠加钱包折扣，保留首充双倍资格。');
     } else {
-      lines.push('暂无可用回归券。');
+      lines.push('暂无可用充值券。');
     }
     if (q.History?.some(r => r.State === '订单占用')) {
       lines.push('有券被待支付订单占用，订单关闭后在有效期内可继续使用。');

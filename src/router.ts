@@ -719,6 +719,7 @@ export function createGameRouter() {
       () => import('@src/response/fishing/res')
     );
     xiuxian.use(['时空活动', '位面活动'], () => import('@src/response/planeActivity/res'));
+    xiuxian.use('新春', () => import('@src/response/springFestival/res'));
     xiuxian.use('半月活动', () => import('@src/response/halfMonthActivity/res'));
 
     {

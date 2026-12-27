@@ -13,7 +13,7 @@ import { logger } from 'alemonjs';
 import { trackTeachingReceipt } from '@src/analytics';
 import { parseOnboarding, type OnboardingView } from './onboarding';
 
-export type RobotBusinessFollowup = { onboarding?: OnboardingView; onboardingPending?: boolean };
+export type RobotBusinessFollowup = { springHint?: string; onboarding?: OnboardingView; onboardingPending?: boolean };
 
 // Backoff for waiting on the caller's own in-flight idempotency reservation.
 // The server holds it for the duration of one request (typically 2-3s here).
@@ -454,6 +454,7 @@ export type RobotBusinessOperation =
   | 'personal-history.story'
   | 'personal-history.memories'
   | 'activity.hub'
+  | 'activity.spring'
   | 'newcomer-activity.overview'
   | 'newcomer-activity.claim-task'
   | 'encyclopedia.browse'
@@ -698,7 +699,7 @@ export async function requestRobotBusiness<T>(
   if (suggestsTargets) {
     delete input.channelId;
   }
-  if (event.Target?.scope === 'group' && (suggestsTargets || operation === 'daily-fortune.claim' || operation === 'wanhuafang.command')) {
+  if (event.Target?.scope === 'group' && (suggestsTargets || operation === 'activity.spring' || operation === 'daily-fortune.claim' || operation === 'wanhuafang.command')) {
     input.channelId = event.Target.targetId;
   }
   const parameters = {
@@ -842,6 +843,10 @@ export function parseRobotBusinessEnvelope<T>(
   // Public entries may complete without an existing actor; identity.playerId stays null.
   const data = decode(result.data, uid ?? 0);
   const followup: RobotBusinessFollowup = {};
+
+  if (typeof result.springHint === 'string' && /^新春：[一-龥， ·]{1,64}$/u.test(result.springHint)) {
+    followup.springHint = result.springHint;
+  }
 
   if (result.onboardingPending !== undefined && result.onboardingPending !== false) {
     followup.onboardingPending = true;

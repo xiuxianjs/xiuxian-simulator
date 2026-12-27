@@ -455,6 +455,7 @@ const additionalCommands: ReadonlyArray<readonly [string, readonly string[]]> = 
       '关闭每日机缘',
       '我的奇遇',
       '奇遇选择',
+      '新春',
       '半月活动',
       '半月活动 签到',
       '半月活动 补签',
