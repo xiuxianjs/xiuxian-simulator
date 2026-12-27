@@ -1,4 +1,9 @@
 {
+  "alemonjs": {
+    "config": [
+      { "name": "spring_staging", "type": "boolean", "label": "春节独立测试服（仅 alemon-dev）" }
+    ]
+  },
   "author": "ningmengchongshui",
   "dependencies": {
     "@noble/hashes": "1.8.0",
