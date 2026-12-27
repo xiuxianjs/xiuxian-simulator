@@ -1,6 +1,6 @@
 import { formatGameTime } from '@src/utils/gameTime';
 import { useMessage } from '@src/utils/useMessage';
-import { parseBackendMarketTrades } from '@src/api/bot/queries';
+import { parseMarketTradesBubble } from '@src/api/bot/market-trade-bubble';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
@@ -49,9 +49,16 @@ export default onResponse(selects, async e => {
   let loaded;
 
   try {
-    loaded = await runRobotBusiness(e, 'market.records', { mode: query.mode, page: String(query.page) }, parseBackendMarketTrades, next, async reply => {
-      await sendFailure(reply.text);
-    });
+    loaded = await runRobotBusiness(
+      e,
+      'market.records',
+      { mode: query.mode, page: String(query.page), projection: 'bubble' },
+      parseMarketTradesBubble,
+      next,
+      async reply => {
+        await sendFailure(reply.text);
+      }
+    );
   } catch (error) {
     logger.error('查看我的交易记录失败:', error);
     await sendFailure('查看我的交易记录失败，请稍后再试');
@@ -97,10 +104,7 @@ export default onResponse(selects, async e => {
   data.rows.forEach(r => {
     const isBuy = r.role === 'buy';
     const action = isBuy ? '买入' : '卖出';
-    const sellerName = r.seller?.name ?? String(r.sellerUserId);
-    // 买家匿名：交易记录中不暴露买家身份
-    const buyerName = '匿名';
-    const partnerName = isBuy ? sellerName : buyerName;
+    const partnerName = r.counterpartyName;
     const time = formatGameTime(r.created_at);
     const currencyName = r.currencyName;
     const quantity = r.displayQuantity;
