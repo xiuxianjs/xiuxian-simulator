@@ -145,6 +145,7 @@ test('珍宝楼鱼类沿用挂单行格式，查看页按挂单编号读取精�
   };
   const unavailable = { ...fish, listingId: 802, itemName: '青背鲫', catchId: 'ff_' + 'b'.repeat(32), weightG: 178, canPurchase: false,
     purchaseUnavailableReason: '商品仍在公示期' };
+  let compact = false;
   const { app, requests } = await gameFixture(t, request => {
     if (request.path.endsWith('/market.browse')) {
       return businessEnvelope(request.bid, browse(1, [item, fish, unavailable]));
@@ -153,6 +154,17 @@ test('珍宝楼鱼类沿用挂单行格式，查看页按挂单编号读取精�
       return businessEnvelope(request.bid, { ...fish, fishRealmName: '筑基' });
     }
     assert.ok(request.path.endsWith('/market.my-listings'));
+    if (compact) {
+      return businessEnvelope(request.bid, {
+        items: [item, fish].map(row => ({
+          listingId: row.listingId, itemCategory: row.itemCategory, itemCategoryLabel: row.itemCategoryLabel,
+          itemName: row.itemName, quantity: row.quantity, unitPriceAmount: row.unitPriceAmount,
+          totalPriceAmount: row.unitPriceAmount * row.quantity, currencyName: row.currencyName,
+          displayTime: row.expiresAt ?? row.createdAt, weightG: row.weightG, lockTag: ''
+        })),
+        pagination: { currentPage: 1, totalPages: 2 }
+      });
+    }
 
     return businessEnvelope(request.bid, {
       items: [item, fish].map(row => ({ ...row, totalPriceAmount: row.unitPriceAmount * row.quantity, lockTag: '', lockedUntil: null, status: 1 })),
@@ -178,6 +190,8 @@ test('珍宝楼鱼类沿用挂单行格式，查看页按挂单编号读取精�
   assert.ok(detailCommand);
   const detailPage = await render(handler, detailCommand);
   const myPage = await render(myListings, '/我的上架');
+  compact = true;
+  assert.deepEqual(await render(myListings, '/我的上架'), myPage);
 
   if (process.env.FISH_MARKET_LIST_CAPTURE_OUTPUT) {
     writeFileSync(process.env.FISH_MARKET_LIST_CAPTURE_OUTPUT, JSON.stringify({
@@ -219,7 +233,7 @@ test('珍宝楼鱼类沿用挂单行格式，查看页按挂单编号读取精�
   assert.ok(!publicPage.commands.some(command => command.startsWith('/选购 802')));
   assert.ok(publicPage.commands.includes('/珍宝楼 查看鱼类 802'));
   assert.deepEqual(requests.map(request => request.body.arguments), [
-    { view: 'browse', projection: 'bubble', categoryType: '', categorySubtype: '', keyword: '', sort: 'latest', page: '1' }, { listingId: 801 }, { page: 1 }
+    { view: 'browse', projection: 'bubble', categoryType: '', categorySubtype: '', keyword: '', sort: 'latest', page: '1' }, { listingId: 801 }, { page: 1, projection: 'bubble' }, { page: 1, projection: 'bubble' }
   ]);
 });
 

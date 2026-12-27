@@ -114,7 +114,7 @@ test('点击通知入口运行真实业务处理器，申请列表继续提供�
       data: { leaderName: '队长', applications: [{ id: 9, userId: 2, teamId: 12, userName: '申请道友' }] },
       expected: '申请道友', commands: ['/队伍同意 9', '/队伍拒绝 9'] },
     { source: 'market.listing.expired', text: '物品已返还', handler: marketListings,
-      operation: 'market.my-listings', args: { page: 1 },
+      operation: 'market.my-listings', args: { page: 1, projection: 'bubble' },
       data: { items: [], pagination: { currentPage: 1, totalPages: 0, total: 0 } },
       expected: '暂无上架物品', commands: ['/珍宝楼'] }
   ];

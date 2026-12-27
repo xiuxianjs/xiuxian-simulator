@@ -1,6 +1,6 @@
 import { formatGameTime } from '@src/utils/gameTime';
 import { useMessage } from '@src/utils/useMessage';
-import { parseMyMarketListings } from '@src/api/bot/my-market-listings';
+import { parseMyMarketListingsBubble } from '@src/api/bot/my-market-listings';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
 import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
@@ -46,7 +46,7 @@ export default onResponse(selects, async e => {
   let loaded;
 
   try {
-    loaded = await runRobotBusiness(e, 'market.my-listings', { page }, parseMyMarketListings, next, async reply => {
+    loaded = await runRobotBusiness(e, 'market.my-listings', { page, projection: 'bubble' }, parseMyMarketListingsBubble, next, async reply => {
       await sendFailure(reply.text);
     });
   } catch (error) {
@@ -93,8 +93,7 @@ export default onResponse(selects, async e => {
     const typeLabel = it.itemCategoryLabel;
     const lockTag = it.lockTag;
     const fish = it.itemCategory === 'fish';
-    // 显示到期时间（优先 expiresAt，回退 createdAt）
-    const time = it.expiresAt ? formatGameTime(it.expiresAt) : formatGameTime(it.createdAt);
+    const time = formatGameTime(it.displayTime);
     const lines = [`【${it.listingId}】【${typeLabel}】 ${it.itemName}${it.spiritPet ? '' : ` ×${it.quantity}`}${lockTag}`];
 
     if (it.spiritPet) {
@@ -103,10 +102,11 @@ export default onResponse(selects, async e => {
       const grams = it.weightG!;
 
       lines.push(`重量：${Math.trunc(grams / 1000)}.${String(grams % 1000).padStart(3, '0')} kg`);
-    } else if (it.attributeView?.attrText) {
-      lines.push(`属性：${it.attributeView.attrText}`);
+    } else if (it.attributeText) {
+      lines.push(`属性：${it.attributeText}`);
     }
-    const price = it.spiritPet ? `售价：${totalPrice} ${it.currencyName}`
+    const price = it.spiritPet
+      ? `售价：${totalPrice} ${it.currencyName}`
       : `单价：${it.unitPriceAmount} ${it.currencyName}  总价：${totalPrice} ${it.currencyName}`;
 
     lines.push(price, `时间：${time}`);

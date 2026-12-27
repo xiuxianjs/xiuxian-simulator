@@ -1,5 +1,5 @@
 import { assertMyMarketInstance } from '../schemas/my-market-listings';
-import type { MyMarketListingPage } from '../schemas/my-market-listings';
+import type { MyMarketListing, MyMarketListingPage } from '../schemas/my-market-listings';
 import { assertMarketFish } from '../schemas/market-fish';
 import { readMarketSpiritPet } from '../schemas/market-spirit-pet';
 
@@ -48,4 +48,65 @@ export function parseMyMarketListings(data: unknown): MyMarketListingPage {
   }
 
   return row as unknown as MyMarketListingPage;
+}
+
+type MyMarketBubbleListing = Pick<
+  MyMarketListing,
+  | 'listingId'
+  | 'itemCategory'
+  | 'itemCategoryLabel'
+  | 'itemName'
+  | 'quantity'
+  | 'unitPriceAmount'
+  | 'totalPriceAmount'
+  | 'currencyName'
+  | 'lockTag'
+  | 'weightG'
+  | 'spiritPet'
+> & { displayTime: string | null; attributeText?: string };
+
+type MyMarketBubblePage = {
+  items: MyMarketBubbleListing[];
+  pagination: Pick<MyMarketListingPage['pagination'], 'currentPage' | 'totalPages'>;
+};
+
+export function parseMyMarketListingsBubble(data: unknown): MyMarketBubblePage {
+  const row = record(data);
+  const pagination = record(row.pagination);
+
+  if ('total' in pagination) {
+    const full = parseMyMarketListings(data);
+
+    return {
+      pagination: full.pagination,
+      items: full.items.map(item => ({
+        ...item,
+        displayTime: item.expiresAt ?? item.createdAt,
+        attributeText: item.attributeView?.attrText ?? undefined
+      }))
+    };
+  }
+  if (!Array.isArray(row.items) || !['currentPage', 'totalPages'].every(k => typeof pagination[k] === 'number' && Number.isSafeInteger(pagination[k]))) {
+    throw new Error('我的上架响应不完整');
+  }
+  for (const value of row.items) {
+    const item = record(value);
+
+    if (
+      typeof item.listingId !== 'number' ||
+      !Number.isSafeInteger(item.listingId) ||
+      !['quantity', 'unitPriceAmount', 'totalPriceAmount'].every(k => typeof item[k] === 'number' && Number.isFinite(item[k])) ||
+      !['itemCategory', 'itemCategoryLabel', 'itemName', 'currencyName', 'lockTag'].every(k => typeof item[k] === 'string') ||
+      (item.displayTime !== null && (typeof item.displayTime !== 'string' || !Number.isFinite(Date.parse(item.displayTime)))) ||
+      (item.attributeText !== undefined && typeof item.attributeText !== 'string') ||
+      (item.itemCategory === 'fish' && (typeof item.weightG !== 'number' || !Number.isSafeInteger(item.weightG) || item.weightG <= 0))
+    ) {
+      throw new Error('挂单字段不完整');
+    }
+    if (item.spiritPet !== undefined) {
+      readMarketSpiritPet(item.spiritPet);
+    }
+  }
+
+  return row as unknown as MyMarketBubblePage;
 }
