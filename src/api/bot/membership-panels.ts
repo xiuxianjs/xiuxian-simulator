@@ -46,6 +46,7 @@ export function projectRightsPanel(data: RechargeRightsQueryData, avatarURL: str
       monthCardMaxDays: data.monthCard.maxDays,
       monthCardRemainingQuota: data.monthCard.remainingQuota,
       monthCardInstantRewards: data.monthCardInstantRewards,
+      monthCardSpringNote: data.monthCard.daily.springNote,
       monthCardDailyClaimable: data.monthCard.daily.claimableCount,
       monthCardDailyClaimed: data.monthCard.daily.claimedCount,
       monthCardDailyUpcoming: data.monthCard.daily.upcomingCount,

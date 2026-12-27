@@ -48,10 +48,10 @@ export default onResponse(selects, async e => {
     }
     result = loaded.data;
   } catch {
-    const md = Format.createMarkdown().addText('获取师门信息失败，请稍后重试');
+    const md = Format.createMarkdown().addText('状态：加载失败 · 获取师门信息失败，请稍后重试');
 
     appendMiddlewareAdvice(md, masterRecoveryTips('master.info', '获取师门信息失败'));
-    await message.send(FormatGui({ isPrivate, bid, title: '我的师门', content: md }));
+    await message.send(FormatGui({ isPrivate, bid, title: '我的师门', content: md, footer: [{ label: '重新查看', command: '/我的师门' }] }));
 
     return;
   }
@@ -85,6 +85,12 @@ export default onResponse(selects, async e => {
   const block = (lines: string[], buttons: Button[] = []) => md.addBlockquote(createQuoteMarkdown(lines, buttons));
   const teacher = result.discipleSide;
   const master = result.masterSide;
+  const teacherId = teacher?.masterUserId ? ' #' + teacher.masterUserId : '';
+  const findTeacher = [
+    { label: '寻找师父', command: '/圣人榜' },
+    { label: '拜师说明', command: '/拜师' }
+  ];
+  let back = { label: '返回总览', command: '/我的师门' };
   const disciples = master?.disciples ?? [];
   const historyCount = result.discipleHistory.length + (master?.history.length ?? 0);
   let nav: Parameters<typeof FormatGui>[0]['nav'];
@@ -114,7 +120,7 @@ export default onResponse(selects, async e => {
   if (tab === '总览') {
     if (teacher) {
       block(
-        [`师父 · ${teacher.displayMasterName} · ${teacher.displayMasterRealm}`, teacher.graduationProgress.statusText],
+        [`师父 · ${teacher.displayMasterName}${teacherId} · ${teacher.displayMasterRealm}`, teacher.graduationProgress.statusText],
         [{ label: '师承详情', command: '/我的师门 师父' }]
       );
     }
@@ -131,6 +137,9 @@ export default onResponse(selects, async e => {
         addTitleBlock(master.titleReward, master.stats.totalGraduatedCount);
       }
     }
+    if (!teacher && (master || historyCount)) {
+      block(['当前没有师父'], [{ label: '查看拜师条件', command: '/我的师门 师父' }]);
+    }
     if (teacher || disciples.length) {
       block(['今日培养'], [{ label: '师门日常', command: '/我的师门 日常' }]);
     }
@@ -139,18 +148,15 @@ export default onResponse(selects, async e => {
     }
     if (!teacher && !master && !historyCount) {
       block(
-        ['暂无师承关系'],
-        [
-          { label: '圣人榜', command: '/圣人榜' },
-          { label: '我的信息', command: '/我的信息' }
-        ]
+        ['暂无师承关系 · 尚未加入师门', '拜师范围：炼气三层至化神初期', '师父须达到筑基初期，境界高于你且有收徒名额。', '正式出师后不可再次拜师。'],
+        [...findTeacher, { label: '我的信息', command: '/我的信息' }]
       );
     }
   } else if (tab === '师父') {
     if (!teacher) {
-      md.addText('当前没有师父');
+      block(['当前没有师父', '拜师范围：炼气三层至化神初期，师父境界须高于你。', '正式出师后不可再次拜师，离开师门后需核对冷却。'], findTeacher);
     } else {
-      block([`${teacher.displayMasterName} · ${teacher.displayMasterRealm}`, ...relationLines(teacher)]);
+      block([`${teacher.displayMasterName}${teacherId} · ${teacher.displayMasterRealm}`, ...relationLines(teacher)]);
       if (teacher.blessing) {
         block([`「师门赐福」修为 +${teacher.blessing.percent}%`, `持续至 ${formatGameTime(teacher.blessing.expireAt)}`]);
       }
@@ -161,22 +167,23 @@ export default onResponse(selects, async e => {
     }
   } else if (tab === '徒弟') {
     if (detailUid !== undefined) {
+      back = { label: '返回徒弟列表', command: '/我的师门 徒弟' };
       const index = disciples.findIndex(item => item.discipleUserId === detailUid);
       const disciple = disciples[index];
 
       if (!disciple) {
-        block(['当前徒弟中没有这位道友'], [{ label: '徒弟列表', command: '/我的师门 徒弟' }]);
+        block(['当前徒弟中没有这位道友']);
       } else {
         const page = Math.floor(index / PAGE_SIZE) + 1;
 
         block(
-          [`${disciple.displayDiscipleName} · ${disciple.displayDiscipleRealm}`, ...relationLines(disciple)],
+          [`${disciple.displayDiscipleName} #${disciple.discipleUserId} · ${disciple.displayDiscipleRealm}`, ...relationLines(disciple)],
           [
             { label: '今日培养', command: `/我的师门 日常 ${page}` },
             { label: '管理', command: `/我的师门 管理 ${page}` }
           ]
         );
-        block([`培养收益 · ${disciple.dailyProgress.rewardClosed ? '已关闭' : '未关闭'}`], [{ label: '徒弟列表', command: `/我的师门 徒弟 ${page}` }]);
+        back.command = `/我的师门 徒弟 ${page}`;
       }
     } else {
       if (master) {
@@ -187,7 +194,7 @@ export default onResponse(selects, async e => {
       }
       for (const disciple of paged(disciples, '/我的师门 徒弟 {page}')) {
         block(
-          [`${disciple.displayDiscipleName} · ${disciple.displayDiscipleRealm}`, disciple.graduationProgress.statusText],
+          [`${disciple.displayDiscipleName} #${disciple.discipleUserId} · ${disciple.displayDiscipleRealm}`, disciple.graduationProgress.statusText],
           [{ label: '详情', command: `/我的师门 徒弟详情 ${disciple.discipleUserId}` }]
         );
       }
@@ -199,7 +206,7 @@ export default onResponse(selects, async e => {
       block([
         `师父 · ${teacher.displayMasterName}`,
         ...(daily.rewardClosed
-          ? ['培养收益已关闭']
+          ? ['培养收益已关闭 · 已满足出师条件']
           : [
               `今日传功 ${daily.teachCount}/${daily.teachLimit} · 赐福 ${daily.blessCount}/${daily.blessLimit} · 赐丹 ${daily.giftCount}/${daily.giftLimit}`,
               `有效互动 · ${daily.hasAnyActionToday ? '已完成' : '未完成'}`
@@ -236,9 +243,9 @@ export default onResponse(selects, async e => {
       }
       block(
         [
-          `${disciple.displayDiscipleName} · ${disciple.displayDiscipleRealm}`,
+          `${disciple.displayDiscipleName} #${disciple.discipleUserId} · ${disciple.displayDiscipleRealm}`,
           ...(daily.rewardClosed
-            ? ['培养收益已关闭']
+            ? ['培养收益已关闭 · 已满足出师条件']
             : [
                 `传功 ${daily.teachCount}/${daily.teachLimit}`,
                 `赐福 ${daily.blessCount}/${daily.blessLimit} · 消耗元力丹×1`,
@@ -303,7 +310,7 @@ export default onResponse(selects, async e => {
 
       block(
         [
-          `${disciple.displayDiscipleName} · ${disciple.displayDiscipleRealm}`,
+          `${disciple.displayDiscipleName} #${disciple.discipleUserId} · ${disciple.displayDiscipleRealm}`,
           disciple.graduationProgress.statusText,
           ...(canClear ? [`连续 ${disciple.discipleResponseProgress.inactiveDays} 天未回应 · 可清退`] : [])
         ],
@@ -322,10 +329,7 @@ export default onResponse(selects, async e => {
       title: '我的师门',
       content: md,
       nav,
-      footer: [
-        { label: '师谱', command: '/师谱' },
-        { label: '圣人榜', command: '/圣人排行榜' }
-      ]
+      footer: [...(tab === '总览' ? [] : [back]), { label: '师谱', command: '/师谱' }, { label: '圣人榜', command: '/圣人排行榜' }]
     })
   );
 });

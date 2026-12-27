@@ -104,6 +104,7 @@ function daily(value: unknown): RechargeRightsDaily {
   const row = record(value);
 
   return {
+    ...(row.springNote ? { springNote: text(row.springNote) } : {}),
     prepaidCount: number(row.prepaidCount ?? 0),
     reviewRequired: row.reviewRequired === true,
     total: number(row.total),

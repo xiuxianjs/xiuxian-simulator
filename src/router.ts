@@ -1094,7 +1094,7 @@ export function createGameRouter() {
         '拒绝道侣',
         withAccessFacts(['social'], () => import('@src/response/companion/reject/res'))
       );
-      captchaMatch.use('同意拜师', () => import('@src/response/master/accept/res'));
+      captchaMatch.use(['同意拜师', '拒绝拜师'], () => import('@src/response/master/accept/res'));
       captchaMatch.use('同意出师', () => import('@src/response/master/graduateAccept/res'));
       captchaMatch.use('拒绝出师', () => import('@src/response/master/graduateReject/res'));
       captchaMatch.use('一键传功', () => import('@src/response/master/teachAll/res'));

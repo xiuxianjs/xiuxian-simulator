@@ -1,5 +1,10 @@
 export interface GuildRedPacketQueryItem {
   id: number;
+  senderId?: number;
+  senderName?: string;
+  claimStatus?: string;
+  canClaim?: boolean;
+  remainingAmount?: number;
   currencyType: string;
   packetCount: number;
   perAmount: number;

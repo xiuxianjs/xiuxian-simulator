@@ -17,7 +17,7 @@ const bundle = await build({
     builder.onResolve({ filter: /^alemonjs$/ }, () => ({ path: pathToFileURL(resolve('node_modules/alemonjs/lib/index.js')).href, external: true }));
     builder.onResolve({ filter: /^@src\/(utils\/useMessage|response\/config|response\/robotBusiness)$/ }, args => ({ path: args.path, namespace: 'seam' }));
     builder.onResolve({ filter: /^\.\/client$/ }, () => ({ path: 'client', namespace: 'seam' }));
-    builder.onLoad({ filter: /.*/, namespace: 'seam' }, () => ({ contents: `export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];export const requestBackend=()=>{throw new Error('unexpected game API');};export const writeContext=()=>({});export { useMessage } from 'alemonjs';export const runRobotBusiness=async(e,op,args,decode,next,feedback)=>{const state=globalThis.__guildRedPacketsPresentation;state.calls++;if(state.transportError){throw new Error('网络超时');}if(state.failure){await feedback(state.raw);return {handled:true};}return {handled:false,data:decode(state.raw,1)};};` }));
+    builder.onLoad({ filter: /.*/, namespace: 'seam' }, () => ({ contents: `export class BackendAPIError extends Error {} export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];export const requestBackend=()=>{throw new Error('unexpected game API');};export const writeContext=()=>({});export { useMessage } from 'alemonjs';export const runRobotBusiness=async(e,op,args,decode,next,feedback)=>{const state=globalThis.__guildRedPacketsPresentation;state.calls++;if(state.transportError){throw new Error('网络超时');}if(state.failure){await feedback(state.raw);return {handled:true};}return {handled:false,data:decode(state.raw,1)};};` }));
   }}]
 });
 const handlers = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
@@ -49,9 +49,10 @@ test('available packets keep original amount, remaining time, claim buttons and 
       if (page > totalPages) { assert.ok(text.includes(`页码超出范围：总页数为 ${totalPages} 页`)); assert.ok(!buttons.some(b => b.startsWith('/领红包 '))); continue; }
       assert.ok(text.includes(`宗门红包 · ${raw.guildName || '未知宗门'}`));
       for (const packet of raw.packets.slice(0, 5)) {
-        assert.ok(text.includes(`${packet.currencyName} #${packet.id}`)); assert.ok(text.includes(`每份：×${packet.perAmount} · 剩余份数：${packet.remaining}`));
+        assert.ok(text.includes(`${packet.claimStatus === "暂不可领取" ? "红包" : packet.currencyName} #${packet.id}`)); assert.ok(text.includes(`每份：×${packet.perAmount} · 剩余份数：${packet.remaining}`));
         if (packet.expiresAt) assert.ok(text.includes(`剩余时间：${packet.remainingTimeText}`));
-        assert.ok(buttons.includes(`/领红包 ${packet.id}`));
+        assert.equal(buttons.includes(`/领红包 ${packet.id}`),packet.canClaim);
+        assert.ok(text.includes("状态："+packet.claimStatus));assert.ok(text.includes("剩余金额："+packet.remainingAmount));
       }
     }
   }
@@ -91,7 +92,7 @@ test('red packet network failures stop after one API attempt', async () => {
   state.transportError = true;
   try {
     for (const [name, command] of [['list', '/宗门红包'], ['mine', '/我发的红包'], ['claim', '/领红包 1'], ['recycle', '/回收红包 11']]) {
-      const nodes = await render(name, command, {}); assert.ok(textOf(nodes).includes('网络超时'));
+      const nodes = await render(name, command, {}); assert.ok(textOf(nodes).includes('结果待核对')||textOf(nodes).includes('加载失败'));
     }
   } finally { state.transportError = false; }
 });

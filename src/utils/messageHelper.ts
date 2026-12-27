@@ -264,7 +264,11 @@ export const FormatGui = (params: {
     md.addMention(bid);
     md.addNewline();
   }
-  if (title) {
+  // A leading banner replaces the page title. Inline illustrations keep it.
+  const first = Array.isArray(content) ? content[0] : content?.value.value[0];
+  const hasBanner = first?.type === 'MD.image' || first?.type === 'Image';
+
+  if (title && !hasBanner) {
     md.addBold(title);
     md.addNewline();
   }
@@ -301,7 +305,9 @@ export const FormatGui = (params: {
   if (hint) {
     md.addNewline();
     md.addText(hint + ' ');
-    md.addButton(markdownButtonLabel('九灯'), { data: commandText('新春 九灯') });
+    const koi = hint.includes('收竿礼');
+
+    md.addButton(markdownButtonLabel(koi ? '锦鲤来信' : '九灯'), { data: commandText(koi ? '新春 锦鲤' : '新春 九灯') });
   }
   // nav
   if (nav) {

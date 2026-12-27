@@ -81,7 +81,7 @@ test('real bot HTTP bridge to isolated Go registration fixture', { skip: !proces
       const button = buttons().find(button => button.options?.data === command);
       assert.ok(button, raw());
       assert.equal(button.options.type, 'command');
-      if (view.status === 'active' && view.screen) assert.equal(button.options.autoEnter, true);
+      if (view.screen && view.status !== 'completed') assert.equal(button.options.autoEnter, true);
       await dispatch(command);
     } else {
       // Replay a legacy versioned callback. Current QQ keyboards send commands.
@@ -115,8 +115,17 @@ test('real bot HTTP bridge to isolated Go registration fixture', { skip: !proces
     assert.equal(exited.data.status, 'exited'); await show(exited.data);
     const stillExited = await request('/任务面板', 'onboarding.view');
     assert.equal(stillExited.data.status, 'exited');
-    view = await read(); assert.equal(view.status, 'active'); assert.equal(view.phase, 'chapter');
-    assert.ok(view.version > beforeExitVersion); await show(view);
+    if (early) {
+      view = await read(); assert.equal(view.status, 'active');
+      await show(view);
+    } else {
+      await dispatch('/我');
+      assert.ok(raw().includes('/主线挑战 1-1'), text());
+      view = await read('/任务面板');
+      assert.equal(view.status, 'soft');
+    }
+    assert.equal(view.phase, 'chapter');
+    assert.ok(view.version > beforeExitVersion);
     const trace = ['/签到'];
     for (let steps = 0; view.status !== 'completed' && steps < 64; steps++) {
       const action = view.actions.find(action => action.command === '/领取宝箱 1') ?? view.actions.find(action => action.command === '/闭关') ?? view.actions[0];
@@ -124,7 +133,7 @@ test('real bot HTTP bridge to isolated Go registration fixture', { skip: !proces
       trace.push(action.command); view = await choose(view, action.command);
       if (action.command === '/突破') {
         assert.match(text(), /突破成功/);
-        assert.deepEqual(buttons().map(b => b.options.data), ['/继续引导','/我'],raw());
+        assert.deepEqual(buttons().map(b => b.options.data), ['/继续引导','/教学详情','/我'],raw());
         await dispatch('/继续引导');
       }
     }
@@ -200,6 +209,7 @@ test('real bot HTTP bridge to isolated Go registration fixture', { skip: !proces
     assert.equal(allowed('/无此活动测试指令'), false);
     await app.invoke(fresh, () => presentationCommandFilter(fresh));
     assert.equal((await counts())[policyPath], cached[policyPath] + 1, 'fresh event reads access exactly once');
+    assert.deepEqual(trace, ['/签到','/主线挑战 1-1','/领取宝箱 1','/主线扫荡 1-1 7','/突破','/闭关']);
     for (const bad of [{}, null, { ...view, status: 'exited' }, { ...view, actions: [{}, {}, {}] }]) {
       const parsed = parseRobotBusinessEnvelope({ success: true, branch: 'business', middleware, data: { committed: true }, onboarding: bad }, process.env.ONBOARDING_BRIDGE_BID, data => data);
       assert.equal(parsed.data.committed, true); assert.equal(parsed.onboardingPending, true); assert.equal(parsed.onboarding, undefined);

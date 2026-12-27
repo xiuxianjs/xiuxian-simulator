@@ -17,6 +17,7 @@ export interface RightsPanelData {
   monthCardMaxDays: number;
   monthCardRemainingQuota: number;
   monthCardInstantRewards: string[];
+  monthCardSpringNote?: string;
   monthCardDailyClaimable: number;
   monthCardDailyClaimed: number;
   monthCardDailyUpcoming: number;
@@ -353,10 +354,10 @@ export default function RightsPanel({ data }: Props) {
         <InfoRow label='距续购上限' value={`${data.monthCardRemainingQuota} 天`} valueColor={T.amber} />
         <HintBlock text={`当前剩余达到${data.monthCardMaxDays}天时暂停续购，减少后可续购；历史累计开卡天数不计入此上限。`} />
         <DescriptionBlock text='月卡新增权益：连锁任务上限提升为10个，每个任务最多10个行为。' />
-        {data.monthCardValid ? (
+        {data.monthCardValid || data.monthCardDailyClaimable > 0 ? (
           <>
             <DailyClaimStrip data={data} />
-            <HintBlock text='每日奖励会随着有效期逐日发放，记得及时领取，避免错过当日进度。' />
+            <HintBlock text={data.monthCardSpringNote || '已产生的每日奖励，到期后仍可补领。'} />
           </>
         ) : null}
         {!data.monthCardValid ? <RewardBlock title='开卡即时奖励' rewards={data.monthCardInstantRewards} emptyText='以当前月卡配置为准' /> : null}

@@ -1,3 +1,4 @@
+import { footer, trainingFeedback } from '../trainingView';
 import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
 import { masterRecoveryTips } from '@src/response/masterRecovery';
 import { useMessage } from '@src/utils/useMessage';
@@ -24,21 +25,25 @@ export default onResponse(selects, async e => {
       'master.gift',
       { targetArg: parsed?.discipleArg ?? '', ...(targetBid ? { targetBid } : {}), ...(parsed?.pillType ? { itemKey: parsed.pillType } : {}) },
       value => parseMasterTargetAction(value, '赐丹'),
-      next
+      next,
+      trainingFeedback(e, '赐丹')
     );
 
     if (loaded.handled) {
       return;
     }
     data = loaded.data;
-  } catch (error) {
-    void message.send(FormatGui({ isPrivate, bid, title: '', content: Format.createMarkdown().addText(error instanceof Error ? error.message : '操作失败') }));
+  } catch {
+    void message.send(
+      FormatGui({ isPrivate, bid, title: '赐丹', content: Format.createMarkdown().addText('状态：结果待核对，查看今日次数和原回执。'), footer })
+    );
 
     return;
   }
   if (data.outcome === 'usage') {
     const md = Format.createMarkdown();
 
+    md.addText('满足出师条件后，培养收益关闭。').addNewline();
     md.addText('使用方法：赐丹 <徒弟UID|@目标> [培元丹|筑基丹]');
     appendMiddlewareAdvice(md, masterRecoveryTips('master.gift', '使用方法：赐丹'));
     md.addNewline();
@@ -46,7 +51,7 @@ export default onResponse(selects, async e => {
     md.addNewline();
     md.addText('可选：手动指定培元丹×2或筑基丹×1');
 
-    void message.send(FormatGui({ isPrivate, bid, title: '【赐丹】', content: md }));
+    void message.send(FormatGui({ isPrivate, bid, title: '【赐丹】', content: md, footer }));
 
     return;
   }
@@ -54,5 +59,5 @@ export default onResponse(selects, async e => {
 
   md.addText(data.message);
 
-  void message.send(FormatGui({ isPrivate, bid, title: '', content: md }));
+  void message.send(FormatGui({ isPrivate, bid, title: '赐丹', content: md, footer }));
 });

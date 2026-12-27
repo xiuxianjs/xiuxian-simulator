@@ -27,6 +27,11 @@ export function parseGuildRedPackets(value: unknown): GuildRedPacketsQueryData {
 
     if (
       !['id', 'perAmount', 'packetCount', 'claimedCount', 'remaining'].every(key => Number.isSafeInteger(row[key])) ||
+      (row.senderId !== undefined && !Number.isSafeInteger(row.senderId)) ||
+      (row.senderName !== undefined && typeof row.senderName !== 'string') ||
+      (row.claimStatus !== undefined && typeof row.claimStatus !== 'string') ||
+      (row.canClaim !== undefined && typeof row.canClaim !== 'boolean') ||
+      (row.remainingAmount !== undefined && !Number.isSafeInteger(row.remainingAmount)) ||
       typeof row.currencyType !== 'string' ||
       typeof row.currencyName !== 'string' ||
       typeof row.remainingTimeText !== 'string' ||

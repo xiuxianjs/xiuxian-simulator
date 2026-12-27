@@ -116,6 +116,7 @@ for (const entry of [
     const view = inspectMessage(result.messages[0].nodes);
     assert.ok(view.text.includes(entry.text), view.text);
     assert.ok(!view.text.includes(entry.absent));
+    if (entry.handler === ranking) assert.ok(view.commands.includes('/拜师 2'));
     if (entry.handler === lineage) for (const fact of ['青云【自己】', '未知境界', '已出师']) assert.ok(view.text.includes(fact));
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   });

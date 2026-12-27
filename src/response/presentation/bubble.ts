@@ -13,7 +13,7 @@ export type BubbleInput = {
   isPrivate?: boolean;
   bid?: string;
   mention?: boolean;
-  /** 标题必填，格式为 `主题` 或 `主题 · 名称`。 */
+  /** 标题必填，有头图时自动隐藏，纯文字回退时显示。格式为 `主题` 或 `主题 · 名称`。 */
   title: string;
   status?: BubbleStatus;
   header?: BubbleAction[];

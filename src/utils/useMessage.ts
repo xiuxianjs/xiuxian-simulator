@@ -13,7 +13,8 @@ type MessageClient = ReturnType<typeof useFrameworkMessage>[0];
 export function timedMessageClient(
   message: MessageClient,
   traceEvent: Parameters<typeof measureTransportStage>[2] = getCurrentEvent(),
-  scope: MessageScope = 'business'
+  scope: MessageScope = 'business',
+  prepared?: (format: Format) => void
 ): MessageClient {
   return {
     ...message,
@@ -38,6 +39,8 @@ export function timedMessageClient(
         const visible = filterFeatureFormat(format, allowed, wholeMenu);
         const result = manualCommandLinks(prefixCommandFormat(compactButtonSpacing(visible)));
 
+        prepared?.(result);
+
         return Array.isArray(value) ? result.value : result;
       };
       const filtered = Array.isArray(params)
@@ -58,8 +61,8 @@ export function timedMessageClient(
 }
 
 // Only full directory pages opt into filtering the entire message.
-export const useMessage = (event?: Parameters<typeof useFrameworkMessage>[0], scope: MessageScope = 'business') => {
+export const useMessage = (event?: Parameters<typeof useFrameworkMessage>[0], scope: MessageScope = 'business', prepared?: (format: Format) => void) => {
   const [message] = useFrameworkMessage(event);
 
-  return [timedMessageClient(message, event ?? getCurrentEvent(), scope)] as const;
+  return [timedMessageClient(message, event ?? getCurrentEvent(), scope, prepared)] as const;
 };

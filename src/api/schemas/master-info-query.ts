@@ -55,6 +55,7 @@ export interface MasterInfoQueryData {
   discipleSide:
     | null
     | (MasterInfoRelation & {
+        masterUserId?: number;
         masterName: string | null;
         masterRealm: string | null;
         displayMasterName: string;

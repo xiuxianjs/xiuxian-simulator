@@ -107,6 +107,7 @@ export function isOnboardingAddressed(event: OnboardingInput, view: OnboardingVi
   const command = canonicalOnboardingCommand(text, getCommandPrefix());
 
   return (
+    (command === '教学详情' && Boolean(view.summary?.length)) ||
     command === '继续引导' ||
     command === '退出引导' ||
     isOnboardingHelp(command) ||
@@ -122,8 +123,11 @@ export const onboardingChoices = (view: OnboardingView) => [
 ];
 
 export function onboardingFooter(view: OnboardingView): { label: string; command: string }[][] {
+  const label = view.screen === 'breakthrough_done' ? '查看新玩法' : view.phase === 'chapter' ? '签到明细' : '查看战报';
+  const details = view.summary?.length && view.feedback.length ? [[{ label, command: '/教学详情' }]] : [];
+
   if (view.status === 'soft' && view.phase === 'rest' && view.outcome === 'success' && view.screen === 'breakthrough_done') {
-    return [[{ label: '查看修行指引', command: '/继续引导' }], [{ label: '查看角色', command: '/我' }]];
+    return [[{ label: details.length ? '学习闭关 · 修行指引' : '查看修行指引', command: '/继续引导' }], ...details, [{ label: '查看角色', command: '/我' }]];
   }
   if (view.branchMenu) {
     return [[{ label: '暂离引导', command: '/退出引导' }]];
@@ -131,7 +135,7 @@ export function onboardingFooter(view: OnboardingView): { label: string; command
   if (view.status === 'active' || view.status === 'soft') {
     const choices = view.actions.length || !view.blockReason ? view.actions : [{ label: '核对进度', command: '/继续引导' }];
 
-    return [...choices.map(button => [button]), [{ label: view.phase === 'break' ? '稍后再说' : '暂离引导', command: '/退出引导' }]];
+    return [...choices.map(button => [button]), ...details, [{ label: view.phase === 'break' ? '稍后再说' : '暂离引导', command: '/退出引导' }]];
   }
   if (view.status === 'completed') {
     if (view.actions.length) {

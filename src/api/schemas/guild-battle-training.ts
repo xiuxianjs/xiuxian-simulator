@@ -7,6 +7,10 @@ export interface GuildBattleTrainingLine {
   level: number;
   maxLevel: number;
   effectText: string;
+  nextEffectText?: string;
+  missingContribution?: number;
+  missingPrestige?: number;
+  missingSpiritStone?: number;
   nextCostPrestige: number | null;
   nextCostSpiritStone: number | null;
   nextCostContribution: number | null;

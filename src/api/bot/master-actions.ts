@@ -4,6 +4,33 @@ import { requestBackend, writeContext } from './client';
 import type { BackendRequestContext } from './context';
 
 type ActionResult = { message: string; treasureEffects?: TreasureEffectNotice[] };
+export type Binding = {
+  masterId: number;
+  masterName: string;
+  masterRealm: string;
+  discipleId?: number;
+  discipleName?: string;
+  discipleRealm?: string;
+  active: number;
+  cap: number;
+};
+function bindingOf(row: Record<string, unknown>) {
+  if (row.binding === undefined) {
+    return {};
+  }
+  const b = record(row.binding);
+
+  if (
+    ![b.masterId, b.active, b.cap].every(Number.isSafeInteger) ||
+    typeof b.masterName !== 'string' ||
+    typeof b.masterRealm !== 'string' ||
+    (b.discipleId !== undefined && (!Number.isSafeInteger(b.discipleId) || typeof b.discipleName !== 'string' || typeof b.discipleRealm !== 'string'))
+  ) {
+    throw new Error('师徒身份数据不完整');
+  }
+
+  return { binding: b as Binding };
+}
 type Proposal = { id: number; fromUserId: number; fromMid?: string; fromName: string; fromRealm: string; createdAt: string | Date };
 
 function record(value: unknown): Record<string, unknown> {
@@ -237,14 +264,16 @@ export async function claimBackendMasterTitle(bid: string | undefined, uid: numb
   return { title: row.title };
 }
 
-export function parseMasterDecision(value: unknown): { outcome: 'list'; received: Proposal[] } | { outcome: 'decided'; message: string } {
+export function parseMasterDecision(
+  value: unknown
+): { outcome: 'list'; received: Proposal[]; binding?: Binding } | { outcome: 'decided'; message: string; binding?: Binding } {
   const data = record(value);
 
   if (data.outcome === 'list' && Array.isArray(data.received)) {
-    return { outcome: 'list', received: data.received.map(proposal) };
+    return { outcome: 'list', received: data.received.map(proposal), ...bindingOf(data) };
   }
   if (data.outcome === 'decided') {
-    return { outcome: 'decided', ...parseMasterAction(data) };
+    return { outcome: 'decided', ...parseMasterAction(data), ...bindingOf(data) };
   }
   throw new Error('师徒审批响应不完整');
 }
@@ -256,7 +285,14 @@ function masterBlessingLine(value: unknown): string | undefined {
 
   const { percent, hours } = value as Record<string, unknown>;
 
-  if (typeof percent !== 'number' || typeof hours !== 'number' || !Number.isSafeInteger(percent) || !Number.isSafeInteger(hours) || percent <= 0 || hours <= 0) {
+  if (
+    typeof percent !== 'number' ||
+    typeof hours !== 'number' ||
+    !Number.isSafeInteger(percent) ||
+    !Number.isSafeInteger(hours) ||
+    percent <= 0 ||
+    hours <= 0
+  ) {
     return undefined;
   }
 
@@ -266,7 +302,7 @@ function masterBlessingLine(value: unknown): string | undefined {
 export function parseMasterTargetAction(
   value: unknown,
   action: '传功' | '赐福' | '赐丹' | '逐出师门' | '拜师'
-): { outcome: 'usage'; blessingLine?: string } | { outcome: 'result'; message: string } {
+): { outcome: 'usage'; blessingLine?: string } | { outcome: 'result'; message: string; binding?: Binding; targetUid?: number } {
   const data = record(value);
 
   const blessingLine = action === '赐福' ? masterBlessingLine(data.blessingEffect) : undefined;
@@ -279,7 +315,31 @@ export function parseMasterTargetAction(
   }
   const parsed = action === '传功' || action === '赐福' ? parseMasterInteraction(data, action, Number(data.targetUid)) : parseMasterAction(data);
 
-  return { outcome: 'result', message: blessingLine ? `${parsed.message}\n${blessingLine}` : parsed.message };
+  const lines = [parsed.message];
+
+  if (action === '赐福') {
+    lines.push('本次消耗：元力丹×1');
+  }
+  if (action === '赐丹' && Number.isSafeInteger(data.virtueExperience)) {
+    lines.push('徒弟 UID：' + data.targetUid, '当前师德：' + data.virtueExperience);
+  }
+  if (action !== '拜师' && action !== '逐出师门') {
+    if (Number.isSafeInteger(data.dailyUsed) && Number.isSafeInteger(data.dailyLimit)) {
+      lines.push('今日' + action + '：' + data.dailyUsed + '/' + data.dailyLimit + '次');
+    }
+    if (Number.isSafeInteger(data.stageExperience) && Number(data.stageExperience) > 0) {
+      lines.push('阶段奖励：徒弟修为+' + data.stageExperience);
+    }
+    if (data.rewardClosed === true) {
+      lines.push('已满足出师条件，培养收益已关闭。');
+    }
+  }
+
+  return {
+    outcome: 'result',
+    ...(action === '拜师' ? { targetUid: Number(data.targetUid), ...bindingOf(data) } : {}),
+    message: [...lines, ...(blessingLine ? [blessingLine] : [])].join('\n')
+  };
 }
 
 export function parseMasterClaimTitle(value: unknown): { title: string } {

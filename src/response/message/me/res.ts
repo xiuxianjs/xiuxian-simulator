@@ -1,3 +1,4 @@
+import { trackAction } from '@src/analytics';
 import { getRobotHomeOverview } from '@src/api/bot/robot-business';
 import type { HomeNotificationItem, HomeNotificationType } from '@src/api/schemas/home-notification-query';
 import App from '@src/response-apps/message/me/app';
@@ -7,6 +8,7 @@ import { section } from '@src/response/presentation';
 import { spiritPetBloodlineName } from '@src/response/spiritPet/statPresentation';
 import { readSpiritPetPortrait } from '@src/api/bot/spirit-pet-portraits';
 import compatibility from '@src/response/mwBan';
+import { showOnboarding, showOnboardingRecovery } from '@src/response/onboarding/context';
 import { checkEncounterAfterPanel } from '@src/response/onlineEncounter/afterPanel';
 import { finishRobotBusiness, interceptTaskCompatibility } from '@src/response/robotBusiness';
 import type { GameEvent } from '@src/types/event';
@@ -327,6 +329,25 @@ export const showPlayerHome = (e: GameEvent, page: 'home' | 'center' | 'assets' 
           return receipts;
         });
 
+        if (response.onboarding || response.onboardingPending) {
+          await sent;
+          try {
+            if (e.uid) {
+              trackAction(e.uid, 'onboarding_auto_resume', '教学/resume', response.onboarding ? 'success' : 'fail', response.onboarding?.version ?? 0, {
+                flow: 3,
+                source: 'home',
+                screen: response.onboarding?.screen ?? response.onboarding?.phase
+              });
+            }
+            if (response.onboarding) {
+              await showOnboarding(e, response.onboarding, '已接续上次进度，也可直接体验其他玩法。');
+            } else {
+              await showOnboardingRecovery(e, new Error('暂时无法核对引导进度。'));
+            }
+          } catch (error) {
+            logger.warn('[onboarding] 主页已发送，接续提示发送失败', error);
+          }
+        }
         // An encounter is a separate business receipt, outside the home menu.
         await checkEncounterAfterPanel(e, 'profile', useMessage(e)[0], sent);
         transportCheckpoint('home.encounter.finished', e);
