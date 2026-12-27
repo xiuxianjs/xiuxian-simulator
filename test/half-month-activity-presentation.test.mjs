@@ -1,3 +1,5 @@
+import { inspectMessage } from 'alemonjs/testing';
+import { readFileSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -59,7 +61,7 @@ async function render(command, replies) {
     Object.values(node).forEach(visit);
   }
   visit(nodes);
-  return { text: JSON.stringify(nodes), commands };
+  return { text: JSON.stringify(nodes), commands, view: inspectMessage(nodes), nodes };
 }
 
 test('activity overview shows tier progress and navigates to farm and shop', async () => {
@@ -134,4 +136,22 @@ test('makeup confirmation displays the cost and reuses the server reference', as
   const receipt = await render(command, { [confirm]: { day: 1, sign: { signs: [quote.checkin] } } });
   assert.match(receipt.text, /第 1 天已补签/);
   assert.deepEqual(state.calls[0].args.body, { ref: reference });
+});
+
+test('春节本命物显示折前价、共享次数及按实付回收上限', async () => {
+  const folder = process.env.SPRING_V4_OUTPUT;
+  const offer = { original: 3280, shared: true, recovery: 2361, note: '两期共享，每款仅优惠一次' };
+  const blade = { id: 'blade', currency: 'SPIRIT_MILK', price: 2624, limit: 1, offer, reward: { name: '嗜血刃', category: 'soul_artifact', quantity: 1, soulArtifactId: 1059 } };
+  const [o, q] = folder ? JSON.parse(readFileSync(folder + '/preview.json', 'utf8'))
+    : [{ ...overview, springSale: true, products: [blade] }, { ...blade, ref: reference, productId: blade.id, expiresAt: overview.endsAt }];
+  const page = 1 + Math.floor(o.products.filter(p => p.currency === q.currency).findIndex(p => p.id === q.productId) / 3);
+  const list = await render('/半月活动 商店 道晶 ' + page, { [get]: o });
+  const action = '/半月活动 兑换 ' + (1 + o.products.findIndex(p => p.id === q.productId));
+  assert.ok(list.commands.includes(action));
+  assert.match(list.view.text, /3280 → 2624/);
+  const dialog = await render(action, { [get]: o, [preview]: q });
+  assert.match(dialog.view.text, /两期共享.*2361/s);
+  assert.ok(dialog.commands.includes('/半月活动 确认 ' + q.ref));
+  for (const v of [list, dialog]) assert.ok(v.commands.every(c => [...c].length <= 80));
+  if (folder) writeFileSync(folder + '/bubbles.json', JSON.stringify([list, dialog].map(v => v.nodes)), { mode: 0o600 });
 });

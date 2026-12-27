@@ -22,7 +22,7 @@ type ProductReward = {
   skillBookId?: number;
   soulArtifactId?: number;
 };
-type Product = { id: string; currency: Currency; price: number; limit: number; reward: ProductReward };
+type Product = { offer?: { original: number; note: string; shared?: boolean; used?: boolean; recovery?: number }; id: string; currency: Currency; price: number; limit: number; reward: ProductReward };
 type Sign = { crystals: number; jade: number };
 type SignResult = { signs: Array<Sign | null>; boxPool?: unknown[]; boxResult?: unknown[] };
 type Task = { name: string; action: string; tiers: Array<{ count: number; jade: number }> };
@@ -47,6 +47,7 @@ type Overview = {
   };
 };
 type Quote = {
+  offer?: Product['offer'];
   ref: string;
   day?: number;
   currency: Currency;
@@ -137,7 +138,7 @@ export default onResponse(selects, async event => {
         path,
         body: { ref: value },
         ...writeContext(request)
-      })) as { day?: number; sign?: SignResult; purchase?: { issued: Reward[] } };
+      })) as { day?: number; sign?: SignResult; purchase?: { issued: Reward[]; totalPrice?: number; currency?: Currency } };
 
       if (result.sign && result.day) {
         return await send(signReceipt(result.sign, result.day, true));
@@ -151,7 +152,7 @@ export default onResponse(selects, async event => {
           ...base,
           title: '半月活动兑换',
           status: 'done',
-          lines: ['结果：兑换成功'],
+          lines: ['结果：兑换成功', ...(result.purchase.totalPrice && result.purchase.currency ? [`实付：${result.purchase.totalPrice} ${currencyNames[result.purchase.currency]}`] : [])],
           rewards: result.purchase.issued.map(reward => `${reward.name} ×${reward.amount}`),
           footer: [back, shop]
         })
@@ -221,9 +222,11 @@ export default onResponse(selects, async event => {
           title: makeup ? '确认补签' : '确认兑换',
           target: [
             `物品：${quote.checkin ? `补签第 ${quote.day} 天 · ${signRewards(quote.checkin).join('、')}` : `${quote.reward?.name} ×${quote.reward?.quantity}`}`,
+            ...(quote.offer ? [quote.offer.note] : []),
+            ...(quote.offer?.recovery ? [`回收按实付计算，当日最高 ${quote.offer.recovery} ${currencyNames[quote.currency]}，回收不恢复优惠。`] : []),
             `有效期：${formatGameTime(quote.expiresAt, 'MM-DD HH:mm')}`
           ],
-          costs: [`消耗：${currencyNames[quote.currency]} ×${quote.price}`],
+          costs: [...(quote.offer && quote.offer.original > quote.price ? [`原价：${quote.offer.original} · 立省 ${quote.offer.original - quote.price}`] : []), `消耗：${currencyNames[quote.currency]} ×${quote.price}`],
           actions: [{ label: '确认', command: `/半月活动 确认 ${quote.ref}` }],
           back: makeup ? back : { label: '返回商店', command: shop.command }
         })
@@ -277,7 +280,11 @@ export default onResponse(selects, async event => {
         return {
           title: `${product.reward.name} ×${product.reward.quantity}`,
           id: index + 1,
-          lines: [`价格：${product.price} ${currencyName}／份 · 本月剩余 ${remaining}／${product.limit} 份`, ...(remaining === 0 ? ['状态：本月已兑完'] : [])],
+          lines: [
+            ...(product.offer ? [product.offer.note] : []),
+            `价格：${product.offer && product.offer.original > product.price ? product.offer.original + ' → ' : ''}${product.price} ${currencyName}／份 · ${product.offer?.shared && !product.offer.used ? '春节优惠剩余' : '本月剩余'} ${remaining}／${product.limit} 份`,
+            ...(remaining === 0 ? ['状态：本月已兑完'] : [])
+          ],
           actions
         };
       });
@@ -293,7 +300,7 @@ export default onResponse(selects, async event => {
                 `时间：兑换至 ${formatGameTime(overview.endsAt, 'M 月 D 日 HH:mm')}`,
                 ...(!products.length ? ['状态：当前没有开放商品'] : [])
               ],
-              actions: overview.springSale ? [{ label: '新春折扣', command: '/新春 年货' }, ...(currency === 'SPIRIT_CRYSTAL' ? [{ label: '补齐套装', command: '/新春 补齐' }] : [])] : []
+              actions: overview.springSale ? [{ label: '年货价目', command: '/新春 年货' }, ...(currency === 'SPIRIT_CRYSTAL' ? [{ label: '补齐套装', command: '/新春 补齐' }] : [])] : []
             },
             ...items
           ],
