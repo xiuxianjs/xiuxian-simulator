@@ -17,7 +17,7 @@ const bundle = await build({
     builder.onResolve({ filter: /^alemonjs$/ }, () => ({ path: pathToFileURL(resolve('node_modules/alemonjs/lib/index.js')).href, external: true }));
     builder.onResolve({ filter: /^@src\/(utils\/useMessage|response\/config|response\/robotBusiness)$/ }, args => ({ path: args.path, namespace: 'seam' }));
     builder.onResolve({ filter: /^\.\/client$/ }, () => ({ path: 'client', namespace: 'seam' }));
-    builder.onLoad({ filter: /.*/, namespace: 'seam' }, () => ({ contents: `export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];export const requestBackend=()=>{throw new Error('unexpected game API');};export const writeContext=()=>({});export { useMessage } from 'alemonjs';export const runRobotBusiness=async(e,op,args,decode,next,feedback)=>{const state=globalThis.__guildTrainingPresentation;state.calls++;if(state.transportError){throw new Error('网络超时');}if(state.failure){await feedback(state.raw);return {handled:true};}return {handled:false,data:decode(state.raw)};};` }));
+    builder.onLoad({ filter: /.*/, namespace: 'seam' }, () => ({ contents: `export class BackendAPIError extends Error {} export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];export const requestBackend=()=>{throw new Error('unexpected game API');};export const writeContext=()=>({});export { useMessage } from 'alemonjs';export const runRobotBusiness=async(e,op,args,decode,next,feedback)=>{const state=globalThis.__guildTrainingPresentation;state.calls++;if(state.transportError){throw new Error('网络超时');}if(state.failure){await feedback(state.raw);return {handled:true};}return {handled:false,data:decode(state.raw)};};` }));
   }}]
 });
 const handlers = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
@@ -44,7 +44,7 @@ test('training state retains resources, locked guidance and all permission-based
   if(!row.result.success){assert.ok(text.includes(raw.text));continue;}
   assert.ok(text.includes(`宗门：${raw.guildName} · ${raw.guildLevel}级`));assert.ok(text.includes(`宗门声望：${raw.prestige} ｜ 宗门灵石：${raw.spiritStone}`));assert.ok(text.includes(`个人贡献点：${raw.contributionPoints}`));
   if(!raw.unlocked){assert.ok(text.includes('宗门达到2级后，方可开启团队战阵与个人战备。'));assert.ok(!buttons.some(b=>b.startsWith('/宗门战备 团队')));continue;}
-  for(const [branch,lines] of [['团队',raw.team],['个人',raw.personal]])for(const line of lines){assert.ok(text.includes(`${line.name}：${line.level}/${line.maxLevel}`));assert.ok(text.includes(`效果：${line.effectText}`));const command='/宗门战备 '+branch+' '+line.key,available=branch==='团队'?!!(line.nextCostPrestige&&line.nextCostSpiritStone&&raw.canUpgradeTeam):!!line.nextCostContribution;assert.equal(buttons.includes(command),available);}
+  for(const [branch,lines] of [['团队',raw.team],['个人',raw.personal]])for(const line of lines){assert.ok(text.includes(`${line.name}：${line.level}/${line.maxLevel}`));assert.ok(text.includes(`效果：${line.effectText}`));const command='/宗门战备 '+branch+' '+line.key,available=branch==='团队'?line.nextCostPrestige!==null&&line.nextCostSpiritStone!==null&&raw.canUpgradeTeam&&!line.missingPrestige&&!line.missingSpiritStone:line.nextCostContribution!==null&&!line.missingContribution;assert.equal(buttons.includes(command),available);if(line.nextEffectText)assert.ok(text.includes("升级后："+line.nextEffectText));if(line.missingContribution)assert.ok(text.includes("还差：贡献点"+line.missingContribution));}
   for(const command of ['/宗门主线','/灵脉攻防战'])assert.ok(buttons.includes(command));assert.ok(text.includes('生效范围：宗门主线、灵脉攻防战。'));
  }
 });
@@ -60,6 +60,6 @@ test('team and personal upgrade receipts retain effects, costs and branch-specif
 });
 test('training network errors preserve footer without retrying a game API',async()=>{
  state.transportError=true;
- try{for(const command of ['/宗门战备','/宗门战备 个人 攻']){const nodes=await render('training',command,{});assert.ok(textOf(nodes).includes('网络超时'));assert.ok(commands(nodes).includes('/我的宗门'));}}
+ try{for(const command of ['/宗门战备','/宗门战备 个人 攻']){const nodes=await render('training',command,{});assert.ok(textOf(nodes).includes(command.includes('个人')?'结果待核对':'加载失败'));assert.ok(commands(nodes).includes('/我的宗门'));}}
  finally{state.transportError=false;}
 });

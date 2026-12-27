@@ -1928,16 +1928,17 @@ test('guild training keeps one API for state, all training keys, failures and ad
  const seen=new Set<string>();
  for(const row of receipts){const data=row.result.data;const result=parseRobotBusinessEnvelope<unknown>(row.result,'player',value=>parseRobotGuildTraining(value,data?.branch,data?.key));if(result.success&&result.branch==='business')seen.add(row.op==='guild.training-overview'?row.op:data.branch+data.key);}
  assert.equal(seen.size,11);
- let answer:unknown;const calls=transport(t,()=>response(answer));
+ let answer:unknown;const {app,requests:calls}=await gameFixture(t,()=>answer);
+ await app.mount({responseRouter:router});
  const cases=[{op:'guild.training-overview',text:'/宗门战备',args:{},branch:null,key:null},...(['团队','个人'] as const).flatMap(branch=>(branch==='团队'?['攻','守','血','速']:['攻','守','血','速','命','会']).map(key=>({op:'guild.training-upgrade',text:'/宗门战备 '+branch+' '+key,args:{branch,key},branch,key})))];
  for(const row of cases)for(const mode of ['business','failure','muted','handled','reject'] as const){
   calls.length=0;answer=mode==='business'?receipts.find(r=>r.op===row.op&&r.result.success&&(!row.branch||(r.result.data.branch===row.branch&&r.result.data.key===row.key)))!.result:mode==='failure'?receipts.find(r=>r.op===row.op&&!r.result.success)!.result:mode==='muted'?muted:mode==='handled'?handled:rejected;
-  const e=event(row.text);await dispatchRouterEvent(e,async()=>{throw new Error('guild training escaped fallback');});
-  assert.equal(e.__res,undefined);assert.equal(e.uid,1);assert.deepEqual(calls.map(c=>new URL(c.url).pathname),[`/api/v2/robot/business/${row.op}`]);assert.deepEqual(JSON.parse(calls[0].data!).arguments,row.args);
+  const run=await app.dispatch(app.events.groupMessage({text:row.text,userId:"player",platform:"qq-bot"}));
+  assert.deepEqual(run.errors,[]);assert.deepEqual(calls.map(c=>c.path),[`/api/v2/robot/business/${row.op}`]);assert.deepEqual(calls[0].body.arguments,row.args);
  }
  calls.length=0;answer=receipts.find(r=>r.op==='guild.training-overview'&&!r.result.success)!.result;
- const invalid=event('/宗门战备 团队 攻 多余');await dispatchRouterEvent(invalid,async()=>{throw new Error('invalid guild training escaped fallback');});
- assert.equal(invalid.__res,undefined);assert.deepEqual(calls.map(c=>new URL(c.url).pathname),['/api/v2/robot/business/guild.training-overview']);assert.deepEqual(JSON.parse(calls[0].data!).arguments,{});
+ const invalid=await app.dispatch(app.events.groupMessage({text:'/宗门战备 团队 攻 多余',userId:"player",platform:"qq-bot"}));
+ assert.deepEqual(invalid.errors,[]);assert.deepEqual(calls.map(c=>c.path),['/api/v2/robot/business/guild.training-overview']);assert.deepEqual(calls[0].body.arguments,{});
  assert.throws(()=>parseRobotGuildTraining({team:[],personal:[]}));
  assert.throws(()=>parseRobotGuildTraining({branch:'个人',key:'守'},'个人','攻'));
 });

@@ -24,6 +24,10 @@ function completeLine(value: unknown): boolean {
 
   return (
     [row.key, row.name, row.effectText].every(value => typeof value === 'string') &&
+    (row.nextEffectText === undefined || typeof row.nextEffectText === 'string') &&
+    [row.missingContribution, row.missingPrestige, row.missingSpiritStone].every(
+      value => value === undefined || (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0)
+    ) &&
     [row.level, row.maxLevel].every(Number.isSafeInteger) &&
     [row.nextCostPrestige, row.nextCostSpiritStone, row.nextCostContribution].every(nullableInteger)
   );
