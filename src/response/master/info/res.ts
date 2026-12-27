@@ -206,7 +206,7 @@ export default onResponse(selects, async e => {
       block([
         `师父 · ${teacher.displayMasterName}`,
         ...(daily.rewardClosed
-          ? ['培养收益已关闭']
+          ? ['培养收益已关闭 · 已满足出师条件']
           : [
               `今日传功 ${daily.teachCount}/${daily.teachLimit} · 赐福 ${daily.blessCount}/${daily.blessLimit} · 赐丹 ${daily.giftCount}/${daily.giftLimit}`,
               `有效互动 · ${daily.hasAnyActionToday ? '已完成' : '未完成'}`
@@ -245,7 +245,7 @@ export default onResponse(selects, async e => {
         [
           `${disciple.displayDiscipleName} #${disciple.discipleUserId} · ${disciple.displayDiscipleRealm}`,
           ...(daily.rewardClosed
-            ? ['培养收益已关闭']
+            ? ['培养收益已关闭 · 已满足出师条件']
             : [
                 `传功 ${daily.teachCount}/${daily.teachLimit}`,
                 `赐福 ${daily.blessCount}/${daily.blessLimit} · 消耗元力丹×1`,

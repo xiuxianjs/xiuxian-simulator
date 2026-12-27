@@ -1,3 +1,4 @@
+import { footer, trainingStatus, trainingFeedback } from '../trainingView';
 import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
 import { masterRecoveryTips } from '@src/response/masterRecovery';
 import { useMessage } from '@src/utils/useMessage';
@@ -35,11 +36,14 @@ export default onResponse(selects, async e => {
     if (!match) {
       throw new Error(`使用方法：/一键${label}，先预览丹药消耗，再点击确认`);
     }
-    const loaded = await runRobotBusiness(e, operation, { plan: match[2] ?? '' }, parseSupport, next);
+    const loaded = await runRobotBusiness(e, operation, { plan: match[2] ?? '' }, parseSupport, next, trainingFeedback(e, '一键' + label));
 
     if (loaded.handled) {
       return;
     }
+    const status = trainingStatus(loaded.data.message);
+
+    quote.addBold('状态：' + (loaded.data.canConfirm ? '待确认' : status === '操作未完成' ? (match[2] ? '已结算' : '暂无可执行培养') : status)).addNewline();
     loaded.data.message
       .split('\n')
       .filter(Boolean)
@@ -51,11 +55,15 @@ export default onResponse(selects, async e => {
   } catch (error) {
     const text = error instanceof Error ? error.message : '操作失败，请稍后重试';
 
-    quote.addText(text).addNewline();
+    quote
+      .addText(match?.[2] ? '状态：结果待核对' : '状态：预览失败')
+      .addNewline()
+      .addText(text)
+      .addNewline();
     appendMiddlewareAdvice(quote, masterRecoveryTips(operation, match?.[2] ? '批量执行未获完整确认' : text));
   }
-  addOptions(quote, [{ label: '我的师门', command: '/我的师门' }]);
+
   const md = Format.createMarkdown().addBlockquote(quote);
 
-  void message.send(FormatGui({ isPrivate: e.isPrivate ?? false, bid: e.UserId, title: `【一键${label}】`, content: md }));
+  void message.send(FormatGui({ isPrivate: e.isPrivate ?? false, bid: e.UserId, title: `【一键${label}】`, content: md, footer }));
 });

@@ -315,10 +315,30 @@ export function parseMasterTargetAction(
   }
   const parsed = action === '传功' || action === '赐福' ? parseMasterInteraction(data, action, Number(data.targetUid)) : parseMasterAction(data);
 
+  const lines = [parsed.message];
+
+  if (action === '赐福') {
+    lines.push('本次消耗：元力丹×1');
+  }
+  if (action === '赐丹' && Number.isSafeInteger(data.virtueExperience)) {
+    lines.push('徒弟 UID：' + data.targetUid, '当前师德：' + data.virtueExperience);
+  }
+  if (action !== '拜师' && action !== '逐出师门') {
+    if (Number.isSafeInteger(data.dailyUsed) && Number.isSafeInteger(data.dailyLimit)) {
+      lines.push('今日' + action + '：' + data.dailyUsed + '/' + data.dailyLimit + '次');
+    }
+    if (Number.isSafeInteger(data.stageExperience) && Number(data.stageExperience) > 0) {
+      lines.push('阶段奖励：徒弟修为+' + data.stageExperience);
+    }
+    if (data.rewardClosed === true) {
+      lines.push('已满足出师条件，培养收益已关闭。');
+    }
+  }
+
   return {
     outcome: 'result',
     ...(action === '拜师' ? { targetUid: Number(data.targetUid), ...bindingOf(data) } : {}),
-    message: blessingLine ? `${parsed.message}\n${blessingLine}` : parsed.message
+    message: [...lines, ...(blessingLine ? [blessingLine] : [])].join('\n')
   };
 }
 
