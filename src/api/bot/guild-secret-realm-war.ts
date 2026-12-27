@@ -177,10 +177,19 @@ export function parseBackendSecretRealmChallenge(value: unknown): {
   positionNo: number;
   frozenUntil?: string;
   participationContribution: number;
+  participationCrystal?: number;
+  logId?: string;
+  attacker?: string;
+  defender?: string;
+  playerDefense?: boolean;
+  rounds?: number;
   spiritPets?: { name: string; side: 'A' | 'B'; position: number }[];
 } {
   const data = row(value, '灵脉攻防战挑战响应不完整');
 
+  if (data.logId !== undefined && (typeof data.logId !== 'string' || !/^[a-zA-Z0-9_-]{1,60}$/.test(data.logId))) {
+    throw new Error('战报编号无效');
+  }
   if (data.frozenUntil !== undefined && (typeof data.frozenUntil !== 'string' || !Number.isFinite(Date.parse(data.frozenUntil)))) {
     throw new Error('灵脉攻防战挑战响应不完整');
   }
@@ -200,6 +209,12 @@ export function parseBackendSecretRealmChallenge(value: unknown): {
   });
 
   return {
+    ...(data.logId === undefined ? {} : { logId: text(data.logId, '战报编号无效') }),
+    ...(data.attacker === undefined ? {} : { attacker: text(data.attacker, '攻方信息不完整') }),
+    ...(data.defender === undefined ? {} : { defender: text(data.defender, '守方信息不完整') }),
+    ...(data.playerDefense === undefined ? {} : { playerDefense: bool(data.playerDefense, '守方类型不完整') }),
+    ...(data.rounds === undefined ? {} : { rounds: integer(data.rounds, '回合数无效', 0) }),
+    ...(data.participationCrystal === undefined ? {} : { participationCrystal: integer(data.participationCrystal, '灵晶奖励不完整', 0) }),
     participationContribution: data.participationContribution === undefined ? 0 : integer(data.participationContribution, '灵脉攻防战挑战响应不完整', 0),
     won: bool(data.won, '灵脉攻防战挑战响应不完整'),
     realmNo: positiveInteger(data.realmNo, '灵脉攻防战挑战响应不完整'),

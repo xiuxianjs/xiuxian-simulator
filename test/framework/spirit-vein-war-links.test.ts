@@ -7,7 +7,7 @@ import list from '../../src/response/guildSecretRealmWar/list/res';
 import view from '../../src/response/guildSecretRealmWar/view/res';
 import challenge from '../../src/response/guildSecretRealmWar/challenge/res';
 import claim from '../../src/response/guildSecretRealmWar/claim/res';
-import { businessEnvelope, gameFixture } from './fixture';
+import { businessEnvelope, gameFixture, globalNavigationCommands } from './fixture';
 
 before(() => mock.timers.enable({ apis: ['setTimeout'] }));
 after(async () => { mock.timers.reset(); await shutdownLogger(); });
@@ -23,7 +23,7 @@ const homeData = {
 const realms = Array.from({ length: 5 }, (_, i) => ({ realmNo: 6 + i, name: `灵脉秘境${6 + i}`, tier: 'HIGH', winnerGuildName: '青云宗', winnerPoints: 30 + i }));
 const positions = Array.from({ length: 5 }, (_, i) => ({ positionNo: 6 + i, positionPoints: 10 + i, npcId: 99 + i, occupiedUserName: i === 0 ? '守脉修士' : null }));
 const challengeData = {
-  won: true, realmNo: 6, positionNo: 6, participationContribution: 100, frozenUntil: '2026-11-07T13:00:00Z',
+  won: true, logId:"spirit-vein_123",attacker:"青竹",defender:"守脉修士",playerDefense:true,rounds:2,participationCrystal:300,realmNo: 6, positionNo: 6, participationContribution: 100, frozenUntil: '2026-11-07T13:00:00Z',
   spiritPets: [{ name: '赤纹狐', side: 'A', position: 4 }, { name: '青羽鹰', side: 'B', position: 4 }]
 };
 const claimData = { spiritCrystal: 240, contribution: 30, reputation: 10, ownedRealms: 2, reputationAlreadyClaimed: false };
@@ -57,11 +57,16 @@ for (const isPrivate of [false, true]) {
     const challenged = await app.runHandler(challenge, event(selectedPosition.options.data));
     assert.deepEqual(requests[2].body.arguments, { realmNo: '6', positionNo: '6' });
     const challengeText = inspectMessage(challenged.messages[0].nodes).text;
+    assert.ok(challengeText.includes('攻方：青竹'));
+    assert.ok(challengeText.includes('守方：守脉修士'));
+    assert.ok(challengeText.includes('灵晶 +300'));
+    assert.ok(inspectMessage(challenged.messages[0].nodes).commands.includes('/查看战斗过程 spirit-vein_123'));
     assert.ok(challengeText.includes('挑战胜利，已占领该位置。'));
     assert.ok(challengeText.includes('参战灵宠：我方 4 号位 赤纹狐'));
     assert.ok(challengeText.includes('参战灵宠：对方 4 号位 青羽鹰'));
     for (const result of [listed, viewed, challenged]) {
       const sent = result.messages[0];
+      assert.deepEqual(inspectMessage(sent.nodes).commands.slice(-5),globalNavigationCommands);
       assert.equal(result.actions[sent.actionIndex].results?.[0].code, ResultCode.Ok);
       for (const button of buttons(sent.nodes)) {
         assert.equal(button.options.autoEnter, false);

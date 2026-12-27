@@ -118,10 +118,13 @@ export const secretRealmActions = {
       {
         won: boolean,
         ...fields(integer, 'realmNo positionNo participationContribution'),
+        ...fields(text, 'logId attacker defender'),
+        ...fields(integer, 'rounds participationCrystal'),
+        playerDefense: boolean,
         frozenUntil: text,
         spiritPets: list(object({ name: text, side: text, position: integer }))
       },
-      ['frozenUntil', 'spiritPets']
+      ['frozenUntil', 'spiritPets', 'logId', 'attacker', 'defender', 'rounds', 'participationCrystal', 'playerDefense']
     ),
     input => `/灵脉攻防战挑战 ${input.realmNo} ${input.positionNo}`,
     (data, input) => {

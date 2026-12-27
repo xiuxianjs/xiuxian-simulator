@@ -2953,28 +2953,30 @@ test('books preserve public access and private admission with one real combined 
 test('secret realm home list and view preserve real receipts with one API across admission branches',async t=>{
  const output=execFileSync('go',['test','./internal/httpapi','-run','^TestRobotBusinessSecretRealmQueries','-v','-count=1'],{cwd:fileURLToPath(new URL('../../xiuxian-game-server/',import.meta.url)),encoding:'utf8',maxBuffer:16*1024*1024});
  const rows=[...output.matchAll(/ROBOT_SECRET_REALM_RESPONSE=([^|]+)\|([^|]+)\|(.+)/g)].map(m=>({op:m[1],args:JSON.parse(m[2]),result:JSON.parse(m[3]).data}));assert.ok(rows.length>=20);
- let answer:unknown;const calls=transport(t,()=>response(answer));
+ let answer:unknown;const {app,requests:calls}=await gameFixture(t,()=>answer);
+ await app.mount({responseRouter:router});
  for(const row of rows){const kind=row.op.slice('secret-realm.'.length);const decode:(v:unknown)=>unknown=kind==='home'?parseBackendSecretRealmHome:kind==='list'?parseBackendSecretRealmList:parseBackendSecretRealmView;
   if([row.args.page,row.args.realmNo].some(v=>v&&String(Number(v)).includes('e')))continue;
   const text=kind==='home'?'/灵脉攻防战':kind==='list'?`/灵脉攻防战列表 ${row.args.page}`:row.args.realmNo===null?'/灵脉攻防战查看':`/灵脉攻防战查看 ${row.args.realmNo} ${row.args.page}`;
   for(const result of [row.result,muted,handled,rejected]){
-   parseRobotBusinessEnvelope(result,'player',decode);answer=result;calls.length=0;const e=event(text);await dispatchRouterEvent(e,async()=>{throw new Error('secret realm escaped fallback')});
-   assert.equal(e.__res,undefined);assert.equal(e.uid,1);assert.deepEqual(calls.map(c=>new URL(c.url).pathname),[`/api/v2/robot/business/${row.op}`]);assert.deepEqual(JSON.parse(calls[0].data!).arguments,{...row.args,...kind==='view'&&row.args.realmNo==='0'?{realmNo:null}:{}});
+   parseRobotBusinessEnvelope(result,'player',decode);answer=result;calls.length=0;const run=await app.dispatch(app.events.groupMessage({text,userId:"player",platform:"qq-bot"}));
+   assert.deepEqual(run.errors,[]);assert.deepEqual(calls.map(c=>c.path),[`/api/v2/robot/business/${row.op}`]);assert.deepEqual(calls[0].body.arguments,{...row.args,...row.args.page==='0'?{page:'1'}:{},...kind==='view'&&row.args.realmNo==='0'?{realmNo:null}:{}});
   }
  }
- for(const alias of ['/灵脉攻防战','/秘境攻防','/秘境争霸']){answer=rows.find(r=>r.op==='secret-realm.home'&&r.result.success&&r.result.branch==='business')!.result;calls.length=0;await dispatchRouterEvent(event(alias),async()=>{throw new Error('alias escaped')});assert.equal(calls.length,1);assert.ok(calls[0].url.endsWith('/secret-realm.home'));}
+ for(const alias of ['/灵脉攻防战','/秘境攻防','/秘境争霸']){answer=rows.find(r=>r.op==='secret-realm.home'&&r.result.success&&r.result.branch==='business')!.result;calls.length=0;await app.dispatch(app.events.groupMessage({text:alias,userId:"player",platform:"qq-bot"}));assert.equal(calls.length,1);assert.ok(calls[0].path.endsWith('/secret-realm.home'));}
 });
 
 
 test('secret realm challenge and claim preserve real outcomes in one API across all admission branches',async t=>{
  const output=execFileSync('go',['test','./internal/httpapi','-run','^TestRobotBusinessSecretRealmActions','-v','-count=1'],{cwd:fileURLToPath(new URL('../../xiuxian-game-server/',import.meta.url)),encoding:'utf8',maxBuffer:16*1024*1024});
  const rows=[...output.matchAll(/ROBOT_SECRET_REALM_ACTION_RESPONSE=([^|]+)\|([^|]+)\|(.+)/g)].map(m=>({op:m[1],args:JSON.parse(m[2]),result:JSON.parse(m[3]).data}));assert.ok(rows.length>=40);
- let answer:unknown;const calls=transport(t,()=>response(answer));
+ let answer:unknown;const {app,requests:calls}=await gameFixture(t,()=>answer);
+ await app.mount({responseRouter:router});
  for(const row of rows){const challenge=row.op==='secret-realm.challenge';const decode:(v:unknown)=>unknown=challenge?parseBackendSecretRealmChallenge:parseBackendSecretRealmClaim;
   const text=challenge?`/灵脉攻防战挑战 ${row.args.realmNo} ${row.args.positionNo}`:'/灵脉攻防战领取奖励';
   for(const result of [row.result,muted,handled,rejected]){
-   parseRobotBusinessEnvelope(result,'player',decode);answer=result;calls.length=0;const e=event(text);await dispatchRouterEvent(e,async()=>{throw new Error('secret realm action escaped fallback')});
-   assert.equal(e.__res,undefined);assert.equal(e.uid,1);assert.deepEqual(calls.map(c=>new URL(c.url).pathname),[`/api/v2/robot/business/${row.op}`]);assert.deepEqual(JSON.parse(calls[0].data!).arguments,row.args);
+   parseRobotBusinessEnvelope(result,'player',decode);answer=result;calls.length=0;const run=await app.dispatch(app.events.groupMessage({text,userId:"player",platform:"qq-bot"}));
+   assert.deepEqual(run.errors,[]);assert.deepEqual(calls.map(c=>c.path),[`/api/v2/robot/business/${row.op}`]);assert.deepEqual(calls[0].body.arguments,row.args);
   }
  }
 });
