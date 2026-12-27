@@ -1,4 +1,13 @@
 {
+  "alemonjs": {
+    "config": [
+      {
+        "name": "spring_staging",
+        "type": "boolean",
+        "label": "春节独立测试服（仅 alemon-dev）"
+      }
+    ]
+  },
   "author": "ningmengchongshui",
   "dependencies": {
     "@noble/hashes": "1.8.0",
@@ -54,6 +63,6 @@
     "test:framework:audit": "node tools/audit-framework-tests.mjs"
   },
   "type": "module",
-  "version": "0.0.928-spring.1",
-  "gitHead": "9f7fe6fd7b6f7ade5fd7c7317ad4e5784e381ab2"
+  "version": "0.0.928-spring.2",
+  "gitHead": "06d10e887b35818f0fa56dba53f2cc220e465b63"
 }
