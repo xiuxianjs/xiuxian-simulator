@@ -19,7 +19,9 @@ export function onboardingKeyboard(buttons: { label: string; command: string }[]
       ((view.phase === 'chapter' && view.screen === 'chapter' && button.command === '/主线挑战 1-1') ||
         (view.phase === 'realm' && view.screen === 'realm' && button.command === '/突破') ||
         (view.phase === 'explore' && /^\/(?:主线挑战 1-[123]|领取宝箱 1)$/.test(button.command)) ||
-        (view.phase === 'farm' && /^\/(?:主线挑战 1-1|主线扫荡 1-1 [1-9]\d{0,3})$/.test(button.command)) ||
+        (view.phase === 'farm' &&
+          (view.screen === 'farm' || view.screen === 'retry') &&
+          /^\/(?:主线挑战 1-[1-9]\d{0,3}|主线扫荡 1-1 [1-9]\d{0,3})$/.test(button.command)) ||
         (view.phase === 'break' && button.command === '/突破' && view.screen === 'break'));
 
     group.addRow().addButton(button.label, commandText(button.command), {

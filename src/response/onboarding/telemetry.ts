@@ -4,6 +4,8 @@ import { trackAction } from '@src/analytics';
 import type { OnboardingView } from '@src/api/bot/onboarding';
 import { logger } from 'alemonjs';
 
+export const lessonFlow = { flow: 3, revision: '3.1' } as const;
+
 // Never include message text, names, button tokens or platform user IDs.
 const steps = new Map([
   ['闭关', 'seclusion'],
@@ -57,12 +59,14 @@ export function teachingButtons(nodes: unknown[], view?: OnboardingView, phase?:
     autoEnter,
     serverActions: view?.actions.length,
     expectedActions: actions.length,
+    expectedEntries: (view?.entries?.length ?? 0) + (view?.branchMenu?.items.length ?? 0),
+    renderedEntries: [...(view?.entries ?? []), ...(view?.branchMenu?.items ?? [])].filter(a => commands.has(canonicalOnboardingCommand(a.command))).length,
     renderedActions: actions.filter(a => commands.has(canonicalOnboardingCommand(a.command))).length
   };
 }
 
 export function lessonStep(command: string) {
-  const stage = /^主线挑战 1-([123])$/.exec(command);
+  const stage = /^主线挑战 1-([1-9]\d{0,3})$/.exec(command);
 
   if (stage) {
     return 'challenge_' + stage[1];
@@ -74,7 +78,13 @@ export function lessonStep(command: string) {
   return steps.get(command);
 }
 
-export function lessonResult(uid: number | undefined, command: string, view?: OnboardingView, version?: number) {
+export function lessonResult(
+  uid: number | undefined,
+  command: string,
+  view?: OnboardingView,
+  version?: number,
+  origin?: { view: OnboardingView; receiptId?: string }
+) {
   const step = lessonStep(command);
 
   if (!step) {
@@ -89,11 +99,30 @@ export function lessonResult(uid: number | undefined, command: string, view?: On
   const completedControl = step === 'exit' ? view?.status === 'exited' : view?.status === 'active' || view?.status === 'soft' || view?.status === 'completed';
   const outcome = view?.outcome ?? (view ? (control && completedControl ? 'success' : 'unconfirmed') : 'unknown');
 
-  if (step === 'breakthrough' && outcome === 'success' && view?.screen === 'breakthrough_done') {
-    trackAction(uid, 'onboarding_breakthrough', '教学/breakthrough', 'success', view.version, { flow: 3, version, sinceCheckinMs: view.sinceCheckinMs });
+  const result = outcome === 'success' || outcome === 'pending' ? 'success' : 'fail';
+
+  if (origin?.view.resumeFrom) {
+    trackAction(uid, 'onboarding_resume_action', `教学/${step}`, result, version ?? 0, {
+      ...lessonFlow,
+      resumeFrom: origin.view.resumeFrom,
+      receiptId: origin.receiptId,
+      step,
+      outcome
+    });
   }
-  trackAction(uid, 'onboarding_operation', `教学/${step}`, outcome === 'success' || outcome === 'pending' ? 'success' : 'fail', view?.version ?? 0, {
-    flow: 3,
+  if (origin?.view.phase === 'farm' && (step === 'sweep' || step.startsWith('challenge_'))) {
+    trackAction(uid, 'onboarding_route_choice', `教学/${step}`, result, version ?? 0, {
+      ...lessonFlow,
+      receiptId: origin.receiptId,
+      next: view?.screen,
+      outcome
+    });
+  }
+  if (step === 'breakthrough' && outcome === 'success' && view?.screen === 'breakthrough_done') {
+    trackAction(uid, 'onboarding_breakthrough', '教学/breakthrough', 'success', view.version, { ...lessonFlow, version, sinceCheckinMs: view.sinceCheckinMs });
+  }
+  trackAction(uid, 'onboarding_operation', `教学/${step}`, result, view?.version ?? 0, {
+    ...lessonFlow,
     outcome,
     version,
     screen: view?.screen,
@@ -108,5 +137,5 @@ export function lessonResult(uid: number | undefined, command: string, view?: On
 // Prior to registration there is no verified player ID. Keep only aggregate
 // operational counters instead of inventing a player in the action stream.
 export function guestStep(phase: string, event: string, outcome: string) {
-  logger.info('[onboarding] anonymous', { flow: 3, phase, event, outcome });
+  logger.info('[onboarding] anonymous', { ...lessonFlow, phase, event, outcome });
 }

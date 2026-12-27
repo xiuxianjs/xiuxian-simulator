@@ -110,6 +110,14 @@ test('real bot HTTP bridge to isolated Go registration fixture', { skip: !proces
     assert.equal(view.phase, 'chapter');
     view = await choose(first, '/签到', false);
     assert.equal(view.phase, 'chapter'); assert.equal(view.version, first.version + 1);
+    if (early) {
+      if (!manualPill) await app.clock.advance(30 * 60_000 + 1);
+      await dispatch(manualPill ? '/我 你好' : '/主页');
+      assert.match(text(), /已接续上次进度/);
+      assert.ok(raw().includes('/主线挑战 1-1'));
+      view = await read('/任务面板');
+      assert.equal(view.status, 'soft');
+    }
     const beforeExitVersion = view.version;
     const exited = await request('/退出引导', 'onboarding.exit');
     assert.equal(exited.data.status, 'exited'); await show(exited.data);
@@ -119,7 +127,7 @@ test('real bot HTTP bridge to isolated Go registration fixture', { skip: !proces
       view = await read(); assert.equal(view.status, 'active');
       await show(view);
     } else {
-      await dispatch('/我');
+      await dispatch('/我的资料');
       assert.ok(raw().includes('/主线挑战 1-1'), text());
       view = await read('/任务面板');
       assert.equal(view.status, 'soft');
@@ -128,7 +136,8 @@ test('real bot HTTP bridge to isolated Go registration fixture', { skip: !proces
     assert.ok(view.version > beforeExitVersion);
     const trace = ['/签到'];
     for (let steps = 0; view.status !== 'completed' && steps < 64; steps++) {
-      const action = view.actions.find(action => action.command === '/领取宝箱 1') ?? view.actions.find(action => action.command === '/闭关') ?? view.actions[0];
+      const push = manualPill && view.phase === 'farm' && !trace.includes('/主线挑战 1-2');
+      const action = (push ? view.actions.find(a => a.command === '/主线挑战 1-2') : undefined) ?? view.actions.find(action => action.command === '/领取宝箱 1') ?? view.actions.find(action => action.command === '/闭关') ?? view.actions[0];
       assert.ok(action, `stuck at ${JSON.stringify(view)}`);
       trace.push(action.command); view = await choose(view, action.command);
       if (action.command === '/突破') {
@@ -141,7 +150,7 @@ test('real bot HTTP bridge to isolated Go registration fixture', { skip: !proces
     assert.deepEqual(view.actions.map(action => action.command), ['/闭关']);
     assert.ok(text().includes('查看本轮积累'), text()); assert.ok(text().includes('尚未满15分钟'), text());
     assert.equal(trace.filter(command => command === '/签到').length, 1);
-    assert.equal(trace.filter(command => command.startsWith('/主线挑战')).length, 1);
+    assert.equal(trace.filter(command => command.startsWith('/主线挑战')).length, manualPill ? 2 : 1);
     assert.equal(trace.filter(command => command.startsWith('/主线扫荡')).length, 1);
     const returnResponse = await fetch(new URL('/__test/return', url), { method: 'POST' });
     assert.equal(returnResponse.status, 200); const preview = await returnResponse.json();
@@ -209,7 +218,7 @@ test('real bot HTTP bridge to isolated Go registration fixture', { skip: !proces
     assert.equal(allowed('/无此活动测试指令'), false);
     await app.invoke(fresh, () => presentationCommandFilter(fresh));
     assert.equal((await counts())[policyPath], cached[policyPath] + 1, 'fresh event reads access exactly once');
-    assert.deepEqual(trace, ['/签到','/主线挑战 1-1','/领取宝箱 1','/主线扫荡 1-1 7','/突破','/闭关']);
+    assert.deepEqual(trace, ['/签到','/主线挑战 1-1','/领取宝箱 1',...(manualPill ? ['/主线挑战 1-2','/主线扫荡 1-1 6'] : ['/主线扫荡 1-1 7']),'/突破','/闭关']);
     for (const bad of [{}, null, { ...view, status: 'exited' }, { ...view, actions: [{}, {}, {}] }]) {
       const parsed = parseRobotBusinessEnvelope({ success: true, branch: 'business', middleware, data: { committed: true }, onboarding: bad }, process.env.ONBOARDING_BRIDGE_BID, data => data);
       assert.equal(parsed.data.committed, true); assert.equal(parsed.onboardingPending, true); assert.equal(parsed.onboarding, undefined);

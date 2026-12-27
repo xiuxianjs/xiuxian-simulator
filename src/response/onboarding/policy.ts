@@ -130,7 +130,9 @@ export function onboardingFooter(view: OnboardingView): { label: string; command
     return [[{ label: details.length ? '学习闭关 · 修行指引' : '查看修行指引', command: '/继续引导' }], ...details, [{ label: '查看角色', command: '/我' }]];
   }
   if (view.branchMenu) {
-    return [[{ label: '暂离引导', command: '/退出引导' }]];
+    // The directory uses inline links, but the server also offers a direct
+    // practice action (e.g. 元婴道途). Keep it manual and separate from paging.
+    return [...view.actions.map(button => [{ ...button, autoEnter: false }]), [{ label: '暂离引导', command: '/退出引导' }]];
   }
   if (view.status === 'active' || view.status === 'soft') {
     const choices = view.actions.length || !view.blockReason ? view.actions : [{ label: '核对进度', command: '/继续引导' }];

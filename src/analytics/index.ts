@@ -654,6 +654,7 @@ const teachingNames = new Set([
   'guide_recovered',
   'onboarding_started',
   'onboarding_step',
+  'onboarding_external_step',
   'onboarding_exited',
   'onboarding_resumed',
   'onboarding_completed'

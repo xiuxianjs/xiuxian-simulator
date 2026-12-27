@@ -42,14 +42,16 @@ export function onboardingMenuPage(id: string, page: number, event: Scope = getC
     return undefined;
   }
   const items = entry.view.branchMenu!.items.filter(item => !mentionsRetiredFeature(item.name));
-  const total = Math.max(1, Math.ceil(items.length / 6));
+  // Reserve both navigation links, the direct actions, history and pause.
+  const size = Math.max(1, Math.min(6, 7 - entry.view.actions.length - (entry.view.entries?.length ?? 0)));
+  const total = Math.max(1, Math.ceil(items.length / size));
 
   if (!Number.isInteger(page) || page < 1 || page > total) {
     return undefined;
   }
   const view = structuredClone(entry.view);
 
-  view.branchMenu!.items = items.slice((page - 1) * 6, page * 6);
+  view.branchMenu!.items = items.slice((page - 1) * size, page * size);
   const nav: GuiNav = { current: page, total, count: items.length, command: `/引导目录分页 ${id} {page}`, autoEnter: false };
 
   return { id, view, nav };

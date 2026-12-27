@@ -1,3 +1,4 @@
+import { profileCommands } from './response/message/me/commands';
 import { defineRouter, Router, type Next } from 'alemonjs';
 import { getRegisteredAccessFacts, withAccessFacts } from './api/bot/access-facts';
 import { getRegisteredCommandCatalog, withCommandCatalog } from './api/bot/catalog-query-reuse';
@@ -277,7 +278,7 @@ export function createGameRouter() {
       withAccessFacts(['resourceSettlement', 'homeOverview'], () => import('@src/response/message/me/center'))
     );
     xiuxian.use(
-      ['我', '我的信息', '我的资料', '我的编号', '我的控制台', '个人信息', '个人资料', '个人编号', '个人控制台'],
+      profileCommands,
       withAccessFacts(['resourceSettlement', 'homeOverview'], () => measureTransportStage('home.route.import', () => import('@src/response/message/me/res')))
     );
 

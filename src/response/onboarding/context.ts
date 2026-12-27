@@ -1,5 +1,6 @@
+import { profileCommands } from '../message/me/commands';
 import { randomUUID } from 'node:crypto';
-import { guestStep, lessonResult, teachingButtons } from './telemetry';
+import { guestStep, lessonResult, lessonFlow, teachingButtons } from './telemetry';
 import { trackAction } from '@src/analytics';
 import trackFeature, { trackFeatureOutcome } from '../mwFeatureTrack';
 import { getCommandPrefix, internalCommandText } from '@src/utils/commandPrefix';
@@ -61,7 +62,7 @@ const onboarding = createContext({
         if (state.uid) {
           gameEvent.uid = state.uid;
           trackAction(state.uid, 'onboarding_detail', teachingCategory(state.view.phase), 'success', state.view.version, {
-            flow: 3,
+            ...lessonFlow,
             receiptId: state.receiptId,
             screen: state.view.screen
           });
@@ -97,6 +98,13 @@ const onboarding = createContext({
       const choice = onboardingChoices(state.view).find(button => canonical(button.command) === command);
 
       if (!choice) {
+        // A live Context must route home through exactly the same handler as an expired one.
+        if (buttonVersion === undefined && profileCommands.includes(command.split(' ')[0])) {
+          action.close();
+          action.pass();
+
+          return;
+        }
         if ((state.view.status === 'soft' || state.view.phase.startsWith('milestone.')) && buttonVersion === undefined) {
           action.close();
           action.pass();
@@ -160,7 +168,7 @@ const onboarding = createContext({
             receipt && ['success', 'pending'].includes(receipt.outcome ?? '') ? 'success' : 'fail',
             buttonVersion ?? state.view.version,
             {
-              flow: 3,
+              ...lessonFlow,
               receiptId: state.receiptId,
               screen: state.view.screen,
               source: gameEvent.name.includes('interaction') ? 'interaction' : 'command',
@@ -169,12 +177,12 @@ const onboarding = createContext({
               elapsedMs: Math.round(performance.now() - startedAt)
             }
           );
-          lessonResult(uid, command, receipt, buttonVersion ?? state.view.version);
+          lessonResult(uid, command, receipt, buttonVersion ?? state.view.version, state);
           trackFeature(gameEvent, Boolean(receipt && (!receipt.outcome || ['success', 'pending'].includes(receipt.outcome))), startedAt, uid);
         }
         if (!execute && uid !== null) {
           trackAction(uid, 'onboarding_blocked', teachingCategory(state.view.phase), 'fail', state.view.version, {
-            flow: 3,
+            ...lessonFlow,
             receiptId: state.receiptId,
             screen: state.view.screen
           });
@@ -191,7 +199,7 @@ const onboarding = createContext({
         }
       } catch (error) {
         if (awaitingAction) {
-          lessonResult(gameEvent.uid, command, undefined, buttonVersion ?? state.view.version);
+          lessonResult(gameEvent.uid, command, undefined, buttonVersion ?? state.view.version, state);
           trackFeatureOutcome(gameEvent, false, startedAt);
         }
         await showOnboardingRecovery(gameEvent, error);
@@ -263,7 +271,7 @@ export async function sendTeachingMessage(
 
         return;
       }
-      const meta = { flow: 3, receiptId, screen: view?.screen ?? phase, version: view?.version };
+      const meta = { ...lessonFlow, resumeFrom: view?.resumeFrom, receiptId, screen: view?.screen ?? phase, version: view?.version };
 
       if (format === 'bubble') {
         trackAction(uid, 'onboarding_screen', teachingCategory(phase), 'success', view?.version ?? 0, meta);
@@ -271,7 +279,7 @@ export async function sendTeachingMessage(
           uid,
           'onboarding_button_render',
           teachingCategory(phase),
-          buttons && buttons.renderedActions === buttons.expectedActions ? 'success' : 'fail',
+          buttons && buttons.renderedActions === buttons.expectedActions && buttons.renderedEntries === buttons.expectedEntries ? 'success' : 'fail',
           buttons?.rendered ?? 0,
           { ...meta, ...buttons }
         );

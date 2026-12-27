@@ -1,3 +1,4 @@
+import { lessonFlow } from '@src/response/onboarding/telemetry';
 import { routine } from '@src/response/taskPanel/routine';
 import { trackAction } from '@src/analytics';
 import { getRobotHomeOverview } from '@src/api/bot/robot-business';
@@ -367,13 +368,14 @@ export const showPlayerHome = (e: GameEvent, page: 'home' | 'center' | 'assets' 
           try {
             if (e.uid) {
               trackAction(e.uid, 'onboarding_auto_resume', '教学/resume', response.onboarding ? 'success' : 'fail', response.onboarding?.version ?? 0, {
-                flow: 3,
+                ...lessonFlow,
                 source: 'home',
+                resumeFrom: response.onboarding?.resumeFrom,
                 screen: response.onboarding?.screen ?? response.onboarding?.phase
               });
             }
             if (response.onboarding) {
-              await showOnboarding(e, response.onboarding, '已接续上次进度，也可直接体验其他玩法。');
+              await showOnboarding(e, response.onboarding, '仙途未尽 · 已接续上次进度，也可自由探索。');
             } else {
               await showOnboardingRecovery(e, new Error('暂时无法核对引导进度。'));
             }

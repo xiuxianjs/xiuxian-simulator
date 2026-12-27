@@ -802,7 +802,7 @@ test('V3 暂离接续后五步直达首突，明细只读，逐屏核对实际�
   const details=(name:string)=>batches.filter(e=>e.action===name).map(e=>JSON.parse(String(e.detail)));
   const renders=details('onboarding_button_render');
   assert.equal(renders.length,9);
-  assert.ok(renders.every(row=>row.flow===3 && row.renderedActions===row.expectedActions && row.rendered>=2));
+  assert.ok(renders.every(row=>row.flow===3 && row.revision==='3.1' && row.renderedActions===row.expectedActions && row.rendered>=2));
   assert.equal(renders[1].renderedActions,1);
   assert.deepEqual(renders.map(r=>r.receiptId),details('onboarding_bubble_delivery').map(r=>r.receiptId));
   assert.deepEqual(details('onboarding_button_action').map(d=>d.screen),screens.slice(0,-1));
@@ -810,4 +810,66 @@ test('V3 暂离接续后五步直达首突，明细只读，逐屏核对实际�
   assert.deepEqual(details('onboarding_button_action').map(d=>d.receiptId),[0,2,4,5,6].map(i=>renders[i].receiptId));
   assert.equal(details('onboarding_detail').length,3);
   assert.doesNotMatch(JSON.stringify(batches),/完整明细|结算摘要|宋玉/);
+});
+
+test('V3.1 元婴道途每页都呈现实际状态、回看、暂离和当页分支', async t => {
+  const menu:OnboardingView={...initial,phase:'milestone.soul-path', version:12,
+    actions:[{label:'查看实际状态 · /元婴道途',command:'/元婴道途'}],
+    entries:[{label:'回看已开放功能',command:'/继续引导 12 history'}],
+    branchMenu:{lines:['首次查看效果'],items:Array.from({length:12},(_,i)=>({id:'feature-'+i,name:'分支'+i,description:'说明',command:'/继续引导 12 feature-'+i,learned:false}))}};
+  const {app,requests}=await gameFixture(t,r=>businessEnvelope(r.bid,menu),200,{analytics_api_url:'https://analytics.invalid',analytics_api_key:'offline-key'});
+  await app.mount({responseContent:onboardingContent});
+  const batches=captureTeachingEvents(t);
+  const event=(text:string)=>Object.assign(app.events.groupMessage({text,platform:'qq-bot'}),{BotId:'100017',uid:1});
+  const start=event('/继续引导');
+  let opened=await app.invoke(start,()=>showOnboarding(start as GameEvent,menu));
+  for (let page=1;page<=3;page++){
+    const nodes=JSON.stringify(opened.messages[0].nodes);
+    for (const cmd of ['/元婴道途','/退出引导','/继续引导 12 history',...menu.branchMenu!.items.slice((page-1)*5,page*5).map(i=>i.command)]) assert.ok(nodes.includes(cmd),cmd);
+    if(page===3)break;
+    const next=nodes.match(new RegExp('/引导目录分页 [a-f0-9]{12} '+(page+1)))?.[0];
+    assert.ok(next);
+    const e=event(next);
+    await app.dispatch(e);
+    opened=await app.invoke(e,()=>handleOnboardingResponse(e as GameEvent,()=>assert.fail()));
+  }
+  assert.equal(requests.length,0);
+  t.mock.timers.tick(8000);
+  await new Promise<void>(resolve=>setImmediate(resolve));
+  const renders=batches.filter(e=>e.action==='onboarding_button_render').map(e=>JSON.parse(String(e.detail)));
+  assert.deepEqual(renders.map(r=>[r.expectedActions,r.renderedActions,r.expectedEntries,r.renderedEntries]),[[1,1,6,6],[1,1,6,6],[1,1,3,3]]);
+});
+
+test('V3.1 恢复后选择推图，记录原气泡与路线，下一屏刷新扫荡次数',async t=>{
+  const view:OnboardingView={...initial,status:'soft',phase:'farm',screen:'farm',resumeFrom:'active',version:5,actions:[{label:'扫荡',command:'/主线扫荡 1-1 7'},{label:'继续挑战 1-2',command:'/主线挑战 1-2'}]};
+  const {app,requests}=await gameFixture(t,r=>businessEnvelope(r.bid,{...view,version:6,resumeFrom:undefined,outcome:'success',actions:[{label:'扫荡',command:'/主线扫荡 1-1 6'}]}),200,{analytics_api_url:'https://analytics.invalid',analytics_api_key:'offline-key'});
+  await app.mount({responseContent:onboardingContent});
+  const batches=captureTeachingEvents(t);
+  const event=(text:string)=>Object.assign(app.events.groupMessage({text,platform:'qq-bot'}),{BotId:'100017',uid:1});
+  const start=event('/主页');
+  const msg=(await app.invoke(start,()=>showOnboarding(start as GameEvent,view))).messages[0];
+  const buttons=msg.nodes.flatMap(n=>n.type==='ButtonGroup'||n.type==='BT.group'?n.value.flatMap(row=>row.value):[]);
+  assert.equal(buttons.find(b=>b.options?.data==='/主线挑战 1-2')?.options?.autoEnter,true);
+  assert.match(JSON.stringify((await app.dispatch(event('/主线挑战 1-2'))).messages[0].nodes),/主线扫荡 1-1 6/);
+  assert.equal(requests.length,1);
+  t.mock.timers.tick(8000);
+  await new Promise<void>(resolve=>setImmediate(resolve));
+  const detail=(name:string)=>JSON.parse(String(batches.find(e=>e.action===name)?.detail));
+  assert.equal(detail('onboarding_resume_action').resumeFrom,'active');
+  assert.equal(detail('onboarding_resume_action').step,'challenge_2');
+  assert.equal(detail('onboarding_route_choice').receiptId,detail('onboarding_button_render').receiptId);
+});
+
+test('V3.1 普通玩法回执按玩家核对和去重，不混入教学点击',async t=>{
+  const {trackTeachingReceipt}=await import('../../src/analytics');
+  const {app}=await gameFixture(t,()=>assert.fail(),200,{analytics_api_url:'https://analytics.invalid',analytics_api_key:'offline-key'});
+  const batches=captureTeachingEvents(t);
+  const e=Object.assign(app.events.groupMessage({text:'/签到',platform:'qq-bot'}),{BotId:'100017',uid:1});
+  await app.invoke(e,async()=>{
+    const receipt={name:'onboarding_external_step',playerId:1,phase:'checkin',version:2,timestamp:new Date().toISOString()};
+    trackTeachingReceipt({onboardingEvents:[receipt,receipt,{...receipt,playerId:2}]},1);
+  });
+  t.mock.timers.tick(8000);
+  await new Promise<void>(resolve=>setImmediate(resolve));
+  assert.deepEqual(batches.filter(e=>e.action==='onboarding_external_step').map(e=>[e.uid,e.category]),[[1,'教学/checkin']]);
 });

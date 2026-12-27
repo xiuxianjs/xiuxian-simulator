@@ -12,6 +12,7 @@ export type OnboardingView = {
   version: number;
   title: string;
   lines: string[];
+  resumeFrom?: 'active' | 'exited' | 'soft';
   sinceCheckinMs?: number;
   summary?: string[];
   feedback: string[];
@@ -44,6 +45,7 @@ export function parseOnboarding(value: unknown): OnboardingView {
     (row.choiceBound === true && (row.status !== 'completed' || Number(row.version) < 1)) ||
     !lines(row.lines) ||
     !lines(row.feedback) ||
+    (row.resumeFrom !== undefined && (typeof row.resumeFrom !== 'string' || !['active', 'exited', 'soft'].includes(row.resumeFrom))) ||
     (row.sinceCheckinMs !== undefined && (!Number.isSafeInteger(row.sinceCheckinMs) || Number(row.sinceCheckinMs) < 0)) ||
     (row.summary !== undefined && !lines(row.summary)) ||
     (row.branchMenu !== undefined &&
