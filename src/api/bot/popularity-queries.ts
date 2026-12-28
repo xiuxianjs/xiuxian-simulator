@@ -30,18 +30,18 @@ export async function getBackendPopularity(bid: string | undefined, uid: number)
   return parseBackendPopularity(await requestBackend(bid, 'get_players_id_popularity_leaderboard', { path: { id: uid } }));
 }
 
+function entry(value: unknown): PopularityQueryEntry {
+  const row = record(value);
+
+  return { rank: number(row.rank), uid: number(row.uid), name: text(row.name), popularity: number(row.popularity) };
+}
+
 export function parseBackendPopularity(value: unknown) {
   const data = record(value);
 
   if (typeof data.canUseFifthLayerFeature !== 'boolean' || !Array.isArray(data.items)) {
     throw new Error('人气榜接口资格或列表不完整');
   }
-  const entry = (value: unknown): PopularityQueryEntry => {
-    const row = record(value);
-
-    return { rank: number(row.rank), uid: number(row.uid), name: text(row.name), popularity: number(row.popularity) };
-  };
-
   if (!Array.isArray(data.nearby)) {
     throw new Error('人气榜接口缺少附近排名');
   }
@@ -64,4 +64,30 @@ export function parseRobotPopularity(data: unknown) {
   }
 
   return result;
+}
+
+export function parseRobotPopularityPage(value: unknown, requested: number) {
+  const data = record(value);
+  const legacy = data.total === undefined ? parseRobotPopularity(value) : null;
+  const full = legacy?.list.filter(row => row.rank <= 50).slice(0, 50);
+  const total = full?.length ?? number(data.total);
+  const page = Math.min(requested, Math.max(1, Math.ceil(total / 10)));
+  const start = (page - 1) * 10;
+
+  if (legacy && full) {
+    return { total, page, self: legacy.self, items: full.slice(start, start + 10) };
+  }
+  const list = data.items;
+  const rank = data.selfRank === undefined ? 0 : number(data.selfRank);
+
+  if (total > 50 || rank > total || !Array.isArray(list) || list.length !== Math.min(10, total - start)) {
+    throw new Error('人气榜分页数据不完整');
+  }
+  const items = list.map(entry);
+
+  if (items.some((row, index) => row.rank !== start + index + 1)) {
+    throw new Error('人气榜名次不连续');
+  }
+
+  return { total, page, self: rank ? { rank } : null, items };
 }

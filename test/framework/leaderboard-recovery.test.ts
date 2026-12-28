@@ -222,3 +222,29 @@ test('both regional commands dispatch to their own leaderboard operation', async
     assert.deepEqual(requests.at(-1)?.body.arguments, entry.args);
   }
 });
+
+test('人气榜新旧分页的名次、资料按钮、本人排名及旧指令一致', async t => {
+  let data: unknown;
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, data));
+  const rows = Array.from({ length: 51 }, (_, i) => ({ rank: i + 1, name: `道友${i + 1}`, uid: 101 + i, popularity: 80 - Math.floor(i / 2) }));
+
+  for (const [token, page, count, rank] of [['', 1, 0, 0], ['榜首', 1, 17, 3], ['附近', 1, 50, 51], ['我的', 1, 50, 50], ['2', 2, 50, 1], ['99', 5, 17, 15]] as const) {
+    const event = app.events.privateMessage({ text: `/人气排行榜 ${token}`.trim(), platform: 'qq-bot' });
+    const start = Math.min(page - 1, Math.floor(Math.max(0, count - 1) / 10)) * 10;
+    const items = rows.slice(0, count);
+
+    data = { canUseFifthLayerFeature: true, realmName: '炼气五层', items, self: rank ? rows[rank - 1] : null, nearby: [] };
+    const old = await app.runHandler(popularity, event);
+
+    data = { total: count, items: items.slice(start, start + 10), ...(rank && rank <= 50 ? { selfRank: rank } : {}) };
+    const current = await app.runHandler(popularity, event);
+
+    assert.equal(requests.at(-1)?.listPage, `v1/${page}`);
+    assert.deepEqual(requests.at(-1)?.body.arguments, {});
+    assert.deepEqual(current.messages[0].nodes, old.messages[0].nodes);
+    const view = inspectMessage(current.messages[0].nodes);
+
+    assert.equal(view.text.includes('我的排名'), rank > 0 && rank <= 50);
+    if (count) assert.ok(view.commands.includes(`/查看信息 ${101 + start}`));
+  }
+});

@@ -4,7 +4,7 @@ import { leaderboardRecoveryTips } from '@src/response/leaderboardRecovery';
 import { backToRankings, rankingEntry, rankingView, rankingSelfText, rankingFeedbackMarkdown, rankingFailureMarkdown } from '@src/response/leaderboard/view';
 import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
-import { parseRobotPopularity } from '@src/api/bot/popularity-queries';
+import { parseRobotPopularityPage } from '@src/api/bot/popularity-queries';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
@@ -14,14 +14,15 @@ export default onResponse(selects, async e => {
   const isPrivate = e.isPrivate ?? false;
   const msg = e.MessageText ?? '';
   const [, next] = useEvent();
+  const view = rankingView(msg);
   let response;
 
   try {
     response = await runRobotBusiness(
       e,
       'leaderboard.popularity',
-      {},
-      parseRobotPopularity,
+      { page: view.page, pageOnly: true },
+      data => parseRobotPopularityPage(data, view.page),
       next,
       adviceRenderer(async reply => {
         await message.send(
@@ -45,28 +46,11 @@ export default onResponse(selects, async e => {
   if (response.handled) {
     return;
   }
-  const result = { data: response.data };
-
-  const match = msg.match(/^(!|！|\/|#|＃)?人气排行榜(?:\s*(\d+|榜首|附近|我的))?$/);
-
-  const pageRaw = match?.[2];
-  let page = pageRaw ? Number(pageRaw) : 1;
-
-  if (!Number.isFinite(page) || page < 1) {
-    page = 1;
-  }
-
-  const list = result.data.list.filter(row => row.rank <= 50).slice(0, 50);
-  const view = rankingView(msg);
-  const total = list.length;
+  const { items: slice, self, page, total } = response.data;
   const totalPages = Math.max(1, Math.ceil(total / 10));
-
-  page = Math.min(view.page, totalPages);
-  const slice = list.slice((page - 1) * 10, page * 10);
-
   const md = Format.createMarkdown();
 
-  const selfText = rankingSelfText(result.data.self);
+  const selfText = rankingSelfText(self);
 
   if (selfText) {
     md.addText(selfText);
