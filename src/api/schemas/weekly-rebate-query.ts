@@ -32,6 +32,7 @@ export interface LegacyWeeklyRebateQueryData {
 }
 
 export interface CumulativeWeeklyRebateQueryData {
+  unavailableReason?: string;
   mode: typeof WEEKLY_CUMULATIVE_MODE;
   rulesVersion: typeof WEEKLY_CUMULATIVE_RULES;
   eligible: boolean;

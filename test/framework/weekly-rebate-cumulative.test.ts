@@ -288,3 +288,29 @@ test('固定档领完后仅循环可领，再次查空隐藏批领',async t=>{
  assert.deepEqual(view.commands.filter(c=>c.startsWith('/周周返利领取')),received===1?[`/周周返利领取 全部 ${week} 2`]:[]);
  }
 });
+
+test('未开放时保留服务端原因，禁止批领，回执异常只提供核对入口', async t => {
+  const data = { ...cumulativeData(66800), unavailableReason: '本周累充尚未完成数据初始化，请联系管理员' };
+  let reason = '';
+  const { app, requests } = await gameFixture(t, r => reason
+    ? businessEnvelope(r.bid, undefined, [{ title: '', heading: '', text: reason, buttons: [], advice: [] }])
+    : businessEnvelope(r.bid, data));
+  const run = async (handler: typeof info | typeof claim, text: string) =>
+    inspectMessage((await app.runHandler(handler, app.events.groupMessage({ text, platform: 'qq-bot' }))).messages[0].nodes);
+  const view = await run(info, '/周周返利');
+  assert.match(view.text, /活动未开放/);
+  assert.ok(view.text.includes(data.unavailableReason));
+  assert.ok(!view.commands.some(c => c.startsWith('/周周返利领取')));
+  assert.deepEqual(view.commands.slice(-5), ['/我','/属性面板','/查看主线','/我的活动','/商店']);
+  for (const [message, status] of [['奖励已领取', '已领取'], ['当前没有可领取的周周返利。', '暂无可领'], [data.unavailableReason, '活动未开放'], ['领取失败，请稍后重试', '结果待核对']]) {
+    reason = message;
+    const receipt = await run(claim, `/周周返利领取 全部 ${week} 2`);
+    assert.ok(receipt.text.includes('状态：' + status));
+    assert.ok(receipt.commands.includes('/周周返利') && receipt.commands.includes('/充值'));
+    assert.ok(!receipt.commands.some(c => c.startsWith('/周周返利领取')));
+  }
+  reason = '';
+  const unknown = await run(claim, `/周周返利领取 全部 ${week} 2`);
+  assert.match(unknown.text, /结果待核对/);
+  assert.equal(requests.length, 6);
+});

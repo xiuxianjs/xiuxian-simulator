@@ -1,4 +1,3 @@
-import { comparePanel } from './helpers/bubble-contract.mjs';
 import { rechargeBubbleSemantics } from './helpers/recharge-bubble-semantics.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
@@ -75,7 +74,22 @@ for(const group of ['first','newcomer','weekly']) test(group+' recharge query pr
     }
     continue;
   }
-  comparePanel('recharge-queries', rechargeBubbleSemantics(actual,['/充值', '/礼包奖励', '/新人返利', '/周周返利', '/我的资料', '/储物袋', '/我的权益', '/我的订单']),rechargeBubbleSemantics(await run('old',row,privateMessage),['/充值', '/礼包奖励', '/新人返利', '/周周返利', '/我的资料', '/储物袋', '/我的权益', '/我的订单']),row.state+' '+row.kind,{deadline:row.result.data?.deadlineText?.replace(/[\s·,，()（）]/g,'')});assert.equal(state.legacy.length,1);
+  const view=rechargeBubbleSemantics(actual);
+  const data=row.result.data;
+  assert.ok(view.commands.includes('/充值') && view.commands.includes('/我的权益'));
+  if(!row.result.success){
+    assert.ok(view.text.includes('加载失败'));
+    assert.ok(view.commands.includes('/周周返利'));
+    continue;
+  }
+  assert.ok(view.text.includes(data.deadlineText.replace(/[\s·,，()（）]/g,'')));
+  assert.ok(view.text.includes('本周累充：'+Number(data.weekRechargeText)+'元'));
+  assert.ok(view.text.includes('账号需满'+data.minAccountDays+'天'));
+  assert.ok(view.text.includes('当前可领：'+data.loop.claimableCount+'次'));
+  assert.ok(view.commands.includes('/周周返利 全部'));
+  if(data.unavailableReason)assert.ok(view.text.includes('活动未开放'));
+  const eligible=data.eligible && !data.unavailableReason && (data.rewards.some(t=>t.canClaim)||data.loop.canClaim);
+  assert.deepEqual(view.commands.filter(c=>c.startsWith('/周周返利领取')),eligible?['/周周返利领取 全部 '+data.weekStart+' '+data.loop.expectedLoopCount]:[]);
  }
 });
 test('only recharge query middleware advances next; malformed DTO and transport errors preserve original failure bubble',async()=>{
@@ -97,7 +111,9 @@ test('only recharge query middleware advances next; malformed DTO and transport 
      assert.ok(view.commands.includes('/礼包奖励') && view.commands.includes('/充值'));
      continue;
    }
-   comparePanel('recharge-queries', rechargeBubbleSemantics(actual,['/充值', '/礼包奖励', '/新人返利', '/周周返利', '/我的资料', '/储物袋', '/我的权益', '/我的订单']),rechargeBubbleSemantics(await run('old',row,true),['/充值', '/礼包奖励', '/新人返利', '/周周返利', '/我的资料', '/储物袋', '/我的权益', '/我的订单']),row.kind+' '+transport);
+   const view=rechargeBubbleSemantics(actual);
+   assert.ok(view.text.includes('加载失败'));
+   assert.ok(view.commands.includes('/周周返利') && view.commands.includes('/充值'));
   }
  }
 });

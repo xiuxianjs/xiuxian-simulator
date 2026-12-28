@@ -212,6 +212,7 @@ function parseCumulativeWeeklyRebate(data: Record<string, unknown>): CumulativeW
 
   return {
     mode: WEEKLY_CUMULATIVE_MODE,
+    ...(data.unavailableReason === undefined ? {} : { unavailableReason: string(data.unavailableReason) }),
     rulesVersion: WEEKLY_CUMULATIVE_RULES,
     eligible: boolean(data.eligible),
     minAccountDays: amount(data.minAccountDays),

@@ -61,6 +61,10 @@ test('weekly claim transport and malformed receipts never report success or retr
  for(const transport of [true,false]){
   const actual=await run('current',{...ready,transport,result:{...ready.result,data:{}}},true);
   assert.equal(state.calls.length,1);assert.equal(state.next,0);assert.equal(actual.length,1);
-  assert.doesNotMatch(bubbleSemantics(actual).text,/已领取|已发个人邮件/);
+  const view=bubbleSemantics(actual);
+  assert.doesNotMatch(view.text,/已领取|已发个人邮件/);
+  assert.match(view.text,/结果待核对/);
+  assert.ok(view.commands.includes('/周周返利') && view.commands.includes('/充值'));
+  assert.ok(!view.commands.some(c=>c.startsWith('/周周返利领取')));
  }
 });
