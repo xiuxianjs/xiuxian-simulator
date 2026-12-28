@@ -215,12 +215,12 @@ test('月卡领取回执保留全部到账数量和未来进度，一次请求�
 test('月卡未生效和无可领反馈精简闲聊，未知结果只引导查看', async t => {
   let mode = 0;
   const { app, requests } = await gameFixture(t, r => {
-    if (mode === 2) throw new Error('connection lost');
+    if (mode === 3) throw new Error('connection lost');
     return businessEnvelope(r.bid, undefined, [{ title: '月卡领取', heading: '',
-      text: mode === 0 ? '❤ 你尚未开通月卡或月卡已过期，无法领取每日奖励。\n\n道友，你是来找我玩的吗' : '今日暂无可领取的奖励。\n\n重复提示',
+      text: mode === 2 ? '月卡购买记录待核对，暂不可领取，请联系管理员' : mode === 0 ? '❤ 你尚未开通月卡或月卡已过期，无法领取每日奖励。\n\n道友，你是来找我玩的吗' : '今日暂无可领取的奖励。\n\n重复提示',
       quote: '每天有新的奖励到账，记得来领取哦～', buttons: [], advice: [] }]);
   });
-  for (const expected of ['月卡未生效。', '今日暂无可领。', '领取结果待确认']) {
+  for (const expected of ['月卡未生效。', '今日暂无可领。', '月卡购买记录待核对', '领取结果待确认']) {
     const result = await app.runHandler(claimHandler, app.events.privateMessage({ text: '/一键领取月卡', platform: 'qq-bot' }));
     assert.equal(result.messages.length, 1);
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
@@ -228,9 +228,12 @@ test('月卡未生效和无可领反馈精简闲聊，未知结果只引导查�
     assert.ok(view.text.includes(expected)); assert.doesNotMatch(view.text, /找我玩|重复提示|记得来|稍后再试/);
     assert.ok(view.commands.includes('/我的权益 月卡'));
     assert.ok(!view.commands.includes('/一键日常'));
+    assert.ok(!view.commands.includes('/一键领取月卡'));
+    assert.equal(view.commands.includes('/我的权益 月卡日历'), mode === 1 || mode === 3);
+    assert.deepEqual(view.commands.slice(-5), ['/我','/属性面板','/查看主线','/我的活动','/商店']);
     mode++;
   }
-  assert.equal(requests.length, 3);
+  assert.equal(requests.length, 4);
 });
 
 test('特权每页五项，翻页保留分类且不重复显示其他页', async t => {
@@ -271,7 +274,7 @@ test('权益首页先显示待领取，过期月卡可补领且订单在底部',
   assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
   const view = inspectMessage(message.nodes);
   assert.deepEqual(view.commands, [
-    '/我的特权', '/一键日常', '/我的权益 月卡', '/我的权益 金手指', '/我的权益 灵脉租契',
+    '/我的特权', '/一键领取月卡', '/一键日常', '/我的权益 月卡', '/我的权益 金手指', '/我的权益 灵脉租契',
     '/礼包奖励', '/新人返利', '/周周返利', '/里程碑', '/充值', '/我的订单'
   ]);
   const nodes = message.nodes.flatMap(n => n.type === 'Markdown' ? n.value : []);
