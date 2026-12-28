@@ -251,11 +251,16 @@ for (const isPrivate of [true, false]) {
     const preview = await app.runHandler(category, event('/成就 师门'));
     const view = inspectMessage(preview.messages[0].nodes);
     assert.ok(view.text.includes('桃满天'), view.text);
+    assert.ok(view.text.includes('状态：可领取'));
+    assert.ok(view.commands.includes('/我的师门'));
+    assert.deepEqual(view.commands.slice(-5), ['/我','/属性面板','/查看主线','/我的活动','/商店']);
     assert.ok(view.commands.includes('/一键领取成就'));
     assert.ok(!view.commands.includes('/领取师门称号'));
     const receipt = await app.runHandler(claim, event('/一键领取成就'));
     const issued = inspectMessage(receipt.messages[0].nodes);
     assert.ok(issued.text.includes('改名后称号×1'), issued.text);
+    assert.ok(issued.commands.includes('/我的称号'));
+    assert.ok(issued.commands.includes('/我的师门'));
     assert.equal(requests.length, 2);
     assert.equal(receipt.actions[receipt.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   });

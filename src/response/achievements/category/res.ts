@@ -40,6 +40,7 @@ export default onResponse(selects, async e => {
       return;
     } else {
       const { label, total, completed, items, claimableCount } = result.data;
+      const master = result.data.category === 'master';
 
       md.addText(`进度：${completed}/${total}`);
       md.addNewline();
@@ -50,12 +51,20 @@ export default onResponse(selects, async e => {
         appendMiddlewareAdvice(md, achievementRecoveryTips('achievements.category', '当前分类暂无成就配置。'));
       } else {
         for (const [index, item] of items.entries()) {
+          const titleReward = master && item.rewardText.includes('称号');
+          const status = item.progressText.includes('已领取') ? '已领取' : item.completed ? '可领取' : '未达条件';
+
           md.addBlockquote(
             section({
               title: item.name,
               id: index + 1,
               status: item.completed ? 'done' : 'none',
-              lines: [item.description, item.progressText, ...(item.rewardText ? [`奖励：${item.rewardText}`] : [])].filter(Boolean)
+              lines: [
+                ...(titleReward ? ['状态：' + status] : []),
+                item.description,
+                item.progressText,
+                ...(item.rewardText ? [`奖励：${item.rewardText}`] : [])
+              ].filter(Boolean)
             })
           );
           md.addNewline();
@@ -85,7 +94,15 @@ export default onResponse(selects, async e => {
           bid,
           title: '成就分类',
           content: md,
-          footer
+          footer: master
+            ? [
+                footer,
+                [
+                  { label: '我的称号', command: '/我的称号' },
+                  { label: '返回师门', command: '/我的师门' }
+                ]
+              ]
+            : footer
         })
       );
 
