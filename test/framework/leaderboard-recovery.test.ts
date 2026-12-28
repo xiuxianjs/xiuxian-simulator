@@ -248,3 +248,46 @@ test('人气榜新旧分页的名次、资料按钮、本人排名及旧指令�
     if (count) assert.ok(view.commands.includes(`/查看信息 ${101 + start}`));
   }
 });
+
+test('境界榜分页保留全服和本区入口、本人标记及比试点赞指令', async t => {
+  let data: unknown;
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, data));
+  const rows = Array.from({ length: 50 }, (_, i) => ({
+    rank: i + 1, name: `榜友${i + 1}`, uid: i + 1, experience: 100000 - i, realmName: '金丹', realmLevel: 32
+  }));
+
+  for (const regional of [false, true]) {
+    const handler = regional ? regionRealm : realm;
+    const title = regional ? '区境界排行榜' : '境界排行榜';
+
+    for (const [token, page, total, spar] of [['', 1, 0, false], ['我的', 1, 17, true], ['附近', 1, 50, false], ['2', 2, 50, true], ['99', 5, 17, false]] as const) {
+      const event = app.events.privateMessage({ text: `/${title} ${token}`.trim(), platform: 'qq-bot' });
+      const list = rows.slice(0, total);
+      const first = Math.min(page - 1, Math.floor(Math.max(0, total - 1) / 10)) * 10;
+      const hasRegion = regional || spar;
+
+      data = { canUseFifthLayerFeature: true, canUseSpar: spar, realmName: '金丹', region: hasRegion ? '10' : null, list, self: list[0] ?? null, nearby: [] };
+      const old = await app.runHandler(handler, event);
+
+      data = {
+        canUseSpar: spar, hasRegion, total, ...(total ? { selfRank: 1 } : {}),
+        items: list.slice(first, first + 10).map(({ rank, uid, name, realmName, experience }) => ({ rank, uid, name, realmName, experience }))
+      };
+      const current = await app.runHandler(handler, event);
+
+      assert.equal(requests.at(-1)?.listPage, `v1/${page}`);
+      assert.deepEqual(requests.at(-1)?.body.arguments, {});
+      assert.deepEqual(current.messages[0].nodes, old.messages[0].nodes);
+      const { commands, text } = inspectMessage(current.messages[0].nodes);
+
+      assert.equal(text.includes('我的排名'), total > 0);
+      assert.ok(!commands.some(c => /^\/(比试|点赞人气) 1(?: |$)/.test(c)));
+      if (total) {
+        const uid = first + 2;
+
+        assert.equal(commands.includes(`/比试 ${uid}`), spar);
+        assert.ok(commands.includes(`/点赞人气 ${uid} ${regional ? 'regionRealm' : 'realm'}`));
+      }
+    }
+  }
+});

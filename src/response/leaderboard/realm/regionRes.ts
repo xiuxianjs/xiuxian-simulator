@@ -10,7 +10,7 @@ import { useMessage } from '@src/utils/useMessage';
  * 在归属同一世界服机器人的玩家中，按境界等级降序、修为降序排名，前50名
  */
 import { runRobotBusiness } from '@src/response/robotBusiness';
-import { parseRobotRegionalRealmRanking } from '@src/api/bot/realm-ranking-queries';
+import { parseRobotRealmPage } from '@src/api/bot/realm-ranking-queries';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
@@ -22,8 +22,7 @@ export default onResponse(selects, async e => {
 
   const msg = e.MessageText ?? '';
 
-  const match = msg.match(/^(!|！|\/|#|＃)?区境界排行榜(?:\s*(\d+|榜首|附近|我的))?$/);
-
+  const view = rankingView(msg);
   const [, next] = useEvent();
   let response;
 
@@ -31,8 +30,8 @@ export default onResponse(selects, async e => {
     response = await runRobotBusiness(
       e,
       'leaderboard.realm-region',
-      {},
-      parseRobotRegionalRealmRanking,
+      { page: view.page, pageOnly: true },
+      data => parseRobotRealmPage(data, view.page, true),
       next,
       adviceRenderer(async reply => {
         await message.send(
@@ -56,27 +55,13 @@ export default onResponse(selects, async e => {
   if (response.handled) {
     return;
   }
-  const result = { data: response.data };
   const currentUid = e.uid as number;
-
-  const pageRaw = match?.[2];
-  let page = pageRaw ? Number(pageRaw) : 1;
-
-  if (!Number.isFinite(page) || page < 1) {
-    page = 1;
-  }
-
-  const list = result.data.list.filter(row => row.rank <= 50).slice(0, 50);
-  const view = rankingView(msg);
-  const total = list.length;
+  const { items: slice, total, page, self, canUseSpar } = response.data;
   const totalPages = Math.max(1, Math.ceil(total / 10));
-
-  page = Math.min(view.page, totalPages);
-  const slice = list.slice((page - 1) * 10, page * 10);
 
   const md = Format.createMarkdown();
 
-  const selfText = rankingSelfText(result.data.self);
+  const selfText = rankingSelfText(self);
 
   if (selfText) {
     md.addText(selfText);
@@ -90,7 +75,7 @@ export default onResponse(selects, async e => {
     for (const item of slice) {
       const btns: { label: string; command: string }[] = [{ label: '查看资料', command: `/查看信息 ${item.uid}` }];
 
-      if (result.data.canUseSpar && currentUid !== item.uid) {
+      if (canUseSpar && currentUid !== item.uid) {
         btns.push({ label: '比试', command: `/比试 ${item.uid}` });
       }
 

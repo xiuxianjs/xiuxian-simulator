@@ -715,7 +715,8 @@ export async function requestRobotBusiness<T>(
   const storagePage = (operation === 'storage.props' || operation === 'storage.materials') && args.pageOnly === true;
 
   const petLoadoutPage = (operation === 'spirit-pet.loadout-overview' || operation === 'spirit-pet.loadout-candidates') && args.pageOnly === true;
-  const listPage = (operation === 'friends.blocklist' || operation === 'titles.overview' || operation === 'leaderboard.popularity') && args.pageOnly === true;
+  const listPage = args.pageOnly === true &&
+    ['friends.blocklist', 'titles.overview', 'leaderboard.popularity', 'leaderboard.realm', 'leaderboard.realm-region'].includes(operation);
   const requestedPage = petLoadoutPage || listPage ? Number(args.page) : 0;
 
   if (benefitPage || storagePage || petLoadoutPage || listPage) {
