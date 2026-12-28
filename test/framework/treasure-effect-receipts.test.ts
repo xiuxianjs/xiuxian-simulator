@@ -140,7 +140,7 @@ const scenarios: Scenario[] = [
   { slug: 'storyline-defeat-waiver', handler: storylineChallenge, command: '/主线挑战 1-1', data: { ...manual, settlement: { ...manual.settlement, treasureEffects: [wind] } }, expected: [wind] },
   { slug: 'storyline-sweep', handler: storylineSweep, command: '/主线扫荡 1-1', data: { chapterNumber: 1, stageNumber: 1, result: { ...storySweep, treasureEffects: [wind] } }, expected: [wind] },
   { slug: '05-qi-waiver-defeat', handler: robbery, command: '/打劫 2', data: { ...robbed, treasureEffects: [pearl] }, expected: [pearl] },
-  { slug: 'robbery-triple', handler: robberyTriple, command: '/三连打劫 2', data: { ...robbed, remaining: 0, treasureEffects: [pearl] }, expected: [pearl] },
+  { slug: 'robbery-triple', handler: robberyTriple, command: '/三连打劫 2', data: { first: { ...robbed, remaining: 0, treasureEffects: [pearl] }, next: [] }, expected: [pearl] },
   { slug: 'counter-attack-jade', handler: counterAttack, command: '/回击 9', data: { ...countered, treasureEffects: [jade] }, expected: [jade] },
   { slug: 'spar-defeat', handler: spar, command: '/比试 2', data: { allowed: true, realmName: '筑基', targetUid: 2, battle: { ...sparred, treasureEffects: [pearl] } }, expected: [pearl] },
   { slug: 'bounty-accept-defeat', handler: bountyAccept, command: '/接赏 9', data: { ...accepted, treasureEffects: [pearl] }, expected: [pearl] },
@@ -176,7 +176,7 @@ const koiScenarios:Scenario[]=[
   {slug:'koi-story-sweep',handler:storylineSweep,command:'/主线扫荡 1-1',data:{chapterNumber:1,stageNumber:1,result:{...storySweep,totalExp:100,totalBonusExp:30,normalExperienceGained:110,expBonusText:'旧宝物+20 · VIP修为+5 · '+koiText,treasureEffects:[jade]}},expected:[jade]},
   {slug:'koi-spar',handler:spar,command:'/比试 2',data:{allowed:true,realmName:'筑基',targetUid:2,battle:{...sparred,experience:130,normalExperienceGained:110,expBonusText:'旧宝物+20 · VIP修为+5 · '+koiText,treasureEffects:[jade]}},expected:[jade]},
   {slug:'koi-pk-lost',handler:robbery,command:'/打劫 2',data:{...robbed,experience:130,normalExperienceGained:110,bonusText:'旧宝物+20 · '+koiText,treasureEffects:[jade]},expected:[jade]},
-  {slug:'koi-pk-triple-lost',handler:robberyTriple,command:'/三连打劫 2',data:{...robbed,remaining:0,experience:130,normalExperienceGained:110,bonusText:koiText,treasureEffects:[jade]},expected:[jade]},
+  {slug:'koi-pk-triple-lost',handler:robberyTriple,command:'/三连打劫 2',data:{first:{...robbed,remaining:0,experience:130,normalExperienceGained:110,bonusText:koiText,treasureEffects:[jade]},next:[]},expected:[jade]},
   {slug:'koi-counter-lost',handler:counterAttack,command:'/回击 9',data:{...countered,experience:130,normalExperienceGained:110,bonusText:koiText,treasureEffects:[jade]},expected:[jade]},
   {slug:'koi-bounty-accept',handler:bountyAccept,command:'/接赏 9',data:{...accepted,expReward:130,normalExperienceGained:110,bonusText:koiText,treasureEffects:[jade]},expected:[jade]},
   {slug:'koi-bounty-continue',handler:bountyChallenge,command:'/继续接赏 9',data:{...continued,experienceGained:130,normalExperienceGained:110,bonusText:koiText,treasureEffects:[jade]},expected:[jade]},
@@ -563,14 +563,13 @@ test('每个业务解析器都保留严格可选字段，不静默丢弃损坏�
 });
 
 test('三连每笔真实回执各显示一次，战斗回忆不重复宝物收益', async t => {
-  let count = 0;
   const { app, requests } = await gameFixture(t, request => {
-    const index = ++count;
-    return businessEnvelope(request.bid, { ...robbed, remaining: 13 - index, battleLogId: 'treasure-triple-' + index, treasureEffects: [{ ...pearl, benefits: ['元力免耗+' + index] }] });
+    const round = (index: number) => ({ ...robbed, remaining: 13 - index, battleLogId: 'treasure-triple-' + index, treasureEffects: [{ ...pearl, benefits: ['元力免耗+' + index] }] });
+    return businessEnvelope(request.bid, { first: round(1), next: [businessEnvelope(request.bid, round(2)), businessEnvelope(request.bid, round(3))] });
   });
   const result = await app.runHandler(robberyTriple, app.events.privateMessage({ text: '/三连打劫 2', platform: 'qq-bot' }));
   assert.deepEqual(result.errors, []);
-  assert.equal(requests.length, 3);
+  assert.equal(requests.length, 1);
   assert.equal(result.messages.length, 2);
   for (const message of result.messages) assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
   const summary = inspectMessage(result.messages[0].nodes);

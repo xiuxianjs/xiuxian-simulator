@@ -29,23 +29,20 @@ function assertSent(result: Awaited<ReturnType<Awaited<ReturnType<typeof gameFix
 
 for (const privateChat of [true, false]) {
   test(`三连按实际境界消耗汇总，败场继续，奖励和战报各自保留（${privateChat ? '私聊' : '群聊'}）`, async t => {
-    let count = 0;
-    const { app, requests } = await gameFixture(t, r => {
-      const row = receipt(++count);
-      return businessEnvelope(r.bid, count === 2
-        ? { ...row, pkRulesVersion: 2, pkState: 'ordinary_settled', pkDeliveryState: 'none', counterDeadline: undefined }
-        : row);
-    });
+    const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, {
+      first: receipt(1),
+      next: [
+        businessEnvelope(r.bid, { ...receipt(2), pkRulesVersion: 2, pkState: 'ordinary_settled', pkDeliveryState: 'none', counterDeadline: undefined }),
+        businessEnvelope(r.bid, receipt(3))
+      ]
+    }));
     const event = privateChat ? app.events.privateMessage({ text: '/三连打劫 2', platform: 'qq-bot' }) : app.events.groupMessage({ text: '/三连打劫 2', platform: 'qq-bot' });
     const result = await app.runHandler(triple, event);
-    assert.equal(requests.length, 3);
-    assert.equal(new Set(requests.map(r => r.idempotencyKey)).size, 3);
-    for (const [index, r] of requests.entries()) {
-      assert.equal(r.path, '/api/v2/robot/business/pvp.robbery');
-      assert.deepEqual(r.body.arguments, { target: { uid: 2 }, ...(index === 0 ? { suggestTargets: true } : {}) });
-      assert.equal(r.body.messageText, '/三连打劫 2');
-      assert.ok(r.idempotencyKey);
-    }
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].path, '/api/v2/robot/business/pvp.robbery.triple');
+    assert.deepEqual(requests[0].body.arguments, { target: { uid: 2 }, suggestTargets: true });
+    assert.equal(requests[0].body.messageText, '/三连打劫 2');
+    assert.ok(requests[0].idempotencyKey);
     assert.equal(result.messages.length, 2);
     const memory = result.messages[1].nodes.flatMap(node => node.type === 'BT.group' ? node.value.flatMap(row => row.value) : []);
     assert.deepEqual(memory.map(button => button.value), ['战斗1', '战斗2', '战斗3']);
@@ -71,22 +68,22 @@ for (const privateChat of [true, false]) {
   });
 }
 
-test('同一平台事件重放使用同一组分场幂等键，新消息使用新键', async t => {
-  const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, receipt(1)));
+test('同一平台事件重放使用同一三连幂等键，新消息使用新键', async t => {
+  const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, { first: receipt(1), next: [businessEnvelope(r.bid, receipt(2)), businessEnvelope(r.bid, receipt(3))] }));
   const event = app.events.privateMessage({ text: '/三连打劫 2', platform: 'qq-bot' });
   await app.runHandler(triple, event);
   await app.runHandler(triple, event);
-  assert.deepEqual(requests.slice(0, 3).map(r => r.idempotencyKey), requests.slice(3, 6).map(r => r.idempotencyKey));
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].idempotencyKey, requests[1].idempotencyKey);
   await app.runHandler(triple, app.events.privateMessage({ text: '/三连打劫 2', platform: 'qq-bot' }));
-  assert.notEqual(requests[0].idempotencyKey, requests[6].idempotencyKey);
+  assert.notEqual(requests[0].idempotencyKey, requests[2].idempotencyKey);
 });
 
 for (const reason of ['元力不足，打劫需要25点元力', '今日对该目标普通打劫已达5次', '目标仍在受袭保护期内']) {
   test(`中途拒绝停止后续请求并保留前一场：${reason}`, async t => {
-    let count = 0;
-    const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, ++count === 1 ? receipt(1) : undefined, count === 1 ? [] : [{ title: '', heading: '', text: reason, buttons: [], advice: [] }]));
+    const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, { first: receipt(1), next: [businessEnvelope(r.bid, undefined, [{ title: '', heading: '', text: reason, buttons: [], advice: [] }])] }));
     const result = await app.runHandler(triple, app.events.privateMessage({ text: '/三连打劫 2', platform: 'qq-bot' }));
-    assert.equal(requests.length, 2);
+    assert.equal(requests.length, 1);
     const view = assertSent(result);
     assert.match(view.text, /已确认完成 1\/3 次/);
     assert.match(view.text, /已确认消耗元力 25/);
@@ -96,19 +93,17 @@ for (const reason of ['元力不足，打劫需要25点元力', '今日对该目
 }
 
 test('每日次数耗尽直接结束，汇总使用各次回执元力', async t => {
-  let count = 0;
-  const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, { ...receipt(++count, count === 1 ? 20 : 25), remaining: 2 - count }));
+  const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, { first: { ...receipt(1, 20), remaining: 1 }, next: [businessEnvelope(r.bid, { ...receipt(2), remaining: 0 })] }));
   const view = assertSent(await app.runHandler(triple, app.events.privateMessage({ text: '/三连打劫 2', platform: 'qq-bot' })));
-  assert.equal(requests.length, 2);
+  assert.equal(requests.length, 1);
   assert.match(view.text, /已确认消耗元力 45/);
   assert.match(view.text, /今日打劫次数已用完/);
 });
 
 test('第二场回执损坏时不重试或继续，不把未知结算说成失败', async t => {
-  let count = 0;
-  const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, ++count === 1 ? receipt(1) : { qiCost: null }));
+  const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, { first: receipt(1), next: [businessEnvelope(r.bid, { qiCost: null })] }));
   const view = assertSent(await app.runHandler(triple, app.events.privateMessage({ text: '/三连打劫 2', platform: 'qq-bot' })));
-  assert.equal(requests.length, 2);
+  assert.equal(requests.length, 1);
   assert.match(view.text, /第2次打劫结果暂未确认/);
   assert.match(view.text, /已确认消耗元力 25/);
   assert.ok(view.commands.includes('/打劫记录'));
@@ -135,20 +130,20 @@ test('可打劫道友入口提供三连按钮，剩一次时也可按实际次�
 });
 
 test('@目标仅解析一次并在三场中复用平台身份，不预查玩家身份', async t => {
-  const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, receipt(1)));
+  const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, { first: receipt(1), next: [businessEnvelope(r.bid, receipt(2)), businessEnvelope(r.bid, receipt(3))] }));
   app.actions.on('mention.get', () => [createResult(ResultCode.Ok, 'Target mention', [{ UserId: 'target-bid', IsBot: false }])]);
   const result = await app.runHandler(triple, app.events.groupMessage({ text: '/三连打劫 @道友', platform: 'qq-bot' }));
   assertSent(result);
-  assert.equal(requests.length, 3);
+  assert.equal(requests.length, 1);
   assert.equal(result.actions.filter(a => a.name === 'mention.get').length, 1);
   for (const [index, r] of requests.entries()) assert.deepEqual(r.body.arguments, { target: { bid: 'target-bid' }, ...(index === 0 ? { suggestTargets: true } : {}) });
 });
 
-test('交互按钮以真实交互标识生成三个不同幂等键', async t => {
-  const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, receipt(1)));
+test('交互按钮以真实交互标识生成三连幂等键', async t => {
+  const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, { first: receipt(1), next: [businessEnvelope(r.bid, receipt(2)), businessEnvelope(r.bid, receipt(3))] }));
   assertSent(await app.runHandler(triple, app.events.interaction({ text: '/三连打劫 2', platform: 'qq-bot', private: true })));
-  assert.equal(requests.length, 3);
-  assert.equal(new Set(requests.map(r => r.idempotencyKey)).size, 3);
+  assert.equal(requests.length, 1);
+  assert.ok(requests[0].idempotencyKey);
 });
 
 test('首场业务拒绝保留原文，不继续请求', async t => {
@@ -167,4 +162,23 @@ test('HTTP业务拒绝停止，不进行后续战斗', async t => {
   assertSent(result);
   assert.equal(requests.length, 1);
   assert.ok(result.messages.some(m => inspectMessage(m.nodes).text.includes('目标仍在受袭保护期内')));
+});
+
+test('后续结果未确认时仅展示已结算场次，不重打', async t => {
+  const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, { first: receipt(1), next: [], unconfirmed: true }));
+  const view = assertSent(await app.runHandler(triple, app.events.privateMessage({ text: '/三连打劫 2', platform: 'qq-bot' })));
+  assert.equal(requests.length, 1);
+  assert.match(view.text, /已确认完成 1\/3 次/);
+  assert.match(view.text, /第2次打劫结果暂未确认/);
+});
+
+test('三连网关超时只查整组回执，不重发打劫', async t => {
+  const path = '/api/v2/robot/business/pvp.robbery.triple';
+  const { app, requests } = await gameFixture(t, r => r.path === path
+    ? { code: 'GATEWAY_TIMEOUT', message: '超时' }
+    : businessEnvelope(r.bid, { first: receipt(1), next: [businessEnvelope(r.bid, receipt(2)), businessEnvelope(r.bid, receipt(3))] }),
+  r => r.path === path ? 504 : 200);
+  const view = assertSent(await app.runHandler(triple, app.events.privateMessage({ text: '/三连打劫 2', platform: 'qq-bot' })));
+  assert.deepEqual(requests.map(r => r.path), [path, path + '/receipt']);
+  assert.match(view.text, /已确认完成 3\/3 次/);
 });

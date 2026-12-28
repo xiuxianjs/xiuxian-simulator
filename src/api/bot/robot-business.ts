@@ -354,6 +354,7 @@ export type RobotBusinessOperation =
   | 'leaderboard.battle-region'
   | 'battle.log'
   | 'pvp.robbery'
+  | 'pvp.robbery.triple'
   | 'pvp.counter-attack'
   | 'pvp.spar'
   | 'spirit-pet.pasture'
@@ -768,6 +769,7 @@ export async function requestRobotBusiness<T>(
       }
     }
     const recoverable =
+      operation === 'pvp.robbery.triple' ||
       operation === 'skill-books.batch-decompose' ||
       operation === 'skill-books.batch-decompose-confirm-reference' ||
       (operation === 'cave.accelerate' && args.mode === 'all' && args.accelerator === 'ripen');

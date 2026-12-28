@@ -5,7 +5,9 @@ import { createBackendRequestContext } from '@src/api/bot/context';
 import { parsePKReceipt } from '@src/api/bot/pk-receipt';
 import { parseBackendRobbery } from '@src/api/bot/robbery';
 import { selects } from '@src/response/config';
-import { runRobotBusiness } from '@src/response/robotBusiness';
+import { parseRobotBusinessEnvelope } from '@src/api/bot/robot-business';
+import { trackTeachingReceipt } from '@src/analytics';
+import { finishRobotBusiness, runRobotBusiness } from '@src/response/robotBusiness';
 import { buildBattleBubble } from '@src/utils/battleMemoryMessage';
 import { buildBubble } from '@src/response/presentation/bubble';
 import { formatGameTime } from '@src/utils/gameTime';
@@ -14,6 +16,14 @@ import { isPrivateEvent } from '@src/utils/privateEvent';
 import { resolveRobotTarget } from '@src/utils/targetUid';
 import { useMessage } from '@src/utils/useMessage';
 import { onResponse, useEvent, useMention } from 'alemonjs';
+
+function parseTriple(value: unknown) {
+  if (!value || typeof value !== 'object' || !('first' in value) || !('next' in value) || !Array.isArray(value.next) || value.next.length > 2) {
+    throw new Error('三连打劫回执无效');
+  }
+
+  return { first: parseBackendRobbery(value.first), next: value.next as unknown[], unconfirmed: 'unconfirmed' in value && value.unconfirmed === true };
+}
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -25,49 +35,64 @@ export default onResponse(selects, async e => {
   let stopButtons: GuiButton[] = [];
   const target = await resolveRobotTarget(e.MessageText, mention);
 
-  for (let index = 1; index <= 3; index++) {
-    // Keep the original platform identity; each fight replays independently.
-    const request = createBackendRequestContext(e, `pvp.robbery.triple.${index}`);
+  const request = createBackendRequestContext(e);
+  const feedback = (reply: { text: string; buttons: GuiButton[] }) => {
+    stopped = reply.text;
+    stopButtons = reply.buttons;
 
-    if (!request.idempotencyKey) {
-      stopped = '消息缺少有效标识，无法安全发起三连打劫。';
-      break;
-    }
+    return Promise.resolve();
+  };
+
+  if (!request.idempotencyKey) {
+    stopped = '消息缺少有效标识，无法安全发起三连打劫。';
+  } else {
     try {
       const response = await runRobotBusiness(
         e,
-        'pvp.robbery',
-        { target, ...(index === 1 ? { suggestTargets: true } : {}) },
-        value => parseTargetSuggestions(value, parseBackendRobbery),
+        target ? 'pvp.robbery.triple' : 'pvp.robbery',
+        { target, suggestTargets: true },
+        value => parseTargetSuggestions(value, parseTriple),
         next,
-        reply => {
-          stopped = reply.text;
-          stopButtons = reply.buttons;
-
-          return Promise.resolve();
-        },
+        feedback,
         request
       );
 
       if (response.handled) {
         stopped ||= '本次未继续执行，请查看服务端提示。';
-        break;
-      }
-      if (response.data.mode === 'suggestions') {
+      } else if (response.data.mode === 'suggestions') {
         await message.send(targetSuggestionsBubble(e, '三连打劫', response.data.ids, response.data.reason));
 
         return;
-      }
-      receipts.push(response.data.result);
-      if (response.data.result.remaining === 0 && index < 3) {
-        stopped = '今日打劫次数已用完。';
-        break;
+      } else {
+        const batch = response.data.result;
+
+        receipts.push(batch.first);
+        for (const raw of batch.next) {
+          const round = parseRobotBusinessEnvelope(raw, e.UserId, parseBackendRobbery);
+
+          if (round.middleware.identity.account.playerId !== e.uid) {
+            throw new Error('打劫回执身份不一致');
+          }
+          trackTeachingReceipt(raw, e.uid);
+          const result = await finishRobotBusiness(e, round, next, feedback, false, 'pvp.robbery');
+
+          if (result.handled) {
+            stopped ||= '本次未继续执行，请查看服务端提示。';
+            break;
+          }
+          receipts.push(result.data);
+        }
+        if (!stopped && receipts.length < 3) {
+          if (batch.unconfirmed || receipts[receipts.length - 1].remaining !== 0) {
+            throw new Error('打劫回执不完整');
+          }
+          stopped = '今日打劫次数已用完。';
+        }
       }
     } catch {
-      // A lost or invalid receipt may already have committed. Never retry it
-      // with a new key, nor proceed to a further fight with an unknown result.
-      stopped = `第${index}次打劫结果暂未确认，已停止后续打劫，请查看打劫记录。`;
-      break;
+      stopped = receipts.length
+        ? `第${receipts.length + 1}次打劫结果暂未确认，请查看打劫记录。`
+        : '本次三连打劫结果暂未确认，请查看打劫记录。';
     }
   }
 
