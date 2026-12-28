@@ -76,7 +76,7 @@ for (const privateChat of [true, false]) {
       assert.equal((requests.at(-1)?.body.arguments as Record<string, unknown>).sort, 'latest');
       const buttons = message.nodes.flatMap(n => n.type === 'Markdown' ? n.value : []).flatMap(n => n.type === 'MD.button' ? [n.value] : []);
       const parsed = parseMarketCommand(command); assert.ok(parsed);
-      assert.deepEqual(buttons, controlRows.flat().map(label => `‹${label === (parsed.primaryCategoryCN ?? '全部') ? '▸' : ''}${label}›`));
+      assert.deepEqual(buttons, [...controlRows.flat().map(label => `‹${label === (parsed.primaryCategoryCN ?? '全部') ? '▸' : ''}${label}›`), ...(parsed.mode === 'browse' ? [] : ['‹返回珍宝楼›'])]);
       assert.deepEqual(createMarketCommandBar(parsed).map(row => row.map(button => button.label)), controlRows);
       for (const button of createMarketCommandBar(parsed)[1]) {
         const category = parseMarketCommand(button.command ?? ''); assert.ok(category);
@@ -216,7 +216,7 @@ test('珍宝楼鱼类沿用挂单行格式，查看页按挂单编号读取精�
   };
 
   assertRow(publicPage, ['【801】【鱼类】 金须鲤', '重量：1.840 kg · 境界：凡鱼', '整尾价格：500 灵晶  卖家：清霜'], '/选购 801 1');
-  assertRow(publicPage, ['【802】【鱼类】 青背鲫', '重量：0.178 kg · 境界：凡鱼', '整尾价格：500 灵晶  卖家：清霜'], '/珍宝楼 查看鱼类 802');
+  assertRow(publicPage, ['【802】【鱼类】 青背鲫', '重量：0.178 kg · 境界：凡鱼', '整尾价格：500 灵晶  卖家：清霜', '状态：商品仍在公示期'], '/珍宝楼 查看鱼类 802');
   assertRow(myPage, ['【801】【鱼类】 金须鲤 ×1', '重量：1.840 kg', '单价：500 灵晶  总价：500 灵晶', '时间：2026-10-23 09:00:00'], '/交易下架 801');
   assert.doesNotMatch(publicPage.text, /金须鲤 #801|青背鲫 #802/);
   assert.match(detailPage.text, /珍宝楼 · 鱼类详情/);
@@ -301,4 +301,27 @@ test('珍宝楼完整与精简投影生成同样的文本和按钮', async t => 
   assert.deepEqual(compact, original);
   assert.match(inspectMessage(compact).text, /攻击 \+7/);
   assert.ok(Buffer.byteLength(JSON.stringify(projected)) < Buffer.byteLength(JSON.stringify(full)));
+});
+
+test('商品详情按挂单编号查询，区分可购买、受限、下架和加载失败', async t => {
+  let data: unknown;
+  const {app,requests}=await gameFixture(t,r=>businessEnvelope(r.bid,data));
+  await app.mount({responseRouter:app.run(createGameRouter).router});
+  for(const [payload,state,canBuy] of [
+    [browse(1,[item]),'可选购',true],
+    [browse(1,[{...item,canPurchase:false,purchaseUnavailableReason:'商品仍在公示期'}]),'商品仍在公示期',false],
+    [browse(),'商品已下架或过期',false],
+    [{},'加载失败',false]
+  ] as const){
+    data=payload;
+    const result=await app.dispatch(app.events.privateMessage({text:'/交易所 查看商品 302',platform:'qq-bot'}));
+    assert.deepEqual(result.errors,[]);
+    const view=inspectMessage(result.messages[0].nodes);
+    assert.ok(view.text.includes(state),view.text);
+    assert.equal(view.commands.includes('/选购 302'),canBuy);
+    assert.ok(view.commands.includes('/珍宝楼'));
+    assert.deepEqual(view.commands.slice(-5),['/我','/属性面板','/查看主线','/我的活动','/商店']);
+    assert.deepEqual(requests.at(-1)?.body.arguments,{view:'browse',projection:'bubble',listingId:302});
+  }
+  assert.equal(requests.length,4);
 });

@@ -14,6 +14,7 @@ import { formatNumber } from '@src/utils/formatHelper';
 import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
 import { useMessage } from '@src/utils/useMessage';
 import { Format, onResponse, useEvent } from 'alemonjs';
+import { buildBubble } from '@src/response/presentation';
 import { marketSpiritPetLines } from '../spiritPetFacts';
 
 const appendMarketCurrencyText = (md: ReturnType<typeof Format.createMarkdown>, spiritsCrystal: number) => {
@@ -89,13 +90,70 @@ export default onResponse(selects, async e => {
 
     return;
   }
+  const listing = /^(?:[!！/#＃])?(?:交易所|珍宝楼)\s+查看商品(?:\s+(.*))?$/.exec(text);
+
+  if (listing) {
+    const listingId = Number(listing[1]);
+    const frame = { isPrivate, bid, title: '珍宝楼 · 商品详情', footer: [{ label: '返回珍宝楼', command: '/珍宝楼', autoEnter: false }] };
+    const send = (lines: string[], actions: { label: string; command: string; autoEnter: boolean }[] = []) => {
+      return message.send(buildBubble({ ...frame, sections: [{ lines, actions }] }));
+    };
+
+    if (!/^[1-9]\d*$/.test(listing[1] ?? '') || !Number.isSafeInteger(listingId)) {
+      await send(['请输入有效的商品挂单编号。']);
+
+      return;
+    }
+    try {
+      const result = await runRobotBusiness(
+        e,
+        'market.browse',
+        { view: 'browse', projection: 'bubble', listingId },
+        value => parseMarketBubble(value, 'browse'),
+        next,
+        async reply => {
+          await send(['状态：加载失败', reply.text]);
+        }
+      );
+
+      if (result.handled || result.data.view !== 'browse') {
+        return;
+      }
+      const item = result.data.items[0];
+
+      if (!item) {
+        await send(['状态：商品已下架或过期', '挂单 #' + listingId]);
+
+        return;
+      }
+      if (item.listingId !== listingId || result.data.items.length !== 1) {
+        throw new Error('挂单编号不匹配');
+      }
+      const lines = [
+        '状态：' + (item.canPurchase ? '可选购' : (item.purchaseUnavailableReason ?? '暂不可购买')),
+        item.itemName + ' #' + listingId,
+        '卖家：' + item.sellerName,
+        '数量：' + item.quantity,
+        '单价：' + item.unitPriceAmount + ' ' + item.currencyName,
+        ...(item.attributeText ? ['属性：' + item.attributeText] : []),
+        ...(item.upgradeHint ? [item.upgradeHint] : []),
+        ...(item.spiritPet ? marketSpiritPetLines(item.spiritPet, true) : [])
+      ];
+
+      await send(lines, item.canPurchase ? [{ label: '选购', command: '/选购 ' + listingId, autoEnter: false }] : []);
+    } catch {
+      await send(['状态：加载失败，请重新查看商品。']);
+    }
+
+    return;
+  }
   const parsed = parseMarketCommand(text);
 
   if (!parsed) {
     return;
   }
 
-  const bar = parsed.categoryKey?.type === 'spirit_pet' ? false : undefined;
+  const bar = undefined;
   const commandBar = (reference?: string) => createMarketCommandBar(parsed, reference).map(row => row.map(button => ({ ...button, autoEnter: false })));
   const fallbackFooter = commandBar();
   const view = shouldQueryMarket(parsed) ? 'browse' : 'guide';
@@ -137,7 +195,7 @@ export default onResponse(selects, async e => {
     );
   } catch (error) {
     logger.error('查看珍宝楼失败:', error);
-    await sendFailure('查看珍宝楼失败，请稍后再试');
+    await sendFailure('状态：加载失败 · 查看珍宝楼失败，请稍后再试');
 
     return;
   }
@@ -175,6 +233,10 @@ export default onResponse(selects, async e => {
   const data = loaded.data;
   const reference = parsed.mode === 'search' ? data.searchReference : undefined;
   const footer = commandBar(reference);
+
+  if (parsed.mode !== 'browse') {
+    footer.push([{ label: '返回珍宝楼', command: '/珍宝楼', autoEnter: false }]);
+  }
   const pageCommand = parsed.mode === 'search' ? reference && marketSearchCommand(reference, parsed.sortCN, '{page}') : parsed.pageCommand;
   const contentMd = Format.createMarkdown();
 
@@ -190,7 +252,7 @@ export default onResponse(selects, async e => {
   contentMd.addNewline();
 
   if (data.items.length === 0) {
-    contentMd.addText(getMarketEmptyText(parsed));
+    contentMd.addText('状态：暂无商品').addNewline().addText(getMarketEmptyText(parsed));
     contentMd.addNewline();
 
     void message.send(
@@ -222,6 +284,9 @@ export default onResponse(selects, async e => {
     const lines = [`【${it.listingId}】【${typeLabel}】 ${it.itemName}${fish || it.spiritPet ? '' : `×${it.quantity}`}`];
     const mktBtns: { label: string; command: string; autoEnter?: boolean }[] = [];
 
+    if (!fish) {
+      mktBtns.push({ label: '商品详情', command: '/珍宝楼 查看商品 ' + it.listingId, autoEnter: false });
+    }
     if (canBuy) {
       mktBtns.push({ label: fish ? '购买1尾' : it.spiritPet ? '购买预览' : '购买', command: `/选购 ${it.listingId}${fish ? ' 1' : ''}`, autoEnter: false });
     }
@@ -251,6 +316,9 @@ export default onResponse(selects, async e => {
       }
     }
     lines.push(`${fish ? '整尾价格' : it.spiritPet ? '售价' : '单价'}：${it.unitPriceAmount} ${it.currencyName}  卖家：${it.sellerName}`);
+    if (!canBuy) {
+      lines.push('状态：' + (it.purchaseUnavailableReason ?? '暂不可购买'));
+    }
     contentMd.addBlockquote(createQuoteMarkdown(lines, mktBtns));
   });
 

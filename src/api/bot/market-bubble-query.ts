@@ -13,6 +13,7 @@ interface MarketBubbleItem {
   unitPriceAmount: number;
   currencyName: string;
   canPurchase: boolean;
+  purchaseUnavailableReason?: string;
   attributeText?: string;
   upgradeHint?: string;
   weightG?: number;
@@ -85,6 +86,7 @@ function readItem(value: unknown): MarketBubbleItem {
     unitPriceAmount,
     currencyName,
     canPurchase,
+    purchaseUnavailableReason: isText(value.purchaseUnavailableReason) ? value.purchaseUnavailableReason : undefined,
     attributeText: attributeText ?? undefined,
     upgradeHint,
     weightG,

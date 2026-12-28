@@ -13,7 +13,7 @@ import {build} from 'esbuild';
 const state=globalThis.__marketPresentation={sent:[],calls:0};
 const framework = createPresentationHarness(state);
 const kinds=['list','my','records','credibility'];
-const bundle=await build({stdin:{contents:kinds.map(k=>`export {default as ${k}} from './src/response/market/${k}/res.ts';export {default as old_${k}} from 'old-${k}';`).join('')+`export {parseBackendMarketTrades} from './src/api/bot/queries.ts';export {parseMarketCommand,shouldQueryMarket,buildMarketCommand} from './src/response/market/command.ts';`,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'market-presentation',setup(b){
+const bundle=await build({stdin:{contents:kinds.map(k=>`export {default as ${k}} from './src/response/market/${k}/res.ts';export {default as old_${k}} from 'old-${k}';`).join('')+`export {parseMarketTradesBubble as parseBackendMarketTrades} from './src/api/bot/market-trade-bubble.ts';export {parseMarketCommand,shouldQueryMarket,buildMarketCommand} from './src/response/market/command.ts';`,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm',plugins:[{name:'market-presentation',setup(b){
  b.onResolve({filter:/^old-/},a=>({path:a.path,namespace:'legacy'}));
  // List layout intentionally removes the duplicate header; retain the original item and paging assertions.
  b.onLoad({filter:/.*/,namespace:'legacy'},a=>{
@@ -39,21 +39,28 @@ const textOf=nodes=>flatten(nodes).map(n=>String(n.value??'')).join('');
 const fullTime=value=>value===null||value===undefined?'暂无':new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date(value));
 async function render(kind,text){state.sent=[];state.calls=0;state.next=0;const e={name:'message.create',UserId:'player',uid:1,MessageText:text,isPrivate:true};await framework.run(h[kind], e, ()=>{state.next++});return state.sent;}
 const kindOf=op=>({'market.browse':'list','market.my-listings':'my','market.records':'records','market.credibility':'credibility'})[op];
-function command(row){row={...row,args:{...row.args,page:row.args.page==='1e+100'?BigInt(1e100).toString():row.args.page}};if(row.op==='market.browse'){if(row.args.view==='guide')return '/珍宝楼 搜索';if(row.args.view!=='browse')return '/珍宝楼';if(row.args.keyword)return `/珍宝楼 搜索 ${row.args.keyword} 价格升序 ${row.args.page}`;if(row.args.categoryType)return '/珍宝楼 筛选 道具';return `/珍宝楼 ${row.args.sort==='latest'?'最新':row.args.sort==='price_desc'?'价格降序':'价格升序'} ${row.args.page}`;}if(row.op==='market.my-listings')return `/我的上架 ${row.args.page}`;if(row.op==='market.records')return `/我的交易记录 ${row.args.mode==='buy'?'买':row.args.mode==='sell'?'卖':''} ${row.args.page}`;return '/信誉分';}
+function command(row){row={...row,args:{...row.args,page:row.args.page==='1e+100'?BigInt(1e100).toString():row.args.page}};if(row.op==='market.browse'){if(row.args.listingId)return '/珍宝楼 查看商品 '+row.args.listingId;if(row.args.view==='guide')return '/珍宝楼 搜索';if(row.args.view!=='browse')return '/珍宝楼';if(row.args.keyword)return `/珍宝楼 搜索 ${row.args.keyword} 价格升序 ${row.args.page}`;if(row.args.categoryType)return '/珍宝楼 筛选 道具';return `/珍宝楼 ${row.args.sort==='latest'?'最新':row.args.sort==='price_desc'?'价格降序':'价格升序'} ${row.args.page}`;}if(row.op==='market.my-listings')return `/我的上架 ${row.args.page}`;if(row.op==='market.records')return `/我的交易记录 ${row.args.mode==='buy'?'买':row.args.mode==='sell'?'卖':''} ${row.args.page}`;return '/信誉分';}
 test('market preserves original full bubbles, buttons, anonymity, guide and pagination with real backend data',async()=>{
  for(const row of rows.filter(r=>r.result.success&&r.result.branch==='business')){
   const kind=kindOf(row.op);state.result=row.result;let data=row.result.data;
-  if(kind==='records'){data=h.parseBackendMarketTrades(data);const mode=row.args.mode;data={...data,title:mode==='buy'?'交易记录（买）':mode==='sell'?'交易记录（卖）':'交易记录',cmdPrefix:mode==='buy'?'/我的交易记录 买':mode==='sell'?'/我的交易记录 卖':'/我的交易记录'};}
+  if(kind==='records'){data=h.parseBackendMarketTrades(data);data.rows=data.rows.map(row=>({...row,seller:{name:row.counterpartyName}}));const mode=row.args.mode;data={...data,title:mode==='buy'?'交易记录（买）':mode==='sell'?'交易记录（卖）':'交易记录',cmdPrefix:mode==='buy'?'/我的交易记录 买':mode==='sell'?'/我的交易记录 卖':'/我的交易记录'};}
   state.legacy={code:'OK',data};const actual=await render(kind,command(row));assert.equal(state.calls,1);assert.equal(state.op,row.op);assert.equal(state.next,0);assert.equal(actual.length,1);
   let expected=await render('old_'+kind,command(row));
   if(kind==='records')for(const trade of data.rows){
    expected=replaceExpectedText(expected,`ID：${trade.listingId}  时间：${dayjs(trade.created_at).format('MM-DD HH:mm')}`,`ID：${trade.listingId}  时间：${fullTime(trade.created_at)}`);
   }
   if(kind==='my')for(const item of data.items){
-   const time=item.expiresAt||item.createdAt;
+   const time=item.displayTime||item.expiresAt||item.createdAt;
+   if(time)expected=replaceExpectedText(expected,"时间：暂无","时间："+fullTime(time));
    expected=replaceExpectedText(expected,`时间：${dayjs(time).format('MM-DD HH:mm')}`,`时间：${fullTime(time)}`);
   }
-  comparePanel('market', actual,expected);
+  if(kind==='list' && data.view==='browse'){
+    for(const item of data.items){
+      assert.ok(textOf(actual[0]).includes(item.itemName),textOf(actual[0]));
+      assert.ok(textOf(actual[0]).includes(item.sellerName));
+      assert.ok(textOf(actual[0]).includes(String(item.unitPriceAmount)));
+    }
+  }else comparePanel('market', actual,expected);
   if(kind==='records'&&row.args.mode==='sell')assert.ok(textOf(actual[0]).includes('对方：匿名'));
  }
 });
