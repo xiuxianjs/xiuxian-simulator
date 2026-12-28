@@ -100,7 +100,7 @@ export const actionsByName = new Map(
     宗门战报: 'news'
   })
 );
-const namesByAction = new Map([...actionsByName].map(([name, action]) => [action, name]));
+export const namesByAction = new Map([...actionsByName].map(([name, action]) => [action, name]));
 
 export const weeklyNames = ['踢馆', '押镖', '擂台', '神兽', '综合'];
 const links = new Map(

@@ -67,7 +67,7 @@ const notice = (treasureId: number, name: string, prose: string, ...benefits: st
 const palm = notice(604, '掌天瓶', '漾起幽碧灵光，灵药枝叶舒展，生机愈盛。', '额外获得 培元草×11');
 const compass = notice(405, '寻幽罗盘', '灵针轻颤，引你寻得秘境深处的遗珍。', '额外获得 赤灵果×1');
 const bag = notice(605, '万宝乾坤袋', '袋口流转玄光，将更多机缘收入囊中。', '额外获得 赤灵果×2');
-const shennong = notice(504, '神农鼎', '升起温润药雾，将散逸的药性重新凝作灵材。', '额外获得 凝气草×2');
+const shennong = notice(504, '神农鼎', '升起温润药雾，将散逸的药性重新凝作灵材。', '额外获得 凝气草×2', '额外获得 元灵果×3', '额外获得 聚灵草×4');
 const cauldron = notice(603, '乾坤鼎', '内阴阳交融，炉中又添一缕饱满丹香。', '额外获得 聚灵丹×1');
 const jade = { ...notice(602, '玉净瓶', '洒落清润灵露，点点灵光融入你的修行。', '额外获得 修为×20'), experienceBonusBP: [1600] };
 const wind = notice(506, '御风仙履', '踏风无痕，护你行过此途而不损精力。', '精力免耗+10');
@@ -274,7 +274,7 @@ for (const note of ['锦鲤赐福：本次未满 1 点，已计入累积', '锦�
 
 const nodeText = (node: Node): string => typeof node.value === 'string' ? node.value : Array.isArray(node.value) ? node.value.map(child => nodeText(child as Node)).join('') : '';
 const compactTreasureHandlers = new Set([
-  dungeonChallenge, dungeonSweep, storylineChallenge, storylineSweep, robbery, robberyTriple,
+  alchemy, dungeonChallenge, dungeonSweep, storylineChallenge, storylineSweep, robbery, robberyTriple,
   counterAttack, spar, bountyAccept, bountyChallenge, towerChallenge, towerSweep, towerBatch, meditationEnd, consume, seclusionEnd, dualCultivate
 ]);
 
@@ -478,6 +478,9 @@ for (const scenario of scenarios) for (const isPrivate of [true, false]) {
       : compactTreasureHandlers.has(scenario.handler) ? assertCompactNotices(result, scenario.expected) : assertNotices(result, scenario.expected);
     if (freeSweep) {
       assert.deepEqual(requests.map(request => request.path), ['/api/v2/robot/business/dungeon.sweep-free', '/api/v2/robot/business/online-encounter.check']);
+    } else if (scenario.slug === 'farm-tend-0') {
+      assert.deepEqual(requests.filter(request => !request.path.endsWith('/online-encounter.check')).map(request => request.path),
+        ['/api/v2/robot/business/cave.tend-all', '/api/v1/players/1/cave/view']);
     } else {
       assert.equal(requests.filter(request => !request.path.endsWith('/online-encounter.check')).length, 1);
     }
@@ -515,11 +518,11 @@ test('未提供新字段的旧服务端不产生宝物段落，也不读取上�
   let count = 0;
   const { app } = await gameFixture(t, request => businessEnvelope(request.bid, { ...reply, ...(count++ === 0 ? { treasureEffects: [cauldron] } : {}) }));
   const run = () => app.runHandler(alchemy, app.events.privateMessage({ text: '/炼丹 确认 stable-intent', platform: 'qq-bot' }));
-  assertNotices(await run(), [cauldron]);
+  assertCompactNotices(await run(), [cauldron]);
   const second = await run();
   assert.equal(second.messages.length, 1);
   assert.equal(second.actions[second.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
-  assert.ok(!inspectMessage(second.messages[0].nodes).text.includes('宝物「'));
+  assert.ok(!inspectMessage(second.messages[0].nodes).text.includes(cauldron.name));
 });
 
 test('可选回执严格校验，拒绝空白、缺失收益、非法 ID、null 和混合坏条目', () => {

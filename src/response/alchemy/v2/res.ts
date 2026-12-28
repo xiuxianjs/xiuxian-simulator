@@ -3,6 +3,7 @@ import { onResponse, useEvent } from 'alemonjs';
 import { selects } from '@src/response/config';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { sendMiddlewareReply } from '@src/response/middlewareReply';
+import { appendCompactTreasureEffects } from '@src/response/treasureEffects';
 import { parseAlchemyV2Reply } from '@src/api/bot/alchemy-v2';
 import { encyclopediaUrl, parseEncyclopediaLinkCommand } from '@src/utils/encyclopediaMessage';
 import { getCommandErrorMessage } from '@src/utils/commandError';
@@ -82,7 +83,8 @@ export default onResponse(selects, async event => {
 
           return typeof target === 'string' ? undefined : encyclopediaUrl(target);
         },
-        header
+        header,
+        appendCompactTreasureEffects
       );
     }
   } catch (error) {

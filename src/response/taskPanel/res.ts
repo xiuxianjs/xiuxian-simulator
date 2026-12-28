@@ -74,7 +74,7 @@ const buildQQContent = (
 
     if (item.command && partOfRoutine(item.command)) {
       if (!routineShown) {
-        itemMd.addNewline().addButton(routine.label, { data: commandText(routine.command) });
+        itemMd.addNewline().addButton(markdownButtonLabel(routine.label), { data: commandText(routine.command) });
         routineShown = true;
       }
     } else if (item.command) {

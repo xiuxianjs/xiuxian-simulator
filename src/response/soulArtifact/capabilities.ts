@@ -53,7 +53,7 @@ function upgradeActions(capability: SoulArtifactOverviewCapability): GuiAction[]
   }
   const actions: GuiAction[] = [{ label: '升级×1', command: '/本命物升级' }];
 
-  if (maxLevels >= 5) {
+  if (maxLevels > 5) {
     actions.push({ label: '升级×5', command: '/本命物升级 5' });
   }
   if (maxLevels > 1) {
