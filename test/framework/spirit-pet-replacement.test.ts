@@ -54,6 +54,8 @@ test('满位入住提示可直接选择替换，确认展示实际移出与取�
   const select = pending.commands.find(command => command === '/灵宠山替换 15');
   assert.ok(select);
   const candidates = await dispatch(select);
+  assert.equal(requests[2].storagePage, 'v1');
+  assert.deepEqual(requests[2].body.arguments, { petId: 15, page: 1 });
   assert.match(candidates.text, /赤纹狐[\s\S]*?当前已指定/);
   assert.ok(candidates.commands.includes('/预览灵宠山替换 15 16'));
   const preview = await dispatch('/预览灵宠山替换 15 16');

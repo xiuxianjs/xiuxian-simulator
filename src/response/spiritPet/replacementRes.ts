@@ -103,7 +103,7 @@ export default onResponse(selects, async event => {
     return;
   }
 
-  const result = await runRobotBusiness(event, 'spirit-pet.replacement-options', { petId: incomingId, page: second }, record, next);
+  const result = await runRobotBusiness(event, 'spirit-pet.replacement-options', { pageOnly: true, petId: incomingId, page: second }, record, next);
 
   if (result.handled) {
     return;
@@ -112,6 +112,9 @@ export default onResponse(selects, async event => {
   const incoming = record(data.incoming);
   const vacancy = data.hasVacancy === true;
   const profession = data.profession === undefined ? undefined : parseSpiritPetProfession(data.profession);
+  const unlocked = data.expansionUnlocked === undefined
+    ? (profession ? profession.nextExpansion?.unlocked : true)
+    : data.expansionUnlocked;
   const candidates = Array.isArray(data.pets) ? data.pets.map(value => {
     const pet = record(value);
 
@@ -132,7 +135,7 @@ export default onResponse(selects, async event => {
       ...candidates,
       ...(!vacancy && candidates.length === 0 ? [{ lines: ['状态：当前没有可移出的灵宠', '建议：若灵宠正在战斗，结算后可重新选择。'] }] : [])
     ],
-    header: vacancy ? [{ label: '直接入住', command: `/灵宠迁移 ${incomingId} 入住` }] : profession ? (profession.nextExpansion?.unlocked ? [expand] : profession.nextExpansion ? [spiritPetProfessionButton] : []) : [expand],
+    header: vacancy ? [{ label: '直接入住', command: `/灵宠迁移 ${incomingId} 入住` }] : unlocked === true ? [expand] : unlocked === false ? [spiritPetProfessionButton] : [],
     nav: { current: number(data.page), total: number(data.pages), count: number(data.total), command: `/灵宠山替换 ${incomingId} {page}` },
     footer: [{ ...collection, command: spiritPetAdmissionCommand('替换', incomingId) }, pasture]
   }));
