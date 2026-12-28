@@ -3981,13 +3981,19 @@ test('battle template operations and admission branches use one game HTTP',async
 });
 
 test('soul state aliases and admission branches use one game HTTP',async t=>{
- const output=execFileSync('go',['test','./internal/httpapi','-run','^TestRobotBusinessSoulPathState','-v','-count=1'],{cwd:fileURLToPath(new URL('../../xiuxian-game-server/',import.meta.url)),encoding:'utf8',maxBuffer:64*1024*1024});
+ const output=goTestFixture(['test','./internal/httpapi','-run','^TestRobotBusinessSoulPathState','-v','-count=1'],{cwd:fileURLToPath(new URL('../../xiuxian-game-server/',import.meta.url)),encoding:'utf8',maxBuffer:64*1024*1024});
  const rows=[...output.matchAll(/ROBOT_SOUL_STATE=(.+)/g)].map(m=>JSON.parse(m[1]));assert.equal(rows.length,110);
- let answer:unknown;const calls=transport(t,()=>response(answer));
- for(const row of rows)for(const result of [row.result,muted,handled,rejected]){
-  answer=result;calls.length=0;const e=event(row.text);
-  await dispatchRouterEvent(e,async()=>{throw new Error('soul state escaped fallback')});
-  assert.equal(calls.length,1,row.text);assert.equal(new URL(calls[0].url).pathname,'/api/v2/robot/business/soul-path.state');assert.deepEqual(JSON.parse(calls[0].data!).arguments,{});assert.equal(e.__res,undefined);assert.equal(e.uid,1);
+ let answer:unknown;
+ const {app,requests:calls}=await gameFixture(t,()=>answer);
+ await app.mount({responseRouter:router});
+ for(const row of rows)for(const result of [row.compact,muted,handled,rejected]){
+  answer=result;
+  calls.length=0;
+  const run=await app.dispatch(app.events.groupMessage({text:row.text,userId:'player',platform:'qq-bot'}));
+  assert.deepEqual(run.errors,[],row.text);
+  if(row.text==='/元婴道途 未知'){assert.equal(calls.length,0);continue;}
+  assert.deepEqual(calls.map(c=>c.path),['/api/v2/robot/business/soul-path.state'],row.text);
+  assert.deepEqual(calls[0].body.arguments,row.displayArguments);
  }
 });
 

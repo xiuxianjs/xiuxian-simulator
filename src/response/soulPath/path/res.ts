@@ -6,7 +6,7 @@ import { sendMiddlewareReply } from '@src/response/middlewareReply';
 import { withoutSoulConfirmationActions } from '@src/response/soulPathRecovery';
 import { formatGameTime } from '@src/utils/gameTime';
 import { useMessage } from '@src/utils/useMessage';
-import { parseSoulPathState } from '@src/api/bot/soul-path';
+import { parseSoulPaths } from '@src/api/bot/soul-path';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseSoulPathInput } from '@src/response-apps/soulPath/app';
 import { selects } from '@src/response/config';
@@ -33,7 +33,14 @@ export default onResponse(selects, async e => {
 
     return;
   }
-  const result = await runRobotBusiness(e, 'soul-path.state', {}, parseSoulPathState, parentNext, sendFailure).catch(async error => {
+  const result = await runRobotBusiness(
+    e,
+    'soul-path.state',
+    { view: 'path', ...(requested ? { pathKey: requested } : {}) },
+    value => parseSoulPaths(value, requested),
+    parentNext,
+    sendFailure
+  ).catch(async error => {
     logger.error('[元婴神魂] 面板加载失败:', error);
     await sendFailure({
       title: '',
@@ -58,9 +65,9 @@ export default onResponse(selects, async e => {
   }[] = [];
   const state = result.data;
   const selected = requested ?? state.pathKey;
-  const selectedPath = selected ? state.paths.find(entry => entry.key === selected) : null;
+  const selectedPath = selected ? state.paths.find(entry => entry.key === selected)?.detail : null;
 
-  if (state.paths.length !== 3 || state.paths.some(path => path.nodes.length !== 3) || (selected && !selectedPath)) {
+  if (state.paths.length !== 3 || new Set(state.paths.map(path => path.key)).size !== 3 || (selected && !selectedPath)) {
     await sendFailure({ title: '', heading: '', text: '神魂状态响应不完整，请重新查看当前面板，不据此判断节点已解锁或道途已变更。', buttons: [], advice: [] });
 
     return;
@@ -85,7 +92,7 @@ export default onResponse(selects, async e => {
   if (!selected) {
     sections.push({ lines: ['首次立道免费 · 切换冷却7天'] });
     for (const path of state.paths) {
-      sections.push({ lines: [{ bold: path.name }, path.nodes[0].description, `圆融：${path.nodes[2].description}`] });
+      sections.push({ lines: [{ bold: path.name }, path.intro!.entry, `圆融：${path.intro!.complete}`] });
     }
   } else {
     const path = selectedPath!;

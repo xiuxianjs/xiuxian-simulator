@@ -153,41 +153,60 @@ function requireBid(bid: string | undefined) {
   return bid;
 }
 
-export function parseSoulPathState(value: unknown): BackendSoulPathState {
-  const data = row(value, '神魂状态响应不完整');
-  const panel = row(data.panel, stateError);
+function parseMaterials(value: unknown) {
+  return array(value, item => {
+    const material = row(item, stateError);
 
-  if (!Array.isArray(data.unlockedNodes) || !data.unlockedNodes.every(node => typeof node === 'string')) {
-    throw new Error('神魂状态响应不完整');
+    return { name: text(material.name, stateError), quantity: integer(material.quantity, stateError) };
+  });
+}
+
+function currentPath(value: unknown) {
+  if (value !== null && !pathKey(value)) {
+    throw new Error(stateError);
   }
-  if (data.pathKey !== null && !pathKey(data.pathKey)) {
-    throw new Error('神魂状态响应不完整');
-  }
+
+  return value;
+}
+
+function parseNextNode(value: unknown) {
+  const n = row(value, stateError);
+
+  return { name: text(n.name, stateError), requirementText: text(n.requirementText, stateError), canAdvance: boolean(n.canAdvance) };
+}
+
+export function parseSoulSource(value: unknown) {
+  const panel = row(row(value, stateError).panel, stateError);
+
+  return {
+    panel: {
+      materials: parseMaterials(panel.materials),
+      materialSourceLines: strings(panel.materialSourceLines),
+      nurtureRuleLines: strings(panel.nurtureRuleLines)
+    }
+  };
+}
+
+export function parseSoulPanel(value: unknown) {
+  const data = row(value, stateError);
+  const panel = row(data.panel, stateError);
 
   return {
     stability: integer(data.stability, '神魂状态响应不完整'),
     insight: integer(data.insight, '神魂状态响应不完整'),
     lowYieldStreak: integer(data.lowYieldStreak, '神魂状态响应不完整'),
-    pathKey: data.pathKey,
+    pathKey: currentPath(data.pathKey),
     pathName: nullableText(data.pathName, '神魂状态响应不完整'),
     pathProficiency: integer(data.pathProficiency, '神魂状态响应不完整'),
-    unlockedNodes: [...data.unlockedNodes],
-    pathSwitchAvailableAt: nullableText(data.pathSwitchAvailableAt, '神魂状态响应不完整'),
+
     effectsMaintenance: boolean(data.effectsMaintenance),
     panel: {
-      realmName: text(panel.realmName, stateError),
       pathStage: text(panel.pathStage, stateError),
       dailyNurtureText: text(panel.dailyNurtureText, stateError),
-      materials: array(panel.materials, item => {
-        const material = row(item, stateError);
-
-        return { name: text(material.name, stateError), quantity: integer(material.quantity, stateError) };
-      }),
-      materialSourceLines: strings(panel.materialSourceLines),
-      nurtureRuleLines: strings(panel.nurtureRuleLines),
+      materials: parseMaterials(panel.materials),
       dailyDungeonClaimed: boolean(panel.dailyDungeonClaimed),
       dailyMaterialDirectionName: text(panel.dailyMaterialDirectionName, stateError),
-      nextNode: panel.nextNode === null ? null : parseSoulNode(panel.nextNode),
+      nextNode: panel.nextNode === null ? null : parseNextNode(panel.nextNode),
       canReroll: boolean(panel.canReroll),
       actionUnavailable: text(panel.actionUnavailable, stateError),
       nurtureUnavailable: text(panel.nurtureUnavailable, stateError),
@@ -200,7 +219,26 @@ export function parseSoulPathState(value: unknown): BackendSoulPathState {
           reserveWarning: text(option.reserveWarning, stateError),
           baseText: text(option.baseText, stateError)
         };
-      }),
+      })
+    }
+  };
+}
+
+export function parseSoulPathState(value: unknown): BackendSoulPathState {
+  const data = row(value, stateError);
+  const panel = row(data.panel, stateError);
+  const summary = parseSoulPanel(value);
+
+  return {
+    ...summary,
+    unlockedNodes: strings(data.unlockedNodes),
+    pathSwitchAvailableAt: nullableText(data.pathSwitchAvailableAt, stateError),
+    panel: {
+      ...summary.panel,
+      realmName: text(panel.realmName, stateError),
+      nextNode: panel.nextNode === null ? null : parseSoulNode(panel.nextNode),
+      materialSourceLines: strings(panel.materialSourceLines),
+      nurtureRuleLines: strings(panel.nurtureRuleLines),
       switchCooldownActive: boolean(panel.switchCooldownActive),
       allComplete: boolean(panel.allComplete)
     },
@@ -221,6 +259,65 @@ export function parseSoulPathState(value: unknown): BackendSoulPathState {
         nodes: array(path.nodes, parseSoulNode)
       };
     })
+  };
+}
+
+export function parseSoulPaths(value: unknown, requested: SoulPathKey | null) {
+  const data = row(value, stateError);
+  const panel = row(data.panel, stateError);
+  const current = currentPath(data.pathKey);
+  const selected = requested ?? current;
+  const paths = array(data.paths, item => {
+    const path = row(item, stateError);
+
+    if (!pathKey(path.key)) {
+      throw new Error(stateError);
+    }
+    const name = text(path.name, stateError);
+    const tab = { key: path.key, name };
+
+    if (!selected) {
+      // The full response supplies the two descriptions through its nodes.
+      const nodes = Array.isArray(path.nodes) ? path.nodes : null;
+      const entry = nodes ? row(nodes[0], stateError).description : path.entry;
+      const complete = nodes ? row(nodes[2], stateError).description : path.complete;
+
+      return { ...tab, detail: null, intro: { entry: text(entry, stateError), complete: text(complete, stateError) } };
+    }
+    if (selected !== path.key) {
+      return { ...tab, detail: null, intro: null };
+    }
+    const nodes = array(path.nodes, item => {
+      const node = row(item, stateError);
+      const unlocked = boolean(node.unlocked);
+
+      return {
+        key: text(node.key, stateError),
+        name: text(node.name, stateError),
+        description: text(node.description, stateError),
+        canAdvance: boolean(node.canAdvance),
+        unlocked,
+        requirementText: unlocked ? '' : text(node.requirementText, stateError)
+      };
+    });
+
+    if (nodes.length !== 3) {
+      return { ...tab, detail: null, intro: null };
+    }
+
+    return {
+      ...tab,
+      intro: null,
+      detail: { name, stage: text(path.stage, stateError), active: boolean(path.active), proficiency: integer(path.proficiency, stateError), nodes }
+    };
+  });
+
+  return {
+    pathKey: current,
+    pathSwitchAvailableAt: nullableText(data.pathSwitchAvailableAt, stateError),
+    effectsMaintenance: boolean(data.effectsMaintenance),
+    panel: { switchCooldownActive: boolean(panel.switchCooldownActive), allComplete: boolean(panel.allComplete) },
+    paths
   };
 }
 

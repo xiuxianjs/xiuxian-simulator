@@ -3,7 +3,7 @@ import { adviceRenderer } from '@src/response/feedbackRenderer';
 import { sendMiddlewareReply } from '@src/response/middlewareReply';
 import { withoutSoulConfirmationActions } from '@src/response/soulPathRecovery';
 import { useMessage } from '@src/utils/useMessage';
-import { parseSoulPathState } from '@src/api/bot/soul-path';
+import { parseSoulSource } from '@src/api/bot/soul-path';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
 import { onResponse, useEvent, logger } from 'alemonjs';
@@ -19,7 +19,7 @@ export default onResponse(selects, async e => {
       'footer'
     );
   });
-  const panel = await runRobotBusiness(e, 'soul-path.state', {}, parseSoulPathState, parentNext, sendFailure).catch(async error => {
+  const panel = await runRobotBusiness(e, 'soul-path.state', { view: 'source' }, parseSoulSource, parentNext, sendFailure).catch(async error => {
     logger.error('[元婴神魂] 面板加载失败:', error);
     await sendFailure({
       title: '',

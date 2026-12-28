@@ -37,15 +37,42 @@ const target=row=>/神魂材料/.test(row.text)?'source':/元婴神魂|元婴面
 async function run(kind,row,isPrivate){Object.assign(state,{kind,row,sent:[],calls:[],next:0,legacyCalls:0});const e={name:'message.create',UserId:'player',uid:1,MessageId:'soul-state',MessageText:row.text,isPrivate};await framework.run(handlers[kind+target(row)], e, ()=>state.next++);return structuredClone(state.sent);}
 test('soul state preserves original panel, paths and material-source bubbles',async()=>{
  for(const row of rows.filter(r=>r.state!=='muted'))for(const isPrivate of [false,true]){
-  const actual=await run('current',row,isPrivate);
+  const actual=await run('current',{...row,result:row.compact},isPrivate);
   if(row.text==='/元婴道途 未知'){assert.equal(state.calls.length,0);assert.equal(state.next,0);assert.equal(state.legacyCalls,0);assert.ok(bubbleSemantics(actual).text.includes('道途名称无效'));assert.ok(bubbleSemantics(actual).commands.includes('/元婴道途'));assert.ok(!bubbleSemantics(actual).commands.some(command=>/选择道途|切换道途/.test(command)));continue;}
-  assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'soul-path.state',args:{}});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
-  const blocked=row.result.data?.panel;
-  const comparable=actual;
+  assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'soul-path.state',args:row.displayArguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
+  const full=await run('current',row,isPrivate);
+  assert.deepEqual(bubbleSemantics(actual),bubbleSemantics(full),row.state+' '+row.text+' compact and full');
+
   let old=await run('old',row,isPrivate);
   if(target(row)==='path'&&row.result.success&&row.result.data.panel.switchCooldownActive&&row.result.data.pathSwitchAvailableAt){const when=row.result.data.pathSwitchAvailableAt;const parts=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(when));old=replaceExpectedText(old,'转修冷却至 '+new Date(when).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}),'转修冷却至 '+parts);}
-  if(row.result.success)assert.deepEqual(bubbleSemantics(comparable),bubbleSemantics(old),row.state+' '+row.text);
-  else assert.deepEqual(bubbleSemantics(comparable),bubbleSemantics(old),row.state+' '+row.text);
+  // The V1 fixture predates the supply button, material filter, and recovery links.
+  // The unmodified V2 response above must match without any adjustments.
+  const before=bubbleSemantics(old), after=bubbleSemantics(actual);
+  const commands=new Set(before.commands);
+  if(row.result.success&&target(row)==='panel'){
+    before.text=before.text.replace('；可用 /神魂补给 自动|定魂|养魄|悟道|出窍 调整后续补给。','');
+    commands.add('/神魂补给');
+  }
+  if(row.result.success&&target(row)==='source'){
+    assert.ok(commands.delete('/储物袋 材料 其它'));
+    commands.add('/储物袋 材料 道途材料');
+  }
+  let advice=[];
+  if(!row.result.success){
+    if(row.state==='locked'){
+      before.text=before.text.replace(/^[^ ]+ /,'玩法尚未开放 ');
+      commands.add('/天书');
+      advice=soulQueryAdvice('元婴期及以上方可');
+    } else advice=soulQueryAdvice(before.text);
+  }else if(row.state==='team'&&target(row)==='panel')advice=soulActionAdvice(row.result.data.panel.actionUnavailable);
+  if(advice.length){
+    assert.ok(after.text.startsWith(before.text+' '),row.state+' '+row.text);
+    const suffix=after.text.slice(before.text.length);
+    for(const tip of advice){assert.ok(suffix.includes(tip.text),tip.text);commands.add(tip.command);}
+    after.text=after.text.slice(0,before.text.length);
+  }
+  before.commands=[...commands].sort();
+  assert.deepEqual(after,before,row.state+' '+row.text);
   assert.equal(state.legacyCalls,1);assert.equal(state.query.operation,'get_players_id_soul_path');
  }
 });
