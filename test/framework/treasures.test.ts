@@ -622,7 +622,7 @@ for (const privateChat of [false, true]) {
     assert.equal(view.text.match(/藏宝图 ×/g)?.length, 5);
     assert.doesNotMatch(view.text, /额外藏宝图|原档达标领取后到账|可补领/);
     assert.equal(view.commands.filter(c => c === '/一键日常').length, 1);
-    assert.ok(!view.commands.includes('/一键领取周常活跃奖励'));
+    assert.ok(view.commands.includes('/一键领取周常活跃奖励'));
     assert.doesNotMatch(JSON.stringify(result.messages.map(message => message.nodes)), /"show"\s*:/);
     assert.equal(requests.length, 1);
     assert.equal(requests[0].path, '/api/v2/robot/business/activity-points.weekly');
@@ -636,7 +636,7 @@ test('已领原周活宝箱能补图，多行原奖励保留且图与按钮各�
   const view=facts(await app.runHandler(weeklyHandler,app.events.privateMessage({text:'/周常活跃',platform:'qq-bot'})));
   assert.match(view.text,/【可补领藏宝图】 10点：灵石 ×10、灵肥 ×1、藏宝图 ×2/);assert.equal(view.text.match(/藏宝图 ×2/g)?.length,1);assert.doesNotMatch(view.text,/额外藏宝图/);assert.equal(view.commands.filter(c=>c==='/领取周常活跃奖励 10').length,0);
   assert.equal(view.commands.filter(c=>c==='/一键日常').length,1);
-  assert.ok(!view.commands.includes('/一键领取周常活跃奖励'));
+  assert.ok(view.commands.includes('/一键领取周常活跃奖励'));
   const done=facts(await app.runHandler(claimWeeklyHandler,app.events.privateMessage({text:'/领取周常活跃奖励 10',platform:'qq-bot'})));
   assert.match(done.text,/补领藏宝图成功，原宝箱奖励不重复发放/);assert.match(done.text,/藏宝图×2/);assert.doesNotMatch(done.text,/灵石×10/);assert.equal(requests[1].path,'/api/v2/robot/business/activity-points.claim-weekly');previews.set('周活藏宝图补领',view);
 });

@@ -46,8 +46,8 @@ test('宗门任务与领取回执按服务端状态展示，群聊和私聊均�
       cmd: '/宗门任务',
       data: daily,
       lines: ['今日活跃度：45/45', '【已领取】 10点：贡献点 ×2', '🎁 40点：灵石 ×100', '【未达标】 50点：宗门灵石 ×20、贡献点 ×5、宗门声望 ×1'],
-      actions: ['/一键日常', '/宗门采矿', '/宗门周常'],
-      absent: [single, all, '/领取宗门日活奖励 1', '/领取宗门日活奖励 3', '/宗门签到']
+      actions: [all, '/一键日常', '/宗门采矿', '/宗门周常'],
+      absent: [single, '/领取宗门日活奖励 1', '/领取宗门日活奖励 3', '/宗门签到']
     },
     { cmd: '/宗门日常', data: { ...daily, claimAllAvailable: false }, lines: ['🎁 40点：灵石 ×100', '批领暂不可用'], absent: [single, all, '/一键日常'] },
     { cmd: '/宗门日常', data: { ...daily, claimAllAvailable: false, milestones: [] }, lines: ['暂无活跃度奖励'], absent: [single, all, '/一键日常'] },
@@ -58,11 +58,12 @@ test('宗门任务与领取回执按服务端状态展示，群聊和私聊均�
       actions: ['/一键日常'],
       absent: ['/宗门采矿']
     })),
-    ...['start', 'collect', undefined].map(miningAction => ({
+    ...['start', 'collect', undefined, 'claim'].map(miningAction => ({
       cmd: '/宗门周常',
       data: {
-        ...daily, miningAction, todayCheckinDone: true, claimAllAvailable: false, milestones: [daily.milestones[0], daily.milestones[2]],
-        weeklyActivity: 20, weeklyActivityMax: 60, weeklyCheckinCount: 3, weeklyMiningCount: 9, weeklyExchangeCount: 0,
+        ...daily, miningAction: miningAction === 'claim' ? undefined : miningAction, todayCheckinDone: true,
+        claimAllAvailable: miningAction === 'claim', milestones: miningAction === 'claim' ? daily.milestones : [daily.milestones[0], daily.milestones[2]],
+        weeklyActivity: miningAction === 'claim' ? 45 : 20, weeklyActivityMax: 60, weeklyCheckinCount: 3, weeklyMiningCount: 9, weeklyExchangeCount: 0,
         stipendThreshold: 40, stipendPreviewAmount: 0, stipendBaseAmount: 100, stipendGuildLevel: 1,
         stipendLevelMultiplier: 1, stipendActivityMultiplier: 0,
         weeklyTasks: ['checkin', 'mining', 'exchange'].map(key => ({
@@ -70,8 +71,8 @@ test('宗门任务与领取回执按服务端状态展示，群聊和私聊均�
         }))
       },
       lines: ['本周活跃度', '【已领取】 10点：贡献点 ×2', '【未达标】 50点：宗门灵石 ×20、贡献点 ×5、宗门声望 ×1'],
-      actions: miningAction === 'start' ? ['/宗门采矿'] : miningAction === 'collect' ? ['/一键日常'] : [],
-      absent: ['/宗门采矿', '/一键日常'].filter(c => c === '/宗门采矿' ? miningAction !== 'start' : miningAction !== 'collect')
+      actions: miningAction === 'claim' ? ['/一键领取宗门周活奖励', '/一键日常'] : miningAction === 'start' ? ['/宗门采矿'] : miningAction === 'collect' ? ['/一键日常'] : [],
+      absent: ['/宗门采矿', '/一键日常'].filter(c => c === '/宗门采矿' ? miningAction !== 'start' : miningAction !== 'collect' && miningAction !== 'claim')
     })),
     { cmd: '/宗门周常', data: {}, lines: ['加载失败'], actions: ['/宗门周常'] },
     {

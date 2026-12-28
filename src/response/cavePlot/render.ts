@@ -1,3 +1,4 @@
+import type { useMessage } from '@src/utils/useMessage';
 import { routine } from '@src/response/taskPanel/routine';
 import { buildBubble } from '@src/response/presentation/bubble';
 import { commandText } from '@src/utils/commandPrefix';
@@ -31,9 +32,7 @@ type SendSelfCavePlotPageOptions = {
   title: string;
   bid: string | number | undefined;
   isPrivate: boolean;
-  message: {
-    send: (...payload: any[]) => unknown;
-  };
+  message: Pick<ReturnType<typeof useMessage>[0], 'send'>;
   plots?: CavePlotOverviewItem[];
   petCareCapacity?: number;
   batchActions?: CaveOverviewQueryData['batchActions'];
@@ -77,7 +76,8 @@ function coveredByBatch(label: string, batch: SendSelfCavePlotPageOptions['batch
     (label === '升级' && batch?.canUpgrade === true)
   );
 }
-const TEND_BUTTON: ActionButton = { ...routine, label: '一键日常含打理' };
+const TEND_BUTTON: ActionButton = { label: '一键打理', command: '/一键打理灵田' };
+const HARVEST_BUTTON: ActionButton = { label: '一键收割', command: '/一键收割' };
 const ACCELERATION_BUTTON: ActionButton = { label: '一键加速', command: '/一键加速', autoEnter: false };
 const RIPEN_BUTTON: ActionButton = { label: '一键催熟', command: '/一键催熟', autoEnter: false };
 
@@ -114,6 +114,7 @@ function pickVisiblePlots(plots: CavePlotOverviewItem[] | undefined) {
 }
 
 type SelfCavePlotContent = {
+  receipt: import('@src/response/presentation/sections').BubbleSection[];
   sections: import('@src/response/presentation/sections').BubbleSection[];
   nav: ReturnType<typeof paginateCaveItems>['nav'];
   constructionActions: ActionButton[];
@@ -155,6 +156,7 @@ function buildSelfCavePlotContent(
     }
   }
 
+  const receipt = sections.slice();
   const count = (label: string) => allPlots.filter(plot => plot.actions?.some(action => action.label === label)).length;
   const careCount = allPlots.filter(plot => plot.actions?.some(action => careLabels.has(action.label))).length;
   const summary = [
@@ -203,10 +205,12 @@ function buildSelfCavePlotContent(
     sections.push({ plain: true, lines: ['暂无灵田信息。'] });
   }
 
-  const tendButtons = careCount > 0 || count('收割') > 0 ? [TEND_BUTTON] : [];
+  const harvest = count('收割') > 0;
+  const tendButtons = careCount > 0 || harvest ? [TEND_BUTTON, ...(harvest ? [HARVEST_BUTTON] : []), routine] : [];
   const accelerateButtons = [...(batchActions?.canAccelerate ? [ACCELERATION_BUTTON] : []), ...(batchActions?.canRipen ? [RIPEN_BUTTON] : [])];
 
   return {
+    receipt,
     sections,
     constructionActions,
     nav: pagination.nav,
@@ -217,7 +221,7 @@ function buildSelfCavePlotContent(
 }
 export function sendSelfCavePlotPage(options: SendSelfCavePlotPageOptions) {
   const { title, bid, isPrivate, message, plots, leadText, stasisFormation } = options;
-  const { sections, constructionActions, nav, tendButtons, accelerateButtons, qqOperationButtons } = buildSelfCavePlotContent(
+  const { receipt, sections, constructionActions, nav, tendButtons, accelerateButtons, qqOperationButtons } = buildSelfCavePlotContent(
     plots,
     leadText,
     stasisFormation,
@@ -229,15 +233,23 @@ export function sendSelfCavePlotPage(options: SendSelfCavePlotPageOptions) {
   );
   const targetBid = typeof bid === 'string' ? bid : bid === undefined ? undefined : String(bid);
 
+  const located = (buttons: ActionButton[], suffix: string) =>
+    buttons.map(button => button === routine ? button : { ...button, command: button.command + suffix });
+
+  const inlineAction = (action: ActionButton, suffix: string) => ({
+    label: markdownButtonLabel(action.label),
+    command: commandText(action.label === '加速' ? action.command + suffix : action.command)
+  });
+
   if (options.showManagement || options.selectedPlotIndex !== undefined) {
-    const modeSections: import('@src/response/presentation/sections').BubbleSection[] = [];
+    const modeSections: import('@src/response/presentation/sections').BubbleSection[] = [...receipt];
     const selected = options.selectedPlotIndex === undefined ? undefined : plots?.find(plot => plot.plotIndex === options.selectedPlotIndex);
 
     if (options.selectedPlotIndex !== undefined) {
       if (selected) {
         const actions = (selected.actions ?? [])
           .filter(action => !coveredByTend(action))
-          .map(action => ({ label: markdownButtonLabel(action.label), command: commandText(action.command) }));
+          .map(action => inlineAction(action, ` 地块 ${selected.plotIndex}`));
 
         modeSections.push({ lines: [`【${selected.plotIndex}】${selected.title}`, selected.detail], lineActions: [[], actions] });
       } else {
@@ -257,14 +269,14 @@ export function sendSelfCavePlotPage(options: SendSelfCavePlotPageOptions) {
         ].map(action => ({ label: markdownButtonLabel(`${action.label}`), command: commandText(action.command) }))
       });
     }
-    void message.send(
+    return message.send(
       buildBubble({
         isPrivate,
         bid: targetBid,
         title: selected ? `第${selected.plotIndex}块灵田` : '药圃经营',
         sections: modeSections,
         footer: [
-          ...(selected?.actions?.some(coveredByTend) ? [TEND_BUTTON] : []),
+          ...(selected?.actions?.some(coveredByTend) ? located(tendButtons, ` 地块 ${selected.plotIndex}`) : []),
           {
             label: '返回灵田',
             command:
@@ -278,12 +290,10 @@ export function sendSelfCavePlotPage(options: SendSelfCavePlotPageOptions) {
         ]
       })
     );
-
-    return;
   }
 
   if (options.showOperations) {
-    const operationSections: import('@src/response/presentation/sections').BubbleSection[] = [];
+    const operationSections: import('@src/response/presentation/sections').BubbleSection[] = [...receipt];
     const availablePlots = (plots ?? []).filter(plot => plot.actions?.length);
     const pagination = paginateCaveItems(availablePlots, options.page, '/我的灵田 操作 页 {page}');
     const topLines = [`当前可开垦${availablePlots.filter(plot => plot.actions?.some(action => action.label === '开垦')).length}块（需备齐材料）`];
@@ -303,7 +313,7 @@ export function sendSelfCavePlotPage(options: SendSelfCavePlotPageOptions) {
         lineActions: [
           (plot.actions ?? [])
             .filter(action => !coveredByTend(action) && !(legacyCultivate && action.label === '开垦') && !coveredByBatch(action.label, options.batchActions))
-            .map(action => ({ label: markdownButtonLabel(action.label), command: commandText(action.command) }))
+            .map(action => inlineAction(action, ` 操作 页 ${pagination.nav?.current ?? 1}`))
         ]
       });
     }
@@ -313,7 +323,7 @@ export function sendSelfCavePlotPage(options: SendSelfCavePlotPageOptions) {
     const canPlant = availablePlots.some(plot => plot.actions?.some(action => action.label === '播种'));
     const canCultivate = availablePlots.some(plot => plot.actions?.some(action => action.label === '开垦'));
 
-    void message.send(
+    return message.send(
       buildBubble({
         isPrivate,
         bid: targetBid,
@@ -321,7 +331,7 @@ export function sendSelfCavePlotPage(options: SendSelfCavePlotPageOptions) {
         sections: operationSections,
         nav: pagination.nav,
         footer: [
-          [...tendButtons, ...accelerateButtons],
+          located([...tendButtons, ...accelerateButtons], ` 操作 页 ${pagination.nav?.current ?? 1}`),
           [
             ...(canCultivate && legacyCultivate ? [{ label: '开垦所有', command: '/开垦所有' }] : []),
             ...(canPlant ? [{ label: '播种空田', command: '/播种' }] : []),
@@ -330,10 +340,10 @@ export function sendSelfCavePlotPage(options: SendSelfCavePlotPageOptions) {
         ]
       })
     );
-
-    return;
   }
-  void message.send(
+  const suffix = nav && nav.current > 1 ? ` 页 ${nav.current}` : '';
+
+  return message.send(
     buildBubble({
       isPrivate,
       bid: targetBid,
@@ -341,7 +351,7 @@ export function sendSelfCavePlotPage(options: SendSelfCavePlotPageOptions) {
       header: herbalGardenTabs('plots'),
       sections,
       nav,
-      footer: [[...tendButtons, ...qqOperationButtons], accelerateButtons, [CAVE_HOME_BUTTON, CAVE_FORMATION_BUTTON, CAVE_VISIT_BUTTON]]
+      footer: [[...located(tendButtons, suffix), ...qqOperationButtons], located(accelerateButtons, suffix), [CAVE_HOME_BUTTON, CAVE_FORMATION_BUTTON, CAVE_VISIT_BUTTON]]
     })
   );
 }

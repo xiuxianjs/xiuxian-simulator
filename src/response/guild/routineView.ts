@@ -66,6 +66,7 @@ export function routinePage(weekly: boolean, data: Routine, activity: string, ta
   }
   const canSign = weekly ? data.todayCheckinDone === false && data.weeklyTasks?.some(task => task.key === 'checkin' && !task.completed) : data.canSignToday;
   const actions = [
+    ...(data.claimAllAvailable && hasRewards ? [{ label: '一键领取', command: weekly ? '/一键领取宗门周活奖励' : '/一键领取宗门日活奖励' }] : []),
     ...(canSign || data.canCollectMining || data.miningAction === 'collect' || (data.claimAllAvailable && hasRewards) ? [routine] : []),
     ...(weekly && data.miningAction === 'start' ? [{ label: '开始采矿', command: '/宗门采矿' }] : []),
     { label: '商店', command: '/宗门商店' }

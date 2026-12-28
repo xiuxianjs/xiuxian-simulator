@@ -110,25 +110,27 @@ for (const isPrivate of [false, true]) for (const text of ['/灵田', '/灵田 �
 
     assert.equal(result.actions[sent.actionIndex].results?.[0].code, ResultCode.Ok);
     assert.ok(markdown);
+    const suffix = text === '/灵田' ? '' : ' 操作 页 1';
+    assert.ok(inspectMessage(sent.nodes).commands.includes('/一键打理灵田' + suffix));
     const tendIndex = markdown.value.findIndex(node => node.type === 'MD.button' && node.options?.data === '/一键日常');
 
     assert.ok(tendIndex >= 0);
-    const accelerateIndex = markdown.value.findIndex(node => node.type === 'MD.button' && node.options?.data === '/一键加速');
+    const accelerateIndex = markdown.value.findIndex(node => node.type === 'MD.button' && node.options?.data === '/一键加速' + suffix);
 
     assert.equal(accelerateIndex, tendIndex + (text === '/灵田' ? 2 : 1));
-    assert.deepEqual(markdown.value[accelerateIndex], { type: 'MD.button', value: '‹一键加速›', options: { data: '/一键加速', autoEnter: false } });
-    assert.deepEqual(markdown.value[accelerateIndex + 1], { type: 'MD.button', value: '‹一键催熟›', options: { data: '/一键催熟', autoEnter: false } });
+    assert.deepEqual(markdown.value[accelerateIndex], { type: 'MD.button', value: '‹一键加速›', options: { data: '/一键加速' + suffix, autoEnter: false } });
+    assert.deepEqual(markdown.value[accelerateIndex + 1], { type: 'MD.button', value: '‹一键催熟›', options: { data: '/一键催熟' + suffix, autoEnter: false } });
     const view = inspectMessage(sent.nodes);
 
-    assert.equal(view.commands.filter(command => command === '/一键加速').length, 1);
-    assert.equal(view.commands.filter(command => command === '/一键催熟').length, 1);
+    assert.equal(view.commands.filter(command => command === '/一键加速' + suffix).length, 1);
+    assert.equal(view.commands.filter(command => command === '/一键催熟' + suffix).length, 1);
     assert.ok(!view.commands.includes('/一键灵田加速'));
     assert.ok(!view.commands.includes('/一键灵田催熟'));
     assert.equal(view.commands.filter(command => command === '/一键日常').length, 1);
     assert.ok(!view.commands.some(command => /^\/(一键)?(浇灌|除虫|除草|收割)/.test(command)));
     if (text === '/灵田') {
       assert.match(view.text, /返回洞府/);
-      assert.match(view.text, /‹一键日常含打理›\s*\n\s*‹一键加速›\s*‹一键催熟›\s*\n\s*‹返回洞府›\s*‹阵法›\s*‹访友›/);
+      assert.match(view.text, /‹一键打理›\s*‹一键日常›\s*\n\s*‹一键加速›\s*‹一键催熟›\s*\n\s*‹返回洞府›\s*‹阵法›\s*‹访友›/);
       assert.ok(view.commands.includes('/我的阵法'));
       assert.ok(view.commands.includes('/附近灵田'));
       assert.ok(view.commands.includes('/我的洞府'));
@@ -173,6 +175,7 @@ for (const text of ['/灵田', '/灵田 操作']) for (const state of cropStates
       overview: { ...overview, plots: state.plots, plantedCount: state.plantedCount, matureCount: state.matureCount,
         batchActions: { canAccelerate: state.canAccelerate, canRipen: state.canRipen } } };
     const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, data));
+    const suffix = text === '/灵田' ? '' : ' 操作 页 1';
     const result = await app.runHandler(own, app.events.privateMessage({ text, platform: 'qq-bot' }));
     const sent = result.messages[0];
     const view = inspectMessage(sent.nodes);
@@ -181,9 +184,60 @@ for (const text of ['/灵田', '/灵田 操作']) for (const state of cropStates
     assert.equal(requests.length, 1);
     assert.ok(requests[0].path.endsWith('/cave.view'));
     assert.equal(result.actions[sent.actionIndex].results?.[0].code, ResultCode.Ok);
-    assert.equal(view.commands.includes('/一键加速'), state.canAccelerate);
-    assert.equal(view.commands.includes('/一键催熟'), state.canRipen);
+    assert.equal(view.commands.includes('/一键加速' + suffix), state.canAccelerate);
+    assert.equal(view.commands.includes('/一键催熟' + suffix), state.canRipen);
     assert.ok(!view.commands.includes('/一键灵田催熟'));
-    assert.equal(view.commands.includes('/一键日常'), state.matureCount > 0);
+    for (const command of ['/一键打理灵田' + suffix, '/一键收割' + suffix, '/一键日常']) assert.equal(view.commands.includes(command), state.matureCount > 0);
   });
 }
+
+for (const [command, op, receipt] of [
+  ['/一键打理灵田', 'cave.tend-all', '浇灌：6 项'],
+  ['/一键收割', 'cave.harvest', '结果：收割 6 块灵田'],
+  ['/一键加速 灵肥 2', 'cave.accelerate', '加速完成']
+]) test(command + ' 同一气泡刷新第二页，不重放操作', async t => {
+  const current = { ...overview, maxPlots: 6, cultivatedCount: 6, batchActions: { canAccelerate: true, canRipen: false },
+    plots: Array.from({ length: 6 }, (_, i) => ({ ...growingPlot, title: '新灵植' + (i + 1), plotIndex: i + 1 })) };
+  const { app, requests } = await gameFixture(t, request => {
+    if (request.path.endsWith('/cave/view')) return { access: { canUseCave: true, hasCavePlot: true, lockedMessage: '', realmName: '元婴' }, overview: current };
+    return businessEnvelope(request.bid, op === 'cave.tend-all' ? { message: receipt } : { mode: 'command', result: { message: receipt, overview: current } });
+  });
+  await app.mount({ responseRouter: app.run(createGameRouter).router });
+  const send = async (text: string) => {
+    const result = await app.dispatch(app.events.privateMessage({ text, platform: 'qq-bot' }));
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.messages.length, 1);
+    return inspectMessage(result.messages[0].nodes);
+  };
+  if (op === 'cave.accelerate') {
+    const choices = await send('/一键加速 页 2');
+    assert.ok(choices.commands.includes(command + ' 页 2'));
+    assert.equal(requests.length, 0);
+  }
+  const view = await send(command + ' 页 2');
+  assert.ok(view.text.includes(receipt), view.text);
+  assert.ok(view.text.includes('新灵植6'), view.text);
+  assert.ok(view.commands.includes('/一键加速 页 2'));
+  assert.ok(!view.commands.includes('/一键收割 页 2'));
+  assert.equal(requests.filter(r => r.path.endsWith('/' + op)).length, 1);
+  if (op === 'cave.accelerate') assert.deepEqual(requests[0].body.arguments, { mode: 'all', plotIndex: null, accelerator: 'lingfei', count: '2' });
+});
+
+for (const [command, title, nextCommand] of [
+  ['/灵田加速 1 灵肥 1 地块 1', '第1块灵田', '/一键收割 地块 1'],
+  ['/一键加速 灵肥 1 操作 页 2', '灵田操作', '/一键收割 操作 页 1']
+]) test(command + ' 刷新原视图，成熟后可直接收割', async t => {
+  const current = { ...overview, plots: [maturePlot], matureCount: 1 };
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, {
+    mode: 'command', result: { message: '本轮已成熟', overview: current }
+  }));
+  await app.mount({ responseRouter: app.run(createGameRouter).router });
+  const result = await app.dispatch(app.events.groupMessage({ text: command, platform: 'qq-bot' }));
+  assert.deepEqual(result.errors, []);
+  assert.equal(requests.length, 1);
+  assert.equal(result.messages.length, 1);
+  const view = inspectMessage(result.messages[0].nodes);
+  assert.ok(view.text.includes(title), view.text);
+  assert.ok(view.text.includes('本轮已成熟'));
+  assert.ok(view.commands.includes(nextCommand));
+});

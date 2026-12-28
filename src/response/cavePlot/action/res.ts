@@ -5,7 +5,7 @@ import { caveAccelerationReceiptTips } from '@src/response/caveRecovery';
 import { ownCaveInputError } from '../input';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
 import { sendMiddlewareReply } from '@src/response/middlewareReply';
-import { cavePageForPlot } from '../pagination';
+import { caveActionLocation, cavePageForPlot } from '../pagination';
 import { formatGameTime } from '@src/utils/gameTime';
 import { useMessage } from '@src/utils/useMessage';
 import { sendCaveCommandFallback } from '@src/api/bot/cave-command';
@@ -30,7 +30,8 @@ export default onResponse(selects, async e => {
   const [message] = useMessage();
   const bid = e?.UserId;
   const isPrivate = e.isPrivate ?? e.name.startsWith('private.');
-  const { operation, title, args } = caveActionCommand(e.MessageText ?? '');
+  const location = caveActionLocation(e.MessageText ?? '');
+  const { operation, title, args } = caveActionCommand(location.text);
 
   const failure = adviceRenderer(reply => sendMiddlewareReply(e, withBusinessRecovery(operation, { ...reply, title: reply.title || title }), 'footer'));
   const receiptAdvice = (text: string) => operation === 'cave.accelerate'
@@ -48,7 +49,7 @@ export default onResponse(selects, async e => {
     return sendCaveCommandFallback(result, bid, isPrivate, message, title, advice);
   };
 
-  const inputError = ownCaveInputError('action', e.MessageText ?? '');
+  const inputError = ownCaveInputError('action', location.text);
 
   if (inputError) {
     await failure({ title: '', heading: '', text: inputError, buttons: [], advice: [] });
@@ -67,7 +68,7 @@ export default onResponse(selects, async e => {
       md.addNewline().addBold(method.title).addNewline();
       addOptions(
         md,
-        [1, 2, 3, 4].map(count => ({ label: `${count}次`, command: `/一键加速 ${method.title} ${count}`, autoEnter: false }))
+        [1, 2, 3, 4].map(count => ({ label: `${count}次`, command: `/一键加速 ${method.title} ${count}${location.suffix}`, autoEnter: false }))
       );
     }
 
@@ -77,7 +78,7 @@ export default onResponse(selects, async e => {
         bid,
         title,
         content: md,
-        footer: [{ label: '返回灵田', command: '/灵田', autoEnter: false }],
+        footer: [{ label: '返回灵田', command: '/灵田' + location.suffix, autoEnter: false }],
         bar: false
       })
     );
@@ -124,13 +125,13 @@ export default onResponse(selects, async e => {
             const hours = ((preview.stoneSecondsPerUse ?? 7200) / 3600).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
 
             quote.addNewline().addButton(markdownButtonLabel(`加速最多${hours}小时 · ${preview.stoneCost}灵石`), {
-              data: commandText(`灵田加速 ${preview.plotIndex} 灵石 1`)
+              data: commandText(`灵田加速 ${preview.plotIndex} 灵石 1${location.suffix}`)
             });
           }
           if (preview.canRipen) {
             quote
               .addNewline()
-              .addButton(markdownButtonLabel(`立即催熟 · ${preview.ripenCost}灵石`), { data: commandText(`灵田加速 ${preview.plotIndex} 催熟 1`) });
+              .addButton(markdownButtonLabel(`立即催熟 · ${preview.ripenCost}灵石`), { data: commandText(`灵田加速 ${preview.plotIndex} 催熟 1${location.suffix}`) });
           }
           if (preview.ripenNextAt) {
             quote.addNewline().addText(`超额催熟恢复：${formatGameTime(preview.ripenNextAt, 'MM月DD日 HH:mm')}（北京时间）`);
@@ -141,11 +142,11 @@ export default onResponse(selects, async e => {
           ['小绿瓶', preview.maxGreenBottle ?? 0]
         ] as const) {
           if (maxCount > 0) {
-            quote.addNewline().addButton(markdownButtonLabel(`使用${item}×1`), { data: commandText(`灵田加速 ${preview.plotIndex} ${item} 1`) });
+            quote.addNewline().addButton(markdownButtonLabel(`使用${item}×1`), { data: commandText(`灵田加速 ${preview.plotIndex} ${item} 1${location.suffix}`) });
             if (maxCount > 1) {
               quote
                 .addText(' ')
-                .addButton(markdownButtonLabel(`使用${item}×${maxCount}`), { data: commandText(`灵田加速 ${preview.plotIndex} ${item} ${maxCount}`) });
+                .addButton(markdownButtonLabel(`使用${item}×${maxCount}`), { data: commandText(`灵田加速 ${preview.plotIndex} ${item} ${maxCount}${location.suffix}`) });
             }
           }
         }
@@ -172,7 +173,7 @@ export default onResponse(selects, async e => {
           bid,
           title: '灵田加速',
           content: md,
-          footer: [{ label: '灵田', command: '/灵田' }, ...(preview.found ? [{ label: '万宝楼', command: '/商店 万宝楼' }] : [])]
+          footer: [{ label: '灵田', command: '/灵田' + location.suffix }, ...(preview.found ? [{ label: '万宝楼', command: '/商店 万宝楼' }] : [])]
         })
       );
 
@@ -202,7 +203,10 @@ export default onResponse(selects, async e => {
       leadText: result.message,
       treasureEffects: result.treasureEffects,
       advice: receiptAdvice(result.message),
-      page: cavePageForPlot(
+      stasisFormation: overview.stasisFormation ?? undefined,
+      selectedPlotIndex: location.selectedPlotIndex,
+      showOperations: location.showOperations,
+      page: location.page ?? cavePageForPlot(
         overview.plots.filter(plot => plot.plotState !== 'locked'),
         Number(args.plotIndex)
       )

@@ -16,6 +16,7 @@ import { formatGameTime, formatGameDate } from '@src/utils/gameTime';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
 
 type RightsButton = { label: string; command: string };
+const monthActions = [{ label: '一键领取月卡', command: '/一键领取月卡' }, routine];
 const manual = (buttons: RightsButton[]) => buttons.map(button => ({ ...button, autoEnter: false }));
 const leaseStatus = (lease: ReturnType<typeof parseSpiritVein>) => lease.active ? '生效中' : lease.endDate ? (lease.claimableDays > 0 ? '已到期 · 可补领' : '已到期') : '未开通';
 const leaseClaimable = (lease: ReturnType<typeof parseSpiritVein>) => lease.claimableDays > 0 && lease.claimableCrystal > 0;
@@ -167,7 +168,7 @@ export default onResponse(selects, async e => {
           ...(mc.daily.reviewRequired ? ['月卡购买记录待核对，暂不可领取，请联系管理员'] : [])
         ],
         [
-          ...(!mc.daily.reviewRequired && mc.daily.claimableCount > 0 ? [routine] : []),
+          ...(!mc.daily.reviewRequired && mc.daily.claimableCount > 0 ? monthActions : []),
           { label: detail === '月卡日历' ? '月卡详情' : '奖励日历', command: detail === '月卡日历' ? '/我的权益 月卡' : '/我的权益 月卡日历' }
         ]
       );
@@ -232,14 +233,14 @@ export default onResponse(selects, async e => {
     const monthClaimable = !mc.daily.reviewRequired && mc.daily.claimableCount > 0;
     const leaseCanClaim = lease && leaseClaimable(lease);
     const overview = Format.createMarkdown();
-    const addSummary = (line: string, action: RightsButton) => {
+    const addSummary = (line: string, ...actions: RightsButton[]) => {
       overview.addText(line);
-      addOptions(overview, manual([action]));
+      addOptions(overview, manual(actions));
     };
 
     addSummary('等级：VIP ' + data.vipLevel, { label: '我的特权', command: '/我的特权' });
     if (monthClaimable) {
-      addSummary('待领取：月卡 ' + mc.daily.claimableCount + ' 天', routine);
+      addSummary('待领取：月卡 ' + mc.daily.claimableCount + ' 天', ...monthActions);
     }
     if (leaseCanClaim) {
       addSummary('待领取：灵脉租契 ' + lease.claimableDays + ' 天', { label: '领取租契灵晶', command: '/灵脉租契 领取' });

@@ -104,7 +104,7 @@ export default onResponse(selects, async e => {
         ],
         content: contentMd,
         footer: [
-          ...(claimable.length > 0 || taskRewardsCanClaim ? [{ ...routine, autoEnter: false }] : []),
+          ...(claimable.length > 0 || taskRewardsCanClaim ? [{ label: '一键领取', command: '/一键领取日常活跃奖励', autoEnter: false }, { ...routine, autoEnter: false }] : []),
           { label: '今日待办', command: '/任务面板 待办', autoEnter: false },
           { label: '更多', command: '/更多', autoEnter: false }
         ]

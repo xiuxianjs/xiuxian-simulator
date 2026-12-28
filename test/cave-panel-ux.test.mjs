@@ -33,18 +33,25 @@ const samples=[];
 function capture(name,fn){state.sent=[];renderApp.run(fn);assert.equal(state.sent.length,1);const p=state.sent[0];samples.push({name,p});return p;}
 const plots=[{plotIndex:1,plotState:'cultivated',title:'聚灵草',detail:'缺水，尚余1小时\n升级至2阶需消耗【灵土】x10。',actions:[{label:'浇灌',command:'/浇灌 1'},{label:'加速',command:'/灵田加速 1'},{label:'升级',command:'/升级灵田 1'}]},{plotIndex:2,plotState:'cultivated',title:'空闲灵田',detail:'可播种',actions:[{label:'播种',command:'/播种 2'}]},{plotIndex:3,plotState:'unlockable',title:'未开垦灵田',detail:'灵锄×1、灵土×5',actions:[{label:'开垦',command:'/开垦 3'}]},{plotIndex:4,plotState:'locked',title:'未解锁灵田',detail:'',actions:[]}];
 const options={bid:'fixture',isPrivate:true,title:'洞府灵田',plots,message:{send:m=>state.sent.push(m.format.value)}};
-test('personal tending replaces all care and harvest buttons even in detail',()=>{
+test('personal tending, harvest and routine coexist without individual care buttons',()=>{
  const field=[{...plots[0],actions:['浇灌','除虫','除草'].map(label=>({label,command:'/'+label+' 1'}))},{...plots[1],actions:[{label:'收割',command:'/收割 2'}]}];
  for(const extra of [{},{showOperations:true},{selectedPlotIndex:1},{selectedPlotIndex:2}]){
   const page=capture('一键打理',()=>sendSelfCavePlotPage({...options,plots:field,...extra}));
   assert.equal(commands(page).filter(c=>c==='/一键日常').length,1);
-  assert.ok(!commands(page).some(c=>/^\/(一键)?(浇灌|除草|除虫|收割)/.test(c)));
-  if(extra.selectedPlotIndex)assert.match(render(nodes(page)),/一键日常含打理/);
+  assert.ok(!commands(page).some(c=>/^\/(浇灌|除草|除虫|收割)/.test(c)));
+  const suffix=extra.selectedPlotIndex?' 地块 '+extra.selectedPlotIndex:extra.showOperations?' 操作 页 1':'';
+  for(const cmd of ['/一键打理灵田','/一键收割'])assert.ok(commands(page).includes(cmd+suffix));
  }
 });
 test('daily home groups care and preserves acceleration while upgrades stay in detail',()=>{const p=capture('洞府灵田',()=>sendSelfCavePlotPage(options));const c=commands(p);for(const cmd of ['/开垦 3','/一键日常','/播种','/灵药师','/我的洞府','/我的阵法'])assert.ok(c.includes(cmd),c.join(","));for(const cmd of ['/浇灌 1','/一键浇灌','/一键除虫','/一键除草'])assert.ok(!c.includes(cmd));assert.ok(c.includes('/灵田加速 1'));assert.ok(!c.includes('/升级灵田 1'));assert.match(render(nodes(p)),/待照料1块 · 空闲1块/);assert.match(render(nodes(p)),/已开垦2块 · 当前可开垦1块（需备齐材料）/);assert.doesNotMatch(render(nodes(p)),/未解锁灵田/);});
-test('plot detail retains exact server actions and cost text; management retains history and formations',()=>{const p=capture('地块详情',()=>sendSelfCavePlotPage({...options,selectedPlotIndex:1}));assert.ok(commands(p).includes('/升级灵田 1'));assert.match(render(nodes(p)),/升级至2阶需消耗【灵土】x10。/);assert.ok(commands(p).includes('/灵田加速 1'));const m=capture('药圃经营',()=>sendSelfCavePlotPage({...options,showManagement:true}));for(const cmd of ['/洞府阵法','/附近灵田','/灵田记录','/我的灵田 操作'])assert.ok(commands(m).includes(cmd));});
+test('plot detail retains exact server actions and cost text; management retains history and formations',()=>{const p=capture('地块详情',()=>sendSelfCavePlotPage({...options,selectedPlotIndex:1}));assert.ok(commands(p).includes('/升级灵田 1'));assert.match(render(nodes(p)),/升级至2阶需消耗【灵土】x10。/);assert.ok(commands(p).includes('/灵田加速 1 地块 1'));const m=capture('药圃经营',()=>sendSelfCavePlotPage({...options,showManagement:true}));for(const cmd of ['/洞府阵法','/附近灵田','/灵田记录','/我的灵田 操作'])assert.ok(commands(m).includes(cmd));});
 test('seed selection is focused, carries exact target, and offers inventory recovery when empty',()=>{const p=capture('播种灵种',()=>sendPlantSeedPromptPage({...options,targetLabel:'全部空闲灵田',remainingPlots:2,commandPrefix:'/播种',options:[{seedName:'聚灵草种',cropName:'聚灵草',quantity:3,matureHours:12}]}));assert.ok(commands(p).includes('/播种 聚灵草种'));assert.doesNotMatch(render(nodes(p)),/指令：|缺水/);const empty=capture('无灵种',()=>sendPlantSeedPromptPage({...options,targetLabel:'第2块灵田',remainingPlots:1,commandPrefix:'/播种 2',options:[]}));assert.ok(commands(empty).includes('/储物袋'));assert.ok(commands(empty).includes('/我的灵田 页 1'));});
+test('detail acceleration preserves location through the material selection',async()=>{
+ state.sent=[];
+ await framework.run(action,{name:'message.create',UserId:'fixture',uid:1,isPrivate:true,MessageText:'/灵田加速 1 地块 1'},()=>{});
+ assert.ok(commands(state.sent[0]).includes('/灵田加速 1 小绿瓶 2 地块 1'));
+ assert.ok(commands(state.sent[0]).includes('/灵田 地块 1'));
+});
 test('acceleration preview offers exact bounded quantities and never advertises unavailable items',async()=>{state.sent=[];const e={name:'message.create',UserId:'fixture',uid:1,isPrivate:true,MessageText:'/灵田加速 1'};await framework.run(action, e, ()=>{});const p=state.sent[0];samples.push({name:'灵田加速',p});assert.ok(commands(p).includes('/灵田加速 1 小绿瓶 1'));assert.ok(commands(p).includes('/灵田加速 1 小绿瓶 2'));assert.ok(!commands(p).some(c=>c.includes(' 灵肥')));});
 test('dedicated lingzhi page shows growth, manual leveling and accurate cap scope without alchemy',async()=>{state.sent=[];const e={name:'message.create',UserId:'fixture',uid:1,isPrivate:true,MessageText:'/灵药师'};await framework.run(profession, e, ()=>{});const p=state.sent[0];samples.push({name:'草木之道',p});assert.match(render(nodes(p)),/经验：10 \/ 100/);assert.doesNotMatch(render(nodes(p)),/自动提升/);assert.match(render(nodes(p)),/照料与互动经验每日上限：2\/50/);assert.doesNotMatch(render(nodes(p)),/炼丹师/);writeFileSync('/tmp/xiuxian-cave-panels.md',samples.map(({name,p})=>`## ${name}\n\n${render(nodes(p))}\n\n[我] [战] [本] [动] [店]\n`).join('\n'));});
 
@@ -181,7 +188,7 @@ test('companion field has one action across plots and no hidden collaboration', 
 test('construction and acceleration use one batch entry per list, with targeted choices in details',()=>{
  for(const showOperations of [false,true]){
   const page=capture('批量经营',()=>sendSelfCavePlotPage({...options,showOperations,batchActions:{canCultivate:true,canUpgrade:true,canAccelerate:true}}));
-  for(const cmd of ['/一键开垦','/一键升级','/一键加速','/播种'])assert.equal(commands(page).filter(c=>c===cmd).length,1,cmd);
+  for(const cmd of ['/一键开垦','/一键升级',showOperations?'/一键加速 操作 页 1':'/一键加速','/播种'])assert.equal(commands(page).filter(c=>c===cmd).length,1,cmd);
   assert.ok(!commands(page).some(c=>/^\/(开垦所有|开垦 |升级灵田 |灵田加速 |播种 )/.test(c)));
  }
 });

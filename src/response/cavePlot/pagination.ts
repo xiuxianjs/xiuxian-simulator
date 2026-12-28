@@ -25,3 +25,22 @@ export function cavePageForPlot(plots: Array<{ plotIndex: number }>, plotIndex?:
 
   return Math.floor(Math.max(0, index) / PAGE_SIZE) + 1;
 }
+
+// Only strip a valid return location. Never let a page number become a quantity or plot target.
+export function caveActionLocation(input: string) {
+  const text = input.trim();
+  const match = text.match(/ (操作 页|页|地块) ([1-9]\d*)$/);
+
+  if (!match || !/^[!！/#＃]?(?:一键(?:打理灵田|收割|(?:灵田)?(?:加速|催熟))|灵田加速)/.test(text) || !Number.isSafeInteger(Number(match[2]))) {
+    return { text, suffix: '' };
+  }
+  const detail = match[1] === '地块';
+
+  return {
+    text: text.slice(0, match.index),
+    suffix: match[0],
+    page: detail ? undefined : Number(match[2]),
+    selectedPlotIndex: detail ? Number(match[2]) : undefined,
+    showOperations: match[1] === '操作 页'
+  };
+}

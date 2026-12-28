@@ -67,7 +67,7 @@ for (const privateChat of [false, true]) test(`日活五档原奖励合并，第
     assert.equal(view.commands.filter(command => command === `/领取日常活跃奖励 ${thresholds[index]}`).length, 0);
   });
   assert.equal(view.text.match(/藏宝图 ×1/g)?.length, 2);
-  for (const command of ['/日常活跃', '/周常活跃', '/一键日常', '/任务面板 待办', '/更多']) assert.ok(view.commands.includes(command));
+  for (const command of ['/日常活跃', '/周常活跃', '/一键领取日常活跃奖励', '/一键日常', '/任务面板 待办', '/更多']) assert.ok(view.commands.includes(command));
   assert.equal(requests.length, 1);
   assert.equal(requests[0].path, '/api/v2/robot/business/activity-points.daily');
   if (privateChat) previews.daily = { text: view.text, commands: view.commands, nodes, fixture: data };
@@ -162,6 +162,7 @@ test('周常第5任务读取服务端打劫目标25与当前进度，不改其�
   assert.equal(view.text.split('\n').filter(line => /活跃$/.test(line) && /[◆◇]/.test(line)).length, 5);
   assert.ok(view.text.indexOf('周常任务示例4') < view.text.indexOf('打劫25次'));
   for (const [index, points] of thresholds.entries()) assert.ok(view.text.includes(`${['【可补领藏宝图】', '【已领取】', '🎁', '【未达标】', '【未达标】'][index]} ${points}点：灵石 ×10、灵肥 ×1、藏宝图 ×${[2, 3, 5, 5, 5][index]}`));
+  assert.ok(view.commands.includes('/一键领取周常活跃奖励'));
   assert.ok(view.commands.includes('/一键日常'));
   assert.equal(requests.length, 1);
   assert.equal(requests[0].path, '/api/v2/robot/business/activity-points.weekly');

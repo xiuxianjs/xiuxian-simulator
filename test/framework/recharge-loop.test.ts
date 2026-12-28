@@ -33,7 +33,7 @@ for (const isPrivate of [false, true]) for (const active of [false, true]) {
     assert.equal(view.commands.filter(command => command === '/充值').length, 1);
     assert.ok(view.text.includes('灵脉租契暂未获取'));
     assert.equal(view.commands.filter(command => command === '/一键日常').length, 1);
-    assert.ok(!view.commands.includes('/一键领取月卡'));
+    assert.ok(view.commands.includes('/一键领取月卡'));
     for (const command of ['/我的权益 月卡', '/我的权益 金手指', '/我的特权', '/充值', '/新人返利', '/周周返利', '/里程碑', '/我的订单']) assert.ok(view.commands.includes(command), command);
     assert.equal(requests.length, 4);
     assert.equal(requests.filter(request => request.path.endsWith('/spirit-vein.overview')).length, 1);

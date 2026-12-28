@@ -120,6 +120,7 @@ for (const scenario of [
         order.push('check');
         return businessEnvelope(request.bid, noEncounter);
       }
+      if (scenario.panel === 'cave-tend' && request.path.endsWith('/cave/view')) return {};
       assert.ok(request.path.endsWith('/' + scenario.operation), request.path);
       return { ...businessEnvelope(request.bid, scenario.data), ...(scenario.onboardingPending ? { onboardingPending: true } : {}) };
     });
@@ -135,7 +136,12 @@ for (const scenario of [
     assert.ok(result.messages[0].text.includes(scenario.text), result.messages[0].text);
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
     assert.deepEqual(order, ['send', 'check']);
-    assert.deepEqual(requests[1]?.body.arguments, { panel: scenario.panel });
+    if (scenario.panel === 'cave-tend') {
+      assert.match(result.messages[0].text, /刷新失败/);
+      assert.equal(requests[1].path, '/api/v1/players/1/cave/view');
+      assert.equal(requests.length, 3);
+    }
+    assert.deepEqual(requests.at(-1)?.body.arguments, { panel: scenario.panel });
   });
 }
 

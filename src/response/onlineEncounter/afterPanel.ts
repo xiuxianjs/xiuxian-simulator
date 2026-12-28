@@ -19,7 +19,7 @@ const panelCommands = {
   realm: /^我的境界$/,
   'storyline-sweep': /^主线扫荡\s+[0-9]+\s*[-－]\s*[0-9]+(?:\s+[0-9]+)?$/,
   'storyline-challenge': /^主线挑战\s+[0-9]+\s*[-－]\s*[0-9]+$/,
-  'cave-tend': /^一键打理灵田$/,
+  'cave-tend': /^一键打理灵田(?: (?:操作 页|页|地块) [1-9]\d*)?$/,
   shop: /^商店$/,
   'dungeon-list': /^(查看秘境|秘境列表)$/,
   'dungeon-sweep': /^(扫荡免费秘境|扫荡秘境\s+.+)$/

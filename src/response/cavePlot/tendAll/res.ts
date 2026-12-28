@@ -1,3 +1,7 @@
+import { getBackendCaveView } from '@src/api/bot/cave-command';
+import { presentBackendCavePlots } from '../info/res';
+import { caveActionLocation } from '../pagination';
+import { sendSelfCavePlotPage } from '../render';
 import { section } from '@src/response/presentation';
 import { backToCompanion } from '@src/response/companion/queryView';
 import { isPrivateEvent } from '@src/utils/privateEvent';
@@ -32,13 +36,15 @@ export default onResponse(selects, async e => {
   const quote = Format.createMarkdown();
   let treasureEffects: TreasureEffectNotice[] | undefined;
 
+  const location = caveActionLocation(text);
   let settled = false;
+  let refreshed: ReturnType<typeof message.send> | undefined;
 
   try {
-    if (!/^一键打理灵田$/.test(text)) {
+    if (!/^一键打理灵田$/.test(location.text)) {
       throw new Error(`使用方法：/${title}`);
     }
-    const loaded = await runRobotBusiness(e, 'cave.tend-all', { harvest: false }, parseMasterAction, next);
+    const loaded = await runRobotBusiness(e, 'cave.tend-all', { harvest: false }, (value, uid) => ({ ...parseMasterAction(value), uid }), next);
 
     if (loaded.handled) {
       return;
@@ -60,6 +66,31 @@ export default onResponse(selects, async e => {
     const uniqueTips = tips.filter((tip, index) => tips.findIndex(other => other.command === tip.command && other.description === tip.description) === index);
 
     appendMiddlewareAdvice(quote, uniqueTips);
+    if (settled) {
+      const view = await getBackendCaveView(String(e.UserId), loaded.data.uid).catch(() => null);
+      const overview = view?.overview;
+
+      if (overview) {
+        refreshed = sendSelfCavePlotPage({
+          title: '我的洞府 · 灵药园',
+          bid: e.UserId,
+          isPrivate: isPrivateEvent(e),
+          message,
+          page: location.page,
+          showOperations: location.showOperations,
+          selectedPlotIndex: location.selectedPlotIndex,
+          leadText: loaded.data.message,
+          treasureEffects,
+          plots: presentBackendCavePlots(overview.plots),
+          petCareCapacity: overview.petCareCapacity,
+          batchActions: overview.batchActions,
+          cultivationCostText: overview.cultivationCostText,
+          stasisFormation: overview.stasisFormation ?? undefined
+        });
+      } else {
+        quote.addText('灵田刷新失败，请查看当前灵田，无需重复打理。').addNewline();
+      }
+    }
   } catch (error) {
     const reason = error instanceof Error ? error.message : '操作失败，请稍后重试';
 
@@ -75,8 +106,13 @@ export default onResponse(selects, async e => {
       appendMiddlewareAdvice(quote, failureTips);
     }
   }
+  if (refreshed) {
+    await checkEncounterAfterPanel(e, 'cave-tend', message, refreshed);
+
+    return;
+  }
   addOptions(quote, [
-    { label: '我的灵田', command: '/我的灵田' },
+    { label: '我的灵田', command: '/我的灵田' + location.suffix },
     { label: '今日待办', command: '/任务面板 待办' }
   ]);
   const md = Format.createMarkdown().addBlockquote(quote);
