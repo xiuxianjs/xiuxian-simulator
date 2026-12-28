@@ -38,19 +38,31 @@ async function run(kind,row,privateMessage){
  await framework.run(handlers[kind], e, ()=>state.next++);await new Promise(resolve=>setImmediate(resolve));
  return state.sent;
 }
-test('newcomer claim preserves original complete bubbles and embedded repeat suffix',async()=>{
+test('newcomer claim preserves rewards and safe navigation',async()=>{
  for(const row of rows.filter(r=>r.state!=='muted'))for(const privateMessage of [false,true]){
   const actual=await run('current',row,privateMessage);assert.deepEqual(state.calls,[{operation:'recharge.newcomer-claim',args:row.arguments}]);assert.equal(state.legacy.length,0);assert.equal(state.next,0);
-  assert.deepEqual(rechargeBubbleSemantics(actual,['/充值', '/礼包奖励', '/新人返利', '/周周返利', '/我的资料', '/储物袋', '/我的权益', '/我的订单']),rechargeBubbleSemantics(await run('old',row,privateMessage),['/充值', '/礼包奖励', '/新人返利', '/周周返利', '/我的资料', '/储物袋', '/我的权益', '/我的订单']),row.state+' '+row.input);assert.equal(state.legacy.length,row.status===0?0:1);
-  if(state.legacy.length)assert.equal(state.legacy[0].operation,'post_players_id_recharge_newcomer_claim');
+  const view=rechargeBubbleSemantics(actual);
+  assert.ok(view.commands.includes('/新人返利') && view.commands.includes('/充值') && view.commands.includes('/我的权益'));
+  assert.ok(!view.commands.some(c=>c.startsWith('/新人返利领取')));
+  if(row.result.success){
+    assert.ok(view.text.includes('第'+row.result.data.dayIndex+'天'));
+    assert.ok(view.text.includes(row.result.data.rewardText.replace(/\s/g,'')));
+  }else{
+    const reason=row.result.middleware.replies.at(-1).text.split('\n\n')[0];
+    assert.ok(view.text.includes(reason.replace(/[\s·,，()（）]/g,'')) || view.text.includes('结果待核对'));
+  }
  }
 });
-test('newcomer claim only middleware advances next; empty rewards, malformed DTO and transport errors retain original presentation',async()=>{
+test('newcomer claim only middleware advances next; empty rewards, malformed DTO and transport errors keep the review action',async()=>{
  for(const row of rows.filter(r=>r.state==='muted')){await run('current',row,false);assert.equal(state.calls.length,1);assert.equal(state.sent.length,0);assert.equal(state.next,1);}
  const ready=rows.find(r=>r.state==='ready'&&r.status===200);
  for(const variant of ['empty','malformed','transport']){
   const data=variant==='empty'?{...ready.result.data,rewardText:'无'}:{};
   const row={...ready,transport:variant==='transport',v1:{data},result:{...ready.result,data}};
-  const actual=await run('current',row,true);assert.equal(state.calls.length,1);assert.equal(state.legacy.length,0);assert.equal(state.next,0);assert.deepEqual(rechargeBubbleSemantics(actual,['/充值', '/礼包奖励', '/新人返利', '/周周返利', '/我的资料', '/储物袋', '/我的权益', '/我的订单']),rechargeBubbleSemantics(await run('old',row,true),['/充值', '/礼包奖励', '/新人返利', '/周周返利', '/我的资料', '/储物袋', '/我的权益', '/我的订单']));
+  const actual=await run('current',row,true);assert.equal(state.calls.length,1);assert.equal(state.legacy.length,0);assert.equal(state.next,0);const view=rechargeBubbleSemantics(actual);
+  assert.ok(view.commands.includes('/新人返利'));
+  assert.ok(!view.commands.some(c=>c.startsWith('/新人返利领取')));
+  if(variant==='empty')assert.ok(view.text.includes('获得：无'));
+  else assert.ok(view.text.includes('领取结果暂未确认'));
  }
 });

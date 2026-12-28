@@ -297,3 +297,30 @@ test('首充跨页只提供一次批领，已领、无可领和未知结果均�
   }
   assert.equal(requests.length, 5);
 });
+
+test('新人返利结束、无可领和回执待核对均隐藏领取操作', async t => {
+  let reason = '';
+  const data = { contentDays: 14, isInPeriod: true, daysSinceRegistration: 3, currentDay: 3,
+    todayRechargedAmount: 1250, thresholdAmount: 3000, claimedDays: [1], todayRewardClaimed: false, maxClaimableDay: 0,
+    itemNames: {}, rewards: [{ ...reward, day: 1, claimed: true, canClaim: false, statusTag: '✓已领取' }] };
+  const { app, requests } = await gameFixture(t, r => reason
+    ? businessEnvelope(r.bid, undefined, [{ title: '', heading: '', text: reason, buttons: [], advice: [] }])
+    : businessEnvelope(r.bid, data));
+  const run = async (handler: typeof newcomer | typeof claimNewcomer, text: string) =>
+    inspectMessage((await app.runHandler(handler, app.events.groupMessage({ text, platform: 'qq-bot' }))).messages[0].nodes);
+  const list = await run(newcomer, '/新人返利');
+  assert.match(list.text, /注册日起共 14 天/);
+  assert.match(list.text, /暂无可领/);
+  assert.ok(!list.commands.includes('/新人返利领取 全部'));
+  reason = '您已过新人期，无法参与充值狂欢活动。';
+  assert.match((await run(newcomer, '/新人返利')).text, /活动已结束/);
+  for (const [message, status] of [['该天奖励已领取', '已领取'], ['当前没有可领取的新人返利', '暂无可领'], ['您已过新人期', '活动已结束'], ['领取失败', '结果待核对']]) {
+    reason = message;
+    const view = await run(claimNewcomer, '/新人返利领取 全部');
+    assert.ok(view.text.includes('状态：' + status));
+    assert.ok(view.commands.includes('/新人返利') && view.commands.includes('/充值'));
+    assert.ok(!view.commands.includes('/新人返利领取 全部'));
+    assert.deepEqual(view.commands.slice(-5), ['/我','/属性面板','/查看主线','/我的活动','/商店']);
+  }
+  assert.equal(requests.length, 6);
+});
