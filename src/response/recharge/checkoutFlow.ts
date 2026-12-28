@@ -21,7 +21,8 @@ export async function presentPaymentCheckout(
   feedback: (text: string) => Promise<void>,
   navigation: GuiButton[] = [
     { label: '返回权益', command: '/我的权益', autoEnter: false },
-    { label: '我的订单', command: '/我的订单', autoEnter: false }
+    { label: '我的订单', command: '/我的订单', autoEnter: false },
+    { label: '返回充值', command: '/充值', autoEnter: false }
   ]
 ) {
   const [client] = useMessage();
@@ -45,12 +46,27 @@ export async function presentPaymentCheckout(
   const funding = orderNo.startsWith('GX');
   const gift = checkout.order.giftRecipient;
   const query = { label: '订单详情', command: `/查询充值订单 ${orderNo}`, autoEnter: false };
+  const pending = async (reason: string) => {
+    await message.send(
+      FormatGui({
+        isPrivate,
+        bid,
+        title: '充值购买',
+        content: Format.createMarkdown()
+          .addText(reason)
+          .addNewline()
+          .addText('订单号：' + orderNo),
+        footer: [query, ...navigation]
+      })
+    );
+  };
 
   if (gift) {
     await message.send(
       detailBubble({
         isPrivate,
         bid,
+
         bar: false,
         title: '扫码支付 · ¥' + yuan,
         groups: [{ title: packageName, lines: [], actions: [query, { label: '刷新二维码', command: `/继续支付 ${orderNo}`, autoEnter: false }] }],
@@ -61,9 +77,12 @@ export async function presentPaymentCheckout(
     const content = Format.createMarkdown().addBlockquote(
       createQuoteMarkdown(
         [
+          '状态：待支付',
           `商品：${packageName}`,
+          ...(checkout.rewards?.length ? ['套餐奖励：' + checkout.rewards.join('、')] : []),
           ...(checkout.couponLine ? [checkout.couponLine] : []),
-          `支付：¥${yuan}`,
+          `实付金额：¥${yuan}`,
+          '支付方式：现金扫码',
           `订单号：${orderNo}`,
           '说明：请使用下方支付二维码。',
           ...(checkout.promotionTexts ? ['本订单返利参与说明', ...checkout.promotionTexts] : [])
@@ -83,7 +102,7 @@ export async function presentPaymentCheckout(
         isPrivate,
         bid,
         title: '订单待支付',
-        ...(checkout.couponLine ? { bar: false as const } : {}),
+
         content,
         footer: funding
           ? [
@@ -123,7 +142,7 @@ export async function presentPaymentCheckout(
         if (!raw.success || raw.branch === 'middleware') {
           clearInterval(pollTimer);
         }
-        const response = await finishRobotBusiness(e, raw, parentNext, reply => feedback(reply.text), false);
+        const response = await finishRobotBusiness(e, raw, parentNext, reply => feedback('支付结果待核对，订单号：' + orderNo + '。' + reply.text), false);
 
         if (response.handled) {
           return;
@@ -137,6 +156,7 @@ export async function presentPaymentCheckout(
               detailBubble({
                 isPrivate,
                 bid,
+
                 bar: false,
                 title: '赠送成功',
                 groups: [{ title: packageName, lines: ['状态：已到账'], actions: [query] }],
@@ -153,14 +173,26 @@ export async function presentPaymentCheckout(
           }
           await message.send(
             FormatGui({
-              header: navigation,
               isPrivate,
               bid,
               title: '充值成功',
-              content: Format.createMarkdown().addBlockquote(buildRechargeSuccessContent(receipt)),
+              content: Format.createMarkdown()
+                .addText('状态：支付成功')
+                .addNewline()
+                .addText('商品：' + packageName)
+                .addNewline()
+                .addText('实付：¥' + yuan + ' · 现金扫码')
+                .addNewline()
+                .addText('订单号：' + orderNo)
+                .addNewline()
+                .addText(checkout.couponLine ?? '')
+                .addNewline()
+                .addBlockquote(buildRechargeSuccessContent(receipt)),
               footer: [
                 { label: '我的资料', command: '/我的资料', autoEnter: false },
-                { label: '储物袋', command: '/储物袋', autoEnter: false }
+                { label: '储物袋', command: '/储物袋', autoEnter: false },
+                query,
+                ...navigation
               ]
             })
           );
@@ -169,7 +201,16 @@ export async function presentPaymentCheckout(
         }
         if (order.status !== 'PENDING' && order.status !== 'PAID') {
           clearInterval(pollTimer);
-          await feedback(`订单状态：${order.status}，可在我的订单中查看详情。`);
+          const state =
+            order.status === 'TIMEOUT'
+              ? '支付入口已失效，关单结果待核对'
+              : order.status === 'FAILED'
+                ? '支付失败'
+                : order.status === 'REFUND'
+                  ? '已退款'
+                  : '请核对原订单';
+
+          await pending(`状态：${state}。订单状态：${order.status}`);
 
           return;
         }
@@ -185,11 +226,11 @@ export async function presentPaymentCheckout(
 
           await message.send(
             FormatGui({
-              header: navigation,
               isPrivate,
               bid,
               title: '充值购买',
-              content: md
+              content: md.addNewline().addText('订单号：' + orderNo),
+              footer: [query, ...navigation]
             })
           );
         }
@@ -197,7 +238,7 @@ export async function presentPaymentCheckout(
         logger.error(`[Pay] 轮询支付状态异常: orderNo=${orderNo}`, err);
         if (pollCount >= maxPolls) {
           clearInterval(pollTimer);
-          await feedback(`自动查询已结束，支付结果暂未确认。请在我的订单查询原订单 ${orderNo}。`);
+          await pending('状态：结果待核对。自动查询已结束，请查看原订单。');
         }
       } finally {
         processing = false;

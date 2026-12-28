@@ -65,7 +65,21 @@ function assertCheckout(actual, original, row) {
     for (const command of [`/查询充值订单 ${checkout.order.orderNo}`, `/继续支付 ${checkout.order.orderNo}`, '/我的权益']) assert.ok(view.commands.includes(command));
     content = actual.sent.slice(1);
   }
-  assert.deepEqual(rechargeBubbleSemantics(content, navigation), rechargeBubbleSemantics(original.sent, navigation), row.state + ' ' + row.input);
+  if (row.result?.data?.kind === 'checkout') {
+    assert.deepEqual(rechargeBubbleSemantics(content, navigation), rechargeBubbleSemantics(original.sent, navigation));
+    return;
+  }
+  const view = inspectMessage(actual.sent.flat());
+  assert.ok(view.commands.includes('/充值') && view.commands.includes('/我的订单'));
+  assert.deepEqual(view.commands.slice(-5), ['/我','/属性面板','/查看主线','/我的活动','/商店']);
+  if (row.result?.data?.kind === 'packages' && Array.isArray(row.result.data.packages)) {
+    assert.match(view.text, /选择套餐后查看支付方式/);
+    assert.doesNotMatch(view.text, /活动充值/);
+  } else if (row.transport || row.result?.success) {
+    assert.match(view.text, /结果待核对|充值购买异常/);
+  } else {
+    assert.ok(view.text.includes(row.result.middleware.replies.at(-1).text));
+  }
 }
 test('normal checkout retains original feedback, QR options, image props and removes the identity request',async()=>{
  try{
@@ -106,6 +120,13 @@ test('each observation uses one API including receipt and timeout, while preserv
     assert.ok(view.text.includes(cancelled ? '服务端已关闭待支付订单' : row.state === 'PAID' ? '已支付，奖励仍在处理中' : '订单关闭结果尚未确认'));
     if (!cancelled) assert.ok(!view.text.includes('订单已取消'));
     assert.ok(view.commands.includes('/我的订单'));
+  } else if (row.state === 'SUCCESS') {
+    const view = inspectMessage(actual.flat());
+    assert.match(view.text, /状态：支付成功/);
+    assert.ok(view.text.includes(checkout.result.data.checkout.order.orderNo));
+    assert.ok(view.commands.includes('/充值') && view.commands.includes('/我的订单'));
+    assert.ok(view.commands.includes('/查询充值订单 '+checkout.result.data.checkout.order.orderNo));
+    assert.ok(view.text.includes('道晶 +6'));
   } else comparePanel('normal-payment',actual,state.sent, row.state + ' ' + row.operation);
   assert.equal(state.legacy.length,row.state==='SUCCESS'||row.operation==='timeout'&&['PENDING','PAID'].includes(row.state)?2:1);
  }

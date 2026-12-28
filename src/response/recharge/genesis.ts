@@ -3,8 +3,14 @@ import { Format } from 'alemonjs';
 
 type SpringOption = { Key: number; Name: string; Rate: number; Due: number; Expiry: string };
 const holidays = ['开街', '元旦', '腊八', '小年', '除夕', '初一', '元宵'];
-const validSpring = (v: SpringOption) => v && Number.isInteger(v.Key) && v.Key >= 202701 && v.Key <= 202707 &&
-  v.Name === holidays[v.Key - 202701] && [70, 80, 85, 88, 90].includes(v.Rate) && Number.isSafeInteger(v.Due) && v.Due >= 0 &&
+const validSpring = (v: SpringOption) => v &&
+  Number.isInteger(v.Key) &&
+  v.Key >= 202701 &&
+  v.Key <= 202707 &&
+  v.Name === holidays[v.Key - 202701] &&
+  [70, 80, 85, 88, 90].includes(v.Rate) &&
+  Number.isSafeInteger(v.Due) &&
+  v.Due >= 0 &&
   /^\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/u.test(v.Expiry);
 const springLabel = (v: SpringOption) => v.Name + v.Rate / 10 + '折券';
 
@@ -29,6 +35,7 @@ type Offer = {
   Original: number;
 };
 type Quote = {
+  Rewards?: string[];
   WeeklyHint?: string;
   History?: CouponRecord[];
   Offer?: Offer;
@@ -71,7 +78,7 @@ export function parseGenesis(value: unknown) {
     (![offer.Eight, offer.Six, offer.Package, offer.EightDue, offer.SixDue, offer.Original].every(n => Number.isSafeInteger(n) && n >= 0) ||
       (offer.SpringOptions !== undefined &&
         (!Array.isArray(offer.SpringOptions) || offer.SpringOptions.length > 2 || !offer.SpringOptions.every(validSpring))) ||
-      (!!offer.Spring !== !!offer.SpringOptions?.length) ||
+      !!offer.Spring !== !!offer.SpringOptions?.length ||
       (![0, 60, 80].includes(offer.Selected) && !offer.SpringOptions?.some(c => c.Key === offer.Selected && c.Due > 0 && c.Due === q.Due)) ||
       (offer.Spring !== undefined && typeof offer.Spring !== 'boolean') ||
       [offer.Saved, offer.WalletDue, offer.Seconds, offer.SpringDue].some(n => n !== undefined && (!Number.isSafeInteger(n) || n < 0)) ||
@@ -82,6 +89,7 @@ export function parseGenesis(value: unknown) {
   }
   if (
     !q ||
+    (q.Rewards !== undefined && (!Array.isArray(q.Rewards) || q.Rewards.some(line => typeof line !== 'string' || !line.trim()))) ||
     ![q.Due, q.Balance, q.Cap, q.Held, q.Yuan].every(n => Number.isSafeInteger(n) && n >= 0) ||
     (q.Tiers !== null && (!Array.isArray(q.Tiers) || !q.Tiers.every(Number.isSafeInteger))) ||
     (row.paid ? !/^[A-Za-z0-9_-]{1,64}$/.test(row.paid) : q.Due > 0 && !/^r1_[a-z0-9]+_gx_[a-z0-9]+_[a-f0-9]{24}$/.test(row.ref ?? ''))
@@ -110,15 +118,21 @@ export function genesisBubble(bid: string, { quote: q, ref, paid }: NonNullable<
 
   if (paid) {
     title = '购买成功';
-    lines.push(q.Name, '已支付 ' + money(q.Due) + ' 创世结晶');
+    lines.push('状态：支付成功', '商品：' + q.Name, '已支付 ' + money(q.Due) + ' 创世结晶');
     if (offer?.Selected && offer.Saved) {
       lines.push(`${selectedLabel}已使用 · 已优惠 ¥${money(offer.Saved)}`);
+    }
+    if (q.Rewards?.length) {
+      lines.push('套餐奖励：' + q.Rewards.join('、'));
     }
     lines.push('订单号：' + paid);
     rows.push([btn('到账明细', '/查询充值订单 ' + paid)]);
   } else if (ref) {
     title = '确认支付';
-    lines.push(q.Name);
+    lines.push('状态：待确认支付', '商品：' + q.Name);
+    if (q.Rewards?.length) {
+      lines.push('套餐奖励：' + q.Rewards.join('、'));
+    }
     if (q.Yuan) {
       lines.push('充值 ' + q.Yuan + ' 创世结晶，需支付 ' + money(q.Due) + ' 元。');
     } else {
@@ -126,10 +140,7 @@ export function genesisBubble(bid: string, { quote: q, ref, paid }: NonNullable<
         const options: ReturnType<typeof btn>[] = [];
 
         if (offer.Selected) {
-          lines.push(
-            '套餐原价 ¥' + money(offer.Original),
-            `已选${selectedLabel}${offer.Saved ? ' · 优惠 ¥' + money(offer.Saved) : ''}`
-          );
+          lines.push('套餐原价 ¥' + money(offer.Original), `已选${selectedLabel}${offer.Saved ? ' · 优惠 ¥' + money(offer.Saved) : ''}`);
           options.push(btn('不用券', '/充值购买 ' + offer.Package));
         } else if (offer.WalletDue && offer.WalletDue < offer.Original) {
           lines.push('套餐原价 ¥' + money(offer.Original) + ' · 已享钱包折扣');
@@ -165,7 +176,9 @@ export function genesisBubble(bid: string, { quote: q, ref, paid }: NonNullable<
         }
         if (offer.Selected || options.length) {
           lines.push('用券保留首充双倍资格。', '累计充值与返利按折后金额计算。');
-          if (typeof q.WeeklyHint === 'string' && q.WeeklyHint.length <= 80) lines.push(q.WeeklyHint);
+          if (typeof q.WeeklyHint === 'string' && q.WeeklyHint.length <= 80) {
+            lines.push(q.WeeklyHint);
+          }
         }
       }
       lines.push((offer?.Recommended && !offer.Selected ? '当前未用券 · 应付 ' : '应付 ') + money(q.Due) + ' 元', '结晶余额 ' + money(q.Balance));
@@ -180,8 +193,9 @@ export function genesisBubble(bid: string, { quote: q, ref, paid }: NonNullable<
     } else {
       lines.push(`请在 ${deadline}内确认支付。`);
     }
+    lines.push('支付方式：' + (methods.length > 1 ? '现金扫码或创世结晶' : '现金扫码'));
     rows.push(methods);
-    footer = [back];
+    footer = [orders, btn('取消并返回充值', '/充值')];
   } else if (history) {
     title = '优惠券记录';
     if (!q.History?.length) {
@@ -236,5 +250,5 @@ export function genesisBubble(bid: string, { quote: q, ref, paid }: NonNullable<
     addOptions(content, row, undefined, false);
   }
 
-  return FormatGui({ bid, isPrivate: true, title, content, footer, bar: false });
+  return FormatGui({ bid, isPrivate: true, title, content, footer });
 }

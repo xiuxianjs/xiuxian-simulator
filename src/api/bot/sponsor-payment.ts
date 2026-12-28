@@ -47,7 +47,14 @@ const order = (value: unknown): BackendSponsorOrder => {
   };
 };
 
-export type BackendSponsorCheckout = { couponLine?: string; order: BackendSponsorOrder; payUrl: string; packageName: string; promotionTexts?: string[] };
+export type BackendSponsorCheckout = {
+  rewards?: string[];
+  couponLine?: string;
+  order: BackendSponsorOrder;
+  payUrl: string;
+  packageName: string;
+  promotionTexts?: string[];
+};
 
 export class CheckoutPromotionDecodeError extends Error {
   constructor(readonly orderNo: string) {
@@ -316,6 +323,11 @@ export function parseBackendNormalCheckout(value: unknown): BackendSponsorChecko
     throw new Error('新建充值订单状态异常');
   }
   const promotionTexts = data.promotionTexts;
+  const rewards = data.rewards;
+
+  if (rewards !== undefined && (!Array.isArray(rewards) || rewards.some(line => typeof line !== 'string' || !line.trim()))) {
+    throw new CheckoutPromotionDecodeError(paymentOrder.orderNo);
+  }
 
   if (
     (promotionTexts === undefined && /^T[DP]/.test(paymentOrder.orderNo)) ||
@@ -329,6 +341,7 @@ export function parseBackendNormalCheckout(value: unknown): BackendSponsorChecko
     order: paymentOrder,
     payUrl: data.payUrl,
     packageName: data.packageName,
+    ...(Array.isArray(rewards) ? { rewards } : {}),
     ...(typeof data.couponLine === 'string' && data.couponLine ? { couponLine: data.couponLine } : {}),
     ...(promotionTexts === undefined ? {} : { promotionTexts: promotionTexts as string[] })
   };

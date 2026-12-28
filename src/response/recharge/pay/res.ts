@@ -21,25 +21,31 @@ export default onResponse(selects, async e => {
   const isPrivate = isPrivateEvent(e);
 
   if (!isPrivate) {
-    await message.send(
-      FormatGui({ isPrivate, bid, title: '充值与优惠', content: Format.createMarkdown().addText('请在机器人私聊中查看优惠券或购买套餐。'), bar: false })
-    );
+    await message.send(FormatGui({ isPrivate, bid, title: '充值与优惠', content: Format.createMarkdown().addText('请在机器人私聊中查看优惠券或购买套餐。') }));
 
     return;
   }
 
   const [, parentNext] = useEvent();
+  const navigation = [
+    { label: '我的订单', command: '/我的订单', autoEnter: false },
+    { label: '返回充值', command: '/充值', autoEnter: false }
+  ];
   const feedback = async (text: string) => {
+    const expired = /订单已失效|已过期|超过支付有效期|确认编号已失效/.test(text);
+    const unknown = /待核对|暂未确认|未确认送达|异常|创建订单失败|查询失败/.test(text);
+    const state = expired ? '已失效' : unknown ? '结果待核对' : '请查看以下说明';
+
     await message.send(
       FormatGui({
-        header: [
-          { label: '返回充值', command: '/充值', autoEnter: false },
-          { label: '我的订单', command: '/我的订单', autoEnter: false }
-        ],
         isPrivate,
         bid,
         title: '充值购买',
-        content: Format.createMarkdown().addText(text)
+        content: Format.createMarkdown()
+          .addText('状态：' + state)
+          .addNewline()
+          .addText(text),
+        footer: navigation
       })
     );
   };
@@ -77,7 +83,7 @@ export default onResponse(selects, async e => {
                 ]
               )
             ),
-            footer: [{ label: '我的订单', command: '/我的订单', autoEnter: false }]
+            footer: navigation
           })
         );
 
@@ -86,7 +92,9 @@ export default onResponse(selects, async e => {
       await feedback(
         error instanceof NormalPackageListDecodeError
           ? '⚠️ 充值购买异常，请稍后重试'
-          : `❌ ${error instanceof BackendAPIError ? error.message : '创建订单失败'}`
+          : error instanceof BackendAPIError && error.status !== undefined && error.status >= 400 && error.status < 500
+            ? error.message
+            : '支付结果暂未确认，请先查看我的订单，避免重复提交。'
       );
 
       return;
@@ -102,10 +110,14 @@ export default onResponse(selects, async e => {
       const result = created;
       const md = Format.createMarkdown();
 
+      if (result.packages.length) {
+        md.addText('状态：选择套餐后查看支付方式').addNewline();
+      }
+
       for (const pkg of result.packages) {
         const quote = createQuoteMarkdown(
           [`${pkg.name} · ¥${pkg.yuan}${pkg.doubleAvailable ? ' · 首充双倍' : ''}`],
-          [{ label: '购买', command: `/充值购买 ${pkg.id}`, autoEnter: false }]
+          [{ label: '查看支付', command: `/充值购买 ${pkg.id}`, autoEnter: false }]
         );
 
         if (pkg.grantSpiritMilk > 0) {
@@ -114,19 +126,15 @@ export default onResponse(selects, async e => {
         md.addBlockquote(quote);
       }
       if (!result.packages.length) {
-        md.addText('暂无套餐上架');
+        md.addText('状态：暂无套餐上架');
       }
       await message.send(
         FormatGui({
-          header: [
-            { label: '返回权益', command: '/我的权益', autoEnter: false },
-            { label: '我的订单', command: '/我的订单', autoEnter: false }
-          ],
           isPrivate,
           bid,
           title: '充值',
           content: md,
-          footer: [{ label: '全部套餐', command: '/充值', autoEnter: false }]
+          footer: [{ label: '返回权益', command: '/我的权益', autoEnter: false }, ...navigation]
         })
       );
 
@@ -135,19 +143,6 @@ export default onResponse(selects, async e => {
     await presentPaymentCheckout(e, created.checkout, parentNext, feedback);
   } catch (err) {
     logger.error('[Pay] 充值购买异常', err);
-    const md = Format.createMarkdown().addText('⚠️ 充值购买异常，请稍后重试');
-
-    await message.send(
-      FormatGui({
-        header: [
-          { label: '返回权益', command: '/我的权益', autoEnter: false },
-          { label: '我的订单', command: '/我的订单', autoEnter: false }
-        ],
-        isPrivate,
-        bid,
-        title: '充值购买',
-        content: md
-      })
-    );
+    await feedback('支付结果暂未确认，请先查看我的订单，避免重复提交。');
   }
 });
