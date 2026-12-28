@@ -153,3 +153,39 @@ for (const entry of entries) for (const isPrivate of [false, true]) {
     assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   });
 }
+
+test('圣人榜新旧气泡保留两页、前五十本人名次、榜外和无记录提示', async t => {
+  let data: unknown;
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, data));
+  const all = Array.from({ length: 20 }, (_, i) => ({
+    ...stats, rank: i + 1, userId: i + 1, userName: i === 3 ? null : `道友${i + 1}`, totalGraduatedCount: 3
+  }));
+
+  for (const [token, requested, total, rank] of [['', 1, 0, 0], ['我的', 1, 7, 1], ['附近', 1, 20, 21], ['2', 2, 20, 50], ['99', 5, 16, 51], ['2', 2, 20, 0]] as const) {
+    const event = app.events.privateMessage({ text: `/圣人排行榜 ${token}`.trim(), platform: 'qq-bot' });
+    const first = Math.min(requested - 1, Math.floor(Math.max(0, total - 1) / 10)) * 10;
+    const entries = all.slice(0, total);
+
+    data = { top: entries, self: rank ? { ...stats, rank } : null, nearby: [] };
+    const old = await app.runHandler(ranking, event);
+
+    data = {
+      total, ...(rank > 50 ? { outside: true } : rank ? { selfRank: rank } : {}),
+      items: entries.slice(first, first + 10).map(row => ({
+        userId: row.userId, userName: row.userName, rank: row.rank, virtueTitle: row.virtueTitle, virtueExperience: row.virtueExperience, disciples: 4
+      }))
+    };
+    const next = await app.runHandler(ranking, event);
+
+    assert.equal(requests.at(-1)?.listPage, `v1/${requested}`);
+    assert.deepEqual(requests.at(-1)?.body.arguments, {});
+    assert.deepEqual(next.messages[0].nodes, old.messages[0].nodes);
+    const { commands, text } = inspectMessage(next.messages[0].nodes);
+
+    assert.equal(text.includes('我的排名'), rank > 0 && rank <= 50);
+    if (rank > 50) assert.match(text, /本人排名未在当前展示范围内/);
+    if (total && !rank) assert.match(text, /本次未返回本人排名/);
+    if (total) assert.ok(commands.includes(`/拜师 ${first + 2}`));
+    assert.ok(!commands.includes('/拜师 1'));
+  }
+});

@@ -541,6 +541,41 @@ export async function getBackendMasterRanking(bid: string | undefined, uid: numb
   return parseMasterRanking(await requestBackend(identity(bid), 'get_players_id_master_ranking', { path: { id: uid } }));
 }
 
+export function parseMasterRankingPage(value: unknown, requested: number) {
+  const data = record(value);
+
+  if (data.total === undefined) {
+    const full = parseMasterRanking(value);
+    const total = Math.min(50, full.top.length);
+    const page = Math.min(requested, Math.max(1, Math.ceil(total / 10)));
+    const items = full.top.filter(row => row.rank <= 50).slice((page - 1) * 10, page * 10).map(row => ({
+      ...row, disciples: row.totalGraduatedCount + row.activeDiscipleCount
+    }));
+
+    return { items, total, page, self: full.self, outside: Boolean(full.self && full.self.rank > 50) };
+  }
+  const total = integer(data.total);
+  const page = Math.min(requested, Math.max(1, Math.ceil(total / 10)));
+  const rank = data.selfRank === undefined ? 0 : integer(data.selfRank);
+  const outside = data.outside === undefined ? false : boolean(data.outside);
+  const start = (page - 1) * 10;
+  const items = rows(data.items).map(row => ({
+    rank: integer(row.rank),
+    userId: integer(row.userId),
+    userName: row.userName === null ? '未知修士' : text(row.userName),
+    virtueTitle: text(row.virtueTitle),
+    masterVirtueExp: integer(row.virtueExperience),
+    disciples: integer(row.disciples)
+  }));
+
+  if (total < 0 || total > 20 || rank < 0 || rank > 50 || (rank && outside) ||
+    items.length !== Math.min(10, total - start) || items.some((row, i) => row.rank !== start + i + 1)) {
+    throw new Error('圣人榜分页数据不完整');
+  }
+
+  return { items, total, page, self: rank ? { rank } : undefined, outside };
+}
+
 export function parseMasterRanking(value: unknown) {
   const data = record(value);
   const stats = (row: Record<string, unknown>) => ({

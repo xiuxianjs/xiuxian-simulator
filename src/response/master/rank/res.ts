@@ -3,7 +3,7 @@ import { masterRecoveryTips } from '@src/response/masterRecovery';
 import { useMessage } from '@src/utils/useMessage';
 import { backToRankings, rankingEntry, rankingView, rankingSelfText } from '@src/response/leaderboard/view';
 import { runRobotBusiness } from '@src/response/robotBusiness';
-import { parseMasterRanking } from '@src/api/bot/queries';
+import { parseMasterRankingPage } from '@src/api/bot/queries';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
@@ -13,10 +13,11 @@ export default onResponse(selects, async e => {
   const [, next] = useEvent();
   const bid = e?.UserId;
   const isPrivate = e.isPrivate ?? false;
-  let result: ReturnType<typeof parseMasterRanking>;
+  const view = rankingView(e.MessageText ?? '');
+  let result: ReturnType<typeof parseMasterRankingPage>;
 
   try {
-    const loaded = await runRobotBusiness(e, 'master.ranking', {}, parseMasterRanking, next);
+    const loaded = await runRobotBusiness(e, 'master.ranking', { page: view.page, pageOnly: true }, data => parseMasterRankingPage(data, view.page), next);
 
     if (loaded.handled) {
       return;
@@ -47,10 +48,8 @@ export default onResponse(selects, async e => {
   md.addText('拜师前请核对境界与收徒名额。');
   md.addNewline();
 
-  const view = rankingView(e.MessageText ?? '');
-  const totalPages = Math.max(1, Math.ceil(Math.min(50, result.top.length) / 10));
-  const page = Math.min(view.page, totalPages);
-  const list = result.top.filter(row => row.rank <= 50).slice((page - 1) * 10, page * 10);
+  const { page, items: list, total } = result;
+  const totalPages = Math.max(1, Math.ceil(total / 10));
 
   const selfText = rankingSelfText(result.self);
 
@@ -63,7 +62,7 @@ export default onResponse(selects, async e => {
     appendMiddlewareAdvice(md, masterRecoveryTips('master.ranking', '暂无上榜修士'));
   } else {
     if (!selfText) {
-      const status = result.self ? '本人排名未在当前展示范围内' : '本次未返回本人排名';
+      const status = result.outside || result.self ? '本人排名未在当前展示范围内' : '本次未返回本人排名';
 
       md.addText(status).addNewline();
       appendMiddlewareAdvice(md, masterRecoveryTips('master.ranking', status));
@@ -74,7 +73,7 @@ export default onResponse(selects, async e => {
           title: row.userName,
           id: row.userId,
           suffix: `· ${row.virtueTitle}${row.userId === uid ? ' · 我' : ''}`,
-          lines: [`师德：${row.masterVirtueExp} · 徒弟：${row.totalGraduatedCount + row.activeDiscipleCount}人`],
+          lines: [`师德：${row.masterVirtueExp} · 徒弟：${row.disciples}人`],
           actions: [
             { label: '查看资料', command: `/查看信息 ${row.userId}` },
             ...(row.userId === uid ? [] : [{ label: '申请拜师', command: `/拜师 ${row.userId}`, autoEnter: false }])
@@ -92,7 +91,7 @@ export default onResponse(selects, async e => {
       content: md,
 
       footer: [{ label: '返回师门', command: '/我的师门' }, backToRankings],
-      nav: totalPages > 1 ? { current: page, total: totalPages, count: Math.min(50, result.top.length), command: '/圣人排行榜 {page}' } : undefined
+      nav: totalPages > 1 ? { current: page, total: totalPages, count: total, command: '/圣人排行榜 {page}' } : undefined
     })
   );
 });
