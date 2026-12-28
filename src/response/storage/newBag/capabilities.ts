@@ -1,9 +1,9 @@
+import type { StoragePageItem as InventoryItem } from '@src/api/bot/inventory';
 import { inventoryBagGroup } from '@src/constants/inventoryBagGroups';
 import type { BackendInventoryPage, EquipmentBagData } from '@src/api';
 import type { SkillBookBagCapability, SkillBookStoragePageData } from '@src/api';
 
 type GuiAction = { label: string; command: string };
-type InventoryItem = BackendInventoryPage['items'][number];
 type InventoryCapability = InventoryItem['capabilities'][number];
 type EquipmentItem = EquipmentBagData['items'][number];
 type EquipmentCapability = EquipmentBagData['capabilities'][number];
@@ -175,6 +175,10 @@ function inventoryCapabilityAction(capability: InventoryCapability, item: Invent
     case 'giveGift':
       return { label: '赠送', command: `/赠送 ${item.name}` };
     case 'activateFormation':
+      if (exactFormation && item.itemId === undefined) {
+        throw new Error('阵盘缺少物品编号');
+      }
+
       return { label: '激活', command: `/激活阵盘 ${exactFormation ? item.itemId : item.name}` };
     case 'unlock':
       return { label: '解锁', command: `/解锁 ${category} ${item.id}` };

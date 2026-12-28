@@ -15,7 +15,7 @@ import { useMessage } from '@src/utils/useMessage';
 import { EMPTY_STRING, ZERO_VALUE as EMPTY_TOTAL } from '@src/constants';
 import { SUBCATEGORY_NAMES } from '@src/constants/newStorage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
-import { parseRobotStorageBag } from '@src/api/bot/inventory';
+import { parseRobotStoragePage } from '@src/api/bot/inventory';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, logger, onResponse, useEvent } from 'alemonjs';
@@ -48,8 +48,8 @@ const response = onResponse(selects, async e => {
     const response = await runRobotBusiness(
       e,
       'storage.props',
-      { args },
-      parseRobotStorageBag,
+      { args, pageOnly: true },
+      parseRobotStoragePage,
       parentNext,
       adviceRenderer(async reply => {
         const md = Format.createMarkdown();

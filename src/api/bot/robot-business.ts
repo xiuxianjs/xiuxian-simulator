@@ -709,15 +709,17 @@ export async function requestRobotBusiness<T>(
     input.channelId = event.Target.targetId;
   }
   // Old servers ignore the header but reject unknown operation arguments.
-  // Expose continues to request the complete benefit contract.
+  // Expose continues to request the complete contracts.
   const benefitPage = operation === 'account.group-benefit' && args.pageOnly === true;
 
-  if (benefitPage) {
+  const storagePage = (operation === 'storage.props' || operation === 'storage.materials') && args.pageOnly === true;
+
+  if (benefitPage || storagePage) {
     args = { ...args };
     delete args.pageOnly;
   }
   const parameters = {
-    ...(benefitPage ? { headers: { 'X-QQ-Benefit-Page': 'v1' } } : {}),
+    ...(storagePage || benefitPage ? { headers: { [storagePage ? 'X-QQ-Storage-Page' : 'X-QQ-Benefit-Page']: 'v1' } } : {}),
     path: { operation },
     body: { ...input, arguments: args },
     ...writeContext(

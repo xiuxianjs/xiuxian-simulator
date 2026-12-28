@@ -90,3 +90,62 @@ export function parseRobotStorageMenu(value: unknown): { message: string } {
 
   return { message: value.message };
 }
+
+export type StoragePageItem = Pick<BackendInventoryPage['items'][number],
+  'id' | 'name' | 'type' | 'quantity' | 'listedQuantity' | 'isLocked' | 'bagSection' | 'capabilities' | 'effect'
+> & {
+  itemId?: number;
+  grade: { name: string } | null;
+  realm: { name: string } | null;
+};
+
+export function parseRobotStoragePage(value: unknown) {
+  if (!record(value) || value.projection !== 'bubble') {
+    return parseRobotStorageBag(value);
+  }
+
+  if (
+    typeof value.activeSubcategory !== 'string' ||
+    !integer(value.page) || value.page < 1 ||
+    !integer(value.pageSize) || value.pageSize < 1 ||
+    !identifier(value.total) ||
+    !Array.isArray(value.capabilities) || !value.capabilities.every(inventoryCapability) ||
+    !Array.isArray(value.items)
+  ) {
+    throw new Error('背包接口返回不完整，请更新服务端后重试');
+  }
+  const items = value.items.map((row: unknown): StoragePageItem => {
+    if (
+      !record(row) || !identifier(row.id) ||
+      typeof row.name !== 'string' || typeof row.type !== 'string' ||
+      !integer(row.quantity) || !integer(row.listedQuantity) || !integer(row.isLocked) ||
+      (row.gradeName !== null && typeof row.gradeName !== 'string') ||
+      (row.realmName !== null && typeof row.realmName !== 'string') ||
+      (row.bagSection !== undefined && typeof row.bagSection !== 'string') ||
+      (row.blueprint !== undefined && typeof row.blueprint !== 'boolean') ||
+      (row.itemId !== undefined && !identifier(row.itemId)) ||
+      !Array.isArray(row.capabilities) || !row.capabilities.every(inventoryCapability) ||
+      (row.itemId === undefined && row.capabilities.some(c => c.kind === 'activateFormation'))
+    ) {
+      throw new Error('背包物品返回不完整，请更新服务端后重试');
+    }
+
+    return {
+      id: row.id, itemId: row.itemId, name: row.name, type: row.type,
+      quantity: row.quantity, listedQuantity: row.listedQuantity, isLocked: row.isLocked,
+      grade: row.gradeName === null ? null : { name: row.gradeName },
+      realm: row.realmName === null ? null : { name: row.realmName },
+      bagSection: row.bagSection, capabilities: row.capabilities,
+      effect: row.blueprint ? { effectType: 'forge_blueprint' } : null
+    };
+  });
+
+  return {
+    activeSubcategory: value.activeSubcategory,
+    page: value.page,
+    total: value.total,
+    pageSize: value.pageSize,
+    items,
+    capabilities: value.capabilities
+  };
+}

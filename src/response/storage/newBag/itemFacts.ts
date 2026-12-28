@@ -1,9 +1,8 @@
-import type { BackendInventoryPage } from '@src/api';
+import type { StoragePageItem as InventoryItem } from '@src/api/bot/inventory';
 import type { FormatMarkDown } from 'alemonjs';
 import { section } from '@src/response/presentation/sections';
 import { inventoryItemActions } from './capabilities';
 
-type InventoryItem = BackendInventoryPage['items'][number];
 
 /**
  * 储物袋「道具」「材料」共用的物品事实行。
