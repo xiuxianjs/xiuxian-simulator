@@ -98,6 +98,7 @@ for (const privateChat of [true, false]) test(`我的权益总览保留月卡并
   assert.match(view.text, /有效期：月卡剩 23 天/);
   assert.match(view.text, /状态：金手指未开通/);
   assert.match(view.text, /灵脉租契生效中/);
+  assert.equal(view.commands.filter(c => c === '/一键日常').length, 1);
   assert.match(view.text, /待领取：月卡 1 天/);
   assert.match(view.text, /待领取：灵脉租契 2 天 ‹领取租契灵晶›/);
   for (const command of ['/一键日常', '/我的权益 月卡', '/我的权益 灵脉租契', '/充值', '/灵脉租契 领取']) {
@@ -105,6 +106,20 @@ for (const privateChat of [true, false]) test(`我的权益总览保留月卡并
   }
   assert.equal(requests.length, 4);
   assert.equal(requests.filter(request => request.path.endsWith('/spirit-vein.overview')).length, 1);
+});
+
+test('仅租契待领取也能从我的权益选择独立领取或一键日常', async t => {
+  const rights = membership();
+  rights.monthCard.daily.claimableCount = 0;
+  rights.monthCard.daily.claimedCount++;
+  const { app } = await gameFixture(t, request =>
+    request.path.endsWith('/membership.rights') ? businessEnvelope(request.bid, rights) :
+      request.path.endsWith('/spirit-vein.overview') ? businessEnvelope(request.bid, lease()) : {}
+  );
+  const view = facts(await app.runHandler(rightsHandler, app.events.groupMessage({ text: '/我的权益', platform: 'qq-bot' })), '仅租契待领');
+  assert.equal(view.commands.filter(c => c === '/一键日常').length, 1);
+  assert.ok(view.commands.includes('/灵脉租契 领取'));
+  assert.ok(!view.commands.includes('/一键领取月卡'));
 });
 
 test('总览租契查询失败保留原月卡权益，不把未知状态冒充未开通', async t => {
@@ -150,7 +165,7 @@ test('独立租契详情不依赖旧权益，已领与未来概况使用后端�
   assert.match(view.text, /权益截止：2026-11-22/);
   assert.match(view.text, /累计已领 3 天 · 可领 2 天 · 未来 25 天/);
   assert.match(view.text, /已购权益共 30 个收益日/);
-  for (const command of ['/灵脉租契 领取', '/我的权益 灵脉租契日历', '/充值 灵脉租契', '/我的订单']) {
+  for (const command of ['/一键日常', '/灵脉租契 领取', '/我的权益 灵脉租契日历', '/充值 灵脉租契', '/我的订单']) {
     assert.ok(view.commands.includes(command), command);
   }
 });

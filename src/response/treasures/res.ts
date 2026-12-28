@@ -1,3 +1,4 @@
+import { routine } from '@src/response/taskPanel/routine';
 import { commandText } from '@src/utils/commandPrefix';
 import {
   parseRelicsOverview,
@@ -1264,7 +1265,7 @@ export default onResponse(selects, async event => {
         `续订延长收益日，每日金额不叠加；最多预存 ${lease.maxDays}日。`,
         ...(lease.purchaseUnavailableReason ? [lease.purchaseUnavailableReason] : [])
       ],
-      [...(lease.claimableDays > 0 ? [{ label: '领取灵晶', command: '/灵脉租契 领取' }] : []), { label: '我的订单', command: '/我的订单' }]
+      [...(lease.claimableDays > 0 && lease.claimableCrystal > 0 ? [{ label: '领取灵晶', command: '/灵脉租契 领取' }, routine] : []), { label: '我的订单', command: '/我的订单' }]
     );
     content.absorb(buildSpiritVeinProductBlock(lease));
     await send();

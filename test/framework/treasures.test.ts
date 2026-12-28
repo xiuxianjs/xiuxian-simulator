@@ -522,6 +522,7 @@ test('灵脉租契复用充值订单入口，过期仍能领已产生收益', as
   previews.set('灵脉租契（已过期但仍有已产生收益）', view);
   assert.match(view.text, /当前未生效/);
   assert.match(view.text, /4000灵晶/);
+  assert.ok(view.commands.includes('/一键日常'));
   assert.ok(view.commands.includes('/灵脉租契 领取'));
   assert.ok(view.commands.includes('/充值购买 27'));
   assert.equal(requests.length, 1);

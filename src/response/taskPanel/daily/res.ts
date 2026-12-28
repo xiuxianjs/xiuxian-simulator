@@ -80,6 +80,20 @@ function receipt(value: unknown) {
     if (skipped) notes.push(`签到跳过 ${skipped} 项`);
   });
 
+  // Receipts saved before lease collection was introduced have no lease step.
+  const beforeLease = issues.length;
+  if (data.lease !== undefined) {
+    step(data.lease, '灵脉租契', ({ days, spiritCrystal }) => {
+      if (typeof days !== 'number' || !Number.isSafeInteger(days) || days < 1 ||
+          typeof spiritCrystal !== 'number' || !Number.isSafeInteger(spiritCrystal) || spiritCrystal < 1) {
+        issues.push('灵脉租契结果待核对');
+        return;
+      }
+      done.push(`灵脉租契 ${days} 天：灵晶 ×${spiritCrystal.toLocaleString('zh-CN')}`);
+    });
+  }
+  const checkLease = issues.length > beforeLease;
+
   step(data.plots, '灵田', item => {
     if (typeof item.message !== 'string' || !item.message.trim()) {
       issues.push('灵田结果待核对');
@@ -179,7 +193,13 @@ function receipt(value: unknown) {
     else issues.push('剩余待办暂未查到，请只刷新待办核对。');
   }
   const sections: BubbleSection[] = [];
-  if (issues.length) sections.push({ title: '待核对', lines: issues });
+  if (issues.length) {
+    sections.push({
+      title: '待核对',
+      lines: issues,
+      ...(checkLease ? { actions: [{ label: '核对租契', command: '/我的权益 灵脉租契' }] } : {})
+    });
+  }
   if (done.length) sections.push({ plain: true, lines: done });
   else if (!issues.length && !unavailable.length) notes.push('本次无新增领取');
   if (notes.length) sections.push({ plain: true, lines: [notes.join(' · ')] });

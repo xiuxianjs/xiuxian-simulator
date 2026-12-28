@@ -320,7 +320,21 @@ test('一键日常区分已签、未开放和部分领取，保留非零待办',
   assert.deepEqual(view.commands, [due, '/我']);
   assert.equal(requests.length, 1);
   data.plots = result({ message: '收割：暂无成熟灵植' });
+  data.lease = result({ days: 3, spiritCrystal: 18000 });
+  const claimed = await send();
+  assert.match(claimed.text, /灵脉租契 3 天：灵晶 ×18,000/);
+  assert.doesNotMatch(claimed.text, /本次无新增领取/);
+  for (const lease of [{ state: 'unknown' }, result({ days: 3, spiritCrystal: 0 })]) {
+    data.lease = lease;
+    const pending = await send();
+    assert.match(pending.text, /灵脉租契结果待核对/);
+    assert.ok(pending.commands.includes('/我的权益 灵脉租契'));
+    assert.ok(!pending.commands.includes('/灵脉租契 领取'));
+    assert.match(pending.text, /剩余待办/);
+  }
+  data.lease = empty;
   const signed = await send();
+  assert.doesNotMatch(signed.text, /灵脉租契/);
   assert.match(signed.text, /已签：日常 · 本次无新增领取/);
   data.guild = { state: 'unavailable' };
   data.newcomer = { state: 'unavailable' };

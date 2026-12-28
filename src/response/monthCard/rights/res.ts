@@ -98,7 +98,7 @@ export default onResponse(selects, async e => {
           content: md,
           nav: { current: calendar.page, total: calendar.totalPages, command: '/我的权益 灵脉租契日历 {page}', autoEnter: false },
           footer: manual([
-            ...(hasRewards ? [{ label: '一键领取全部灵晶', command: '/灵脉租契 领取' }] : []),
+            ...(hasRewards ? [{ label: '一键领取全部灵晶', command: '/灵脉租契 领取' }, routine] : []),
             { label: '权益详情', command: '/我的权益 灵脉租契' },
             { label: '查看续订', command: '/充值 灵脉租契' },
             { label: '我的订单', command: '/我的订单' }
@@ -133,7 +133,7 @@ export default onResponse(selects, async e => {
       block(
         [],
         [
-          ...(leaseClaimable(lease) ? [{ label: '领取灵晶', command: '/灵脉租契 领取' }] : []),
+          ...(leaseClaimable(lease) ? [{ label: '领取灵晶', command: '/灵脉租契 领取' }, routine] : []),
           { label: '收益日历', command: '/我的权益 灵脉租契日历' },
           { label: '查看续订', command: '/充值 灵脉租契' },
           { label: '我的订单', command: '/我的订单' }
@@ -243,7 +243,7 @@ export default onResponse(selects, async e => {
       addSummary('待领取：月卡 ' + mc.daily.claimableCount + ' 天', ...monthActions);
     }
     if (leaseCanClaim) {
-      addSummary('待领取：灵脉租契 ' + lease.claimableDays + ' 天', { label: '领取租契灵晶', command: '/灵脉租契 领取' });
+      addSummary('待领取：灵脉租契 ' + lease.claimableDays + ' 天', { label: '领取租契灵晶', command: '/灵脉租契 领取' }, ...(monthClaimable ? [] : [routine]));
     }
     if (milestoneCount > 0) {
       addSummary('待领取：世界里程碑 ' + milestoneCount + ' 档', { label: '领取里程碑', command: '/里程碑 领取' });
