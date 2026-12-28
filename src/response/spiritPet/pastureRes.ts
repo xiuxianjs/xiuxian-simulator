@@ -1,41 +1,61 @@
-import { bloodlineList } from './bloodlineFilter';
+import { bloodlineArguments, bloodlineList } from './bloodlineFilter';
 import { onResponse, useEvent } from 'alemonjs';
-import { number, record } from '@src/api/schemas/ranking-values';
+import { number, record, text } from '@src/api/schemas/ranking-values';
 import { selects } from '@src/response/config';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { errorBubble, listBubble, resultBubble } from '@src/response/presentation';
 import { useMessage } from '@src/utils/useMessage';
 import { firstPetGuidance, ownedPetList, petAvailability, petOwnerRealm } from './guidance';
 import { spiritPetBloodlineName } from './statPresentation';
-import { parsePet } from './detailRes';
+import { petLifeText } from './petLife';
 import { showPendingSpiritPets, spiritPetAdmissionCommand } from './admission';
 import { parseSpiritPetProfession, spiritPetExpansionButton, spiritPetProfessionButton } from './professionRes';
 
+function parsePasturePet(value: unknown, picker: boolean) {
+  const pet = record(value);
+
+  return {
+    id: number(pet.id),
+    name: text(pet.displayName),
+    realmName: typeof pet.realmName === 'string' ? pet.realmName : '',
+    bloodline: number(pet.bloodline),
+    power: typeof pet.power === 'number' && Number.isSafeInteger(pet.power) && pet.power >= 0 ? pet.power : undefined,
+    life: picker ? '' : petLifeText(number(pet.remainingSeconds)),
+    canSelect: pet.canSelect === true,
+    needsOwnerRealm: pet.needsOwnerRealm === true,
+    battleBlockReason: typeof pet.battleBlockReason === 'string' ? pet.battleBlockReason : ''
+  };
+}
+
 function parsePasture(input: unknown) {
-  if (!input || typeof input !== 'object' || !('level' in input) || !('capacity' in input) || !('occupied' in input)) {
-    throw new Error('灵宠山响应不完整');
+  const data = record(input);
+  const paging = data.page === undefined ? undefined : {
+    current: number(data.page),
+    total: number(data.pages),
+    count: number(data.total),
+    selectedName: typeof data.selectedName === 'string' ? data.selectedName : ''
+  };
+
+  if (paging && (paging.current < 1 || paging.current > paging.total || paging.count < 0 || !Array.isArray(data.pets))) {
+    throw new Error('战宠分页响应不完整');
   }
+  const profession = data.profession === undefined ? undefined : parseSpiritPetProfession(data.profession);
+  const canExpand = typeof data.canExpand === 'boolean' ? data.canExpand :
+    profession ? profession.nextExpansion?.unlocked === true : typeof data.nextExpansionExperience === 'number' && data.nextExpansionExperience > 0;
 
-  const { level, capacity, occupied } = input;
-  const selected = 'selectedPetId' in input ? input.selectedPetId : undefined;
-  const active = 'selectedActive' in input && input.selectedActive === true;
-
-  if (typeof level !== 'number' || typeof capacity !== 'number' || typeof occupied !== 'number' || (selected !== undefined && typeof selected !== 'number')) {
-    throw new Error('灵宠山响应不完整');
-  }
-
-  const selectionBlockReason = 'selectionBlockReason' in input && typeof input.selectionBlockReason === 'string' ? input.selectionBlockReason : '';
-  const nextExpansion = 'nextExpansionExperience' in input && typeof input.nextExpansionExperience === 'number' ? input.nextExpansionExperience : 0;
-
-  const profession = 'profession' in input ? parseSpiritPetProfession(input.profession) : undefined;
-
-  const pets = 'pets' in input && Array.isArray(input.pets) ? input.pets.map(parsePet) : [];
-
-  const availability = petAvailability('availability' in input ? input.availability : undefined);
-
-  const petCareCapacity = 'petCareCapacity' in input && typeof input.petCareCapacity === 'number' ? input.petCareCapacity : 0;
-
-  return { petCareCapacity, level, capacity, occupied, selected, active, selectionBlockReason, nextExpansion, profession, pets, availability };
+  return {
+    level: paging ? 0 : number(data.level),
+    capacity: paging ? 0 : number(data.capacity),
+    occupied: paging ? 0 : number(data.occupied),
+    selected: data.selectedPetId === undefined ? undefined : number(data.selectedPetId),
+    active: data.selectedActive === true,
+    selectionBlockReason: typeof data.selectionBlockReason === 'string' ? data.selectionBlockReason : '',
+    pets: Array.isArray(data.pets) ? data.pets.map(pet => parsePasturePet(pet, !!paging)) : [],
+    availability: petAvailability(data.availability),
+    petCareCapacity: typeof data.petCareCapacity === 'number' ? data.petCareCapacity : 0,
+    canExpand,
+    paging
+  };
 }
 
 function parseSelection(input: unknown) {
@@ -150,14 +170,15 @@ export default onResponse(selects, async event => {
 
     return;
   }
-  const result = await runRobotBusiness(event, 'spirit-pet.pasture', {}, parsePasture, next);
+  const request = selection ? { pageOnly: true, page, ...bloodlineArguments(selection[2] ?? '') } : { pageOnly: true };
+  const result = await runRobotBusiness(event, 'spirit-pet.pasture', request, parsePasture, next);
 
   if (result.handled) {
     return;
   }
 
-  const { level, occupied, capacity, selected, active, selectionBlockReason, nextExpansion, profession, pets, availability } = result.data;
-  const combatLines = (pet: ReturnType<typeof parsePet>) => [
+  const { level, occupied, capacity, selected, active, selectionBlockReason, canExpand, paging, pets, availability } = result.data;
+  const combatLines = (pet: ReturnType<typeof parsePasturePet>) => [
     `${pet.realmName ? `境界：${pet.realmName} · ` : '血脉：'}${spiritPetBloodlineName(pet.bloodline)}`,
     ...(pet.power === undefined ? [] : [`${pet.id === selected && active ? '战力' : '预计战力'}：${pet.power.toLocaleString('zh-CN')}`])
   ];
@@ -173,12 +194,14 @@ export default onResponse(selects, async event => {
     const spar = selection[1] ? ' 比试' : '';
     const grade = selection[2] ?? '';
     const base = `/选择战宠${spar}`;
-    const candidates = grade ? pets.filter(pet => spiritPetBloodlineName(pet.bloodline) === grade) : pets;
+    const candidates = !paging && grade ? pets.filter(pet => spiritPetBloodlineName(pet.bloodline) === grade) : pets;
     const pageSize = 4;
-    const total = Math.max(1, Math.ceil(candidates.length / pageSize));
-    const current = Math.min(page, total);
-    const selectedPet = pets.find(pet => pet.id === selected);
-    const currentLabel = selectedPet ? `${selectedPet.name} #${selectedPet.id}` : '空置';
+    const count = paging?.count ?? candidates.length;
+    const total = paging?.total ?? Math.max(1, Math.ceil(count / pageSize));
+    const current = paging?.current ?? Math.min(page, total);
+    const visible = paging ? candidates : candidates.slice((current - 1) * pageSize, current * pageSize);
+    const selectedName = paging?.selectedName ?? pets.find(pet => pet.id === selected)?.name;
+    const currentLabel = selectedName ? `${selectedName} #${selected}` : '空置';
 
     await message.send(
       bloodlineList({
@@ -186,7 +209,7 @@ export default onResponse(selects, async event => {
         title: '选择战宠',
         sections: [
           { lines: [`当前出战：${currentLabel}`, ...(selectionBlockReason ? [`原因：${selectionBlockReason}`] : [])] },
-          ...candidates.slice((current - 1) * pageSize, current * pageSize).map(pet => ({
+          ...visible.map(pet => ({
             title: pet.name,
             id: pet.id,
             lines: [
@@ -203,14 +226,13 @@ export default onResponse(selects, async event => {
           })),
           ...(candidates.length ? [] : [grade ? { lines: [`灵宠山暂无${grade}血脉灵宠`] } : empty])
         ],
-        nav: candidates.length > pageSize ? { current, total, count: candidates.length, command: `${base}${grade ? ` ${grade}` : ''} {page}` } : undefined,
+        nav: total > 1 ? { current, total, count, command: `${base}${grade ? ` ${grade}` : ''} {page}` } : undefined,
         footer: [...(spar && selected && !selectionBlockReason ? [{ label: '取消出战', command: '/灵宠出战 取消 比试' }] : []), battlePanel]
       }, { base, grade, page: current, menu: !!selection[4] })
     );
 
     return;
   }
-  const canExpand = profession ? profession.nextExpansion?.unlocked === true : nextExpansion > 0;
 
   await message.send(
     listBubble({

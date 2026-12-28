@@ -239,3 +239,30 @@ test('QQ 灵宠配装新旧服务端翻页、套装与选装气泡一致', async
     }
   }
 });
+
+test('灵宠山使用精简首页，战宠筛选跨页保留当前出战且不重复切页', async t => {
+  const pet = { id: 6, displayName: '墨羽', bloodline: 2, realmName: '筑基初期', power: 1234 };
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, request.pasture === 'v1/home'
+    ? { level: 2, capacity: 6, occupied: 1, pets: [{ ...pet, remainingSeconds: 7200 }], canExpand: true }
+    : { page: 2, pages: 2, total: 5, selectedPetId: 1, selectedName: '白鹿', pets: [{ ...pet, canSelect: true }] }));
+
+  await app.mount({ responseRouter: router });
+  const dispatch = async (text: string) => {
+    const result = await app.dispatch(app.events.privateMessage({ text, platform: 'qq-bot' }));
+
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.messages.length, 1);
+    return result.messages[0];
+  };
+  const home = await dispatch('/灵宠山');
+
+  assert.ok(home.commands.includes('/扩建灵宠山'));
+  assert.ok(home.commands.includes('/灵宠详情 6'));
+  const choice = await dispatch('/选择战宠 比试 灵 2');
+
+  assert.match(choice.text, /当前出战：白鹿 #1[\s\S]*墨羽 #6/);
+  assert.ok(choice.commands.includes('/灵宠出战 6 比试'));
+  assert.ok(choice.commands.includes('/选择战宠 比试 灵 1'));
+  assert.deepEqual(requests.map(r => r.pasture), ['v1/home', 'v1/2/2']);
+  assert.deepEqual(requests.map(r => r.body.arguments), [{}, {}]);
+});

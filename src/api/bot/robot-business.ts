@@ -716,6 +716,17 @@ export async function requestRobotBusiness<T>(
     args = { ...args };
     delete args.bubbleOnly;
   }
+  const pasture = operation === 'spirit-pet.pasture' && args.pageOnly === true
+    ? (args.page === undefined ? 'v1/home' : `v1/${Number(args.page)}/${Number(args.bloodline ?? 0)}`)
+    : '';
+
+  if (pasture) {
+    args = { ...args };
+    delete args.pageOnly;
+    delete args.page;
+    delete args.bloodline;
+  }
+
   const benefitPage = operation === 'account.group-benefit' && args.pageOnly === true;
 
   const storagePage = (operation === 'storage.props' || operation === 'storage.materials' || operation === 'spirit-pet.storage') && args.pageOnly === true;
@@ -734,7 +745,7 @@ export async function requestRobotBusiness<T>(
     }
   }
   const parameters = {
-    ...(meditationBubble ? { headers: { 'X-QQ-Meditation-Bubble': 'v1' } } : {}),
+    ...(pasture || meditationBubble ? { headers: { [pasture ? 'X-QQ-Pet-Pasture' : 'X-QQ-Meditation-Bubble']: pasture || 'v1' } } : {}),
     ...(storagePage || benefitPage ? { headers: { [storagePage ? 'X-QQ-Storage-Page' : 'X-QQ-Benefit-Page']: 'v1' } } : {}),
     ...(Number.isSafeInteger(requestedPage) && requestedPage > 0
       ? { headers: { [listPage || proposalPage ? 'X-QQ-List-Page' : 'X-QQ-Pet-Loadout-Page']: `v1/${requestedPage}` } }
