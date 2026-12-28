@@ -3009,11 +3009,12 @@ test('market reads use one combined API and parent fallback across real domain a
 test('market purchase and cancel use one API for writes, usage, refusals and parent middleware',async t=>{
  const output=execFileSync('go',['test','./internal/httpapi','-run','^TestRobotBusinessMarketActions','-v','-count=1'],{cwd:fileURLToPath(new URL('../../xiuxian-game-server/',import.meta.url)),encoding:'utf8',maxBuffer:16*1024*1024});
  const rows=[...output.matchAll(/ROBOT_MARKET_ACTION_RESPONSE=([^|]+)\|([^|]+)\|([^|]+)\|(.+)/g)].map(m=>({op:m[1],args:JSON.parse(m[2]),text:m[3],result:JSON.parse(m[4]).data}));assert.ok(rows.length>=15);
- let answer:unknown;const calls=transport(t,()=>response(answer));
+ let answer:unknown;const {app,requests:calls}=await gameFixture(t,()=>answer);
+ await app.mount({responseRouter:router});
  for(const row of rows){const buy=row.op==='market.purchase',decode=buy?parseRobotMarketPurchase:parseRobotMarketMessage;let text=row.text,args=row.args;if(row.result.branch==='middleware'){text=buy?'/选购':'/交易下架';args=buy?{listingId:null,quantity:null,confirmed:false}:{listingId:null};}
-  for(const result of [row.result,muted,handled,rejected]){parseRobotBusinessEnvelope(result,'player',decode);answer=result;calls.length=0;const e=event(text);await dispatchRouterEvent(e,async()=>{throw new Error('market action escaped fallback')});assert.equal(e.__res,undefined);assert.equal(e.uid,1);assert.deepEqual(calls.map(c=>new URL(c.url).pathname),[`/api/v2/robot/business/${row.op}`]);assert.deepEqual(JSON.parse(calls[0].data!).arguments,args);}
+  for(const result of [row.result,muted,handled,rejected]){parseRobotBusinessEnvelope<unknown>(result,'player',decode);answer=result;calls.length=0;const run=await app.dispatch(app.events.groupMessage({text,userId:"player",platform:"qq-bot"}));assert.deepEqual(run.errors,[]);assert.deepEqual(calls.map(c=>c.path),[`/api/v2/robot/business/${row.op}`]);assert.deepEqual(calls[0].body.arguments,args);}
  }
- for(const text of ['/选购 12*2','/选购 12x2 确认','/选购 12X2 确认','/选购 12×2 确认']){answer=rows.find(r=>r.result.data?.preview)!.result;calls.length=0;await dispatchRouterEvent(event(text),async()=>{throw new Error('purchase alias escaped')});assert.equal(calls.length,1);assert.deepEqual(JSON.parse(calls[0].data!).arguments,{listingId:12,quantity:2,confirmed:text.endsWith('确认')});}
+ for(const text of ['/选购 12*2','/选购 12x2 确认','/选购 12X2 确认','/选购 12×2 确认']){answer=rows.find(r=>r.result.data?.preview)!.result;calls.length=0;await app.dispatch(app.events.groupMessage({text,userId:"player",platform:"qq-bot"}));assert.equal(calls.length,1);assert.deepEqual(calls[0].body.arguments,{listingId:12,quantity:2,confirmed:text.endsWith('确认')});}
 });
 
 

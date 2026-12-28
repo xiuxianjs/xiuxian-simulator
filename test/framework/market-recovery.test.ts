@@ -56,6 +56,11 @@ for (const entry of cases) for (const isPrivate of [false, true]) for (const mod
     const message = result.messages[0];
     const view = inspectMessage(message.nodes);
     assert.ok(view.text.includes(entry.reason));
+    if(entry.handler===buy){
+      assert.ok(view.commands.includes("/我的交易记录"));
+      assert.ok(view.commands.includes("/珍宝楼"));
+      assert.deepEqual(view.commands.slice(-5),["/我","/属性面板","/查看主线","/我的活动","/商店"]);
+    }
     assert.ok(view.text.includes(entry.text), view.text);
     assert.ok(view.commands.includes(entry.expected));
     assert.ok(!view.commands.some(command => /^\/(?:选购|交易下架)(?:\s|$)|^\/交易上架\s.*\s\d+/.test(command)));

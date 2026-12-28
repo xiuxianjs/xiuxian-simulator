@@ -34,6 +34,7 @@ export interface SellableMarketAssetPage {
 }
 
 export interface MarketPurchaseLine {
+  sellerName?: string;
   listingId: number;
   sellerUserId: number;
   quantity: number;
@@ -89,6 +90,8 @@ export function assertMarketPurchasePreview(value: unknown, message: string): as
   if (
     !record(value) ||
     !['listingId', 'quantity', 'totalPrice'].every(key => integer(value[key])) ||
+    !['unitPriceAmount', 'balance', 'missing'].every(key => value[key] === undefined || integer(value[key])) ||
+    (value.sellerName !== undefined && typeof value.sellerName !== 'string') ||
     !['itemName', 'currencyName', 'overpriceWarning'].every(key => typeof value[key] === 'string') ||
     (value.equipmentHint !== undefined && typeof value.equipmentHint !== 'string') ||
     typeof value.shouldConfirm !== 'boolean'

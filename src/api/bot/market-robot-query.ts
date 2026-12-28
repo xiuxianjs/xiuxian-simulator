@@ -1,4 +1,4 @@
-import { assertMarketPurchasePreview } from '../schemas/market-trade';
+import { assertMarketPurchasePreview, assertMarketMutationResult, type MarketMutationResult } from '../schemas/market-trade';
 import type { BackendMarketPurchasePreview } from './market-trade';
 import { parseBackendMarketBrowse } from './market-browse-query';
 import type { MarketBrowseData } from '../schemas/market-browse-query';
@@ -36,7 +36,9 @@ export function parseRobotMarketMessage(value: unknown): { message: string; spir
   return { message: value.message, ...(typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? { spiritPetId: id } : {}) };
 }
 
-export function parseRobotMarketPurchase(value: unknown): { preview: BackendMarketPurchasePreview; reference?: string } | { message: string } {
+export function parseRobotMarketPurchase(
+  value: unknown
+): { preview: BackendMarketPurchasePreview; reference?: string } | { message: string; receipt?: MarketMutationResult } {
   if (value && typeof value === 'object' && !Array.isArray(value) && 'preview' in value) {
     assertMarketPurchasePreview(value.preview, '市场购买预览响应不完整');
 
@@ -49,7 +51,15 @@ export function parseRobotMarketPurchase(value: unknown): { preview: BackendMark
     return { preview: value.preview };
   }
 
-  return parseRobotMarketMessage(value);
+  const result = parseRobotMarketMessage(value);
+
+  if (value && typeof value === 'object' && 'receipt' in value) {
+    assertMarketMutationResult(value.receipt, '选购回执不完整');
+
+    return { ...result, receipt: value.receipt };
+  }
+
+  return result;
 }
 
 export function parseRobotMarketFishDetail(value: unknown, listingId: number) {

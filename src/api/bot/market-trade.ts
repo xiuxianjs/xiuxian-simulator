@@ -54,6 +54,10 @@ export type BackendMarketPriceRange = {
 };
 
 export type BackendMarketPurchasePreview = {
+  sellerName?: string;
+  unitPriceAmount?: number;
+  balance?: number;
+  missing?: number;
   spiritPet?: MarketSpiritPet;
   listingEndsAt?: string;
   shortPetLife?: boolean;
