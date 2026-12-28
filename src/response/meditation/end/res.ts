@@ -2,7 +2,7 @@ import { cultivationExperienceLines } from '@src/response/presentation/cultivati
 import { appendCompactTreasureEffects, compactTreasureEffects } from '@src/response/treasureEffects';
 import { loadFinalBusiness } from '@src/response/finalBusiness';
 import { useEvent } from 'alemonjs';
-import { parseMeditationEnd, type BackendMeditationEnd } from '@src/api/bot/meditation';
+import { parseMeditationEndBubble, type MeditationEndBubble } from '@src/api/bot/meditation';
 import { useMessage } from '@src/utils/useMessage';
 /**
  * 闭关结束指令处理器
@@ -36,7 +36,7 @@ export default onResponse(selects, async e => {
     );
   };
 
-  const business = await loadFinalBusiness(e, next, 'meditation.end', {}, parseMeditationEnd);
+  const business = await loadFinalBusiness(e, next, 'meditation.end', { bubbleOnly: true }, parseMeditationEndBubble);
 
   if (business.handled) {
     return;
@@ -105,7 +105,11 @@ export default onResponse(selects, async e => {
   );
 });
 
-function legacySettlementLines(data: BackendMeditationEnd): string[] {
+function legacySettlementLines(data: MeditationEndBubble): string[] {
+  if (!('qiGained' in data)) {
+    throw new Error('出关回执缺少收益明细');
+  }
+
   const lines: string[] = [
     `已修炼 ${data.elapsedText}`,
     `累计修为：${data.creditedExperience ?? data.expGained}`,

@@ -22,7 +22,7 @@ const built = await build({
       const s=globalThis.__meditationErrors;
       export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];
       export const createBackendRequestContext=()=>({requestId:'request-fixture'});
-      export const parseMeditationStart=x=>x,parseMeditationEnd=x=>x,parseMeditationBoostOptions=x=>x;
+      export const parseMeditationStartBubble=x=>x,parseMeditationEndBubble=x=>x,parseMeditationBoostOptions=x=>x;
       export const startBackendMeditation=()=>{throw Error('unexpected duplicate start')};
       export const settleBackendMeditation=()=>{throw Error('unexpected duplicate settlement')};
       export { useMessage } from 'alemonjs';

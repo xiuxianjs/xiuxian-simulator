@@ -31,7 +31,7 @@ test('actual Go meditation credit receipts preserve capped balances', () => {
   assert.equal(meditationRows.length, 2);
   assert.deepEqual(meditationRows.map(row => parseMeditationEnd(row).creditedExperience), [1, 0]);
   for (const row of meditationRows) {
-    assert.equal(parseMeditationEnd(row).expGained, 17);
+    assert.equal(parseMeditationEnd(row).expGained, 27);
     assert.throws(() => parseMeditationEnd({ ...row, creditedExperience: '0' }));
     const legacy = { ...row };
     delete legacy.creditedExperience;

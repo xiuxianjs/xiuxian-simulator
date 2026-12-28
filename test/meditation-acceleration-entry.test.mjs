@@ -19,7 +19,7 @@ const bundle = await build({
     builder.onLoad({ filter: /.*/, namespace: 'seam' }, () => ({ contents: `
       export const selects=['message.create','private.message.create','interaction.create','private.interaction.create'];
       export const createBackendRequestContext=()=>({});
-      export const parseMeditationBoostOptions=x=>x,parseMeditationStart=x=>x,parseMeditationEnd=x=>x;
+      export const parseMeditationBoostOptions=x=>x,parseMeditationStartBubble=x=>x,parseMeditationEndBubble=x=>x;
       export const FormatGui=p=>({...p,content:p.content.value});
       export { useMessage } from 'alemonjs';
       export const loadFinalBusiness=async(e,next,op,args)=>{globalThis.__meditationEntry.calls.push({op,args});return {handled:false,load:async()=>globalThis.__meditationEntry.data}};
@@ -73,7 +73,7 @@ test('ordinary progress never advertises inactive bonuses',async()=>{
  const page=await render('start','/闭关',{success:true,elapsedText:'0小时0分钟',qiSoFar:0,expSoFar:0,bonusLines:[],bonusLine:'金手指可强化闭关'});
  assert.equal(page.title,'闭关中');
  assert.ok(!JSON.stringify(page.content).includes('金手指'));
- assert.deepEqual(state.calls,[{op:'meditation.start',args:{boostHours:0}}]);
+ assert.deepEqual(state.calls,[{op:'meditation.start',args:{bubbleOnly:true,boostHours:0}}]);
 });
 test('exit displays credited rewards and actual cost, with legacy refund only when needed',async()=>{
  for(const refund of [0,450]){

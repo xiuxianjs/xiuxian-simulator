@@ -1,17 +1,17 @@
 import { getCommandErrorMessage } from '@src/utils/commandError';
-import type { BackendMeditationEnd } from '@src/api/bot/meditation';
+import type { MeditationEndBubble } from '@src/api/bot/meditation';
 import { logger } from 'alemonjs';
 import { settleBackendMeditation, type BackendRequestContext } from '@src/api';
 
 type MeditationEndResult =
   | {
       code: 'OK';
-      data: BackendMeditationEnd;
+      data: MeditationEndBubble;
     }
   | { code: 'LOAD_FAILED'; data: { message: string } };
 
 export default async function App(params: {
-  load?: () => ReturnType<typeof settleBackendMeditation>;
+  load?: () => Promise<MeditationEndBubble>;
   uid: number;
   bid?: string;
   messageText?: string;

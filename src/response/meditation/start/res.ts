@@ -2,7 +2,7 @@ import { cultivationExperienceLines } from '@src/response/presentation/cultivati
 import { getCommandErrorMessage } from '@src/utils/commandError';
 import { loadFinalBusiness } from '@src/response/finalBusiness';
 import { useEvent } from 'alemonjs';
-import { parseMeditationBoostOptions, parseMeditationStart } from '@src/api/bot/meditation';
+import { parseMeditationBoostOptions, parseMeditationStartBubble } from '@src/api/bot/meditation';
 import { useMessage } from '@src/utils/useMessage';
 /**
  * 闭关指令处理器
@@ -107,7 +107,7 @@ export default onResponse(selects, async e => {
     return;
   }
 
-  const business = await loadFinalBusiness(e, next, 'meditation.start', { boostHours: Number(boostMatch?.[1] ?? 0) }, parseMeditationStart);
+  const business = await loadFinalBusiness(e, next, 'meditation.start', { bubbleOnly: true, boostHours: Number(boostMatch?.[1] ?? 0) }, parseMeditationStartBubble);
 
   if (business.handled) {
     return;

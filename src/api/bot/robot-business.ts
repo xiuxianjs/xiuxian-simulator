@@ -710,6 +710,12 @@ export async function requestRobotBusiness<T>(
   }
   // Old servers ignore the header but reject unknown operation arguments.
   // Expose continues to request the complete contracts.
+  const meditationBubble = (operation === 'meditation.start' || operation === 'meditation.end') && args.bubbleOnly === true;
+
+  if (meditationBubble) {
+    args = { ...args };
+    delete args.bubbleOnly;
+  }
   const benefitPage = operation === 'account.group-benefit' && args.pageOnly === true;
 
   const storagePage = (operation === 'storage.props' || operation === 'storage.materials') && args.pageOnly === true;
@@ -728,6 +734,7 @@ export async function requestRobotBusiness<T>(
     }
   }
   const parameters = {
+    ...(meditationBubble ? { headers: { 'X-QQ-Meditation-Bubble': 'v1' } } : {}),
     ...(storagePage || benefitPage ? { headers: { [storagePage ? 'X-QQ-Storage-Page' : 'X-QQ-Benefit-Page']: 'v1' } } : {}),
     ...(Number.isSafeInteger(requestedPage) && requestedPage > 0
       ? { headers: { [listPage || proposalPage ? 'X-QQ-List-Page' : 'X-QQ-Pet-Loadout-Page']: `v1/${requestedPage}` } }

@@ -312,3 +312,63 @@ export function parseMeditationEnd(value: unknown): BackendMeditationEnd {
     ...(row.experienceCapReached === undefined ? {} : { experienceCapReached: flag(row.experienceCapReached) })
   };
 }
+
+// Only the chat handlers request these views. Old servers and receipts
+// without a settlement summary still use the full, validated contract.
+type MeditationBubble = {
+  success: true;
+  elapsedText: string;
+  summary: BackendMeditationSettlementSummary;
+};
+
+export type MeditationStartBubble = BackendMeditationStart | (MeditationBubble & {
+  insightChanceText?: string;
+  boost?: Pick<BackendMeditationBoost, 'enabled' | 'multiplier' | 'estimatedCharge'>;
+  expSoFar?: never;
+  qiSoFar?: never;
+});
+
+export function parseMeditationStartBubble(value: unknown): MeditationStartBubble {
+  const row = record(value);
+
+  if (row.bubble === undefined) {
+    return parseMeditationStart(row);
+  }
+  if (row.bubble !== 'start-v1' || row.success !== true) {
+    throw new Error('闭关回执格式错误');
+  }
+  const boost = row.boost === undefined ? undefined : record(row.boost);
+
+  return {
+    success: true,
+    elapsedText: text(row.elapsedText),
+    summary: parseMeditationSettlementSummary(row.summary),
+    ...(row.insightChanceText === undefined ? {} : { insightChanceText: text(row.insightChanceText) }),
+    ...(boost ? { boost: { enabled: flag(boost.enabled), multiplier: numeric(boost.multiplier) } } : {})
+  };
+}
+
+export type MeditationEndBubble = BackendMeditationEnd | (MeditationBubble & {
+  rewardNotice: string;
+  experienceCapReached?: boolean;
+  treasureEffects?: never;
+});
+
+export function parseMeditationEndBubble(value: unknown): MeditationEndBubble {
+  const row = record(value);
+
+  if (row.bubble === undefined) {
+    return parseMeditationEnd(row);
+  }
+  if (row.bubble !== 'end-v1' || row.success !== true) {
+    throw new Error('出关回执格式错误');
+  }
+
+  return {
+    success: true,
+    elapsedText: text(row.elapsedText),
+    summary: parseMeditationSettlementSummary(row.summary),
+    rewardNotice: text(row.rewardNotice),
+    ...(row.experienceCapReached === undefined ? {} : { experienceCapReached: flag(row.experienceCapReached) })
+  };
+}
