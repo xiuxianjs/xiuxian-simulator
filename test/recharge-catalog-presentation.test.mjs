@@ -47,7 +47,7 @@ async function run(mode,row,command='/充值'){
 }
 test('catalog preserves full original packages, benefit descriptions and permission footer without retired activity packages with one request',async()=>{
  for(const row of rows.filter(r=>r.state!=='muted')){
-  const actual=await run('current',row);assert.doesNotMatch(JSON.stringify(actual),/赞助|活动充值|活动临时充值套餐/);assert.deepEqual(state.calls,[{operation:'recharge.catalog',args:row.arguments}]);assert.equal(state.legacy.length,0);assert.equal(state.next,0);
+  const actual=await run('current',row);assert.doesNotMatch(JSON.stringify(actual),/赞助|活动充值|活动临时充值套餐/);assert.deepEqual(state.calls,[{operation:'recharge.catalog',args:{...row.arguments,...(row.private?{projection:'bubble'}:{})}}]);assert.equal(state.legacy.length,0);assert.equal(state.next,0);
   if (row.result.success) {
     const indexView = inspectMessage(actual.flat());
     assert.ok(indexView.commands.includes('/我的权益'));
@@ -67,8 +67,10 @@ test('catalog preserves full original packages, benefit descriptions and permiss
       if (packages.length) for (const line of benefit) assert.ok(view.text.includes(line), line);
     }
   } else {
-    assert.deepEqual(rechargeBubbleSemantics(actual, ['/我的权益']), rechargeBubbleSemantics(await run('old', row), ['/我的权益']));
-    assert.equal(state.legacy.length,row.private?(row.status===200?2:1):0);
+    const view=inspectMessage(actual.flat());
+    assert.ok(view.commands.includes('/我的权益'));
+    assert.ok(!view.commands.some(c=>c.startsWith('/充值购买')));
+    assert.match(view.text,row.private?/加载失败/:/仅限私聊/);
   }
  }
 });

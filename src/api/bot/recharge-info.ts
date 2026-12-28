@@ -58,6 +58,43 @@ export type RechargeInfoResult =
       };
     };
 
+type CatalogPanel = {
+  monthCardActive: boolean;
+  seclusionActive: boolean;
+  monthCardDays: number;
+  seclusionDays: number;
+  maxDays: number;
+  blocked: Record<number, string>;
+  cardDays?: Record<number, number>;
+};
+
+function parsePanel(value: unknown) {
+  if (value === undefined) {
+    return undefined;
+  }
+  const panel = value as CatalogPanel;
+
+  if (
+    !panel ||
+    typeof panel.monthCardActive !== 'boolean' ||
+    typeof panel.seclusionActive !== 'boolean' ||
+    ![panel.monthCardDays, panel.seclusionDays, panel.maxDays].every(n => Number.isSafeInteger(n) && n >= 0) ||
+    (panel.cardDays !== undefined &&
+      (!panel.cardDays ||
+        typeof panel.cardDays !== 'object' ||
+        Array.isArray(panel.cardDays) ||
+        Object.values(panel.cardDays).some(days => !Number.isSafeInteger(days) || days <= 0))) ||
+    !panel.blocked ||
+    typeof panel.blocked !== 'object' ||
+    Array.isArray(panel.blocked) ||
+    Object.values(panel.blocked).some(reason => typeof reason !== 'string' || !reason.trim())
+  ) {
+    throw new Error('充值权益状态不完整');
+  }
+
+  return panel;
+}
+
 export function parseRobotRechargeCatalog(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('充值目录响应不完整');
@@ -70,7 +107,13 @@ export function parseRobotRechargeCatalog(value: unknown) {
   const data = parseBackendRechargeCatalog(row.catalog);
   const result = presentRechargeCatalog(data);
 
-  return { ...result, genesis: row.genesis === true, showNewcomerRebate: row.showNewcomerRebate, showWeeklyRebate: row.showWeeklyRebate };
+  return {
+    ...result,
+    panel: parsePanel(row.panel),
+    genesis: row.genesis === true,
+    showNewcomerRebate: row.showNewcomerRebate,
+    showWeeklyRebate: row.showWeeklyRebate
+  };
 }
 
 function presentRechargeCatalog(data: ReturnType<typeof parseBackendRechargeCatalog>): Extract<RechargeInfoResult, { code: 'OK' }> {

@@ -58,6 +58,25 @@ export default onResponse(selects, async e => {
     return;
   }
 
+  const catalogPage = !selected || ['道晶套餐', '月卡', '金手指', '优惠礼包'].includes(selected);
+  const retry = { label: '重试', command: selected ? '/充值 ' + selected : '/充值', autoEnter: false };
+  const back = { label: '返回权益', command: '/我的权益', autoEnter: false };
+  const sendFailure = async (reason: string) => {
+    const privateOnly = !isPrivate && catalogPage;
+
+    await message.send(
+      FormatGui({
+        isPrivate,
+        bid,
+        title: pageTitle,
+        content: Format.createMarkdown()
+          .addText(privateOnly ? '状态：仅限私聊查看' : '状态：加载失败')
+          .addNewline()
+          .addText(reason),
+        footer: privateOnly ? [back] : [retry, back]
+      })
+    );
+  };
   const startedAt = performance.now();
   let success = false;
 
@@ -70,20 +89,10 @@ export default onResponse(selects, async e => {
     const response = await runRobotBusiness(
       e,
       'recharge.catalog',
-      { private: isPrivate },
+      { private: isPrivate, ...(catalogPage && isPrivate ? { projection: 'bubble' } : {}) },
       parseRobotRechargeCatalog,
       parentNext,
-      async reply => {
-        await message.send(
-          FormatGui({
-            isPrivate,
-            bid,
-            title: pageTitle,
-            content: Format.createMarkdown().addText(activeFeatureText(reply.text)),
-            footer: [{ label: '返回权益', command: '/我的权益', autoEnter: false }]
-          })
-        );
-      },
+      reply => sendFailure(activeFeatureText(reply.text)),
       undefined,
       undefined,
       false
@@ -92,24 +101,51 @@ export default onResponse(selects, async e => {
     if (response.handled) {
       return;
     }
+    if (catalogPage && !isPrivate) {
+      await sendFailure('请在私聊中发送 /充值 查看商品和购买条件。');
+
+      return;
+    }
     const result = response.data;
+    const panel = result.panel;
+    const entitlement = (active: boolean, days: number) => (active ? '生效中 · 剩余' + (days ? days + '天' : '不足1天') : '未生效');
+    const month = panel ? entitlement(panel.monthCardActive, panel.monthCardDays) : '';
+    const pass = panel ? entitlement(panel.seclusionActive, panel.seclusionDays) : '';
 
     const md = Format.createMarkdown();
 
     // 商品标题与购买按钮在引用外，奖励和资格说明在引用内。
     const addPackage = (pkg: (typeof result.normalPackages)[number], rewards = pkg.rewardParts, benefits: string[] = [], intro?: string) => {
+      const blocked = panel?.blocked[pkg.id];
+      const days = panel?.cardDays?.[pkg.id];
+      const conditions = blocked ? ['状态：' + blocked] : panel ? ['购买条件：' + (pkg.limitText ? '按标注周期限购' : '不限购')] : [];
       const card = buildRechargeProductCard({
         heading: `${pkg.name} · ¥${pkg.yuan.toFixed(2)}${pkg.limitText}`,
         emphasis: pkg.doubleText.replace(/^\s*·\s*/u, '').trim() || undefined,
         intro,
-        lines: [...benefits, ...(pkg.description ? [pkg.description] : []), ...(rewards.length ? [`奖励：${rewards.join('、')}`] : [])],
-        buttons: [{ label: '查看支付', command: `/充值购买 ${pkg.id}` }]
+        lines: [
+          ...conditions,
+          ...(days ? [`本次购买：增加${days}天有效期`] : []),
+          ...benefits,
+          ...(pkg.description ? [pkg.description] : []),
+          ...(rewards.length ? [`奖励：${rewards.join('、')}`] : [])
+        ],
+        buttons: blocked ? [] : [{ label: '查看支付', command: `/充值购买 ${pkg.id}` }]
       });
 
       md.absorb(card);
     };
 
     if (!selected) {
+      const available = [result.normalPackages.length, result.monthCard, result.seclusionPass, result.firstChargePackages.length].some(Boolean);
+
+      md.addText(available ? '状态：选择商品类别，查看价格和购买条件' : '状态：暂无常规商品上架').addNewline();
+      if (panel) {
+        md.addText('月卡：' + month)
+          .addNewline()
+          .addText('金手指：' + pass)
+          .addNewline();
+      }
       const categories = [
         ...(isPrivate && result.genesis
           ? [
@@ -142,27 +178,26 @@ export default onResponse(selects, async e => {
         );
         md.addNewline();
       }
-      if (!isPrivate) {
-        md.addText('说明：日、周、月礼包详情请在私聊查看。');
+    }
+    if (selected && catalogPage) {
+      const current = selected === '月卡' ? month : selected === '金手指' ? pass : '';
+
+      if (current && panel) {
+        md.addText('当前权益：' + current + ' · 上限' + panel.maxDays + '天').addNewline();
       }
     }
     if (selected === '道晶套餐') {
       if (result.normalPackages.length) {
         result.normalPackages.forEach(pkg => addPackage(pkg, pkg.rewardParts, [], '简介：充值道晶，即时到账'));
       } else {
-        md.addText('暂无套餐上架');
+        md.addText('状态：暂无套餐上架');
       }
     }
     if (selected === '月卡') {
       if (result.monthCard) {
-        addPackage(
-          result.monthCard.package,
-          result.monthCard.instantRewards,
-          result.benefitView.monthCardPrivilegeLines,
-          '简介：每日灵晶与多项便利特权，30 日有效'
-        );
+        addPackage(result.monthCard.package, result.monthCard.instantRewards, result.benefitView.monthCardPrivilegeLines, '简介：每日灵晶与多项便利特权');
       } else {
-        md.addText('月卡暂未开放');
+        md.addText('状态：月卡暂未开放');
       }
     }
     if (selected === '金手指') {
@@ -174,14 +209,14 @@ export default onResponse(selects, async e => {
           '简介：闭关、探索等修为加成与额外权益'
         );
       } else {
-        md.addText(result.benefitView.seclusionPassFallbackLine);
+        md.addText('状态：' + result.benefitView.seclusionPassFallbackLine);
       }
     }
     if (selected === '优惠礼包') {
       if (!result.firstChargePackages.length) {
         md.addText('状态：暂无优惠礼包上架');
       }
-      result.firstChargePackages.forEach(pkg => addPackage(pkg, pkg.rewardParts, [], '简介：限时优惠礼包'));
+      result.firstChargePackages.forEach(pkg => addPackage(pkg, pkg.rewardParts, [], '简介：优惠礼包'));
     }
     if (periodicCategory) {
       const period = periodicCategory === '周礼包' ? 'weekly' : 'monthly';
@@ -277,26 +312,14 @@ export default onResponse(selects, async e => {
               { label: '首充奖励', command: '/充值 首充礼包', autoEnter: false },
               { label: '我的权益', command: '/我的权益', autoEnter: false },
               { label: '我的订单', command: '/我的订单', autoEnter: false }
-            ],
-        bar: selected ? undefined : false
+            ]
       })
     );
     success = true;
   } catch (err) {
     logger.error('充值信息渲染失败', err);
 
-    await message.send(
-      FormatGui({
-        isPrivate,
-        bid,
-        title: pageTitle,
-        content: Format.createMarkdown().addText('状态：读取充值信息失败，请稍后重试'),
-        footer: [
-          { label: '返回权益', command: '/我的权益', autoEnter: false },
-          { label: '重试', command: selected ? '/充值 ' + selected : '/充值', autoEnter: false }
-        ]
-      })
-    );
+    await sendFailure('读取充值信息失败，请稍后重试');
   } finally {
     trackFeatureOutcome(e, success, startedAt);
   }

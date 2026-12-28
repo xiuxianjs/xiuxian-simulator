@@ -39,6 +39,13 @@ for (const privateChat of [false, true]) {
       assert.equal(requests.length, i + 1); assert.equal(result.messages.length, 1);
       const message = result.messages[0];
       assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
+      if (!privateChat) {
+        const view = inspectMessage(message.nodes);
+        assert.match(view.text, /仅限私聊/);
+        assert.ok(!view.commands.some(c => c.startsWith('/充值购买')));
+        assert.doesNotMatch(view.text, /¥|实际套餐描述/);
+        continue;
+      }
       const cards = quotes(message.nodes); assert.equal(cards.length, 1);
       const pkg = packages[i]; const card = cards[0];
       const view = inspectMessage(message.nodes);
@@ -101,9 +108,15 @@ test('充值首页只列分类，保留首充、权益和订单入口', async t 
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
     assert.equal(quotes(message.nodes).length, 0);
     const view = inspectMessage(message.nodes);
-    assert.deepEqual(view.commands, ['/充值 道晶套餐', '/充值 月卡', '/充值 金手指', '/充值 灵脉租契', '/充值 日礼包', '/充值 周礼包', '/充值 月礼包', '/垂钓 礼包', '/充值 首充礼包', '/我的权益', '/我的订单']);
-    assert.equal(view.text.includes('礼包详情请在私聊查看'), !privateChat);
-    assert.doesNotMatch(view.text, /价格|奖励档位|双卡/);
+    assert.deepEqual(view.commands.slice(-5), ['/我','/属性面板','/查看主线','/我的活动','/商店']);
+    if (!privateChat) {
+      assert.match(view.text, /仅限私聊/);
+      assert.ok(!view.commands.includes('/充值 月卡'));
+      continue;
+    }
+    assert.deepEqual(view.commands.slice(0, -5), ['/充值 道晶套餐', '/充值 月卡', '/充值 金手指', '/充值 灵脉租契', '/充值 日礼包', '/充值 周礼包', '/充值 月礼包', '/垂钓 礼包', '/充值 首充礼包', '/我的权益', '/我的订单']);
+    assert.match(view.text, /选择商品类别/);
+    assert.doesNotMatch(view.text, /¥|奖励档位|双卡/);
   }
   assert.deepEqual(requests.map(request => request.path), Array(2).fill('/api/v2/robot/business/recharge.catalog'));
 });
@@ -234,4 +247,30 @@ test('无首充档位不出现领取，历史回执不会误报整批到账',asy
  assert.match(stale.text,/暂未确认/);
  assert.doesNotMatch(stale.text,/已领取/);
  assert.equal(requests.length,2);
+});
+
+test('充值目录按服务端权益和限购状态控制支付入口，区分空目录与查询失败', async t => {
+  const panel = { monthCardActive: true, monthCardDays: 180, seclusionActive: false, seclusionDays: 0, maxDays: 180,
+    cardDays: { 2: 30, 3: 15 }, blocked: { 1: '已达限购次数', 2: '剩余天数已达上限', 3: '该类别有未完成订单，请查看我的订单' } };
+  let data: unknown = { ...catalogData, panel };
+  const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, data));
+  const run = async (text: string) => inspectMessage((await app.runHandler(catalog, app.events.privateMessage({ text, platform: 'qq-bot' }))).messages[0].nodes);
+  const home = await run('/充值信息');
+  assert.deepEqual(requests[0].body.arguments, { private: true, projection: 'bubble' });
+  assert.match(home.text, /月卡：生效中 · 剩余180天/);
+  assert.match(home.text, /金手指：未生效/);
+  for (const [i, section] of ['道晶套餐','月卡','金手指'].entries()) {
+    const view = await run('/充值 ' + section);
+    assert.ok(view.text.includes(panel.blocked[(i+1) as 1|2|3]));
+    assert.ok(!view.commands.some(c => c.startsWith('/充值购买')));
+    if (i > 0) assert.ok(view.text.includes('增加' + panel.cardDays[(i+1) as 2|3] + '天有效期'));
+    assert.ok(view.commands.includes('/我的订单'));
+  }
+  assert.ok((await run('/充值 优惠礼包')).commands.includes('/充值购买 4'));
+  data = { ...catalogData, catalog: { ...catalogData.catalog, packages: [] } };
+  assert.match((await run('/充值 道晶套餐')).text, /暂无套餐上架/);
+  data = {};
+  const failed = await run('/充值 月卡');
+  assert.match(failed.text, /加载失败/);
+  assert.ok(failed.commands.includes('/充值 月卡') && failed.commands.includes('/我的权益'));
 });
