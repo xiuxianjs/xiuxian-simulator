@@ -20,3 +20,25 @@ export function parseMarketCredibility(data: unknown): MarketCredibilityInfo {
 
   return row;
 }
+
+export function parseMarketCredibilityPanel(data: unknown) {
+  const info = parseMarketCredibility(data);
+  const panel = info as MarketCredibilityInfo & {
+    gap?: number;
+    rareGradeLevel?: number;
+    cancelPenalty?: number;
+    used?: number;
+    remaining?: number;
+    hasHistory?: boolean;
+  };
+
+  if (
+    [panel.gap, panel.rareGradeLevel, panel.cancelPenalty, panel.used, panel.remaining].some(n => n !== undefined && (!Number.isSafeInteger(n) || n < 0)) ||
+    (panel.hasHistory !== undefined && typeof panel.hasHistory !== 'boolean') ||
+    (panel.used === undefined) !== (panel.remaining === undefined)
+  ) {
+    throw new Error('信誉明细不完整');
+  }
+
+  return panel;
+}

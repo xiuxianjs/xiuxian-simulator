@@ -127,6 +127,9 @@ for (const limit of [3, 5]) for (const isPrivate of [false, true]) {
     assert.equal(result.messages.length, 1);
     const message = result.messages[0];
     const view = inspectMessage(message.nodes);
+    assert.deepEqual(requests[0].body.arguments, { projection: 'bubble' });
+    assert.ok(view.commands.includes('/信誉分') && view.commands.includes('/珍宝楼'));
+    assert.deepEqual(view.commands.slice(-5), ['/我','/属性面板','/查看主线','/我的活动','/商店']);
     assert.ok(view.text.includes(`每日免信誉扣分撤单：${limit} 次`));
     assert.ok(!view.text.includes('每日免费撤单'));
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
@@ -236,4 +239,26 @@ test('下架确认只提交本人报价，部分成交按服务端退款，回�
   assert.match(pending.text, /结果待核对/);
   assert.ok(pending.commands.includes('/我的交易记录'));
   assert.ok(!pending.commands.includes(command));
+});
+
+test('信誉页区分未达标、无变动记录、计数异常和加载失败', async t => {
+  const facts = { baseScore: 50, vipBonus: 0, monthCardBonus: 5, activityScore: 2, totalScore: 57, threshold: 60,
+    dailyFreeCancelLimit: 5, maxScore: 200, isAboveThreshold: false, progressBar: '', statusText: '信誉不足',
+    gap: 3, rareGradeLevel: 5, cancelPenalty: 3, used: 6, remaining: 0, hasHistory: false };
+  let data: unknown = facts;
+  const { app } = await gameFixture(t, r => businessEnvelope(r.bid, data));
+  const run = async () => inspectMessage((await app.runHandler(credibility, app.events.privateMessage({ text: '/我的信誉', platform: 'qq-bot' }))).messages[0].nodes);
+  const page = await run();
+  assert.match(page.text, /还差3分/);
+  assert.match(page.text, /暂无信誉变动记录/);
+  assert.match(page.text, /已用：6 次\s+剩余：0 次/);
+  assert.match(page.text, /超限后每次扣3分/);
+  data = { ...facts, used: undefined, remaining: undefined, hasHistory: undefined };
+  const partial = await run();
+  assert.match(partial.text, /今日用量加载失败/);
+  assert.doesNotMatch(partial.text, /暂无信誉变动记录/);
+  data = {};
+  const failed = await run();
+  assert.match(failed.text, /状态：加载失败/);
+  assert.ok(failed.commands.includes('/信誉分') && failed.commands.includes('/珍宝楼'));
 });
