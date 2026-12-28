@@ -26,6 +26,53 @@ export type View = {
   granted: boolean;
 };
 
+type Page = Pick<View, 'page' | 'pages'> & (
+  | { kind: 'players'; players: Player[]; dates: string[]; remaining: number }
+  | { kind: 'history'; players: { id: number; date: string }[] }
+);
+
+const validDates = (dates: string[]) => Array.isArray(dates) && dates.length === 7 && dates.every(d => /^\d\d-\d\d$/.test(d));
+const validPlayer = (p: Player) => Number.isSafeInteger(p?.id) &&
+  typeof p.name === 'string' &&
+  Array.isArray(p.active) &&
+  p.active.length === 7 &&
+  p.active.every(a => typeof a === 'boolean') &&
+  (!p.date || /^\d{4}-\d{2}-\d{2}$/.test(p.date));
+
+export function decodeBenefitPage(raw: unknown, kind: Page['kind']): Page {
+  const v = raw as View;
+
+  if (!v || !Number.isSafeInteger(v.page) || !Number.isSafeInteger(v.pages) || v.page < 1 || v.page > v.pages) {
+    throw new Error('群主福利页码无效');
+  }
+  // Legacy empty pages omit players. Validate the full legacy view in that case.
+  const players = v.players ?? decode(raw).players ?? [];
+
+  if (!Array.isArray(players) || players.length > 5) {
+    throw new Error('群主福利列表无效');
+  }
+  const page = { page: v.page, pages: v.pages };
+
+  if (kind === 'players') {
+    if (!validDates(v.dates) || !Number.isSafeInteger(v.remaining) || v.remaining < 0 || !players.every(validPlayer)) {
+      throw new Error('群主福利名单无效');
+    }
+
+    return { ...page, kind, players, dates: v.dates, remaining: v.remaining };
+  }
+
+  return {
+    ...page, kind,
+    players: players.map(p => {
+      if (!Number.isSafeInteger(p?.id) || typeof p.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(p.date)) {
+        throw new Error('群主福利记录无效');
+      }
+
+      return { id: p.id, date: p.date };
+    })
+  };
+}
+
 export function decode(raw: unknown): View {
   const v = raw as View;
 
@@ -45,23 +92,14 @@ export function decode(raw: unknown): View {
       v.page,
       v.pages
     ].every(n => Number.isSafeInteger(n) && n >= 0) ||
-    !Array.isArray(v.dates) ||
-    v.dates.length !== 7 ||
-    !v.dates.every(d => /^\d\d-\d\d$/.test(d)) ||
+    !validDates(v.dates) ||
     !Array.isArray(v.active) ||
     v.active.length !== 7 ||
     !v.active.every(Number.isSafeInteger) ||
     (v.players !== undefined &&
       (!Array.isArray(v.players) ||
         v.players.length > 5 ||
-        !v.players.every(
-          p => Number.isSafeInteger(p.id) &&
-            typeof p.name === 'string' &&
-            Array.isArray(p.active) &&
-            p.active.length === 7 &&
-            p.active.every(a => typeof a === 'boolean') &&
-            (!p.date || /^\d{4}-\d{2}-\d{2}$/.test(p.date))
-        ))) ||
+        !v.players.every(validPlayer))) ||
     (v.reference !== undefined && !/^r1_[a-z0-9]+_qb_[a-z0-9]+_[0-9a-f]{24}$/.test(v.reference))
   ) {
     throw new Error('群主福利数据无效');

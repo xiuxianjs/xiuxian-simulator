@@ -139,3 +139,47 @@ test('群内登记15分钟内私聊直接确认，不调用受限的 QQ 成员�
   assert.match((await run(command,'owner','newOwner')).text,/请私聊/);
   assert.equal(queries,0);
 });
+
+test('私聊分页兼容完整与精简回执，保持名单、名额、发放日期和翻页按钮', async t => {
+  const players = [{ id: 42, name: '青云', active: [true, false, false, false, false, false, true] }];
+  const dates = ['12-26', '12-27', '12-28', '12-29', '12-30', '12-31', '01-01'];
+  const page = { page: 1, pages: 2 };
+  const full = {
+    members: 100, registered: 8, active: [1, 2, 3, 4, 5, 6, 10], dates, limit: 1, used: 0, remaining: 1,
+    nextLimit: 3, nextActive: 30, nextMembers: 300, missingMembers: 200, missingActive: 20, ...page
+  };
+  let compact = false;
+  const { app, requests } = await gameFixture(t, req => {
+    const args = req.body.arguments as { action: string; pageOnly?: boolean };
+    assert.equal(args.pageOnly, undefined);
+    const history = [{ id: 42, date: '2026-01-01' }];
+    const data = args.action === 'history'
+      ? compact ? { ...page, players: history } : { ...full, players: [{ ...players[0], ...history[0] }] }
+      : compact ? { ...page, players, dates, remaining: 1 } : { ...full, players };
+    return businessEnvelope(req.bid, data);
+  });
+  app.actions.on('member.info', () => [{ code: ResultCode.Ok, message: 'ok', data: { UserId: 'viewer', Role: 'owner' } }]);
+  app.actions.on('guild.info', () => [{ code: ResultCode.Ok, message: 'ok', data: { GuildId: 'benefits', MemberCount: 100 } }]);
+  const options = { platform: 'qq-bot', botId: 'qq-pages', userId: 'viewer' };
+  async function run(text: string, group = false) {
+    const event = group ? app.events.groupMessage({ ...options, text, channelId: 'benefits' }) : app.events.privateMessage({ ...options, text });
+    const result = await app.runHandler(benefit, event);
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.messages.length, 1);
+    const message = result.messages[0];
+    assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
+    return { text: message.text, commands: message.commands };
+  }
+  await run('/群主福利', true);
+  for (const action of ['玩家', '记录']) {
+    compact = false;
+    const old = await run('/群主福利 ' + action + ' 1');
+    compact = true;
+    const current = await run('/群主福利 ' + action + ' 1');
+    assert.deepEqual(current, old);
+    assert.match(current.text, action === '玩家' ? /青云/ : /2026-01-01/);
+    assert.equal(current.commands.includes('/群主福利 指定 42'), action === '玩家');
+    assert.ok(current.commands.includes('/群主福利 ' + action + ' 2'));
+  }
+  assert.equal(requests.filter(r => r.path.endsWith('/account.group-benefit')).length, 5);
+});

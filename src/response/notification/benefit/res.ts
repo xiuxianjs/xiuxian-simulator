@@ -1,5 +1,5 @@
 import { onResponse, useEvent } from 'alemonjs';
-import { currentGroup, decode, type View } from './contract';
+import { currentGroup, decode, decodeBenefitPage, type View } from './contract';
 import { selects } from '@src/response/config';
 import { buildBubble, type BubbleInput } from '@src/response/presentation';
 import { runRobotBusiness } from '@src/response/robotBusiness';
@@ -34,22 +34,21 @@ function parse(text: string) {
   return undefined;
 }
 
-function render(v: View, action: string, privateChat: boolean): BubbleInput {
+function render(v: View | ReturnType<typeof decodeBenefitPage>, action: string, privateChat: boolean): BubbleInput {
   const common = { isPrivate: privateChat, bar: false as const };
 
-  if (action === 'players' || action === 'history') {
-    const roster = action === 'players';
-    const sections = (v.players ?? []).map(p => roster
-        ? {
-            title: displayName(p.name),
-            id: p.id,
-            lines: [
-              `活跃：${p.active.filter(Boolean).length}天 · ${p.active.flatMap((active, i) => (active ? [v.dates[i].slice(3) + '日'] : [])).join(' ') || '近7天未活跃'}`
-            ],
-            actions: v.remaining ? [{ label: '指定月卡', command: `/群主福利 指定 ${p.id}` }] : []
-          }
-        : { title: '月卡', id: p.id, lines: [`时间：${p.date}`] }
-    );
+  if ('kind' in v) {
+    const roster = v.kind === 'players';
+    const sections = roster
+      ? v.players.map(p => ({
+          title: displayName(p.name),
+          id: p.id,
+          lines: [
+            `活跃：${p.active.filter(Boolean).length}天 · ${p.active.flatMap((active, i) => (active ? [v.dates[i].slice(3) + '日'] : [])).join(' ') || '近7天未活跃'}`
+          ],
+          actions: v.remaining ? [{ label: '指定月卡', command: `/群主福利 指定 ${p.id}` }] : []
+        }))
+      : v.players.map(p => ({ title: '月卡', id: p.id, lines: [`时间：${p.date}`] }));
 
     return {
       ...common,
@@ -150,7 +149,15 @@ export default onResponse(selects, async e => {
     return;
   }
   try {
-    const result = await runRobotBusiness(e, 'account.group-benefit', { ...group, ...input }, decode, next);
+    const { action } = input;
+    const pageOnly = action === 'players' || action === 'history';
+    const result = await runRobotBusiness(
+      e,
+      'account.group-benefit',
+      { ...group, ...input, ...(pageOnly ? { pageOnly: true } : {}) },
+      raw => pageOnly ? decodeBenefitPage(raw, action) : decode(raw),
+      next
+    );
 
     if (!result.handled) {
       await message.send(buildBubble({ ...render(result.data, input.action, privateChat), bid: e.UserId }));
