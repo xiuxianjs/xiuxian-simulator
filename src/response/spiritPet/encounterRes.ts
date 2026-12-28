@@ -103,7 +103,7 @@ export default onResponse(selects, async event => {
       if (!eventId || (args[2] !== undefined && args[2] !== '0' && !batchId) || !fromPage || args.length > 4) {
         return invalid('请从事件列表选择要查看的灵宠。');
       }
-      const result = await runRobotBusiness(event, 'spirit-pet.encounter-page', { eventId }, record, next);
+      const result = await runRobotBusiness(event, 'spirit-pet.encounter-page', { pageOnly: true, eventId }, record, next);
 
       if (!result.handled) {
         const [row] = eventRows(result.data, 'events');
@@ -126,7 +126,7 @@ export default onResponse(selects, async event => {
     if (!page || (byBatch && !batchId) || args.length > (byBatch ? 3 : 1)) {
       return invalid('使用 /秘境灵宠事件 或从扫荡回执查看本批。');
     }
-    const result = await runRobotBusiness(event, 'spirit-pet.encounter-page', { batchId, page }, record, next);
+    const result = await runRobotBusiness(event, 'spirit-pet.encounter-page', { pageOnly: true, batchId, page }, record, next);
 
     if (result.handled) {
       return;

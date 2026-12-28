@@ -79,6 +79,7 @@ test('QQ 扫荡回执可打开本批灵宠事件，收取当前页并区分逃�
   const eventLink = paid.commands.find(command => command === '/秘境灵宠事件 批次 97');
   assert.ok(eventLink && free.commands.includes(eventLink));
   const list = await dispatch(eventLink);
+  assert.equal(requests.find(request => request.path.endsWith('spirit-pet.encounter-page'))?.storagePage, 'v1');
   assert.deepEqual(requests.find(request => request.path.endsWith('spirit-pet.encounter-page'))?.body.arguments, { batchId: 97, page: 1 });
   assert.match(list.text, /第 2 轮/);
   assert.ok(list.commands.includes('/查看秘境'));

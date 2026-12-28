@@ -730,7 +730,7 @@ export async function requestRobotBusiness<T>(
   const benefitPage = operation === 'account.group-benefit' && args.pageOnly === true;
 
   const storagePage = args.pageOnly === true &&
-    ['storage.props', 'storage.materials', 'spirit-pet.storage', 'spirit-pet.collection', 'spirit-pet.history'].includes(operation);
+    ['storage.props', 'storage.materials', 'spirit-pet.storage', 'spirit-pet.collection', 'spirit-pet.history', 'spirit-pet.market-sellable', 'spirit-pet.encounter-page'].includes(operation);
 
   const petLoadoutPage = (operation === 'spirit-pet.loadout-overview' || operation === 'spirit-pet.loadout-candidates') && args.pageOnly === true;
   const proposalPage = operation === 'companion.propose' && args.mode === 'friends' && args.pageOnly === true;

@@ -72,7 +72,7 @@ export async function spiritPetSell(event: GameEvent, next: Next, args: string[]
     if (!page || args.length > 2) {
       return invalid('可用 /交易上架 灵宠 列表 页码 翻页。');
     }
-    const result = await runRobotBusiness(event, 'spirit-pet.market-sellable', { page }, record, next);
+    const result = await runRobotBusiness(event, 'spirit-pet.market-sellable', { pageOnly: true, page }, record, next);
 
     if (!result.handled) {
       const data = result.data;
