@@ -13,7 +13,9 @@ const output = goTestFixture(['test', './internal/httpapi', '-run', '^TestRobotB
 }).toString();
 const previews = [...output.matchAll(/EXPOSE_CAVE_ACCEL_PREVIEW=([^|]+)\|([^|]+)\|(.+)/g)].map(match => ({ accelerator: match[1], reference: match[2], envelope: JSON.parse(match[3]) }));
 const confirmations = [...output.matchAll(/EXPOSE_CAVE_ACCEL_CONFIRM=([^|]+)\|([^|]+)\|(.+)/g)].map(match => ({ accelerator: match[1], reference: match[2], envelope: JSON.parse(match[3]) }));
-assert.equal(confirmations.length, 5);
+
+// Both item accelerators also cover a plot with exhausted stone slots.
+assert.deepEqual(confirmations.map(row => row.accelerator).sort(), ['greenBottle', 'greenBottle', 'lingfei', 'lingfei', 'ripen', 'spiritStone']);
 for (const confirmed of confirmations) test(`灵田${confirmed.accelerator}：原报价及实际结算`, async t => {
   const preview = previews.find(row => row.reference === confirmed.reference);
   assert.ok(preview);
@@ -56,6 +58,10 @@ for (const confirmed of confirmations) test(`灵田${confirmed.accelerator}：�
   for (const key of ['message', 'actualCount', 'requestedCount', 'hoursReduced', 'secondsReduced', 'spiritStoneSpent', 'immediate']) assert.equal(result.result[key], actual[key]);
   assert.ok(result.result.spiritStoneSpent <= quote.result.maxSpiritStone);
   assert.equal(result.result.plot.plotIndex, 1);
+  for (const key of ['plotIndex', 'seedName', 'cropName', 'isMature', 'remainingSeconds', 'plantedAt', 'matureAt']) {
+    assert.ok(Object.hasOwn(actual.plot, key), key);
+    assert.equal(result.result.plot[key], actual.plot[key]);
+  }
   assert.deepEqual(await call('confirm_cave_acceleration', { reference: quote.result.reference }), result);
   assert.equal(keys[1], keys[2]);
   await call('prepare_cave_acceleration', { plotIndex: 1, accelerator: confirmed.accelerator, count: 1 });
