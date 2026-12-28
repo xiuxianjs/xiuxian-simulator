@@ -229,3 +229,25 @@ test('月卡和灵脉租契日历第 2 页拒绝或异常均可刷新本页并�
     }
   }
 });
+
+test('订单展示服务端商品和支付时间，过期或已付款的原单不再恢复支付', async t => {
+  const item = { orderNo: 'N1', packageId: 1, packageName: '月卡', payAmount: 3000, status: 'PAID', payTime: '2026-12-28T10:00:00+08:00', canPay: false };
+  let order: Record<string,unknown> = item;
+  const { app, requests } = await gameFixture(t, r => r.path.endsWith('/membership.rights') ? businessEnvelope(r.bid, rightsData()) :
+    r.path.includes('/orders?') ? { items: [order], total: 1 } : order);
+  const run = async (text: string) => inspectMessage((await app.runHandler(orders, app.events.privateMessage({ text, platform: 'qq-bot' }))).messages[0].nodes);
+  const list = await run('/我的订单');
+  assert.match(list.text, /商品：月卡/);
+  assert.match(list.text, /实付：¥30.00/);
+  assert.match(list.text, /支付时间：2026-12-28 10:00:00/);
+  assert.ok(list.commands.includes('/我的订单 1') && list.commands.includes('/充值'));
+  assert.deepEqual(list.commands.slice(-5), ['/我','/属性面板','/查看主线','/我的活动','/商店']);
+  order = { ...item, payTime: null, status: 'PENDING', canPay: false };
+  const expired = await run('/继续支付 N1');
+  assert.match(expired.text, /支付入口已过期/);
+  assert.ok(!expired.commands.includes('/继续支付 N1'));
+  assert.ok(expired.commands.includes('/查询充值订单 N1'));
+  order = { ...item, status: 'PENDING', canPay: true };
+  assert.match((await run('/继续支付 N1')).text, /结果待核对/);
+  assert.ok(!requests.some(r => r.path.endsWith('/checkout')));
+});

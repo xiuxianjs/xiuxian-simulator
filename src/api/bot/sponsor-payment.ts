@@ -12,6 +12,10 @@ const asRow = (value: unknown, message: string): Row => {
 };
 
 export type BackendSponsorOrder = {
+  packageName?: string;
+  payTime?: string;
+  canPay?: boolean;
+  expiresAt?: string;
   giftRecipient?: number;
   crystalFen?: number;
   orderNo: string;
@@ -20,11 +24,13 @@ export type BackendSponsorOrder = {
   createdAt?: string;
   resolutionState?: string;
 };
-const order = (value: unknown): BackendSponsorOrder => {
+export const parsePaymentOrder = (value: unknown): BackendSponsorOrder => {
   const data = asRow(value, '支付订单响应不完整');
   const payAmount = data.payAmount;
 
   if (
+    (data.canPay !== undefined && typeof data.canPay !== 'boolean') ||
+    [data.payTime, data.expiresAt].some(time => time !== undefined && time !== null && (typeof time !== 'string' || !Number.isFinite(Date.parse(time)))) ||
     typeof data.orderNo !== 'string' ||
     !data.orderNo ||
     !Number.isSafeInteger(payAmount) ||
@@ -38,6 +44,10 @@ const order = (value: unknown): BackendSponsorOrder => {
 
   return {
     orderNo: data.orderNo,
+    ...(typeof data.packageName === 'string' ? { packageName: data.packageName } : {}),
+    ...(typeof data.payTime === 'string' ? { payTime: data.payTime } : {}),
+    ...(typeof data.expiresAt === 'string' ? { expiresAt: data.expiresAt } : {}),
+    ...(typeof data.canPay === 'boolean' ? { canPay: data.canPay } : {}),
     ...(data.giftSenderUid && typeof data.uid === 'number' && Number.isSafeInteger(data.uid) && data.uid > 0 ? { giftRecipient: data.uid } : {}),
     crystalFen: typeof data.crystalFen === 'number' ? data.crystalFen : 0,
     payAmount,
@@ -85,7 +95,7 @@ export function parseBackendSponsorCheckout(value: unknown): BackendSponsorCheck
   if (typeof data.packageName !== 'string' || !data.packageName) {
     throw new Error('支付收银台响应不完整');
   }
-  const paymentOrder = order(data.order);
+  const paymentOrder = parsePaymentOrder(data.order);
 
   if (paymentOrder.status !== 'PENDING') {
     throw new Error('新建赞助订单状态异常');
@@ -94,7 +104,7 @@ export function parseBackendSponsorCheckout(value: unknown): BackendSponsorCheck
   return { order: paymentOrder, payUrl: data.payUrl, packageName: data.packageName };
 }
 export async function getBackendSponsorPayment(bid: string, uid: number, orderNo: string): Promise<BackendSponsorOrder> {
-  return order(await requestBackend(bid, 'get_players_id_payments_orders_orderNo', { path: { id: uid, orderNo } }));
+  return parsePaymentOrder(await requestBackend(bid, 'get_players_id_payments_orders_orderNo', { path: { id: uid, orderNo } }));
 }
 export async function cancelBackendSponsorPayment(bid: string, uid: number, orderNo: string, request: BackendRequestContext): Promise<boolean> {
   const data = asRow(
@@ -317,7 +327,7 @@ export function parseBackendNormalCheckout(value: unknown): BackendSponsorChecko
   if (typeof data.packageName !== 'string' || !data.packageName) {
     throw new Error('支付收银台响应不完整');
   }
-  const paymentOrder = order(data.order);
+  const paymentOrder = parsePaymentOrder(data.order);
 
   if (paymentOrder.status !== 'PENDING') {
     throw new Error('新建充值订单状态异常');
@@ -349,7 +359,7 @@ export function parseBackendNormalCheckout(value: unknown): BackendSponsorChecko
 
 export function parseRobotSponsorPaymentState(value: unknown) {
   const data = asRow(value, '赞助支付状态响应不完整');
-  const paymentOrder = order(data.order);
+  const paymentOrder = parsePaymentOrder(data.order);
 
   if (typeof data.timedOut !== 'boolean' || (data.timedOut && typeof data.cancelled !== 'boolean')) {
     throw new Error('赞助支付状态响应不完整');
