@@ -24,6 +24,8 @@ type ProductReward = {
   soulArtifactId?: number;
 };
 type Product = {
+  number?: number;
+  remaining?: number;
   offer?: { original: number; note: string; shared?: boolean; used?: boolean; recovery?: number };
   id: string;
   currency: Currency;
@@ -33,8 +35,14 @@ type Product = {
 };
 type Sign = { crystals: number; jade: number; fullAttendanceCrystals?: number };
 type SignResult = { signs: Array<Sign | null>; boxPool?: unknown[]; boxResult?: unknown[] };
-type Task = { name: string; action: string; tiers: Array<{ count: number; jade: number }> };
+type Task = { day?: number; count?: number; jade?: number; name: string; action: string; tiers: Array<{ count: number; jade: number }> };
 type Overview = {
+  total?: number;
+  productId?: string;
+  signs?: boolean[];
+  todayCount?: number;
+  todayJade?: number;
+  unopenedCount?: number;
   springSale?: boolean;
   springNotice?: string;
   month: string;
@@ -70,6 +78,24 @@ const shop = { label: '活动商店', command: '/半月活动 商店' };
 const shopCurrencies: Currency[] = ['JADE', 'SPIRIT_CRYSTAL', 'SPIRIT_MILK'];
 // Three cards with two actions each leave room for all four footer buttons.
 const shopPageSize = 3;
+
+function halfMonthView(mode?: string, value?: string, extra?: string) {
+  const page = (raw?: string) => Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, Math.trunc(Number(raw)) || 1));
+
+  switch (mode) {
+    case '任务':
+      return `v1/tasks/${page(value)}`;
+    case '商店':
+      return `v1/shop/${page(extra)}/${shopCurrencies.find(code => currencyNames[code] === value) ?? 'JADE'}`;
+    case '兑换':
+      return `v1/buy/${page(value)}`;
+    case '补签':
+      return 'v1/makeup';
+    default:
+      return 'v1/home';
+  }
+}
+
 const shortReference = /^r1_[0-9a-z]{1,13}_hm_[0-9a-z]{1,13}_[0-9a-f]{24}$/;
 const monthPattern = /^\d{4}-\d{2}$/;
 const taskCommands: Record<string, string> = {
@@ -210,20 +236,21 @@ export default onResponse(selects, async event => {
 
     const overview = (await requestBackend(bid, 'get_players_id_half_month_activity', {
       path,
+      headers: { 'X-QQ-Half-Month': halfMonthView(mode, value, extra) },
       ...(mode === '记录' && value && monthPattern.test(value) ? { query: { month: value } } : !mode ? { query: { notice: '1' } } : {})
     })) as Overview;
 
     if (mode === '补签' || mode === '兑换') {
       const number = Number(value);
-      const product = overview.products?.[number - 1];
+      const productId = overview.productId ?? overview.products?.[number - 1]?.id;
       const makeup = mode === '补签';
 
-      if (!Number.isInteger(number) || number < 1 || (makeup ? number >= overview.day : !product)) {
+      if (!Number.isInteger(number) || number < 1 || (makeup ? number >= overview.day : !productId)) {
         return await send(errorBubble({ ...base, title: '半月活动', reason: '说明：请在活动中选择漏签日或商品', footer: [back, shop] }), false);
       }
       const quote = (await requestBackend(bid, 'post_players_id_half_month_activity_preview', {
         path,
-        body: { month: overview.month, ...(makeup ? { day: number } : { productId: product?.id }) },
+        body: { month: overview.month, ...(makeup ? { day: number } : { productId }) },
         ...writeContext(request)
       })) as Quote;
 
@@ -253,29 +280,32 @@ export default onResponse(selects, async event => {
 
     if (mode === '任务') {
       const tasks = (overview.tasks ?? (overview.task ? [overview.task] : [])).map((task, index) => {
-        const dayIndex = overview.tasks ? index : overview.day - 1;
-        const count = overview.progress.taskCounts[dayIndex];
+        const dayIndex = task.day !== undefined ? task.day - 1 : overview.tasks ? index : overview.day - 1;
+        const count = task.count ?? overview.progress.taskCounts[dayIndex];
         const maximum = task.tiers.at(-1)?.count ?? 0;
         const command = taskCommands[task.action];
 
         return {
           title: `第 ${dayIndex + 1} 天 · ${task.name}`,
           lines: [
-            `进度：${count}/${maximum} · 已获 ${overview.progress.taskJade[dayIndex]} 仙玉`,
+            `进度：${count}/${maximum} · 已获 ${task.jade ?? overview.progress.taskJade[dayIndex]} 仙玉`,
             task.tiers.map(tier => `${tier.count} 次 +${tier.jade}`).join(' / ')
           ],
           actions: count < maximum && command ? [{ label: '前往任务', command }] : []
         };
       });
-      const total = Math.max(1, Math.ceil(tasks.length / 3));
+      const count = overview.total ?? tasks.length;
+      const total = Math.max(1, Math.ceil(count / 3));
       const current = Math.min(total, Math.max(1, Math.trunc(Number(value) || 1)));
+
+      const items = overview.total === undefined ? tasks.slice((current - 1) * 3, current * 3) : tasks;
 
       return await send(
         listBubble({
           ...base,
           title: '半月活动 · 已解锁任务',
-          items: tasks.length ? tasks.slice((current - 1) * 3, current * 3) : [{ lines: ['当前没有已解锁任务'] }],
-          nav: total > 1 ? { current, total, count: tasks.length, command: '/半月活动 任务 {page}' } : undefined,
+          items: items.length ? items : [{ lines: ['当前没有已解锁任务'] }],
+          nav: total > 1 ? { current, total, count, command: '/半月活动 任务 {page}' } : undefined,
           footer: [back]
         })
       );
@@ -284,20 +314,24 @@ export default onResponse(selects, async event => {
     if (mode === '商店') {
       const currency = shopCurrencies.find(code => currencyNames[code] === value) ?? 'JADE';
       const currencyName = currencyNames[currency];
-      const products = (overview.products ?? []).map((product, index) => ({ product, index })).filter(entry => entry.product.currency === currency);
-      const total = Math.max(1, Math.ceil(products.length / shopPageSize));
+      // The command number refers to the complete enabled catalog, before filtering by currency.
+      const products = (overview.products ?? []).map((product, index) => ({ product, number: product.number ?? index + 1 }));
+      const filtered = overview.total === undefined ? products.filter(entry => entry.product.currency === currency) : products;
+      const count = overview.total ?? filtered.length;
+      const total = Math.max(1, Math.ceil(count / shopPageSize));
       const current = Math.min(total, Math.max(1, Math.trunc(Number(extra) || 1)));
-      const items = products.slice((current - 1) * shopPageSize, current * shopPageSize).map(({ product, index }) => {
-        const remaining = Math.max(0, product.limit - (overview.progress.bought[product.id] ?? 0));
+      const page = overview.total === undefined ? filtered.slice((current - 1) * shopPageSize, current * shopPageSize) : filtered;
+      const items = page.map(({ product, number }) => {
+        const remaining = product.remaining ?? Math.max(0, product.limit - (overview.progress.bought[product.id] ?? 0));
         const actions = productDetails(product.reward);
 
         if (remaining > 0) {
-          actions.unshift({ label: '兑换', command: `/半月活动 兑换 ${index + 1}` });
+          actions.unshift({ label: '兑换', command: `/半月活动 兑换 ${number}` });
         }
 
         return {
           title: `${product.reward.name} ×${product.reward.quantity}`,
-          id: index + 1,
+          id: number,
           lines: [
             ...(product.offer ? [product.offer.note] : []),
             `价格：${product.offer && product.offer.original > product.price ? product.offer.original + ' → ' : ''}${product.price} ${currencyName}／份 · ${product.offer?.shared && !product.offer.used ? '春节优惠剩余' : '本月剩余'} ${remaining}／${product.limit} 份`,
@@ -316,7 +350,7 @@ export default onResponse(selects, async event => {
               lines: [
                 ...(currency === 'JADE' ? [`余额：${overview.jade} 仙玉`] : []),
                 `时间：兑换至 ${formatGameTime(overview.endsAt, 'M 月 D 日 HH:mm')}`,
-                ...(!products.length ? ['状态：当前没有开放商品'] : [])
+                ...(!count ? ['状态：当前没有开放商品'] : [])
               ],
               actions: overview.springSale
                 ? [{ label: '年货价目', command: '/新春 年货' }, ...(currency === 'SPIRIT_CRYSTAL' ? [{ label: '补齐套装', command: '/新春 补齐' }] : [])]
@@ -324,7 +358,7 @@ export default onResponse(selects, async event => {
             },
             ...items
           ],
-          nav: total > 1 ? { current, total, count: products.length, command: `/半月活动 商店 ${currencyName} {page}` } : undefined,
+          nav: total > 1 ? { current, total, count, command: `/半月活动 商店 ${currencyName} {page}` } : undefined,
           footer: [
             ...shopCurrencies.map(code => ({ label: currencyNames[code], selected: code === currency, command: `/半月活动 商店 ${currencyNames[code]}` })),
             back
@@ -333,7 +367,8 @@ export default onResponse(selects, async event => {
       );
     }
 
-    const signed = overview.progress.signs.filter(Boolean).length;
+    const signs = overview.signs ?? overview.progress.signs;
+    const signed = signs.filter(Boolean).length;
     const lines = [
       `状态：${overview.month} · ${overview.day ? `第 ${overview.day} 天` : '未开放'}`,
       `时间：${formatGameTime(overview.startsAt, 'MM-DD HH:mm')} 至 ${formatGameTime(overview.endsAt, 'MM-DD HH:mm')}`,
@@ -348,15 +383,17 @@ export default onResponse(selects, async event => {
     if (overview.task) {
       const dayIndex = overview.day - 1;
 
+      const jade = overview.todayJade ?? overview.progress.taskJade[dayIndex];
+
       lines.push(
         '',
-        `玩法：${overview.task.name} · 进度 ${overview.progress.taskCounts[dayIndex]}`,
-        `奖励：已获 ${overview.progress.taskJade[dayIndex]} 仙玉 · ${overview.task.tiers.map(tier => `${tier.count} 次 +${tier.jade}`).join(' / ')}`
+        `玩法：${overview.task.name} · 进度 ${overview.todayCount ?? overview.progress.taskCounts[dayIndex]}`,
+        `奖励：已获 ${jade} 仙玉 · ${overview.task.tiers.map(tier => `${tier.count} 次 +${tier.jade}`).join(' / ')}`
       );
-      if (!overview.progress.signs[dayIndex]) {
+      if (!signs[dayIndex]) {
         footer.push(routine);
       }
-      const missed = overview.progress.signs.slice(0, dayIndex).flatMap((sign, index) => (sign ? [] : [index + 1]));
+      const missed = signs.slice(0, dayIndex).flatMap((sign, index) => (sign ? [] : [index + 1]));
 
       if (missed.length) {
         lines.push(`说明：漏签第 ${missed.join('、')} 天 · 补签每次 ${overview.makeupPrice} 道晶 · 发送 /半月活动 补签 天数`);
@@ -364,7 +401,7 @@ export default onResponse(selects, async event => {
       if (taskCommands[overview.task.action]) {
         footer.push({ label: '前往任务', command: taskCommands[overview.task.action] });
       }
-      if (overview.tasks?.length) {
+      if (overview.todayCount !== undefined || overview.tasks?.length) {
         footer.push({ label: '已解锁任务', command: '/半月活动 任务' });
       }
       footer.push(shop);
@@ -372,7 +409,7 @@ export default onResponse(selects, async event => {
     const availableBox = overview.unopened[0];
 
     if (availableBox && monthPattern.test(availableBox)) {
-      lines.push(`宝箱：${overview.unopened.length} 个待开启 · 发送 /半月活动 开礼盒 月份`);
+      lines.push(`宝箱：${overview.unopenedCount ?? overview.unopened.length} 个待开启 · 发送 /半月活动 开礼盒 月份`);
       footer.push({ label: '开启礼盒', command: `/半月活动 开礼盒 ${availableBox}` });
     } else {
       lines.push('宝箱：签到凑齐 7 天可获得随机礼盒');
