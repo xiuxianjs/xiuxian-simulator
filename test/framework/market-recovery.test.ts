@@ -56,7 +56,7 @@ for (const entry of cases) for (const isPrivate of [false, true]) for (const mod
     const message = result.messages[0];
     const view = inspectMessage(message.nodes);
     assert.ok(view.text.includes(entry.reason));
-    if (entry.handler === sell) {
+    if (entry.handler === sell || entry.handler === cancel) {
       assert.ok(view.commands.includes('/珍宝楼') && view.commands.includes('/我的上架'));
       assert.deepEqual(view.commands.slice(-5), ['/我','/属性面板','/查看主线','/我的活动','/商店']);
     }
@@ -213,4 +213,27 @@ test('普通上架预览与确认只提交原报价，保留取消和底栏',asy
  assert.ok(receipt.commands.includes('/我的上架'));
  assert.deepEqual(receipt.commands.slice(-5),['/我','/属性面板','/查看主线','/我的活动','/商店']);
  assert.deepEqual(requests[1].body.arguments,{mode:'sale-confirm',reference});
+});
+
+test('下架确认只提交本人报价，部分成交按服务端退款，回执丢失时只核对', async t => {
+  const reference = 'r1_1_mc_1_' + 'a'.repeat(24);
+  const preview = { listingId: 42, name: '玄铁', quantity: 3, unitPrice: 20, currency: '灵晶', fee: 5, refund: 3, category: 'item' };
+  let data: unknown = { preview, reference };
+  const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, data));
+  const run = async (text: string) => inspectMessage((await app.runHandler(cancel, app.events.privateMessage({ text, platform: 'qq-bot' }))).messages[0].nodes);
+  const page = await run('/交易下架 42');
+  assert.deepEqual(requests[0].body.arguments, { listingId: 42, referencePreview: true });
+  assert.match(page.text, /返还手续费：3 灵晶/);
+  assert.ok(page.commands.includes('/我的上架') && page.commands.includes('/我的交易记录'));
+  const command = page.commands.find(c => c.endsWith(reference));
+  assert.ok(command && [...command].length <= 80);
+  data = { receipt: { listingId: 42, itemName: '玄铁', quantity: 3, message: '下架成功', feeAmount: 3 } };
+  const receipt = await run(command);
+  assert.deepEqual(requests[1].body.arguments, { reference });
+  assert.match(receipt.text, /手续费已返还：3 灵晶/);
+  data = {};
+  const pending = await run(command);
+  assert.match(pending.text, /结果待核对/);
+  assert.ok(pending.commands.includes('/我的交易记录'));
+  assert.ok(!pending.commands.includes(command));
 });

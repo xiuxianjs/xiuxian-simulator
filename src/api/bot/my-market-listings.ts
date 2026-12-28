@@ -63,7 +63,7 @@ type MyMarketBubbleListing = Pick<
   | 'lockTag'
   | 'weightG'
   | 'spiritPet'
-> & { displayTime: string | null; attributeText?: string };
+> & { displayTime: string | null; expiresAt?: string | null; lockedUntil?: string | null; attributeText?: string };
 
 type MyMarketBubblePage = {
   items: MyMarketBubbleListing[];
@@ -97,6 +97,9 @@ export function parseMyMarketListingsBubble(data: unknown): MyMarketBubblePage {
       !Number.isSafeInteger(item.listingId) ||
       !['quantity', 'unitPriceAmount', 'totalPriceAmount'].every(k => typeof item[k] === 'number' && Number.isFinite(item[k])) ||
       !['itemCategory', 'itemCategoryLabel', 'itemName', 'currencyName', 'lockTag'].every(k => typeof item[k] === 'string') ||
+      [item.lockedUntil, item.expiresAt].some(
+        value => value !== null && value !== undefined && (typeof value !== 'string' || !Number.isFinite(Date.parse(value)))
+      ) ||
       (item.displayTime !== null && (typeof item.displayTime !== 'string' || !Number.isFinite(Date.parse(item.displayTime)))) ||
       (item.attributeText !== undefined && typeof item.attributeText !== 'string') ||
       (item.itemCategory === 'fish' && (typeof item.weightG !== 'number' || !Number.isSafeInteger(item.weightG) || item.weightG <= 0))

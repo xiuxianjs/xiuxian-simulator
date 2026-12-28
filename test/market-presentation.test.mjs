@@ -49,10 +49,15 @@ test('market preserves original full bubbles, buttons, anonymity, guide and pagi
   if(kind==='records')for(const trade of data.rows){
    expected=replaceExpectedText(expected,`ID：${trade.listingId}  时间：${dayjs(trade.created_at).format('MM-DD HH:mm')}`,`ID：${trade.listingId}  时间：${fullTime(trade.created_at)}`);
   }
-  if(kind==='my')for(const item of data.items){
-   const time=item.displayTime||item.expiresAt||item.createdAt;
-   if(time)expected=replaceExpectedText(expected,"时间：暂无","时间："+fullTime(time));
-   expected=replaceExpectedText(expected,`时间：${dayjs(time).format('MM-DD HH:mm')}`,`时间：${fullTime(time)}`);
+  if(kind==='my'){
+    const text=textOf(actual[0]);
+    for(const item of data.items){
+      assert.ok(text.includes(item.itemName));
+      assert.ok(text.includes('上架 #'+item.listingId));
+      assert.ok(text.includes('剩余数量：'+item.quantity));
+      assert.ok(text.includes(String(item.unitPriceAmount)));
+    }
+    continue;
   }
   if(kind==='list' && data.view==='browse'){
     for(const item of data.items){
@@ -65,7 +70,7 @@ test('market preserves original full bubbles, buttons, anonymity, guide and pagi
  }
 });
 test('market refusal retains original feedback bubble and ends without next',async()=>{
- for(const row of rows.filter(r=>!r.result.success)){const kind=kindOf(row.op);state.result=row.result;state.legacy={code:'LOAD_FAILED',data:{message:row.result.middleware.replies.at(-1).text}};const actual=await render(kind,command(row));assert.equal(state.calls,1);assert.equal(state.next,0);comparePanel('market', actual,await render('old_'+kind,command(row)));}
+ for(const row of rows.filter(r=>!r.result.success)){const kind=kindOf(row.op);state.result=row.result;state.legacy={code:'LOAD_FAILED',data:{message:row.result.middleware.replies.at(-1).text}};const actual=await render(kind,command(row));assert.equal(state.calls,1);assert.equal(state.next,0);if(kind==='my')assert.ok(textOf(actual[0]).includes('加载失败'));else comparePanel('market', actual,await render('old_'+kind,command(row)));}
 });
 test('market transport and invalid DTO fail once without retries; middleware delegates without business bubble',async()=>{
  for(const kind of kinds){for(const transport of [true,false]){state.transport=transport;state.result={success:true,branch:'business',data:{}};await render(kind,kind==='list'?'/珍宝楼':kind==='my'?'/我的上架':kind==='records'?'/我的交易记录':'/信誉分');assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.sent.length,1);}state.transport=false;state.result=rows.find(r=>r.op===Object.keys({'market.browse':'list','market.my-listings':'my','market.records':'records','market.credibility':'credibility'}).find(op=>kindOf(op)===kind)&&r.result.branch==='middleware').result;await render(kind,kind==='list'?'/珍宝楼':kind==='my'?'/我的上架':kind==='records'?'/我的交易记录':'/信誉分');assert.equal(state.calls,1);assert.equal(state.next,1);assert.equal(state.sent.length,0);}

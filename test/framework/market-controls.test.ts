@@ -160,7 +160,7 @@ test('珍宝楼鱼类沿用挂单行格式，查看页按挂单编号读取精�
           listingId: row.listingId, itemCategory: row.itemCategory, itemCategoryLabel: row.itemCategoryLabel,
           itemName: row.itemName, quantity: row.quantity, unitPriceAmount: row.unitPriceAmount,
           totalPriceAmount: row.unitPriceAmount * row.quantity, currencyName: row.currencyName,
-          displayTime: row.expiresAt ?? row.createdAt, weightG: row.weightG, lockTag: ''
+          expiresAt: row.expiresAt, displayTime: row.expiresAt ?? row.createdAt, weightG: row.weightG, lockTag: ''
         })),
         pagination: { currentPage: 1, totalPages: 2 }
       });
@@ -217,7 +217,7 @@ test('珍宝楼鱼类沿用挂单行格式，查看页按挂单编号读取精�
 
   assertRow(publicPage, ['【801】【鱼类】 金须鲤', '重量：1.840 kg · 境界：凡鱼', '整尾价格：500 灵晶  卖家：清霜'], '/选购 801 1');
   assertRow(publicPage, ['【802】【鱼类】 青背鲫', '重量：0.178 kg · 境界：凡鱼', '整尾价格：500 灵晶  卖家：清霜', '状态：商品仍在公示期'], '/珍宝楼 查看鱼类 802');
-  assertRow(myPage, ['【801】【鱼类】 金须鲤 ×1', '重量：1.840 kg', '单价：500 灵晶  总价：500 灵晶', '时间：2026-10-23 09:00:00'], '/交易下架 801');
+  assertRow(myPage, ['【鱼类】 金须鲤 · 上架 #801', '剩余数量：1', '重量：1.840 kg', '单价：500 灵晶  总价：500 灵晶', '到期时间：2026-10-23 09:00:00'], '/交易下架 801');
   assert.doesNotMatch(publicPage.text, /金须鲤 #801|青背鲫 #802/);
   assert.match(detailPage.text, /珍宝楼 · 鱼类详情/);
   assert.match(detailPage.text, /【801】金须鲤 #ff_a{32}/);
@@ -225,7 +225,7 @@ test('珍宝楼鱼类沿用挂单行格式，查看页按挂单编号读取精�
   assert.match(detailPage.text, /重量：1\.840 kg/);
   assert.deepEqual(detailPage.commands, ['/珍宝楼', '/我', '/属性面板', '/查看主线', '/我的活动', '/商店']);
   assert.match(publicPage.text, /【302】【丹药】 培元丹×1/);
-  assert.match(myPage.text, /【302】【丹药】 培元丹 ×1/);
+  assert.match(myPage.text, /【丹药】 培元丹 · 上架 #302/);
   assert.ok(publicPage.commands.includes('/选购 302'));
   assert.ok(publicPage.commands.includes('/珍宝楼 2'));
   assert.ok(myPage.commands.includes('/交易下架 302'));
@@ -324,4 +324,21 @@ test('商品详情按挂单编号查询，区分可购买、受限、下架和�
     assert.deepEqual(requests.at(-1)?.body.arguments,{view:'browse',projection:'bubble',listingId:302});
   }
   assert.equal(requests.length,4);
+});
+
+test('我的上架区分锁定、空页与加载失败，锁定时隐藏下架入口', async t => {
+  const locked = { ...item, totalPriceAmount: item.unitPriceAmount, lockTag: '锁定中', lockedUntil: '2026-10-23T09:00:00+08:00', displayTime: item.createdAt };
+  let data: unknown = { items: [locked], pagination: { currentPage: 1, totalPages: 1 } };
+  const { app } = await gameFixture(t, r => businessEnvelope(r.bid, data));
+  const run = async () => inspectMessage((await app.runHandler(myListings, app.events.privateMessage({ text: '/我的上架', platform: 'qq-bot' }))).messages[0].nodes);
+  const page = await run();
+  assert.match(page.text, /锁定至：2026-10-23 09:00:00/);
+  assert.ok(!page.commands.includes('/交易下架 302'));
+  assert.deepEqual(page.commands.slice(-5), ['/我','/属性面板','/查看主线','/我的活动','/商店']);
+  data = { items: [], pagination: { currentPage: 1, totalPages: 0 } };
+  assert.match((await run()).text, /暂无上架物品/);
+  data = {};
+  const failed = await run();
+  assert.match(failed.text, /加载失败/);
+  assert.ok(failed.commands.includes('/我的上架 1'));
 });

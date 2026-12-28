@@ -19,27 +19,18 @@ export default onResponse(selects, async e => {
   const page = m?.[1] ? Math.max(1, Number(m[1])) : 1;
 
   const [, next] = useEvent();
+  const frame = { isPrivate, bid, title: '我的上架' };
+  const footer = [
+    { label: '交易记录', command: '/我的交易记录' },
+    { label: '上架', command: '/交易上架' },
+    { label: '返回珍宝楼', command: '/珍宝楼' }
+  ];
   const sendFailure = async (text: string) => {
-    const md = Format.createMarkdown();
-
-    md.addText(text);
-
     await message.send(
       FormatGui({
-        isPrivate,
-        bid,
-        title: '我的上架',
-        content: md,
-        header: [
-          { label: '珍宝楼', command: '/珍宝楼' }
-          // { label: '小店', command: '/小店' } // 小店下架
-        ],
-        footer: [
-          { label: '搜索', command: '/珍宝楼 搜索' },
-          { label: '筛选', command: '/珍宝楼 筛选' },
-          { label: '记录', command: '/我的交易记录' },
-          { label: '上架', command: '/交易上架' }
-        ]
+        ...frame,
+        content: Format.createMarkdown().addText('状态：加载失败').addNewline().addText(text),
+        footer: [{ label: '刷新本页', command: '/我的上架 ' + page }, ...footer]
       })
     );
   };
@@ -62,39 +53,24 @@ export default onResponse(selects, async e => {
   const data = loaded.data;
   const contentMd = Format.createMarkdown();
 
-  if (data.items.length === 0) {
-    contentMd.addText('暂无上架物品');
-    contentMd.addNewline();
+  if (!data.items.length) {
+    const stale = data.pagination.totalPages > 0 && page > data.pagination.totalPages;
 
-    void message.send(
-      FormatGui({
-        isPrivate,
-        bid,
-        title: '我的上架',
-        content: contentMd,
-        header: [
-          { label: '珍宝楼', command: '/珍宝楼' }
-          // { label: '小店', command: '/小店' } // 小店下架
-        ],
-        footer: [
-          { label: '搜索', command: '/珍宝楼 搜索' },
-          { label: '筛选', command: '/珍宝楼 筛选' },
-          { label: '记录', command: '/我的交易记录' },
-          { label: '上架', command: '/交易上架' }
-        ]
-      })
-    );
-
-    return;
+    contentMd.addText(stale ? '本页已失效，请查看末页' : '暂无上架物品');
+    if (stale) {
+      footer.unshift({ label: '查看末页', command: '/我的上架 ' + data.pagination.totalPages });
+    }
+  } else {
+    contentMd.addText('状态：仅可下架本人未锁定的商品').addNewline();
   }
 
   data.items.forEach(it => {
     const totalPrice = it.totalPriceAmount;
     const typeLabel = it.itemCategoryLabel;
-    const lockTag = it.lockTag;
+    const locked = Boolean(it.lockTag) || Boolean(it.lockedUntil);
     const fish = it.itemCategory === 'fish';
     const time = formatGameTime(it.displayTime);
-    const lines = [`【${it.listingId}】【${typeLabel}】 ${it.itemName}${it.spiritPet ? '' : ` ×${it.quantity}`}${lockTag}`];
+    const lines = [`【${typeLabel}】 ${it.itemName} · 上架 #${it.listingId}`, `剩余数量：${it.quantity}`];
 
     if (it.spiritPet) {
       lines.push(...marketSpiritPetLines(it.spiritPet, true));
@@ -109,31 +85,23 @@ export default onResponse(selects, async e => {
       ? `售价：${totalPrice} ${it.currencyName}`
       : `单价：${it.unitPriceAmount} ${it.currencyName}  总价：${totalPrice} ${it.currencyName}`;
 
-    lines.push(price, `时间：${time}`);
-    contentMd.addBlockquote(createQuoteMarkdown(lines, [{ label: '下架', command: `/交易下架 ${it.listingId}`, autoEnter: fish ? false : undefined }]));
+    lines.push(price, `${it.expiresAt ? '到期' : '上架'}时间：${time}`);
+    if (locked) {
+      lines.push(it.lockedUntil ? '锁定至：' + formatGameTime(it.lockedUntil) : '锁定中');
+    }
+    contentMd.addBlockquote(createQuoteMarkdown(lines, locked ? [] : [{ label: '下架', command: `/交易下架 ${it.listingId}` }]));
   });
 
-  void message.send(
+  await message.send(
     FormatGui({
-      isPrivate,
-      bid,
-      title: '我的上架',
+      ...frame,
       content: contentMd,
-      nav: {
-        current: data.pagination.currentPage,
-        total: data.pagination.totalPages,
-        command: '/我的上架 {page}'
-      },
+      nav: data.items.length ? { current: data.pagination.currentPage, total: data.pagination.totalPages, command: '/我的上架 {page}' } : undefined,
       header: [
-        { label: '珍宝楼', command: '/珍宝楼' }
-        // { label: '小店', command: '/小店' } // 小店下架
-      ],
-      footer: [
         { label: '搜索', command: '/珍宝楼 搜索' },
-        { label: '筛选', command: '/珍宝楼 筛选' },
-        { label: '记录', command: '/我的交易记录' },
-        { label: '上架', command: '/交易上架' }
-      ]
+        { label: '筛选', command: '/珍宝楼 筛选' }
+      ],
+      footer
     })
   );
 });
