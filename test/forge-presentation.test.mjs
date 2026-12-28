@@ -50,12 +50,12 @@ test('forge commands use exactly one business request with explicit arguments', 
     ['/确认打造 signed-token', 'forge.confirm', { token: 'signed-token' }, fixture.result],
     ['/锻造进阶 0', 'forge.advance', { expectedLevel: 0 }, fixture.overview],
     ['/学习锻造图纸', 'forge.learn', {}, fixture.overview],
-    ['/锻造记录 2', 'forge.history', { page: 2 }, fixture.history],
+    ['/锻造记录 2', 'forge.history', { page: 2, summary: true }, fixture.history],
     ['/委托锻造 1 1 7', 'forge.order-preview', { crafterId: 1, recipeId: 1, fee: 7 }, fixture.orderPreview],
     ['/确认锻造委托 signed-token', 'forge.order-create', { token: 'signed-token' }, fixture.orderCreated],
     ['/接取锻造委托 1', 'forge.order-accept', { orderId: 1 }, fixture.orderDelivered],
     ['/取消锻造委托 1', 'forge.order-cancel', { orderId: 1 }, { ...fixture.orderCreated, status: 'cancelled', canCancel: false }],
-    ['/锻造委托', 'forge.orders', { page: 1 }, fixture.orders]
+    ['/锻造委托', 'forge.orders', { page: 1, summary: true }, fixture.orders]
   ];
   for (const [text, op, args, data] of cases) for (const isPrivate of [false, true]) {
     await render(text, data, { isPrivate });
@@ -386,5 +386,22 @@ test('completed assessment links to same-stage positive experience recipes, incl
   for (const state of [{ assessmentDone: 2 }, { exp: 120 }, { nextTitle: '' }]) {
     const out = await render('/我的锻造', { ...overview, ...state });
     assert.ok(!out.includes('/锻造图纸 练习'));
+  }
+});
+
+test('forge list summaries render the same bubbles and detail requests stay on the page', async () => {
+  const history = { ...fixture.history, summary: true, items: fixture.history.items.map(({ result: { craftId, name, crafter, tutorial, expGained }, exists, owned }) => ({ craftId, name, crafter, tutorial, expGained, exists, owned })) };
+  const orders = { ...fixture.orders, items: [...fixture.orders.items, fixture.orderDelivered] };
+  const summary = { ...orders, summary: true, items: orders.items.map(({ id, ownerId, ownerName, crafterId, crafterName, status, name, fee, spiritStoneCost, refundPending = false }) => ({ id, ownerId, ownerName, crafterId, crafterName, status, name, fee, spiritStoneCost, refundPending })) };
+  for (const [label, op, full, compact, id] of [
+    ['锻造记录', 'forge.history', fixture.history, history, history.items[0].craftId],
+    ['锻造委托', 'forge.orders', orders, summary, summary.items[0].id]
+  ]) {
+    for (const uid of [1, 2]) {
+      assert.equal(await render('/' + label, compact, { uid }), await render('/' + label, full, { uid }));
+      const detail = '/' + label + '详情 ' + id + ' 1';
+      assert.equal(await render(detail, { ...full, items: full.items.slice(0, 1) }, { uid }), await render(detail, full, { uid }));
+      assert.deepEqual(state.calls, [{ op, args: { page: 1, detailId: id } }]);
+    }
   }
 });

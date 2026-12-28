@@ -24,7 +24,9 @@ import {
   type ForgeRecipe,
   type ForgePreview,
   type ForgeResult,
-  type ForgeHistory
+  type ForgeOrderRow,
+  parseForgeHistoryList,
+  parseForgeOrderList
 } from '@src/api/schemas/forge';
 
 function earlyForgeProgress(p: ForgePreview): string[] {
@@ -210,12 +212,12 @@ export default onResponse(selects, async e => {
       );
     }
   }
-  function showOrder(o: ForgeOrder, page?: number) {
+  function showOrder(o: ForgeOrder | ForgeOrderRow, page?: number) {
     const status = o.refundPending
       ? '已到期，待退款'
       : { pending: '待接单', delivered: '已交付', cancelled: '已取消并退款', expired: '已到期并退款' }[o.status];
 
-    const summary = page !== undefined;
+    const summary = page !== undefined || !('materials' in o);
     const refunded = o.status === 'cancelled' || o.status === 'expired';
     const owner = o.ownerId === e.uid;
 
@@ -240,7 +242,7 @@ export default onResponse(selects, async e => {
         ]
       )
     );
-    if (o.result && !summary) {
+    if (!summary && o.result) {
       showResult(o.result, false, true, true);
     }
   }
@@ -563,7 +565,7 @@ export default onResponse(selects, async e => {
           content.addText('图纸暂不可查看');
         }
       } else if (command === '锻造委托详情') {
-        const response = await runRobotBusiness(e, 'forge.orders', { page }, parseForgeOrders, next, feedback);
+        const response = await runRobotBusiness(e, 'forge.orders', { page, detailId: id }, parseForgeOrders, next, feedback);
 
         if (response.handled) {
           return;
@@ -578,7 +580,7 @@ export default onResponse(selects, async e => {
           content.addText('委托列表已更新，请重新查看。');
         }
       } else {
-        const response = await runRobotBusiness(e, 'forge.history', { page }, parseForgeHistory, next, feedback);
+        const response = await runRobotBusiness(e, 'forge.history', { page, detailId: id }, parseForgeHistory, next, feedback);
 
         if (response.handled) {
           return;
@@ -769,7 +771,7 @@ export default onResponse(selects, async e => {
 
         return;
       }
-      const response = await runRobotBusiness(e, 'forge.orders', { page }, parseForgeOrders, next, feedback);
+      const response = await runRobotBusiness(e, 'forge.orders', { page, summary: true }, parseForgeOrderList, next, feedback);
 
       if (response.handled) {
         return;
@@ -829,12 +831,12 @@ export default onResponse(selects, async e => {
 
         return;
       }
-      const response = await runRobotBusiness(e, 'forge.history', { page }, parseForgeHistory, next, feedback);
+      const response = await runRobotBusiness(e, 'forge.history', { page, summary: true }, parseForgeHistoryList, next, feedback);
 
       if (response.handled) {
         return;
       }
-      const v: ForgeHistory = response.data;
+      const v = response.data;
 
       title = '锻造记录';
       footer = [
@@ -845,11 +847,11 @@ export default onResponse(selects, async e => {
         content.addBlockquote(
           createQuoteMarkdown(
             [
-              `【${item.result.craftId}】${item.result.name}${item.result.tutorial ? ' · 教学作品' : ''}`,
-              `匠师：${item.result.crafter}${item.result.tutorial ? '' : ` · 经验 +${item.result.expGained}`}`,
+              `【${item.craftId}】${item.name}${item.tutorial ? ' · 教学作品' : ''}`,
+              `匠师：${item.crafter}${item.tutorial ? '' : ` · 经验 +${item.expGained}`}`,
               ...(!item.exists ? ['装备已不存在'] : !item.owned ? ['已转手'] : [])
             ],
-            [{ label: '详情', command: `/锻造记录详情 ${item.result.craftId} ${v.page}` }]
+            [{ label: '详情', command: `/锻造记录详情 ${item.craftId} ${v.page}` }]
           )
         );
       });

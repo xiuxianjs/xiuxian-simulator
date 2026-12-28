@@ -279,9 +279,10 @@ test('炼器师职业页显示天工，图谱、记录和指引保留各自入�
     equippedTools: [{ typeName: '炼器台', name: '测试炼器台', grade: '一阶' }],
     unlockedSets: ['匠铁', '追风套装']
   };
+  let historyReads = 0;
   const { app, requests } = await gameFixture(t, request => {
     if (request.path.endsWith('/forge.history')) {
-      assert.deepEqual(request.body.arguments, { page: 1 });
+      assert.deepEqual(request.body.arguments, historyReads++ === 0 ? { page: 1, summary: true } : { page: 1, detailId: 2 });
 
       return businessEnvelope(request.bid, fixtures.history);
     }

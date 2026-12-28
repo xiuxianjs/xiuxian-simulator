@@ -397,3 +397,43 @@ export function parseForgeOrders(value: unknown): ForgeOrders {
 
   return value as ForgeOrders;
 }
+
+type ForgeHistoryRow = Pick<ForgeResult, 'craftId' | 'name' | 'crafter' | 'tutorial' | 'expGained'> & { exists: boolean; owned: boolean };
+export type ForgeOrderRow = Pick<ForgeOrder, 'id' | 'ownerId' | 'ownerName' | 'crafterId' | 'crafterName' | 'name' | 'status' | 'fee' | 'spiritStoneCost' | 'refundPending'>;
+type ForgePage<T> = { page: number; hasMore: boolean; items: T[] };
+
+export function parseForgeHistoryList(value: unknown): ForgePage<ForgeHistoryRow> {
+  const row = fields(value, [], ['page'], ['hasMore']);
+
+  if (row.summary !== true) {
+    const full = parseForgeHistory(value);
+
+    return { ...full, items: full.items.map(({ result, owned, exists }) => ({ ...result, owned, exists })) };
+  }
+  for (const item of array(row.items)) {
+    fields(item, ['name', 'crafter'], ['craftId', 'expGained'], ['tutorial', 'owned', 'exists']);
+  }
+
+  return value as ForgePage<ForgeHistoryRow>;
+}
+
+export function parseForgeOrderList(value: unknown): ForgePage<ForgeOrderRow> {
+  const row = fields(value, [], ['page'], ['hasMore']);
+
+  if (row.summary !== true) {
+    return parseForgeOrders(value);
+  }
+  for (const item of array(row.items)) {
+    const o = fields(item, ['ownerName', 'crafterName', 'status', 'name'], ['id', 'ownerId', 'crafterId', 'fee', 'spiritStoneCost'], ['refundPending']);
+
+    if (!['pending', 'delivered', 'cancelled', 'expired'].includes(String(o.status)) || (o.refundPending && o.status !== 'pending')) {
+      throw new Error('锻造委托状态无效');
+    }
+    if (['id', 'ownerId', 'crafterId'].some(key => Number(o[key]) <= 0) || o.ownerId === o.crafterId) {
+      throw new Error('锻造委托数据无效');
+    }
+    validateEscrowTotal(o.spiritStoneCost, o.fee);
+  }
+
+  return value as ForgePage<ForgeOrderRow>;
+}
