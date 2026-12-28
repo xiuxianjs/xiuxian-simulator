@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, mock, test } from 'node:test';
 import { ResultCode, shutdownLogger } from 'alemonjs';
 import { inspectMessage } from 'alemonjs/testing';
+import ranking from '../../src/response/shop/playerShop/ranking/res';
 import visit from '../../src/response/shop/playerShop/visit/res';
 import { businessEnvelope, gameFixture } from './fixture';
 
@@ -40,4 +41,28 @@ test('逛店使用精简响应并保留余额、按钮和翻页', async t => {
   assert.ok(inspectMessage(compact).commands.includes('/选购 42'));
   assert.ok(inspectMessage(compact).commands.includes('/逛店 2 3'));
   assert.ok(requests.every(req => (req.body.arguments as Record<string, unknown>).projection === 'bubble'));
+});
+
+test('小店热度榜按页请求兼容完整榜单和越界页', async t => {
+  let data: unknown;
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, data));
+
+  for (const [total, requested] of [[0, 1], [6, 2], [13, 99], [20, 4]]) {
+    const rows = Array.from({ length: total }, (_, i) => ({
+      rank: i + 1, shopName: '小店' + i, ownerName: '店主', heatScore: 12, totalSales: 4, levelName: '良品商号'
+    }));
+    const event = app.events.privateMessage({ text: `/小店排行 ${requested}`, platform: 'qq-bot' });
+
+    data = rows;
+    const old = await app.runHandler(ranking, event);
+    const offset = Math.max(0, Math.min(requested, Math.ceil(total / 5)) - 1) * 5;
+
+    data = { items: rows.slice(offset, offset + 5), total };
+    const next = await app.runHandler(ranking, event);
+
+    assert.equal(requests.at(-1)?.listPage, `v1/${Math.min(4, requested)}`);
+    assert.deepEqual(requests.at(-1)?.body.arguments, {});
+    assert.deepEqual(next.messages[0].nodes, old.messages[0].nodes);
+    assert.ok(inspectMessage(next.messages[0].nodes).text.includes(total ? '小店' + offset : '暂无店铺上榜'));
+  }
 });

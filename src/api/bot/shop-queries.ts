@@ -60,6 +60,23 @@ export async function getBackendShopRanking(bid: string | undefined, topN: numbe
   return parseBackendShopRanking(await requestBackend(bid, 'get_market_shops_ranking', { query: { topN: Math.min(50, Math.max(1, topN)) } }));
 }
 
+export function parseShopRankingPage(value: unknown, requested: number) {
+  const legacy = Array.isArray(value);
+  const result = legacy ? { items: value, total: value.length } : record(value);
+  const total = number(result.total);
+  const totalPages = Math.max(1, Math.ceil(total / 5));
+  const page = Math.min(requested, totalPages);
+  const rows = parseBackendShopRanking(result.items);
+  const offset = (page - 1) * 5;
+  const ranking = legacy ? rows.slice(offset, offset + 5) : rows;
+
+  if (total < 0 || total > 20 || ranking.length !== Math.min(5, total - offset)) {
+    throw new Error('小店排行分页数据不完整');
+  }
+
+  return { ranking, totalPages, page };
+}
+
 export function parseBackendShopRanking(result: unknown) {
   if (!Array.isArray(result)) {
     throw new Error('查询接口缺少列表');

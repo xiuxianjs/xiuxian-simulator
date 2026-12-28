@@ -1,6 +1,6 @@
 import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
-import { parseBackendShopRanking } from '@src/api/bot/shop-queries';
+import { parseShopRankingPage } from '@src/api/bot/shop-queries';
 import { backToRankings, rankingEntry } from '@src/response/leaderboard/view';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
@@ -41,7 +41,9 @@ export default onResponse(selects, async e => {
   };
 
   try {
-    const loaded = await runRobotBusiness(e, 'player-shop.ranking', {}, parseBackendShopRanking, next, async reply => {
+    const token = (e.MessageText ?? '').trim().split(/\s+/).at(-1) ?? '';
+    const requested = /^\d+$/.test(token) ? Math.min(4, Math.max(1, Number(token))) : 1;
+    const loaded = await runRobotBusiness(e, 'player-shop.ranking', { page: requested, pageOnly: true }, data => parseShopRankingPage(data, requested), next, async reply => {
       await sendFailure(reply.text);
     });
 
@@ -49,7 +51,7 @@ export default onResponse(selects, async e => {
       return;
     }
 
-    const ranking = loaded.data;
+    const { ranking, totalPages, page } = loaded.data;
     const contentMd = Format.createMarkdown();
 
     if (ranking.length === 0) {
@@ -71,11 +73,7 @@ export default onResponse(selects, async e => {
       return;
     }
 
-    const token = (e.MessageText ?? '').trim().split(/\s+/).at(-1) ?? '';
-    const totalPages = Math.max(1, Math.ceil(ranking.length / 5));
-    const page = Math.min(/^\d+$/.test(token) ? Math.max(1, Number(token)) : 1, totalPages);
-
-    ranking.slice((page - 1) * 5, page * 5).forEach(item => {
+    ranking.forEach(item => {
       contentMd.addBlockquote(
         rankingEntry(item.rank, {
           title: item.shopName,
