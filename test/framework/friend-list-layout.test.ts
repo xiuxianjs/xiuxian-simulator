@@ -56,9 +56,9 @@ test('好友申请按有效申请分页，处理按钮使用申请编号，查�
   const rows = Array.from({ length: 6 }, (_, i) => ({ ...application, id: 101 + i, fromUserId: 12 + i }));
   const { app, requests } = await gameFixture(t, request => mode === 'error'
     ? businessEnvelope(request.bid, undefined, [{ title: '', heading: '', text: '内部诊断占位词', advice: [], buttons: [] }])
-    : businessEnvelope(request.bid, { access, data: mode === 'empty' ? [] : rows }));
+    : businessEnvelope(request.bid, { access, data: mode === 'empty' ? [] : mode === 'page' ? { total: rows.length, items: rows.slice(5) } : rows }));
   await app.mount({ responseRouter: app.run(createGameRouter).router });
-  for (const state of ['list', 'empty', 'error']) {
+  for (const state of ['list', 'page', 'empty', 'error']) {
     mode = state;
     const result = await app.dispatch(app.events.privateMessage({ text: '/好友申请 2', platform: 'qq-bot' }));
     assert.deepEqual(result.errors, []);
@@ -66,7 +66,8 @@ test('好友申请按有效申请分页，处理按钮使用申请编号，查�
     const view = inspectMessage(result.messages[0].nodes);
     assert.deepEqual(view.commands.slice(-5), globalNavigationCommands);
     assert.ok(view.commands.includes('/我的好友'));
-    if (state === 'list') {
+    if (state === 'list' || state === 'page') {
+      assert.match(view.text, /6 条待处理结交申请/);
       assert.match(view.text, /青禾 #17/);
       assert.match(view.text, /申请编号：106/);
       assert.match(view.text, /申请时间：2026-12-18 16:30:00/);
@@ -77,7 +78,8 @@ test('好友申请按有效申请分页，处理按钮使用申请编号，查�
       assert.doesNotMatch(view.text, /内部诊断占位词/);
       assert.ok(!view.commands.some(command => /同意结交|拒绝结交/.test(command)));
     }
+    assert.equal(requests.at(-1)?.listPage, 'v1/2');
     assert.deepEqual(requests.at(-1)?.body.arguments, {});
   }
-  assert.equal(requests.length, 3);
+  assert.equal(requests.length, 4);
 });

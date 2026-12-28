@@ -8,26 +8,8 @@ import { sendFifthLayerLockedPage } from '@src/response/access/fifthLayer';
 import { selects } from '@src/response/config';
 import { buildBubble } from '@src/response/presentation';
 import { isPrivateEvent } from '@src/utils/privateEvent';
-import { PAGE_SIZE } from '@src/constants';
 import { onResponse, useEvent } from 'alemonjs';
-import { backToFriends, friendQueryFailure } from '../queryView';
-
-function blocklistPage(value: unknown, page: number) {
-  const legacy = Array.isArray(value);
-  const data = value as { total: number; items: unknown };
-  const rows = parseBackendBlocklist(legacy ? value : data.items);
-  const count = legacy ? rows.length : data.total;
-  const total = Math.max(1, Math.ceil(count / PAGE_SIZE));
-  const current = Math.min(page, total);
-  const start = (current - 1) * PAGE_SIZE;
-  const items = legacy ? rows.slice(start, start + PAGE_SIZE) : rows;
-
-  if (!Number.isSafeInteger(count) || count < 0 || items.length !== Math.min(PAGE_SIZE, count - start)) {
-    throw new Error('黑名单分页数据不完整');
-  }
-
-  return { items, count, total, current };
-}
+import { backToFriends, friendQueryFailure, friendQueryPage } from '../queryView';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -44,7 +26,7 @@ export default onResponse(selects, async e => {
       e,
       'friends.blocklist',
       { pageOnly: true, page },
-      data => parseGuardedSocialQuery(data, value => blocklistPage(value, page)),
+      data => parseGuardedSocialQuery(data, value => friendQueryPage(value, page, parseBackendBlocklist)),
       next,
       failure.render,
       undefined,

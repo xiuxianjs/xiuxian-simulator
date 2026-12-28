@@ -7,9 +7,8 @@ import { sendFifthLayerLockedPage } from '@src/response/access/fifthLayer';
 import { selects } from '@src/response/config';
 import { buildBubble } from '@src/response/presentation';
 import { isPrivateEvent } from '@src/utils/privateEvent';
-import { PAGE_SIZE } from '@src/constants';
 import { onResponse, useEvent } from 'alemonjs';
-import { backToFriends, friendQueryFailure } from '../queryView';
+import { backToFriends, friendQueryFailure, friendQueryPage } from '../queryView';
 
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -27,8 +26,8 @@ export default onResponse(selects, async e => {
     result = await runRobotBusiness(
       e,
       'friends.requests',
-      {},
-      data => parseGuardedSocialQuery(data, parseBackendFriendRequests),
+      { pageOnly: true, page },
+      data => parseGuardedSocialQuery(data, value => friendQueryPage(value, page, parseBackendFriendRequests)),
       next,
       failure.render,
       undefined,
@@ -40,23 +39,22 @@ export default onResponse(selects, async e => {
     return;
   }
   if (result.handled) { return; }
-  const { access, data: requests } = result.data;
+  const { access, data: pending } = result.data;
 
   if (!access.ok) {
     sendFifthLayerLockedPage({ bid, isPrivate, message, title: frame.title, realmName: access.realmName });
 
     return;
   }
-  if (!requests) { return; }
-  const total = Math.max(1, Math.ceil(requests.length / PAGE_SIZE));
-  const current = Math.min(page, total);
+  if (!pending) { return; }
+  const { items, count, total, current } = pending;
 
   await message.send(
     buildBubble({
       ...frame,
       sections: [
-        { lines: [requests.length ? `状态：${requests.length} 条待处理结交申请。` : '状态：暂无待处理的结交申请。', '说明：申请自提交起1小时内有效。'] },
-        ...requests.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE).map(request => ({
+        { lines: [count ? `状态：${count} 条待处理结交申请。` : '状态：暂无待处理的结交申请。', '说明：申请自提交起1小时内有效。'] },
+        ...items.map(request => ({
           title: request.fromUserName,
           id: request.fromUserId,
           lines: [
@@ -73,7 +71,7 @@ export default onResponse(selects, async e => {
           ]
         }))
       ],
-      nav: total > 1 ? { current, total, count: requests.length, command: '/好友申请 {page}' } : undefined,
+      nav: total > 1 ? { current, total, count, command: '/好友申请 {page}' } : undefined,
       footer: [[{ label: '刷新申请', command: `/好友申请 ${current}` }], [backToFriends]]
     })
   );

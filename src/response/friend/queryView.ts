@@ -1,3 +1,4 @@
+import { PAGE_SIZE } from '@src/constants';
 import { appendMiddlewareAdvice, sendMiddlewareReply } from '@src/response/middlewareReply';
 import { friendRecoveryTips } from '@src/response/friendRecovery';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
@@ -12,6 +13,23 @@ import type { RobotMiddlewareReply } from '@src/api/bot/middleware-entry';
 export const backToFriends = { label: '返回我的好友', command: '/我的好友' };
 export const backToSocial = { label: '返回社交', command: '/更多 社交' };
 export const friendRequests = { label: '好友申请', command: '/好友申请' };
+
+export function friendQueryPage<T>(value: unknown, page: number, parse: (rows: unknown) => T[]) {
+  const legacy = Array.isArray(value);
+  const data = value as { total: number; items: unknown };
+  const rows = parse(legacy ? value : data.items);
+  const count = legacy ? rows.length : data.total;
+  const total = Math.max(1, Math.ceil(count / PAGE_SIZE));
+  const current = Math.min(page, total);
+  const start = (current - 1) * PAGE_SIZE;
+  const items = legacy ? rows.slice(start, start + PAGE_SIZE) : rows;
+
+  if (!Number.isSafeInteger(count) || count < 0 || items.length !== Math.min(PAGE_SIZE, count - start)) {
+    throw new Error('社交列表分页数据不完整');
+  }
+
+  return { items, count, total, current };
+}
 
 export function friendQueryFailure(
   event: GameEvent,
