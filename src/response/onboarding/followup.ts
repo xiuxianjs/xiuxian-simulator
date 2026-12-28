@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto';
+import { trackAction } from '@src/analytics';
+import { lessonFlow } from './telemetry';
 import { guideText } from './aiNarration';
 import { Format, markdownToPlainText, type FormatMarkDown } from 'alemonjs';
 import type { RobotBusinessFollowup } from '@src/api/bot/robot-business';
@@ -11,6 +14,22 @@ import { hasBoundReturnChoices, onboardingKeyboard } from './keyboard';
 import { createOnboardingMenu, menuPageFallback } from './menu-pages';
 import { section } from '../presentation';
 
+// Only passive directory reminders are coalesced. Returning false preserves
+// the normal settlement bubble, including its caller's post-delivery hook.
+const deliveredMenus = new Map<string, number>();
+const sendingMenus = new Set<string>();
+const reminderWindow = 30 * 60_000;
+
+function menuKey(event: GameEvent, followup: RobotBusinessFollowup) {
+  const view = followup.onboarding;
+
+  if (!view?.branchMenu || view.phase !== 'milestone.soul-path' || followup.onboardingPending || !event.BotId || !event.UserId) {
+    return;
+  }
+
+  return JSON.stringify([event.Platform, event.BotId, event.UserId, event.uid, view.phase, view.version]);
+}
+
 // Optional guidance travels with the committed business response. This renderer
 // cannot request or settle gameplay. Active milestone views attach their
 // existing Context; completed return views stay outside the teaching Context.
@@ -21,6 +40,44 @@ export async function sendOnboardingFollowup(
   receipt: FormatMarkDown,
   afterDelivery?: Parameters<typeof sendTeachingMessage>[3]
 ): Promise<boolean> {
+  const key = menuKey(event, followup);
+
+  if (!key) {
+    return renderFollowup(event, followup, title, receipt, afterDelivery);
+  }
+  if (sendingMenus.has(key) || (deliveredMenus.get(key) ?? 0) > Date.now()) {
+    if (event.uid) {
+      trackAction(event.uid, 'onboarding_reminder_suppressed', '教学/milestone.soul-path', 'success', followup.onboarding!.version, {
+        ...lessonFlow,
+        source: 'followup',
+        reason: sendingMenus.has(key) ? 'sending' : 'recent'
+      });
+    }
+
+    return false;
+  }
+  sendingMenus.add(key);
+  try {
+    return await renderFollowup(event, followup, title, receipt, afterDelivery, () => {
+      if (deliveredMenus.size >= 2000) {
+        deliveredMenus.delete(deliveredMenus.keys().next().value!);
+      }
+      deliveredMenus.set(key, Date.now() + reminderWindow);
+    });
+  } finally {
+    sendingMenus.delete(key);
+  }
+}
+
+async function renderFollowup(
+  event: GameEvent,
+  followup: RobotBusinessFollowup,
+  title: string,
+  receipt: FormatMarkDown,
+  afterDelivery?: Parameters<typeof sendTeachingMessage>[3],
+  onRendered?: () => void
+): Promise<boolean> {
+  const receiptId = randomUUID();
   const directory = followup.onboarding?.branchMenu ? createOnboardingMenu(followup.onboarding, event) : undefined;
   const view = directory?.view ?? followup.onboarding;
 
@@ -48,7 +105,7 @@ export async function sendOnboardingFollowup(
   const active = !pending && (view.status === 'active' || view.status === 'soft');
 
   if (active) {
-    listenOnboarding(view, event.uid);
+    listenOnboarding(view, event.uid, receiptId);
   }
   const native = !pending && !view.branchMenu && event.Platform === 'qq-bot' && (active || hasBoundReturnChoices(view));
   const bubble = FormatGui({
@@ -82,7 +139,10 @@ export async function sendOnboardingFollowup(
     afterDelivery,
     pending ? 'pending' : view.phase,
     undefined,
-    pending ? undefined : view
+    pending ? undefined : view,
+    receiptId,
+    'followup',
+    onRendered
   );
 
   return true;

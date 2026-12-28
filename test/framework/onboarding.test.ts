@@ -292,7 +292,7 @@ test('分支玩法交接保存进度后关闭教学 Context，真实入口不再
   assert.equal(entered.messages.length, 0);
 });
 
-test('境界教学允许未列入教学动作的真实游戏指令继续事件链', async t => {
+for (const phase of ['chapter','milestone.meridians']) test(phase+' 允许未列入教学动作的真实游戏指令继续事件链', async t => {
   configureOnboardingCommandMatcher(event => event.MessageText === '/冲脉');
   t.after(() => configureOnboardingCommandMatcher(undefined));
   const { app, requests } = await gameFixture(t, () => { throw new Error('Optional teaching must not intercept gameplay'); });
@@ -304,7 +304,7 @@ test('境界教学允许未列入教学动作的真实游戏指令继续事件�
   });
   await app.mount({ responseRouter: downstream.define }, undefined, 'game-route');
   const event = app.events.groupMessage({ text: '/继续引导', platform: 'qq-bot' });
-  await app.invoke(event, () => showOnboarding(event as GameEvent, { ...initial, phase: 'milestone.meridians' }));
+  await app.invoke(event, () => showOnboarding(event as GameEvent, { ...initial, phase }));
   const result = await app.dispatch(app.events.groupMessage({ text: '/冲脉', platform: 'qq-bot' }));
   assert.equal(result.messages[0].text, '原玩法事件链已执行');
   assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
@@ -609,11 +609,11 @@ test('引气后签到与查看首章自动发送，教学指令只上报一次�
   assert.equal(choices.find(b => b.options?.data === '/查看主线 1')?.options?.autoEnter, true);
   configureOnboardingCommandMatcher(event => event.MessageText === '/冲脉');
   t.after(() => configureOnboardingCommandMatcher(undefined));
-  const blocked = await app.dispatch(message('/冲脉'));
-  assert.equal(blocked.context.claimed, true);
-  assert.equal(attempts, 4);
-  assert.equal(blocked.messages.length, 2);
-  assert.deepEqual(requests.map(r => r.path.split('/').at(-1)), ['onboarding.view', 'onboarding.action', 'onboarding.view']);
+  const ordinary = await app.dispatch(message('/冲脉'));
+  // Context matched, then passed the command to the ordinary router.
+  assert.equal(attempts, 2);
+  assert.equal(ordinary.messages.length, 0);
+  assert.deepEqual(requests.map(r => r.path.split('/').at(-1)), ['onboarding.view', 'onboarding.action']);
   t.mock.timers.tick(8000);
   await new Promise<void>(resolve => setImmediate(resolve));
   assert.deepEqual(batches.filter(e => e.feature_name).map(e => [e.feature_name, e.uid, e.success]), [['签到', 1, true]]);
@@ -626,10 +626,6 @@ test('引气后签到与查看首章自动发送，教学指令只上报一次�
     ['onboarding_screen','教学/chapter','success',1], ['onboarding_button_render','教学/chapter','success',1],
     ['onboarding_bubble_delivery', '教学/chapter', 'fail', 1],
     ['onboarding_text_delivery', '教学/chapter', 'success', 1],
-    ['onboarding_blocked', '教学/chapter', 'fail', 1],
-    ['onboarding_screen','教学/chapter','success',1], ['onboarding_button_render','教学/chapter','success',1],
-    ['onboarding_bubble_delivery', '教学/chapter', 'fail', 1],
-    ['onboarding_text_delivery', '教学/chapter', 'fail', 1]
   ]);
   assert.ok(!JSON.stringify(batches).includes('private-reason'));
 });
@@ -802,7 +798,7 @@ test('V3 暂离接续后五步直达首突，明细只读，逐屏核对实际�
   const details=(name:string)=>batches.filter(e=>e.action===name).map(e=>JSON.parse(String(e.detail)));
   const renders=details('onboarding_button_render');
   assert.equal(renders.length,9);
-  assert.ok(renders.every(row=>row.flow===3 && row.revision==='3.1' && row.renderedActions===row.expectedActions && row.rendered>=2));
+  assert.ok(renders.every(row=>row.flow===3 && row.revision==='3.2' && row.renderedActions===row.expectedActions && row.rendered>=2));
   assert.equal(renders[1].renderedActions,1);
   assert.deepEqual(renders.map(r=>r.receiptId),details('onboarding_bubble_delivery').map(r=>r.receiptId));
   assert.deepEqual(details('onboarding_button_action').map(d=>d.screen),screens.slice(0,-1));
@@ -872,4 +868,54 @@ test('V3.1 普通玩法回执按玩家核对和去重，不混入教学点击',a
   t.mock.timers.tick(8000);
   await new Promise<void>(resolve=>setImmediate(resolve));
   assert.deepEqual(batches.filter(e=>e.action==='onboarding_external_step').map(e=>[e.uid,e.category]),[[1,'教学/checkin']]);
+});
+
+test('V3.2 道途追加提醒按角色和版本去重，主动查看不受限，失败可重试',async t=>{
+  const { app }=await gameFixture(t,()=>assert.fail(),200,{analytics_api_url:'https://analytics.invalid',analytics_api_key:'offline-key'});
+  await app.mount({responseContent:onboardingContent});
+  const batches=captureTeachingEvents(t);
+  const menu:OnboardingView={...initial,phase:'milestone.soul-path',version:43,
+    actions:[{label:'查看实际状态 · /元婴道途',command:'/元婴道途'}],
+    entries:[{label:'回看已开放功能',command:'/继续引导 43 history'}],
+    branchMenu:{lines:['首次查看说明'],items:['元婴道途','元婴神魂','道途印证'].map((name,i)=>({id:'soul-'+i,name,description:'说明',command:'/继续引导 43 soul-'+i,learned:false}))}};
+  const event=(uid:number)=>Object.assign(app.events.groupMessage({text:'/主线扫荡 1-1 1',platform:'qq-bot',userId:String(uid)}),{BotId:'100017',uid});
+  let fail=false;
+  app.actions.on('message.send',()=>[fail?createResult(ResultCode.Fail,'error',null):createResult(ResultCode.Ok,'sent',{id:'ok'})]);
+  const send=async(uid:number,version:number)=>{
+    const e=event(uid);
+    const run=await app.invoke(e,async()=>{
+      const receipt=Format.createMarkdown().addText('实际结算回执');
+      if(!await sendOnboardingFollowup(e as GameEvent,{onboarding:{...menu,version}},'主线扫荡',receipt)){
+        const [message]=useMessage();
+        await message.send({format:Format.create().addText('实际结算回执')});
+      }
+    });
+    assert.ok(run.messages[0].text.includes('实际结算回执'));
+    if(!fail) assert.equal(run.actions[run.messages[0].actionIndex].results?.[0].code,ResultCode.Ok);
+    return JSON.stringify(run.messages[0].nodes).includes('/元婴道途');
+  };
+  assert.equal(await send(21,43),true);
+  assert.equal(await send(21,43),false);
+  const e=event(21);
+  const direct=await app.invoke(e,()=>showOnboarding(e as GameEvent,menu));
+  assert.match(JSON.stringify(direct.messages[0].nodes),/元婴道途/);
+  assert.equal(await send(22,43),true);
+  assert.equal(await send(21,44),true);
+  fail=true;
+  await send(23,43);
+  fail=false;
+  assert.equal(await send(23,43),true);
+  t.mock.timers.tick(8000);
+  await new Promise<void>(resolve=>setImmediate(resolve));
+  assert.equal(batches.filter(x=>x.action==='onboarding_reminder_suppressed').length,1);
+  const detail=JSON.parse(String(batches.find(x=>x.action==='onboarding_button_render')?.detail));
+  assert.equal(detail.source,'followup');
+  assert.match(detail.pluginVersion,/^\d+\.\d+\.\d+/);
+  assert.deepEqual(detail.missingKinds,[]);
+  const {teachingButtons}=await import('../../src/response/onboarding/telemetry');
+  const missing=teachingButtons([],menu);
+  assert.deepEqual(missing.missingKinds,['soul_path','branch']);
+  assert.equal(missing.renderedActions,0);
+  assert.deepEqual(missing.missingActionSlots,[0]);
+  assert.deepEqual(missing.missingEntrySlots,[0,1,2,3]);
 });

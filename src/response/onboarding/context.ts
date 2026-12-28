@@ -1,4 +1,3 @@
-import { profileCommands } from '../message/me/commands';
 import { randomUUID } from 'node:crypto';
 import { guestStep, lessonResult, lessonFlow, teachingButtons } from './telemetry';
 import { trackAction } from '@src/analytics';
@@ -97,20 +96,13 @@ const onboarding = createContext({
       }
       const choice = onboardingChoices(state.view).find(button => canonical(button.command) === command);
 
-      if (!choice) {
-        // A live Context must route home through exactly the same handler as an expired one.
-        if (buttonVersion === undefined && profileCommands.includes(command.split(' ')[0])) {
-          action.close();
-          action.pass();
+      // Ordinary commands keep their own validation. A versioned or malformed
+      // teaching callback must never fall through to a fresh business action.
+      if (!choice && buttonVersion === undefined) {
+        action.close();
+        action.pass();
 
-          return;
-        }
-        if ((state.view.status === 'soft' || state.view.phase.startsWith('milestone.')) && buttonVersion === undefined) {
-          action.close();
-          action.pass();
-
-          return;
-        }
+        return;
       }
       gameEvent.MessageText = internalCommandText(text);
       const startedAt = performance.now();
@@ -249,7 +241,9 @@ export async function sendTeachingMessage(
   phase = 'unknown',
   identity?: Promise<number | undefined>,
   view?: OnboardingView,
-  receiptId = randomUUID()
+  receiptId = randomUUID(),
+  source: 'followup' | 'direct' = 'direct',
+  onRendered?: () => void
 ): Promise<void> {
   let buttons: ReturnType<typeof teachingButtons> | undefined;
   const [message] = useMessage(event, 'business', format => {
@@ -271,7 +265,14 @@ export async function sendTeachingMessage(
 
         return;
       }
-      const meta = { ...lessonFlow, resumeFrom: view?.resumeFrom, receiptId, screen: view?.screen ?? phase, version: view?.version };
+      const meta = {
+        ...lessonFlow,
+        source: view?.resumeFrom ? 'home' : source,
+        resumeFrom: view?.resumeFrom,
+        receiptId,
+        screen: view?.screen ?? phase,
+        version: view?.version
+      };
 
       if (format === 'bubble') {
         trackAction(uid, 'onboarding_screen', teachingCategory(phase), 'success', view?.version ?? 0, meta);
@@ -325,6 +326,9 @@ export async function sendTeachingMessage(
       return false;
     }
     report(format, 'ok');
+    if (format === 'bubble' && buttons?.missingKinds.length === 0) {
+      onRendered?.();
+    }
     if (afterDelivery) {
       try {
         await afterDelivery(receipts);

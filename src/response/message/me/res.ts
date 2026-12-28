@@ -375,7 +375,7 @@ export const showPlayerHome = (e: GameEvent, page: 'home' | 'center' | 'assets' 
               });
             }
             if (response.onboarding) {
-              await showOnboarding(e, response.onboarding, '仙途未尽 · 已接续上次进度，也可自由探索。');
+              await showOnboarding(e, response.onboarding, '仙途未尽 · 已接续上次进度');
             } else {
               await showOnboardingRecovery(e, new Error('暂时无法核对引导进度。'));
             }

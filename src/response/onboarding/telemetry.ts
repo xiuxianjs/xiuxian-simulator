@@ -3,8 +3,18 @@ import { getCommandPrefix } from '@src/utils/commandPrefix';
 import { trackAction } from '@src/analytics';
 import type { OnboardingView } from '@src/api/bot/onboarding';
 import { logger } from 'alemonjs';
+import { createRequire } from 'node:module';
 
-export const lessonFlow = { flow: 3, revision: '3.1' } as const;
+// Resolve the installed manifest at runtime. The publisher stamps its version after build.
+const pluginVersion = (() => {
+  try {
+    return String(createRequire(import.meta.url)('../../../package.json').version);
+  } catch {
+    return 'unknown';
+  }
+})();
+
+export const lessonFlow = { flow: 3, revision: '3.2', pluginVersion } as const;
 
 // Never include message text, names, button tokens or platform user IDs.
 const steps = new Map([
@@ -54,14 +64,34 @@ export function teachingButtons(nodes: unknown[], view?: OnboardingView, phase?:
         ? [{ command: '/引气入体' }]
         : (view?.actions ?? []);
 
+  const entries = [...(view?.entries ?? []), ...(view?.branchMenu?.items ?? [])];
+  const missing = (items: { command: string }[]) => items.map(a => canonicalOnboardingCommand(a.command)).filter(cmd => !commands.has(cmd));
+  const missingActions = missing(actions);
+  const missingEntries = missing(entries);
+  // Only known command families, never arbitrary parameters, tokens or text.
+  const missingKinds = [
+    ...new Set(
+      [...missingActions, ...missingEntries].map(cmd => {
+        if (cmd === '元婴道途') {
+          return 'soul_path';
+        }
+
+        return cmd.startsWith('继续引导 ') ? 'branch' : (lessonStep(cmd) ?? 'other');
+      })
+    )
+  ];
+
   return {
+    missingKinds,
+    missingActionSlots: actions.flatMap((a, i) => (missingActions.includes(canonicalOnboardingCommand(a.command)) ? [i] : [])),
+    missingEntrySlots: entries.flatMap((a, i) => (missingEntries.includes(canonicalOnboardingCommand(a.command)) ? [i] : [])),
     rendered,
     autoEnter,
     serverActions: view?.actions.length,
     expectedActions: actions.length,
-    expectedEntries: (view?.entries?.length ?? 0) + (view?.branchMenu?.items.length ?? 0),
-    renderedEntries: [...(view?.entries ?? []), ...(view?.branchMenu?.items ?? [])].filter(a => commands.has(canonicalOnboardingCommand(a.command))).length,
-    renderedActions: actions.filter(a => commands.has(canonicalOnboardingCommand(a.command))).length
+    expectedEntries: entries.length,
+    renderedEntries: entries.length - missingEntries.length,
+    renderedActions: actions.length - missingActions.length
   };
 }
 
