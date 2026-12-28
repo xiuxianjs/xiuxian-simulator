@@ -25,10 +25,26 @@ const response = onResponse(selects, async e => {
   const isPrivate = e.isPrivate ?? false;
   const [, next] = useEvent();
 
-  let data: BackendTitleOverview;
+  const pageSize = 8;
+  const requested = Number(String(e.MessageText ?? '').trim().match(/我的称号\s+(\d+)$/)?.[1] ?? 1);
+  const pageNumber = Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, requested));
+  let data: BackendTitleOverview & { total: number; page: number };
 
   try {
-    const result = await runRobotBusiness(e, 'titles.overview', {}, validateBackendTitleOverview, next);
+    const result = await runRobotBusiness(e, 'titles.overview', { pageOnly: true, page: pageNumber }, value => {
+      const view = validateBackendTitleOverview(value);
+      const { total } = value as { total?: number };
+      const count = total ?? view.titles.length;
+      const page = Math.min(pageNumber, Math.max(1, Math.ceil(count / pageSize)));
+      const start = (page - 1) * pageSize;
+      const titles = total === undefined ? view.titles.slice(start, start + pageSize) : view.titles;
+
+      if ((total !== undefined && !Number.isSafeInteger(total)) || count < 0 || titles.length !== Math.min(pageSize, count - start)) {
+        throw new Error('称号分页数据不完整');
+      }
+
+      return { titles, moodText: view.moodText, total: count, page };
+    }, next);
 
     if (result.handled) {
       return;
@@ -69,11 +85,10 @@ const response = onResponse(selects, async e => {
 
   const sections: BubbleSection[] = [{ lines: [moodText] }];
 
-  const pageSize = 8;
-  const pages = Math.ceil(titles.length / pageSize);
-  const requested = Number(String(e.MessageText ?? '').trim().match(/我的称号\s+(\d+)$/)?.[1] ?? 1);
-  const page = Math.min(pages, Math.max(1, requested));
-  titles.slice((page - 1) * pageSize, page * pageSize).forEach(row => {
+  const { total, page } = data;
+  const pages = Math.ceil(total / pageSize);
+
+  titles.forEach(row => {
     sections.push({
       title: row.title,
       id: row.id,
@@ -89,7 +104,7 @@ const response = onResponse(selects, async e => {
 
   if (pages > 1) {
     sections.push({
-      lines: [`第 ${page}/${pages} 页 · 共 ${titles.length} 个称号`],
+      lines: [`第 ${page}/${pages} 页 · 共 ${total} 个称号`],
       actions: [
         ...(page > 1 ? [{ label: '上一页', command: `/我的称号 ${page - 1}` }] : []),
         ...(page < pages ? [{ label: '下一页', command: `/我的称号 ${page + 1}` }] : [])

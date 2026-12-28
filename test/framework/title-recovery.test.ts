@@ -169,7 +169,10 @@ for (const [page, count, first, last] of [[1, 8, 1, 8], [1, 17, 1, 8], [2, 17, 9
     const titles = Array.from({ length: count }, (_, i) => ({
       id: i + 1, title: `称号${i + 1}`, isActive: false, actionLabel: '佩戴', actionCommand: `/佩戴称号 ${i + 1}`
     }));
-    const { app } = await gameFixture(t, request => businessEnvelope(request.bid, { moodText: '称号', titles }));
+    let paged = false;
+    const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, {
+      moodText: '称号', ...(paged ? { titles: titles.slice(first - 1, last), total: count } : { titles })
+    }));
     const text = page === 1 ? '/我的称号' : `/我的称号 ${page}`;
     const event = page === 2 ? app.events.groupMessage({ text, platform: 'qq-bot' }) : app.events.privateMessage({ text, platform: 'qq-bot' });
     const result = await app.runHandler(overview, event);
@@ -178,5 +181,11 @@ for (const [page, count, first, last] of [[1, 8, 1, 8], [1, 17, 1, 8], [2, 17, 9
     const current = Math.ceil(first / 8);
     assert.equal(commands.includes(`/我的称号 ${current - 1}`), first > 1);
     assert.equal(commands.includes(`/我的称号 ${current + 1}`), last < count);
+    paged = true;
+    const reply = await app.runHandler(overview, event);
+
+    assert.equal(requests.at(-1)?.listPage, `v1/${page}`);
+    assert.deepEqual(requests.at(-1)?.body.arguments, {});
+    assert.deepEqual(reply.messages[0].nodes, result.messages[0].nodes);
   });
 }
