@@ -40,7 +40,10 @@ test('sell preserves original category menu, all category lists, price hints, wr
   const actual=await render('sell',row.text);assert.equal(state.calls,1);assert.equal(state.op,'market.sell');assert.equal(state.next,0);assert.equal(actual.length,1);
   const page=row.result.data;
   const stale=page?.mode==='list' && page.total>0 && page.items.length===0;
-  comparePanel('market-sell', actual,await render('old',row.text),stale ? 'stale' : row.result.success ? row.args.mode : 'refused');
+  if(row.result.success&&row.args.mode==='list')comparePanel('market-sell', actual,await render('old',row.text),stale?'stale':'list');
+  else if(!row.result.success)assert.ok(textOf(actual[0]).includes(row.result.middleware.replies.at(-1).text));
+  else if(row.args.mode==='choose')assert.ok(textOf(actual[0]).includes('请选择要上架的物品分类'));
+  else if(row.result.data?.range&&!row.result.data.message)assert.ok(textOf(actual[0]).includes('灵晶'));
   if(row.result.data?.message)assert.ok(textOf(actual[0]).includes(`上架ID：${row.result.data.listingId}`));
  }
 });

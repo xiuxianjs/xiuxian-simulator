@@ -56,6 +56,10 @@ for (const entry of cases) for (const isPrivate of [false, true]) for (const mod
     const message = result.messages[0];
     const view = inspectMessage(message.nodes);
     assert.ok(view.text.includes(entry.reason));
+    if (entry.handler === sell) {
+      assert.ok(view.commands.includes('/珍宝楼') && view.commands.includes('/我的上架'));
+      assert.deepEqual(view.commands.slice(-5), ['/我','/属性面板','/查看主线','/我的活动','/商店']);
+    }
     if(entry.handler===buy){
       assert.ok(view.commands.includes("/我的交易记录"));
       assert.ok(view.commands.includes("/珍宝楼"));
@@ -188,4 +192,25 @@ test('上架提交后缺失编号、空回执或错格式只允许核对，不�
     assert.ok(!view.commands.includes(text));
   }
   assert.equal(requests.length, 3);
+});
+
+test('普通上架预览与确认只提交原报价，保留取消和底栏',async t=>{
+ const reference='r1_1_ml_1_'+'a'.repeat(24);
+ const sale={name:'培元丹',id:3,category:'item',available:5,quantity:2,unitPrice:20,total:40,fee:2,slots:1,limit:5};
+ const range={minPrice:10,maxPrice:50,referencePrice:20,source:'median',credibilityReady:true,templateItemId:2,maxListingQuantity:99,fixedQuantity:false};
+ const {app,requests}=await gameFixture(t,r=>businessEnvelope(r.bid,r.body.arguments && (r.body.arguments as {reference?:string}).reference
+ ?{mode:'sale-confirm',sale,listingId:10,message:'上架成功'}:{mode:'start',range,sale,reference}));
+ const run=async(text:string)=>inspectMessage((await app.runHandler(sell,app.events.privateMessage({text,platform:'qq-bot'}))).messages[0].nodes);
+ const preview=await run('/交易上架 道具 丹药 3 2 20');
+ assert.ok(preview.text.includes('可上架数量：5'),preview.text);
+ assert.ok(preview.text.includes('单价范围：10～50 灵晶'));
+ assert.ok(preview.text.includes('手续费：2 灵晶'));
+ assert.ok(preview.commands.includes('/珍宝楼'));
+ const cmd=preview.commands.find(c=>c.endsWith(reference));
+ assert.ok(cmd && [...cmd].length<=80);
+ const receipt=await run(cmd);
+ assert.ok(receipt.text.includes('上架ID：10'));
+ assert.ok(receipt.commands.includes('/我的上架'));
+ assert.deepEqual(receipt.commands.slice(-5),['/我','/属性面板','/查看主线','/我的活动','/商店']);
+ assert.deepEqual(requests[1].body.arguments,{mode:'sale-confirm',reference});
 });

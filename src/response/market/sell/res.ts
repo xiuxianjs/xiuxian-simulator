@@ -1,3 +1,8 @@
+import { saleRef, saleView, saleStatus, saleBack, listings } from '../saleView';
+import { getCommandBusinessErrorMessage } from '@src/utils/commandError';
+import { adviceRenderer } from '@src/response/feedbackRenderer';
+import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
+import { marketRecoveryTips } from '@src/response/marketRecovery';
 import { publishMarketListing } from '@src/expose/market-events';
 import { useMessage } from '@src/utils/useMessage';
 import { DEFAULT_PAGE, EMPTY_STRING, MIN_PAGE } from '@src/constants';
@@ -24,7 +29,7 @@ import { spiritPetSell } from '@src/response/market/spiritPetSell';
  * - /交易上架 道具 丹药：查看该分类第1页
  * - /交易上架 道具 丹药2：查看该分类第2页（分类后不加空格的数字为页码）
  * - /交易上架 道具 丹药 36：显示提示，要求补齐数量与单价
- * - /交易上架 道具 丹药 36 2 100：直接以 数量2 单价100 上架（装备/功法数量固定为1，只传单价即可）
+ * - /交易上架 道具 丹药 36 2 100：预览数量2 单价100的上架费用（装备/功法数量固定为1，只传单价即可）
  */
 export default onResponse(selects, async e => {
   const [message] = useMessage();
@@ -33,6 +38,81 @@ export default onResponse(selects, async e => {
   const text = (e.MessageText ?? EMPTY_STRING).trim();
   const [, next] = useEvent();
 
+  const confirmation = /^(?:[/!！#＃])?交易上架\s+确认(?:\s+(.*))?$/.exec(text);
+
+  const sendFailure = async (
+    text: string,
+    footer?: GuiButton[],
+    advice: Parameters<typeof appendMiddlewareAdvice>[1] = marketRecoveryTips('market.sell', text),
+    refresh?: string
+  ) => {
+    const md = Format.createMarkdown()
+      .addText('状态：' + saleStatus(text))
+      .addNewline()
+      .addText(text);
+
+    appendMiddlewareAdvice(md, advice);
+    if (refresh) {
+      footer = [
+        { label: '刷新本页', command: refresh },
+        ...(footer ?? []).filter(item => item.command !== refresh && item.command !== '/交易上架'),
+        { label: '返回分类', command: '/交易上架' }
+      ];
+    }
+    await message.send(
+      FormatGui({
+        isPrivate,
+        bid,
+        title: '交易上架',
+        content: md,
+        footer: [...(footer ?? []), ...(!footer?.some(b => b.command === listings.command) ? [listings] : []), saleBack]
+      })
+    );
+  };
+  const feedback = adviceRenderer(async reply => {
+    await sendFailure(reply.text, reply.buttons, reply.advice?.length ? reply.advice : undefined);
+  });
+  const handleError = async (error: unknown) => {
+    const reason = getCommandBusinessErrorMessage(error);
+
+    if (reason === undefined) {
+      return false;
+    }
+    await sendFailure(reason);
+
+    return true;
+  };
+  const pendingListing = () => sendFailure('上架结果待核对，请先查看我的上架和交易记录，避免重复提交。', [listings, { label: '交易记录', command: '/我的交易记录' }]);
+
+  if (confirmation) {
+    const ref = confirmation[1] ?? '';
+
+    if (!saleRef.test(ref)) {
+      await sendFailure('确认编号无效，请重新预览。');
+
+      return;
+    }
+    try {
+      const result = await runRobotBusiness(
+        e,
+        'market.sell',
+        { mode: 'sale-confirm', reference: ref },
+        value => saleView(e, value, true),
+        next,
+        feedback,
+        undefined,
+        handleError
+      );
+
+      if (!result.handled) {
+        await message.send(result.data);
+      }
+    } catch {
+      await pendingListing();
+    }
+
+    return;
+  }
   const spiritPet = /^(?:[/!！#＃])?交易上架\s+灵宠(?:\s+(.*))?$/.exec(text);
 
   if (spiritPet) {
@@ -476,6 +556,7 @@ export default onResponse(selects, async e => {
       : parsed?.kind === 'start'
         ? {
             mode,
+            ...(parsed.quantity !== undefined ? { preview: true } : {}),
             category: parsed.categoryKey.type,
             userItemId: parsed.userItemId,
             firstNumber: parsed.quantity ?? null,
@@ -484,22 +565,6 @@ export default onResponse(selects, async e => {
         : { mode };
   // 分类和页码之间不能加空格，否则数字会被旧指令解析为待上架物品编号。
   const listCommand = (page: number) => (parsed?.kind === 'list' ? `/交易上架 ${parsed.categoryCN}${page}` : '/交易上架');
-  const sendFailure = async (text: string, footer?: GuiButton[]) => {
-    if (parsed?.kind === 'list') {
-      const refresh = listCommand(Number.isSafeInteger(parsed.page) ? parsed.page : 1);
-
-      footer = [
-        { label: '刷新本页', command: refresh },
-        ...(footer ?? []).filter(item => item.command !== refresh && item.command !== '/交易上架'),
-        { label: '返回分类', command: '/交易上架' }
-      ];
-    }
-    await message.send(FormatGui({ isPrivate, bid, title: '交易上架', content: Format.createMarkdown().addText(text), footer }));
-  };
-  const pendingListing = () => sendFailure('上架结果待核对，请先查看我的上架和交易记录，避免重复提交。', [
-      { label: '我的上架', command: '/我的上架' },
-      { label: '交易记录', command: '/我的交易记录' }
-    ]);
   let loaded;
 
   try {
@@ -509,18 +574,25 @@ export default onResponse(selects, async e => {
       args,
       data => parseRobotMarketSell(data, mode, parsed && parsed.kind !== 'choose' ? parsed.categoryKey.type : ''),
       next,
-      async reply => {
-        await sendFailure(reply.text, reply.buttons.length ? reply.buttons.map(button => ({ label: button.label, command: button.command })) : undefined);
-      }
+      parsed?.kind === 'list'
+        ? adviceRenderer(async reply => {
+            await sendFailure(reply.text, reply.buttons, reply.advice, listCommand(Number.isSafeInteger(parsed.page) ? parsed.page : 1));
+          })
+        : feedback,
+      undefined,
+      handleError
     );
   } catch (error) {
     logger.error('交易上架失败:', error);
     if (parsed?.kind === 'start' && parsed.quantity !== undefined) {
       await pendingListing();
     } else {
-      await sendFailure(mode === 'list' ? '查看上架物品列表失败，请稍后再试' : '市场上架规则加载失败，请稍后再试', [
-        { label: '返回分类', command: '/交易上架' }
-      ]);
+      await sendFailure(
+        mode === 'list' ? '查看上架物品列表失败，请稍后再试' : '市场上架规则加载失败，请稍后再试',
+        [{ label: '返回分类', command: '/交易上架' }],
+        undefined,
+        parsed?.kind === 'list' ? listCommand(parsed.page) : undefined
+      );
     }
 
     return;
@@ -537,7 +609,7 @@ export default onResponse(selects, async e => {
     md.addNewline();
     md.addText('分类与珍宝楼筛选保持一致，选择后会展示对应可上架物品，并提供“上架”按钮');
 
-    void message.send(FormatGui({ isPrivate, bid, title: '交易上架', content: md, footer: createSellCategoryButtons() }));
+    void message.send(FormatGui({ isPrivate, bid, title: '交易上架', content: md, footer: [...createSellCategoryButtons(), [listings, saleBack]] }));
 
     return;
   }
@@ -631,7 +703,7 @@ export default onResponse(selects, async e => {
     } catch (error) {
       logger.error('查看上架物品列表失败:', error);
 
-      await sendFailure('查看上架物品列表失败，请稍后再试');
+      await sendFailure('查看上架物品列表失败，请稍后再试', [], [], listCommand(parsed.page));
     }
 
     return;
@@ -741,7 +813,7 @@ export default onResponse(selects, async e => {
       ]);
     }
 
-    void message.send(FormatGui({ isPrivate, bid, title: '交易上架', content: md }));
+    void message.send(FormatGui({ isPrivate, bid, title: '交易上架', content: md, footer: [listings, saleBack] }));
   };
 
   // 数量/单价未补齐 → 展示提示
@@ -752,6 +824,11 @@ export default onResponse(selects, async e => {
   }
 
   try {
+    if (loaded.data.sale) {
+      await message.send(saleView(e, loaded.data, false));
+
+      return;
+    }
     if (!loaded.data.message?.trim() || !loaded.data.listingId || loaded.data.listingId < 1) {
       throw new Error('交易上架响应不完整');
     }
@@ -765,7 +842,7 @@ export default onResponse(selects, async e => {
     md.addNewline();
     md.addText(`上架ID：${loaded.data.listingId}`);
 
-    void message.send(FormatGui({ isPrivate, bid, title: '交易上架', content: md }));
+    void message.send(FormatGui({ isPrivate, bid, title: '交易上架', content: md, footer: [listings, saleBack] }));
   } catch (error) {
     logger.error('交易上架回执待核对:', error);
     await pendingListing();

@@ -41,6 +41,8 @@ type RobotMarketSell =
       itemName?: string;
       weightG?: number;
       fishConfirmation?: FishingView;
+      sale?: unknown;
+      reference?: string;
     }
   | { mode: 'confirm'; fishConfirmation: FishingView };
 
@@ -52,7 +54,9 @@ export function parseRobotMarketSell(value: unknown, expected: string, category:
     return { mode: 'choose' };
   }
   if (value.mode === 'confirm') {
-    if (!('fishConfirmation' in value)) { throw new Error('鱼挂牌原回执不完整'); }
+    if (!('fishConfirmation' in value)) {
+      throw new Error('鱼挂牌原回执不完整');
+    }
 
     return { mode: 'confirm', fishConfirmation: parseFishingView(value.fishConfirmation, uid, 'z') };
   }
@@ -104,10 +108,9 @@ export function parseRobotMarketSell(value: unknown, expected: string, category:
   return {
     mode: 'start',
     range: value.range,
+    ...('sale' in value ? { sale: value.sale, reference: metadata.reference as string } : {}),
     ...('fishConfirmation' in value && value.fishConfirmation ? { fishConfirmation: parseFishingView(value.fishConfirmation, uid, 'z') } : {}),
-    ...(metadata.catchId === undefined
-      ? {}
-      : { catchId: metadata.catchId, itemName: metadata.itemName as string, weightG: metadata.weightG as number }),
+    ...(metadata.catchId === undefined ? {} : { catchId: metadata.catchId, itemName: metadata.itemName as string, weightG: metadata.weightG as number }),
     ...('message' in value ? { message: value.message as string } : {}),
     ...('listingId' in value ? { listingId: value.listingId as number } : {})
   };

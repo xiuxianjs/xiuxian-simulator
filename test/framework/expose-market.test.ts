@@ -112,7 +112,7 @@ test('精确上架数量与价格，重试复用当前消息幂等键', async t 
     assert.equal(new URL(request.url).pathname, '/api/v2/robot/business/market.sell');
     const body = typeof request.data === 'string' ? JSON.parse(request.data) : request.data;
     if (index === inputs.length) {
-      assert.deepEqual(body.arguments, {mode:'start',category:'equipment',userItemId:1,firstNumber:20,secondNumber:null});
+      assert.deepEqual(body.arguments, {mode:'start',category:'equipment',userItemId:1,firstNumber:20,secondNumber:null,preview:true});
       return {status:200,headers:{},data:JSON.stringify(saleRows[1])};
     }
     assert.deepEqual(body.arguments, { ...inputs[index], mode: 'expose' }); keys.push(request.headers['idempotency-key']);
