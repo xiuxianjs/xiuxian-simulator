@@ -57,11 +57,37 @@ test('交易记录完整和精简响应保留匿名、金额与翻页', async t 
     const compact = await render(bubble);
     assert.deepEqual(compact, original);
     const view = inspectMessage(compact);
-    assert.match(view.text, /对方：卖家修士/);
-    assert.match(view.text, /对方：匿名/);
-    assert.match(view.text, /对方：999/);
-    assert.match(view.text, /手续费：1\s+实得：9/);
+    assert.match(view.text, /卖家：卖家修士/);
+    assert.match(view.text, /买家：匿名/);
+    assert.match(view.text, /卖家：999/);
+    assert.match(view.text, /手续费：1 灵晶\s+实得：9 灵晶/);
     assert.ok(view.commands.includes('/我的交易记录 3'));
   }
   assert.ok(requests.every(req => (req.body.arguments as Record<string, unknown>).projection === 'bubble'));
+});
+
+test('交易记录筛选、翻页、匿名与失败重试沿用原指令', async t => {
+  const row = {
+    role: 'sell', listingId: 42, counterpartyName: '隐藏买家', itemCategoryLabel: '材料', itemName: '玄铁',
+    currencyName: '灵晶', displayQuantity: 2, displayUnitPrice: 20, displayTotalPrice: 40, displayFee: 2,
+    displaySellerReceive: 38, createdAt: '2026-12-28T10:00:00+08:00'
+  };
+  let data: unknown = { items: [row], total: 8, currentPage: 2, totalPages: 2 };
+  const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, data));
+  const run = async (text: string) => inspectMessage((await app.runHandler(records, app.events.privateMessage({ text, platform: 'qq-bot' }))).messages[0].nodes);
+  const page = await run('/我的记录 卖 2');
+  assert.deepEqual(requests[0].body.arguments, { mode: 'sell', page: '2', projection: 'bubble' });
+  assert.match(page.text, /买家：匿名/);
+  assert.doesNotMatch(page.text, /隐藏买家/);
+  assert.ok(page.commands.includes('/我的交易记录 卖 1'));
+  assert.ok(page.commands.includes('/我的交易记录 买'));
+  assert.deepEqual(page.commands.slice(-5), ['/我','/属性面板','/查看主线','/我的活动','/商店']);
+  data = { items: [], total: 0, currentPage: 1, totalPages: 0 };
+  assert.match((await run('/我的交易记录 买')).text, /暂无买入记录/);
+  data = { items: [], total: 8, currentPage: 99, totalPages: 2 };
+  assert.ok((await run('/我的交易记录 卖 99')).commands.includes('/我的交易记录 卖 2'));
+  data = {};
+  const failure = await run('/我的交易记录 买 2');
+  assert.match(failure.text, /加载失败/);
+  assert.ok(failure.commands.includes('/我的交易记录 买 2') && failure.commands.includes('/珍宝楼'));
 });

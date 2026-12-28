@@ -3,7 +3,7 @@ import { useMessage } from '@src/utils/useMessage';
 import { parseMarketTradesBubble } from '@src/api/bot/market-trade-bubble';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
+import { createQuoteMarkdown, FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
 
 /**
@@ -39,12 +39,22 @@ export default onResponse(selects, async e => {
   const query = parseQuery(text);
 
   const [, next] = useEvent();
-  const sendFailure = async (text: string) => {
-    const mdErr = Format.createMarkdown();
-
-    mdErr.addText(text);
-
-    await message.send(FormatGui({ isPrivate, bid, title: '交易记录', content: mdErr }));
+  const tabs = [
+    { label: '全部', selected: query.mode === 'all', command: '/我的交易记录' },
+    { label: '买入', selected: query.mode === 'buy', command: '/我的交易记录 买' },
+    { label: '卖出', selected: query.mode === 'sell', command: '/我的交易记录 卖' }
+  ];
+  const active = tabs[query.mode === 'buy' ? 1 : query.mode === 'sell' ? 2 : 0];
+  const frame = { isPrivate, bid, title: '我的交易记录', header: tabs };
+  const back = { label: '返回珍宝楼', command: '/珍宝楼' };
+  const sendFailure = async (reason: string) => {
+    await message.send(
+      FormatGui({
+        ...frame,
+        content: Format.createMarkdown().addText('状态：加载失败').addNewline().addText(reason),
+        footer: [{ label: '刷新本页', command: active.command + ' ' + query.page }, back]
+      })
+    );
   };
   let loaded;
 
@@ -69,90 +79,44 @@ export default onResponse(selects, async e => {
     return;
   }
 
-  const data = {
-    ...loaded.data,
-    title: query.mode === 'buy' ? '交易记录（买）' : query.mode === 'sell' ? '交易记录（卖）' : '交易记录',
-    cmdPrefix: query.mode === 'buy' ? '/我的交易记录 买' : query.mode === 'sell' ? '/我的交易记录 卖' : '/我的交易记录'
-  };
-  const contentMd = Format.createMarkdown();
+  const data = loaded.data;
+  const content = Format.createMarkdown();
+  const footer = [back];
 
-  if (data.rows.length === 0) {
-    contentMd.addText('暂无交易记录');
-    contentMd.addNewline();
-
-    void message.send(
-      FormatGui({
-        isPrivate,
-        bid,
-        title: data.title,
-        content: contentMd,
-        footer: [
-          { label: '全部', selected: query.mode === 'all', command: '/我的交易记录' },
-          { label: '买入记录', selected: query.mode === 'buy', command: '/我的交易记录 买' },
-          { label: '卖出记录', selected: query.mode === 'sell', command: '/我的交易记录 卖' }
-        ],
-        header: [
-          { label: '珍宝楼', command: '/珍宝楼' }
-          // { label: '小店', command: '/小店' } // 小店下架
-        ]
-      })
-    );
-
-    return;
+  if (!data.rows.length) {
+    if (data.total === 0) {
+      content.addText(query.mode === 'all' ? '暂无交易记录' : '暂无' + active.label + '记录');
+    } else {
+      content.addText('本页暂无记录，请查看末页');
+      footer.unshift({ label: '查看末页', command: active.command + ' ' + data.totalPages });
+    }
+  } else {
+    content.addText('状态：' + active.label + '记录 · 最新成交在前').addNewline();
   }
 
-  data.rows.forEach(r => {
-    const isBuy = r.role === 'buy';
-    const action = isBuy ? '买入' : '卖出';
-    const partnerName = r.counterpartyName;
-    const time = formatGameTime(r.created_at);
-    const currencyName = r.currencyName;
-    const quantity = r.displayQuantity;
-    const unitPriceAmount = r.displayUnitPrice;
-    const totalPriceAmount = r.displayTotalPrice;
-    const feeAmount = r.displayFee;
-    const sellerReceivedAmount = r.displaySellerReceive;
+  for (const row of data.rows) {
+    const buying = row.role === 'buy';
+    const unit = row.currencyName;
+    const lines = [
+      `【${buying ? '买入' : '卖出'} · ${row.itemCategoryLabel}】${row.itemName} #${row.listingId}`,
+      '成交时间：' + formatGameTime(row.created_at),
+      `数量：${row.displayQuantity}  单价：${row.displayUnitPrice} ${unit}`,
+      `总价：${row.displayTotalPrice} ${unit}`,
+      buying ? '卖家：' + row.counterpartyName : '买家：匿名'
+    ];
 
-    const typeLabel = r.itemCategoryLabel;
-
-    contentMd.addText(`【${action}】【${typeLabel}】${r.itemName} ×${quantity}`);
-    contentMd.addNewline();
-    contentMd.addBlockquote(
-      Format.createMarkdown()
-        .addText(`对方：${partnerName}  单价：${unitPriceAmount} ${currencyName}`)
-        .addNewline()
-        .addText(`总价：${totalPriceAmount} ${currencyName}`)
-    );
-
-    if (!isBuy) {
-      contentMd.addText(`  手续费：${feeAmount}  实得：${sellerReceivedAmount}`);
+    if (!buying) {
+      lines.push(`手续费：${row.displayFee} ${unit}  实得：${row.displaySellerReceive} ${unit}`);
     }
+    content.addBlockquote(createQuoteMarkdown(lines));
+  }
 
-    contentMd.addNewline();
-    contentMd.addBlockquote(Format.createMarkdown().addText(`ID：${r.listingId}  时间：${time}`));
-  });
-
-  void message.send(
+  await message.send(
     FormatGui({
-      isPrivate,
-      bid,
-      title: data.title,
-      header: [
-        { label: '珍宝楼', command: '/珍宝楼' }
-        // { label: '小店', command: '/小店' } // 小店下架
-      ],
-      content: contentMd,
-      nav: {
-        current: data.currentPage,
-        total: data.totalPages,
-        count: data.total,
-        command: `${data.cmdPrefix} {page}`
-      },
-      footer: [
-        { label: '全部', selected: query.mode === 'all', command: '/我的交易记录' },
-        { label: '买入记录', selected: query.mode === 'buy', command: '/我的交易记录 买' },
-        { label: '卖出记录', selected: query.mode === 'sell', command: '/我的交易记录 卖' }
-      ]
+      ...frame,
+      content,
+      nav: data.rows.length ? { current: data.currentPage, total: data.totalPages, count: data.total, command: active.command + ' {page}' } : undefined,
+      footer
     })
   );
 });

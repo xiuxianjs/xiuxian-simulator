@@ -1,8 +1,6 @@
 import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
-import { replaceExpectedText } from './helpers/recovery-delta.mjs';
-import dayjs from 'dayjs';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -45,9 +43,21 @@ test('market preserves original full bubbles, buttons, anonymity, guide and pagi
   const kind=kindOf(row.op);state.result=row.result;let data=row.result.data;
   if(kind==='records'){data=h.parseBackendMarketTrades(data);data.rows=data.rows.map(row=>({...row,seller:{name:row.counterpartyName}}));const mode=row.args.mode;data={...data,title:mode==='buy'?'交易记录（买）':mode==='sell'?'交易记录（卖）':'交易记录',cmdPrefix:mode==='buy'?'/我的交易记录 买':mode==='sell'?'/我的交易记录 卖':'/我的交易记录'};}
   state.legacy={code:'OK',data};const actual=await render(kind,command(row));assert.equal(state.calls,1);assert.equal(state.op,row.op);assert.equal(state.next,0);assert.equal(actual.length,1);
-  let expected=await render('old_'+kind,command(row));
-  if(kind==='records')for(const trade of data.rows){
-   expected=replaceExpectedText(expected,`ID：${trade.listingId}  时间：${dayjs(trade.created_at).format('MM-DD HH:mm')}`,`ID：${trade.listingId}  时间：${fullTime(trade.created_at)}`);
+
+  if(kind==='records'){
+    const text=textOf(actual[0]);
+    const commands=flatten(actual[0]).map(node=>node.options?.data);
+    assert.ok(commands.includes('/珍宝楼'));
+    for(const trade of data.rows){
+      assert.ok(text.includes(trade.itemName+' #'+trade.listingId));
+      assert.ok(text.includes('成交时间：'+fullTime(trade.created_at)));
+      assert.ok(text.includes('数量：'+trade.displayQuantity));
+      assert.ok(text.includes('单价：'+trade.displayUnitPrice));
+      assert.ok(text.includes('总价：'+trade.displayTotalPrice));
+      assert.ok(text.includes(trade.role==='buy'?'卖家：'+trade.counterpartyName:'买家：匿名'));
+      if(trade.role==='sell')assert.ok(text.includes('实得：'+trade.displaySellerReceive));
+    }
+    continue;
   }
   if(kind==='my'){
     const text=textOf(actual[0]);
@@ -65,12 +75,12 @@ test('market preserves original full bubbles, buttons, anonymity, guide and pagi
       assert.ok(textOf(actual[0]).includes(item.sellerName));
       assert.ok(textOf(actual[0]).includes(String(item.unitPriceAmount)));
     }
-  }else comparePanel('market', actual,expected);
-  if(kind==='records'&&row.args.mode==='sell')assert.ok(textOf(actual[0]).includes('对方：匿名'));
+  }else comparePanel('market', actual,await render('old_'+kind,command(row)));
+
  }
 });
 test('market refusal retains original feedback bubble and ends without next',async()=>{
- for(const row of rows.filter(r=>!r.result.success)){const kind=kindOf(row.op);state.result=row.result;state.legacy={code:'LOAD_FAILED',data:{message:row.result.middleware.replies.at(-1).text}};const actual=await render(kind,command(row));assert.equal(state.calls,1);assert.equal(state.next,0);if(kind==='my')assert.ok(textOf(actual[0]).includes('加载失败'));else comparePanel('market', actual,await render('old_'+kind,command(row)));}
+ for(const row of rows.filter(r=>!r.result.success)){const kind=kindOf(row.op);state.result=row.result;state.legacy={code:'LOAD_FAILED',data:{message:row.result.middleware.replies.at(-1).text}};const actual=await render(kind,command(row));assert.equal(state.calls,1);assert.equal(state.next,0);if(kind==='my'||kind==='records')assert.ok(textOf(actual[0]).includes('加载失败'));else comparePanel('market', actual,await render('old_'+kind,command(row)));}
 });
 test('market transport and invalid DTO fail once without retries; middleware delegates without business bubble',async()=>{
  for(const kind of kinds){for(const transport of [true,false]){state.transport=transport;state.result={success:true,branch:'business',data:{}};await render(kind,kind==='list'?'/珍宝楼':kind==='my'?'/我的上架':kind==='records'?'/我的交易记录':'/信誉分');assert.equal(state.calls,1);assert.equal(state.next,0);assert.equal(state.sent.length,1);}state.transport=false;state.result=rows.find(r=>r.op===Object.keys({'market.browse':'list','market.my-listings':'my','market.records':'records','market.credibility':'credibility'}).find(op=>kindOf(op)===kind)&&r.result.branch==='middleware').result;await render(kind,kind==='list'?'/珍宝楼':kind==='my'?'/我的上架':kind==='records'?'/我的交易记录':'/信誉分');assert.equal(state.calls,1);assert.equal(state.next,1);assert.equal(state.sent.length,0);}

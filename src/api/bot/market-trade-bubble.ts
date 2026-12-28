@@ -42,7 +42,7 @@ export function parseMarketTradesBubble(value: unknown) {
       return {
         listingId: integer(item.listingId),
         role,
-        counterpartyName: text(item.counterpartyName),
+        counterpartyName: role === 'sell' ? '匿名' : text(item.counterpartyName),
         itemCategoryLabel: text(item.itemCategoryLabel),
         itemName: text(item.itemName),
         currencyName: text(item.currencyName),
