@@ -1,6 +1,9 @@
 export interface GuildDailyMilestoneQueryItem {
   id: number;
   threshold: number;
+  rewardSpiritStone?: number;
+  rewardContribution?: number;
+  rewardPrestige?: number;
   description: string;
   claimed: boolean;
   canClaim: boolean;

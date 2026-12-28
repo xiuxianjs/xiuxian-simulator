@@ -53,7 +53,8 @@ test('newcomer overview and day details preserve facts with one claim action',as
     const expected = '第' + detail.day + '天 - ' + detail.theme + ' ' + (detail.flavor ? detail.flavor + ' ' : '') + '⏳ 此重试炼尚未开启，请静心等待。';
     old.text = old.text.replace('第' + detail.day + '天配置不存在。', expected);
   }
-  now.text=now.text.replaceAll('· 可领取','').replace(/\s+/g,' ').trim();
+  old.text = old.text.replace(/(🎁|✅|🔒) (\S+) - 灵晶×(\d+) \+ VIPexp\+(\d+)/g, (_, icon, label, crystals, vip) =>
+    `${icon === '✅' ? '【已领取】' : icon === '🔒' ? '【未达标】' : '🎁'} ${label}：灵晶 ×${crystals}、VIP经验 +${vip}`);
   comparePanel('newcomer-activity',now,old,text,{timeRange:data.timeRange,nextUnlock:data.nextUnlockText});
  }}
 });

@@ -7,6 +7,7 @@ import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotActivityPoints } from '@src/api/bot/activity-points-robot';
 import { selects } from '@src/response/config';
+import { QUANTITY_MARK } from '@src/response/presentation';
 import { FormatGui } from '@src/utils/messageHelper';
 import { Format, onResponse, useEvent } from 'alemonjs';
 export default onResponse(selects, async e => {
@@ -83,15 +84,15 @@ export default onResponse(selects, async e => {
         const reward = rows[0];
         const backfill = rows.some(row => row.treasureMapClaimable);
         const canClaim = rows.some(row => row.canClaim);
-        const status = backfill || canClaim ? '🔓' : reward.claimed ? '✅' : '🔒';
+        const status = reward.claimed && backfill ? '【可补领藏宝图】' : backfill || canClaim ? '🎁' : reward.claimed ? '【已领取】' : '【未达标】';
 
         const maps = Math.max(0, ...rows.map(row => row.treasureMapQuantity));
-        const rewardNames = rows.map(row => `${row.name} x${row.quantity}`);
+        const rewardNames = rows.map(row => `${row.name} ${QUANTITY_MARK}${row.quantity}`);
 
         if (maps) {
-          rewardNames.push(`藏宝图 x${maps}`);
+          rewardNames.push(`藏宝图 ${QUANTITY_MARK}${maps}`);
         }
-        contentMd.addText(`${status}${points}点 → ${rewardNames.join('、')}${reward.claimed && backfill ? '（可补领）' : ''}`);
+        contentMd.addText(`${status} ${points}点：${rewardNames.join('、')}`);
         contentMd.addNewline();
       }
     }

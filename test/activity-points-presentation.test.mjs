@@ -37,8 +37,8 @@ test('daily and weekly pages preserve tasks, exact completion, reward status and
   for(const points of new Set(data.rewards.map(r=>r.requiredPoints))){
     const tiers=data.rewards.filter(r=>r.requiredPoints===points);
     const claimable=tiers.some(r=>r.canClaim);
-    const status=claimable?'🔓':tiers.every(r=>r.claimed)?'✅':'🔒';
-    assert.ok(text.includes(`${status}${points}点 → ${tiers.map(r=>r.name+' x'+r.quantity).join('、')}`));
+    const status=claimable?'🎁':tiers.every(r=>r.claimed)?'【已领取】':'【未达标】';
+    assert.ok(text.includes(`${status} ${points}点：${tiers.map(r=>r.name+' ×'+r.quantity).join('、')}`));
     assert.equal(commands(nodes).includes(`/领取${label}活跃奖励 ${points}`),false);
   }
   assert.equal(commands(nodes).includes(`/一键日常`),!!data.taskRewardsCanClaim||data.rewards.some(r=>r.canClaim||r.treasureMapClaimable));assert.ok(commands(nodes).includes('/日常活跃'));assert.ok(commands(nodes).includes('/周常活跃'));

@@ -85,10 +85,10 @@ export default onResponse(selects, async e => {
         const rows = rewards.filter(reward => reward.requiredPoints === points);
         const canClaim = rows.some(reward => reward.canClaim);
         const claimed = rows.every(reward => reward.claimed);
-        const status = canClaim ? '🔓' : claimed ? '✅' : '🔒';
-        const rewardNames = rows.map(reward => `${reward.name} x${reward.quantity}`);
+        const status = canClaim ? '🎁' : claimed ? '【已领取】' : '【未达标】';
+        const rewardNames = rows.map(reward => `${reward.name} ${QUANTITY_MARK}${reward.quantity}`);
 
-        contentMd.addText(`${status}${points}点 → ${rewardNames.join('、')}`);
+        contentMd.addText(`${status} ${points}点：${rewardNames.join('、')}`);
         contentMd.addNewline();
       }
     }

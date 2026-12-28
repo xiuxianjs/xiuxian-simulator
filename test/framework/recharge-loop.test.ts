@@ -79,6 +79,8 @@ for (const unclaimedCount of [0, 1]) test(`milestone claim CTA matches count ${u
   assert.equal(view.commands.includes('/里程碑 领取'), unclaimedCount > 0);
   assert.ok(view.commands.includes('/我的权益'));
   assert.ok(!view.text.includes('历史奖励'));
+  assert.ok(view.text.includes('🎁 100人：灵晶 ×9'));
+  assert.ok(view.text.includes('【未达标】 200人：下一档奖励'));
 });
 test('milestone success renders issued values, no inferred grants', async t => {
   const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, { partial: false, claimed: [{ milestoneOrder: 1, issued: [{ type: 'currency', name: '灵晶', amount: 17 }, { type: 'item', name: '种子', amount: 2 }] }] }));

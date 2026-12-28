@@ -346,7 +346,10 @@ for (const remaining of [0, 1, 2]) {
     const message = result.messages[0];
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
     const view = inspectMessage(message.nodes);
-    assert.equal(view.text.match(/灵晶×10/g)?.length, 4);
+    assert.equal(view.text.match(/星：灵晶 ×10/g)?.length, 4);
+    assert.ok(view.text.includes('【已领取】 3星：灵晶 ×10'));
+    assert.equal(view.text.match(/🎁 \d+星：/g)?.length ?? 0, remaining);
+    assert.equal(view.text.match(/【未达标】 \d+星：/g)?.length, 3 - remaining);
     assert.deepEqual(view.commands.filter(c => c.startsWith('/领取宝箱 ')), remaining ? ['/领取宝箱 1'] : []);
   });
 }

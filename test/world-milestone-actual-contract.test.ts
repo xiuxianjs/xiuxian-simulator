@@ -45,7 +45,7 @@ test('actual world milestones query, claim and committed inventory pass the robo
     }
     const expected = fixture.empty ? { code: 'EMPTY' } : {
       code: 'VIEW', worldCountText: fixture.worldCountText, nextMilestoneCount: fixture.nextMilestoneCount, nextMilestoneGapText: fixture.nextMilestoneGapText,
-      unclaimedCount: fixture.unclaimedCount, milestones: (fixture.milestones as Record<string, unknown>[]).map(item => ({ milestoneCount: item.milestoneCount, status: item.statusText, rewardText: item.rewardText }))
+      unclaimedCount: fixture.unclaimedCount, milestones: (fixture.milestones as Record<string, unknown>[]).map(item => ({ milestoneCount: item.milestoneCount, status: item.status, rewardText: item.rewardText }))
     };
     assert.deepEqual(await getBackendWorldMilestoneView('player', 51), expected, key);
     assert.equal(lastRequest!.url, '/api/v1/players/51/recharge/world-milestones');

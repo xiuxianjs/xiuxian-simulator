@@ -5,30 +5,37 @@ import { selects } from '@src/response/config';
 import { buildBubble, type BubbleSection } from '@src/response/presentation';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { useMessage } from '@src/utils/useMessage';
-import { combinedReceipt } from '../../activityPoints/rewardReceipt';
-import { periodReceipt } from '../../guild/rewardReceipt';
+import { parseRobotActivityClaimAll } from '@src/api/bot/activity-points-robot';
+import { parseRobotGuildMilestonesClaimAll } from '@src/api/bot/guild-claims-robot-query';
 import { errands, errandsBubble } from '../errands';
 
-const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+const record = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+
+const compact = (message: string) =>
+  message
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(Boolean)
+    .join(' · ');
 
 function receipt(value: unknown) {
   const data = record(value);
-  const sections: BubbleSection[] = [];
+  const done: string[] = [];
   const issues: string[] = [];
-  const skipped: string[] = [];
+  const unavailable: string[] = [];
+  const notes: string[] = [];
   let miningBlocked = false;
 
-  function step(key: string, label: string, read: (item: Record<string, unknown>) => void) {
-    const part = record(data[key]);
-
-    if (part.state === 'unavailable' || part.state === 'empty') {
-      skipped.push(label + (part.state === 'empty' ? '暂无可领' : '未开放或不适用'));
-
+  function step(partValue: unknown, label: string, read: (item: Record<string, unknown>) => void) {
+    const part = record(partValue);
+    if (part.state === 'unavailable') {
+      unavailable.push(label);
       return;
     }
+    if (part.state === 'empty') return;
     if (part.state !== 'settled') {
       issues.push(label + (part.state === 'notRun' ? '未执行' : '结果待核对'));
-
       return;
     }
     try {
@@ -38,54 +45,111 @@ function receipt(value: unknown) {
     }
   }
 
-  step('checkin', '签到', item => {
+  step(data.checkin, '签到', item => {
     const entries = parseCheckInHub(item);
-    const lines: string[] = [];
-
-    if (!entries.length) {
-      issues.push('签到结果待核对');
-    }
+    const signed: string[] = [];
+    const previous: string[] = [];
+    let skipped = 0;
+    if (!entries.length) issues.push('签到结果待核对');
     for (const entry of entries) {
-      if (entry.status === 'done') {
-        lines.push(entry.name + ' · ' + entry.message);
-      } else if (entry.status === 'error') {
-        issues.push(entry.name + ' · ' + entry.message);
+      const message = entry.message.trim();
+      if (entry.status === 'error') {
+        issues.push(entry.name + ' · ' + (message || '签到失败'));
+      } else if (entry.status === 'skip') {
+        // A skip may also mean an expired event or no guild membership.
+        if (/^(今日已签到|已签|已签到|你今天已经签到过了|该签到奖励已领取|全部奖励已领取)$/.test(message.split('\n')[0]))
+          previous.push(entry.name.replace(/签到$/, '') || entry.name);
+        else skipped++;
+      } else if (message === '签到成功') {
+        signed.push(entry.name.replace(/签到$/, '') || entry.name);
       } else {
-        skipped.push(entry.name);
+        const detail = message
+          .replace(/^签到成功（累计(\d+)天）([\s\S]*)\n本月累计\1天(?=\n|$)/, '累计$1天$2')
+          .replace(/^签到成功（([^）]+)）/, '$1')
+          .replace(/^签到成功，/, '')
+          .replace(/^签到成功\n/, '')
+          .replace('今日奖励：暂无配置奖励\n本月暂无累计奖励配置', '今日及累计奖励未配置')
+          .replace(/^今日奖励：暂无配置奖励$/gm, '今日未配置奖励')
+          .replace(/(个人贡献点|宗门声望)增加(\d+)/g, '$1+$2')
+          .replace(/^获得：/gm, '');
+        done.push(entry.name + '：' + (compact(detail) || '已签'));
       }
     }
-    if (lines.length) {
-      sections.push({ title: '签到', lines });
-    }
+    if (signed.length) done.push('签到成功：' + signed.join('、'));
+    if (previous.length) notes.push(previous.length > 2 ? `此前已签 ${previous.length} 项` : '已签：' + previous.join('、'));
+    if (skipped) notes.push(`签到跳过 ${skipped} 项`);
   });
-  step('plots', '灵田', item => {
+
+  step(data.plots, '灵田', item => {
     if (typeof item.message !== 'string' || !item.message.trim()) {
       issues.push('灵田结果待核对');
-
       return;
     }
-    sections.push({ title: '灵田打理', lines: [item.message] });
+    if (item.message === '浇灌：结果未获确认\n除虫：结果未获确认\n除草：结果未获确认\n请核对灵田和记录，不重复整批操作。') {
+      issues.push('灵田浇灌、除虫、除草结果待核对，请勿重复办理。');
+      return;
+    }
+    const care: string[] = [];
+    for (const line of item.message.split(/\r?\n/).map(line => line.trim())) {
+      if (!line || ['收割：暂无成熟灵植', '灵田无须照料。'].includes(line)) continue;
+      if (/未获确认|请核对|失败/.test(line) || (/^(浇灌|除虫|除草|收割)：/.test(line) && !/^.+：\d+ 项$/.test(line))) issues.push('灵田 · ' + line);
+      else care.push(line.replace(/^(浇灌|除虫|除草)：(\d+) 项$/, '$1 $2 项').replace(/^结果：/, ''));
+    }
+    if (care.length) done.push('灵田' + (care.length === 1 && /^(浇灌|除虫|除草) /.test(care[0]) ? '' : '：') + care.join(' · '));
   });
-  if (data.mining !== undefined && record(data.mining).state !== 'empty') {
-    step('mining', '宗门采矿', item => {
+
+  if (data.mining !== undefined)
+    step(data.mining, '宗门采矿', item => {
       if ((item.outcome !== 'settled' && item.outcome !== 'capacity') || typeof item.message !== 'string' || !item.message.trim()) {
         issues.push('宗门采矿结果待核对');
-
         return;
       }
       miningBlocked = item.outcome === 'capacity';
-      sections.push({ title: miningBlocked ? '宗门采矿 · 暂未结算' : '宗门采矿', lines: [item.message] });
+      if (miningBlocked) {
+        issues.push('采矿暂未结算：' + item.message);
+        return;
+      }
+      const detail = item.message
+        .replace(/^采矿完成！\n/, '')
+        .replace(/未满1小时的(\d+)分钟已累积，继续采矿中\.\.\./, '继续采矿，已累积$1分钟')
+        .replace('采矿周任务已完成，个人灵石', '周任务个人灵石');
+      done.push('采矿：' + compact(detail));
     });
-  }
-  step('activity', '个人活跃', item => {
-    sections.push(...combinedReceipt(item));
-  });
-  step('guild', '宗门活跃', item => {
-    sections.push(periodReceipt('宗门日常', item.daily), periodReceipt('宗门周常', item.weekly));
-  });
-  step('newcomer', '新人历练', item => {
-    const { claimedCount, spiritCrystal, vipExpYuan } = item;
 
+  step(data.activity, '个人活跃', item => {
+    for (const [period, label] of [
+      ['daily', '日常活跃'],
+      ['weekly', '周常活跃']
+    ]) {
+      step(item[period], label, raw => {
+        const result = parseRobotActivityClaimAll(raw);
+        const format = (items: typeof result.taskRewards) => items.map(r => `${r.name}×${r.amount}`).join('、');
+        if (result.partial) issues.push(label + '部分已领，' + (result.error || '请核对剩余奖励'));
+        if (result.taskRewards.length) done.push(label + '任务：' + format(result.taskRewards));
+        for (const tier of result.claimed) done.push(`${label} ${tier.requiredPoints}点：${format(tier.rewards)}`);
+      });
+    }
+  });
+  step(data.guild, '宗门活跃', item => {
+    for (const [period, label] of [
+      ['daily', '宗门日常'],
+      ['weekly', '宗门周常']
+    ]) {
+      step(item[period], label, raw => {
+        const result = parseRobotGuildMilestonesClaimAll(raw);
+        if (!result.claimed.length) {
+          issues.push(label + '结果待核对');
+          return;
+        }
+        if (result.partial) issues.push(label + '部分已领，' + (result.message.match(/剩余领取失败：(.+)/)?.[1] || '请核对剩余奖励'));
+        for (const tier of result.claimed) {
+          done.push(`${label} ${tier.threshold}点：${tier.description.trim() || '已领取，明细未返回'}`);
+        }
+      });
+    }
+  });
+  step(data.newcomer, '新人历练', item => {
+    const { claimedCount, spiritCrystal, vipExpYuan } = item;
     if (
       typeof claimedCount !== 'number' ||
       claimedCount < 1 ||
@@ -94,36 +158,33 @@ function receipt(value: unknown) {
       ![claimedCount, spiritCrystal, vipExpYuan].every(n => Number.isSafeInteger(n) && n >= 0)
     ) {
       issues.push('新人历练结果待核对');
-
       return;
     }
-    sections.push({
-      title: '新人历练',
-      lines: [`已领 ${claimedCount} 项`, ...(spiritCrystal ? ['灵晶×' + spiritCrystal] : []), ...(vipExpYuan ? ['VIP经验+' + vipExpYuan] : [])]
-    });
+    const rewards = [spiritCrystal && '灵晶×' + spiritCrystal, vipExpYuan && 'VIP经验+' + vipExpYuan].filter(Boolean);
+    done.push(`新人历练已领 ${claimedCount} 项` + (rewards.length ? '：' + rewards.join('、') : ''));
   });
-  if (issues.length) {
-    sections.unshift({ title: '待核对', lines: issues });
-  }
-  if (skipped.length) {
-    sections.push({ plain: true, lines: ['跳过 · ' + skipped.join('、')] });
-  }
-  const remaining = record(data.remaining);
 
+  const remaining = record(data.remaining);
+  let panel: ReturnType<typeof parseRobotTaskPanel> | undefined;
   if (remaining.state === 'settled') {
     try {
-      const panel = parseRobotTaskPanel(remaining.receipt);
-
-      if (panel.errands) {
-        return { sections, panel, miningBlocked };
-      }
+      const view = parseRobotTaskPanel(remaining.receipt);
+      if (view.errands) panel = view;
     } catch {
-      // Keep confirmed rewards even if the final read failed.
+      // Keep committed results even when the remaining tasks cannot be read.
     }
   }
-  sections.push({ lines: [remaining.state === 'unavailable' ? '待办尚未开放。' : '剩余待办暂未查到，请只刷新待办核对。'] });
-
-  return { sections };
+  if (!panel) {
+    if (remaining.state === 'unavailable') unavailable.push('待办');
+    else issues.push('剩余待办暂未查到，请只刷新待办核对。');
+  }
+  const sections: BubbleSection[] = [];
+  if (issues.length) sections.push({ title: '待核对', lines: issues });
+  if (done.length) sections.push({ plain: true, lines: done });
+  else if (!issues.length && !unavailable.length) notes.push('本次无新增领取');
+  if (notes.length) sections.push({ plain: true, lines: [notes.join(' · ')] });
+  if (unavailable.length) sections.push({ plain: true, lines: ['未开放或不适用：' + unavailable.join('、')] });
+  return { sections, panel, miningBlocked };
 }
 
 export default onResponse(selects, async e => {
@@ -133,7 +194,8 @@ export default onResponse(selects, async e => {
   const [message] = useMessage(e);
   const [, next] = useEvent();
   const frame = { bid: e.UserId, isPrivate: e.isPrivate ?? false };
-  const show = (sections: BubbleSection[]) => message.send(buildBubble({ ...frame, title: '一键日常', sections, footer: [errands] }));
+  const show = (sections: BubbleSection[]) =>
+    message.send(buildBubble({ ...frame, title: '一键日常', sections, bar: false, footer: [errands, { label: '返回主页', command: '/我' }] }));
   const result = await runRobotBusiness(e, 'checkin.routine', {}, receipt, next, async reply => {
     await show([{ lines: [reply.text] }]);
   }).catch(() => null);

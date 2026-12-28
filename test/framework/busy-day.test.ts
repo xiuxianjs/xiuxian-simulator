@@ -162,13 +162,16 @@ test('忙碌玩家上线只点可见按钮，办完免费事项，保留自选�
   const n = requests.length;
   const end = await tap(routine);
   assert.equal(requests.length, n + 1);
-  assert.match(end.text, /签到成功[\s\S]+聚灵草[\s\S]+采矿结算[\s\S]+灵石[\s\S]+宗门日常[\s\S]+已领取[\s\S]+宗门周常[\s\S]+已领取[\s\S]+灵晶×5[\s\S]+剩余待办/);
-  assert.match(end.text, /快捷办理 0 项 · 自选 6 项 · 进度 1 项[\s\S]+剩余0小时30分钟/);
+  assert.match(end.text, /签到成功[\s\S]+聚灵草[\s\S]+采矿结算[\s\S]+灵石[\s\S]+宗门日常 \d+点：[\s\S]+宗门周常 \d+点：[\s\S]+灵晶×5[\s\S]+剩余待办/);
+  assert.match(end.text, /剩余待办 · 自选 6 项 · 进行中 1 项/);
   assert.match(end.text, /未查到：活动/);
-  assert.match(end.text, /日常活跃 · 2\/5 · 周常活跃 · 2\/5/);
+  assert.doesNotMatch(end.text, /快捷办理 0 项|剩余0小时30分钟|日常活跃 · 2\/5/);
   assert.ok(!end.commands.some(c => ['/日常活跃', '/周常活跃', due + ' 2', '/宗门采矿'].includes(c)));
   assert.ok(!end.commands.some(c => done.has(c) || c === routine || c === '/自动任务'));
   assert.equal(requests.filter(r => r.path.endsWith('/task-panel.view')).length, 0);
+  const details = await tap(due);
+  assert.match(details.text, /日常活跃 · 2\/5 · 周常活跃 · 2\/5/);
+  assert.match(details.text, /剩余0小时30分钟/);
   if (process.env.BUSY_PREVIEW) writeFileSync(process.env.BUSY_PREVIEW, JSON.stringify(steps));
 });
 
@@ -204,10 +207,12 @@ test('一键日常真实合并回执与部分故障，查询失败不丢到账�
     assert.match(full.text, /收割 2 块灵田/);
     assert.match(full.text, /个人贡献点 \+20[\s\S]+个人灵石 \+2000/);
     assert.ok(!full.commands.includes('/宗门采矿'));
-    assert.match(full.text, /宗门兑换 · 日 0\/3 · 消耗贡献 · 周 0\/9/);
+    assert.ok(full.commands.includes(due));
     assert.ok(!full.commands.includes('/宗门周常'));
     assert.equal(full.text.split('灵石×11').length, 3);
-    assert.match(full.text, /宗门日常[\s\S]+宗门周常[\s\S]+剩余待办/);
+    assert.match(full.text, /宗门日常 20点：贡献点 ×2[\s\S]+宗门周常 40点：贡献点 ×3[\s\S]+剩余待办/);
+    assert.match(full.text, /已累积30分钟/);
+    assert.doesNotMatch(full.text, /一键领取宗门|已领取 1 档|#1|采矿完成！|本月累计1天/);
     if (process.env.BUSY_PREVIEW) writeFileSync(process.env.BUSY_PREVIEW + '.full', JSON.stringify({ text: full.text, commands: full.commands }));
   }
   const blocked = {
@@ -222,7 +227,8 @@ test('一键日常真实合并回执与部分故障，查询失败不丢到账�
     remaining: { state: 'settled', receipt: { errands: true, requestedTab: '', view: { defaultTabKey: 'guild', tabs } } }
   };
   const capacity = await send();
-  assert.match(capacity.text, /暂未结算[\s\S]+还差5[\s\S]+剩余待办/);
+  assert.match(capacity.text, /暂未结算[\s\S]+还差5/);
+  assert.ok(capacity.commands.includes(due));
   assert.doesNotMatch(capacity.text, /可领取10灵石|仍待核对/);
   answer = {
     activity: { state: 'settled', receipt: { daily: settled, weekly: { state: 'unknown' } } },
@@ -230,11 +236,11 @@ test('一键日常真实合并回执与部分故障，查询失败不丢到账�
     guild: { state: 'unavailable' }
   };
   const partial = await send();
-  assert.match(partial.text, /灵田结果待核对[\s\S]+灵石×11[\s\S]+剩余待办暂未查到/);
+  assert.match(partial.text, /灵田结果待核对[\s\S]+剩余待办暂未查到[\s\S]+灵石×11/);
   assert.ok(partial.commands.includes(due));
 });
 
-test('待办首屏只有一个一键日常，回执列出后续页，翻页不再次办理', async t => {
+test('待办首屏只有一个一键日常，回执只列数量，翻页不再次办理', async t => {
   const included = ['/签到', '/一键打理灵田', combined, guild, '/新人任务领取 全部'];
   const choices = ['/查看主线', '/闭关', '/秘境列表', '/突破', '/通天塔', '/妖塔', '/师徒任务', '/道侣任务', '/宗门商店'];
   const items = [...included, ...choices].map(command => ({
@@ -268,14 +274,72 @@ test('待办首屏只有一个一键日常，回执列出后续页，翻页不�
   assert.equal(home.commands.filter(c => c === routine).length, 1);
   const result = await tap(routine);
   assert.ok(!result.commands.includes(routine));
-  assert.match(result.text, /仍待核对[\s\S]+后续页：.*宗门商店/);
-  assert.ok(result.commands.includes(due + ' 2'));
+  assert.match(result.text, /仍待核对[\s\S]+自选 9 项/);
+  assert.doesNotMatch(result.text, /后续页|宗门商店/);
+  assert.ok(result.commands.includes(due));
+  const first = await tap(due);
+  assert.ok(first.commands.includes(due + ' 2'));
   const next = await tap(due + ' 2');
-  const shown = [...result.commands, ...next.commands].filter(c => choices.includes(c));
+  const shown = [...first.commands, ...next.commands].filter(c => choices.includes(c));
   assert.deepEqual(shown, choices);
   assert.equal(requests.filter(r => r.path.endsWith('/checkin.routine')).length, 1);
   items.splice(-2);
   const seven = await tap(routine);
   assert.ok(!seven.commands.includes(due + ' 2'));
-  assert.deepEqual(seven.commands.filter(c => choices.includes(c)), choices.slice(0, 7));
+  assert.ok(seven.commands.includes(due));
+  assert.match(seven.text, /自选 7 项/);
+});
+
+test('一键日常区分已签、未开放和部分领取，保留非零待办', async t => {
+  const items = Array.from({ length: 21 }, (_, i) => ({
+    label: '任务' + i, status: i < 17 ? 'ACTIONABLE' : 'IN_PROGRESS', statusText: '进行中',
+    command: '/任务' + i, visible: true, priority: i < 17 ? 10 : 20
+  }));
+  const tabs = ['checkin', 'activity', 'cultivation', 'dungeon', 'guild', 'master', 'companion', 'event', 'auto'].map(tabKey => ({
+    tabKey, tabName: tabKey, visible: tabKey === 'activity', hasActionable: tabKey === 'activity', items: tabKey === 'activity' ? items : []
+  }));
+  const result = (receipt: unknown) => ({ state: 'settled', receipt });
+  const data: Record<string, { state: string; receipt?: unknown }> = {
+    checkin: result({ results: [{ name: '日常签到', status: 'skip', message: '今日已签到' }] }),
+    plots: result({ message: '浇灌：32 项\n收割：暂无成熟灵植' }),
+    activity: result({ daily: empty, weekly: empty }),
+    guild: result({ daily: empty, weekly: empty }),
+    mining: empty, newcomer: empty,
+    remaining: result({ errands: true, requestedTab: '', view: { defaultTabKey: 'activity', tabs } })
+  };
+  const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, data));
+  await app.mount({ responseRouter: app.run(createGameRouter).router });
+  const send = async () => {
+    const reply = await app.dispatch(app.events.groupMessage({ text: routine, platform: 'qq-bot' }));
+    assert.equal(reply.messages.length, 1);
+    return inspectMessage(reply.messages[0].nodes);
+  };
+  const view = await send();
+  assert.match(view.text, /灵田浇灌 32 项[\s\S]+剩余待办 · 自选 17 项 · 进行中 4 项/);
+  assert.doesNotMatch(view.text, /暂无成熟|没有可领取|跳过|后续页|快捷办理|任务0/);
+  assert.deepEqual(view.commands, [due, '/我']);
+  assert.equal(requests.length, 1);
+  data.plots = result({ message: '收割：暂无成熟灵植' });
+  const signed = await send();
+  assert.match(signed.text, /已签：日常 · 本次无新增领取/);
+  data.guild = { state: 'unavailable' };
+  data.newcomer = { state: 'unavailable' };
+  const unavailable = await send();
+  assert.match(unavailable.text, /未开放或不适用：宗门活跃、新人历练/);
+  assert.doesNotMatch(unavailable.text, /本次无新增领取|没有可自动/);
+  data.guild = result({ daily: result({ claimed: [{ id: 1, threshold: 20, description: '' }], partial: true, message: '剩余领取失败：请稍后再试' }), weekly: empty });
+  data.activity = result({ daily: settled, weekly: { state: 'unknown' } });
+  const partial = await send();
+  assert.match(partial.text, /周常活跃结果待核对[\s\S]+宗门日常部分已领，请稍后再试[\s\S]+日常活跃 10点：灵石×11[\s\S]+宗门日常 20点：已领取，明细未返回/);
+  assert.doesNotMatch(partial.text, /本次无新增领取/);
+  data.checkin = result({results: [
+    { name: '宗门签到', status: 'skip', message: '未加入宗门' },
+    { name: '日常签到', status: 'skip', message: '今日已签到' },
+    { name: '登仙台签到', status: 'error', message: '查询失败' }
+  ]});
+  data.plots = result({message: '浇灌：结果未获确认\n除虫：结果未获确认\n除草：结果未获确认\n请核对灵田和记录，不重复整批操作。'});
+  const mixed = await send();
+  assert.match(mixed.text, /登仙台签到 · 查询失败[\s\S]+灵田浇灌、除虫、除草结果待核对/);
+  assert.match(mixed.text, /已签：日常 · 签到跳过 1 项/);
+  assert.doesNotMatch(mixed.text, /已签：宗门|本次无新增领取/);
 });

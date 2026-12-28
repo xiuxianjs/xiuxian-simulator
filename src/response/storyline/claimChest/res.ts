@@ -1,3 +1,4 @@
+import { chestLine } from '../chestLine';
 import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseStorylineChapterChestClaim } from '@src/api/bot/storyline-chest-claim';
@@ -58,7 +59,7 @@ export default onResponse(selects, async e => {
 
     if (result.data.success) {
       sections.push({
-        lines: [`🎁 ${result.data.message}`, ...result.data.claimedIndexes.map(idx => `✅ 宝箱${idx} 已领取`)]
+        lines: [`🎁 ${result.data.message.replace(/^🎁\s*/, '')}`, ...result.data.claimedIndexes.map(idx => `✅ 宝箱${idx} 已领取`)]
       });
     } else {
       sections.push({ lines: [result.data.message] });
@@ -81,13 +82,7 @@ export default onResponse(selects, async e => {
       sections.push({ lines: [`第${chapterNumber}章宝箱状态`] });
 
       for (const chest of result.data.chests) {
-        if (chest.claimed) {
-          sections.push({ lines: [`🎁(${chest.requiredStars}⭐)：灵晶×${chest.reward} ✅`] });
-        } else if (chest.unlocked) {
-          sections.push({ lines: [`🎁(${chest.requiredStars}⭐)：灵晶×${chest.reward} 🔓`] });
-        } else {
-          sections.push({ lines: [`🎁(${chest.requiredStars}⭐)：灵晶×${chest.reward} 🔒`] });
-        }
+        sections.push({ lines: [chestLine(chest)] });
       }
     }
 

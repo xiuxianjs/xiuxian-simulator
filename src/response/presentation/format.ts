@@ -11,6 +11,13 @@ export const joinValues = (...values: Array<string | number | undefined | null>)
 /** 数量：`名称 ×N`。 */
 export const quantityText = (name: string, count: number): string => `${name} ${QUANTITY_MARK}${count}`;
 
+/** 档位奖励共用状态前缀。服务端未返回奖励说明时只显示门槛。 */
+export function rewardTierLine(status: 'claimed' | 'claimable' | 'locked', threshold: string, reward = ''): string {
+  const prefix = status === 'claimed' ? '【已领取】' : status === 'claimable' ? '🎁' : '【未达标】';
+
+  return `${prefix} ${reward ? kvLine(threshold, reward) : threshold}`;
+}
+
 /** 奖励行：`🎁 获得：名称 ×1、名称 ×2`。 */
 export const rewardLine = (rewards: string[]): string => `${REWARD_PREFIX}${rewards.join('、')}`;
 

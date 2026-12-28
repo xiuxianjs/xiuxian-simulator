@@ -1,3 +1,4 @@
+import { rewardTierLine } from '@src/response/presentation/format';
 import { commandText } from '@src/utils/commandPrefix';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { displayCurrencyText } from '@src/constants/currency';
@@ -106,12 +107,12 @@ export default onResponse(selects, async e => {
         const showAll = e.MessageText.includes('全部');
         const visible = showAll
           ? result.milestones
-          : result.milestones.filter(milestone => milestone.status.includes('可领取') || milestone.milestoneCount === result.nextMilestoneCount);
+          : result.milestones.filter(milestone => milestone.status === 'claimable' || milestone.milestoneCount === result.nextMilestoneCount);
 
         for (const milestone of visible) {
-          md.addBlockquote(
-            Format.createMarkdown().addText(`${milestone.milestoneCount} 人里程碑 ${milestone.status}`).addNewline().addText(`${milestone.rewardText}`)
-          );
+          const rewards = milestone.rewardText.replace(/x(\d+)(?= \+ |$)/g, ' ×$1').replaceAll(' + ', '、');
+
+          md.addText(rewardTierLine(milestone.status, `${milestone.milestoneCount}人`, rewards)).addNewline();
         }
 
         await message.send(

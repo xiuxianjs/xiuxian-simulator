@@ -1,3 +1,4 @@
+import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
 import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
@@ -36,7 +37,16 @@ test('storyline catalog preserves original overview, detail and refusal bubbles'
  for(const row of rows.filter(r=>r.state!=='muted'))for(const isPrivate of [false,true]){
   const actual=await run('current',row,isPrivate);
   assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'storyline.catalog',args:row.arguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
-  comparePanel('storyline-catalog', actual,await run('old',row,isPrivate),row.state+' '+row.text);
+  const previous = await run('old',row,isPrivate);
+  const old = bubbleSemantics(previous);
+  if (old.text.includes('🎁(')) {
+    old.text = old.text.replace(/🎁\((\d+)⭐\)灵晶×(\d+)(?: (✅|🔒))?/g, (_, stars, reward, mark) =>
+      `${mark === '✅' ? '【已领取】' : mark === '🔒' ? '【未达标】' : '🎁'} ${stars}星：灵晶 ×${reward}`);
+    old.commands = old.commands.filter(command => !/^\/领取宝箱 \d+ \d+$/.test(command));
+    assert.deepEqual(bubbleSemantics(actual), old);
+  } else {
+    comparePanel('storyline-catalog', actual,previous,row.state+' '+row.text);
+  }
   assert.equal(state.legacyCalls,1);
   assert.equal(state.query.operation,'get_players_id_storyline_catalog');
  }

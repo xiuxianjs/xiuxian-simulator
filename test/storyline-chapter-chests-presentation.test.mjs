@@ -41,7 +41,13 @@ test('storyline chapter chests preserves original success, refusal and usage bub
  for(const row of rows.filter(r=>r.state!=='muted'))for(const isPrivate of [false,true]){
   const actual=await run('current',row,isPrivate);
   assert.equal(state.calls.length,1);assert.deepEqual(state.calls[0],{op:'storyline.chests-claim',args:row.arguments});assert.equal(state.legacyCalls,0);assert.equal(state.next,0);
-  assert.deepEqual(bubbleSemantics(actual),bubbleSemantics(await run('old',row,isPrivate)),row.state+' '+row.text);
+  const old = bubbleSemantics(await run('old',row,isPrivate));
+  old.text = old.text.replace('🎁 🎁获得', '🎁 获得').replace(/🎁\((\d+)⭐\)：灵晶×(\d+) (✅|🔓|🔒)/g, (_, stars, reward, mark) =>
+    `${mark === '✅' ? '【已领取】' : mark === '🔒' ? '【未达标】' : '🎁'} ${stars}星：灵晶 ×${reward}`);
+  if (row.result.success) {
+    old.commands = [...new Set(old.commands.map(command => command.replace(/^(\/领取宝箱 \d+) \d+$/, '$1')))].sort();
+  }
+  assert.deepEqual(bubbleSemantics(actual),old,row.state+' '+row.text);
   assert.equal(state.legacyCalls,row.callSDK?1:0);
   if(row.callSDK)assert.equal(state.query.operation,row.single?'post_players_id_storyline_chapters_chapterNumber_chests_chestIndex_claim':'post_players_id_storyline_chapters_chapterNumber_chests_claim_all');
  }

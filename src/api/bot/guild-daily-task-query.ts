@@ -62,7 +62,16 @@ export function parseGuildDailyTask(value: unknown): GuildDailyTaskQueryData {
       throw new Error('宗门日常里程碑数据不完整');
     }
 
-    return { id: item.id, threshold: item.threshold, description: item.description ?? '', claimed: item.claimed, canClaim: item.canClaim };
+    return {
+      id: item.id,
+      threshold: item.threshold,
+      description: item.description ?? '',
+      claimed: item.claimed,
+      canClaim: item.canClaim,
+      ...(integer(item.rewardSpiritStone) && { rewardSpiritStone: item.rewardSpiritStone }),
+      ...(integer(item.rewardContribution) && { rewardContribution: item.rewardContribution }),
+      ...(integer(item.rewardPrestige) && { rewardPrestige: item.rewardPrestige })
+    };
   });
 
   return { ...(data as unknown as Omit<GuildDailyTaskQueryData, 'milestones'>), milestones };

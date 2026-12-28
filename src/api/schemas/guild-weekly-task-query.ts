@@ -1,6 +1,9 @@
 export interface GuildWeeklyMilestoneQueryItem {
   id: number;
   threshold: number;
+  rewardSpiritStone?: number;
+  rewardContribution?: number;
+  rewardPrestige?: number;
   description: string | null;
   claimed: boolean;
   canClaim: boolean;

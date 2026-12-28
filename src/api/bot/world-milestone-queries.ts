@@ -47,6 +47,15 @@ export async function getBackendWorldMilestoneView(bid: string | undefined, uid:
   );
 }
 
+function milestoneStatus(item: Record<string, unknown>): 'claimed' | 'claimable' | 'locked' {
+  const status = item.status ?? item.statusText;
+
+  if (status === 'claimed' || status === '✅ 已领取') return 'claimed';
+  if (status === 'claimable' || status === '🎉 可领取') return 'claimable';
+  if (status === 'locked' || status === '🔒 未解锁') return 'locked';
+  throw new Error('世界里程碑状态不完整');
+}
+
 export function parseBackendWorldMilestoneView(value: unknown): WorldMilestoneViewResult {
   const data = record(value);
 
@@ -66,7 +75,7 @@ export function parseBackendWorldMilestoneView(value: unknown): WorldMilestoneVi
 
     return {
       milestoneCount: number(milestone.milestoneCount),
-      status: text(milestone.statusText),
+      status: milestoneStatus(milestone),
       rewardText: text(milestone.rewardText)
     };
   });

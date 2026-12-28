@@ -1,3 +1,4 @@
+import type { GuildDailyMilestone } from '@src/api/bot/guild-daily-task-query';
 import { routine } from '@src/response/taskPanel/routine';
 import { Format, logger, useEvent } from 'alemonjs';
 import type { GameEvent } from '@src/types/event';
@@ -7,7 +8,7 @@ import { useMessage } from '@src/utils/useMessage';
 import { isPrivateEvent } from '@src/utils/privateEvent';
 import { getCommandBusinessErrorMessage } from '@src/utils/commandError';
 import { FormatGui } from '@src/utils/messageHelper';
-import { buildBubble, section, type BubbleSection } from '@src/response/presentation';
+import { buildBubble, quantityText, rewardTierLine, section, type BubbleSection } from '@src/response/presentation';
 import { appendMiddlewareAdvice, appendMiddlewareBlocks } from '@src/response/middlewareReply';
 import { withBusinessRecovery } from '@src/response/businessRecovery';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
@@ -27,12 +28,11 @@ type Routine = {
   canSignToday?: boolean;
   todayCheckinDone?: boolean;
   weeklyTasks?: { key: string; completed: boolean }[];
-  milestones: { id: number; threshold: number; description: string; claimed: boolean; canClaim: boolean }[];
+  milestones: GuildDailyMilestone[];
 };
 
 export function routinePage(weekly: boolean, data: Routine, activity: string, tasks: BubbleSection, stipend?: BubbleSection) {
   const page = weekly ? week : day;
-  const period = weekly ? '周' : '日';
   const sections: BubbleSection[] = [
     { title: data.guildName, id: data.guildId, lines: [activity, '贡献点：' + data.contributionPoints] },
     tasks,
@@ -40,15 +40,18 @@ export function routinePage(weekly: boolean, data: Routine, activity: string, ta
   ];
 
   for (const item of data.milestones) {
-    const available = item.canClaim && !item.claimed;
-    const status = item.claimed ? '已领取' : available ? '可领取' : '暂不可领取';
+    const status = item.claimed ? 'claimed' : item.canClaim ? 'claimable' : 'locked';
 
-    sections.push({
-      title: '奖励',
-      id: item.id,
-      suffix: status,
-      lines: [period + '活跃度达到' + item.threshold + '点', ...(item.description ? [item.description] : [])]
-    });
+    const rewards = [
+      ['宗门灵石', item.rewardSpiritStone],
+      ['贡献点', item.rewardContribution],
+      ['宗门声望', item.rewardPrestige]
+    ] as const;
+    const description =
+      item.description.trim() ||
+      rewards.flatMap(([name, count]) => (count && Number.isSafeInteger(count) && count > 0 ? [quantityText(name, count)] : [])).join('、');
+
+    sections.push({ plain: true, lines: [rewardTierLine(status, `${item.threshold}点`, description)] });
   }
   const hasRewards = data.milestones.some(item => item.canClaim && !item.claimed);
 

@@ -1,6 +1,6 @@
 export type WorldMilestoneDisplay = {
   milestoneCount: number;
-  status: string;
+  status: 'claimed' | 'claimable' | 'locked';
   rewardText: string;
 };
 

@@ -70,7 +70,8 @@ test('guild weekly preserves authoritative counters, stipend multipliers and mil
  const reset=states.find(s=>s.weeklyActivity===0);
  assert.equal(reset.stipendStatus,'本周俸禄已领取');
  const resetNodes=await render('weekly','/宗门周常',reset);
- assert.ok(commands(resetNodes).includes('/宗门采矿'));
+ assert.ok(textOf(resetNodes).includes('【未达标】 40点'));
+ assert.equal(commands(resetNodes).includes('/宗门采矿'), reset.miningAction === 'start');
  assert.equal(typeof reset.todayCheckinDone,'boolean');
  assert.equal(commands(resetNodes).includes('/一键日常'),!reset.todayCheckinDone);
  for(const todayCheckinDone of [true,false,undefined]){

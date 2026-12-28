@@ -615,11 +615,11 @@ for (const privateChat of [false, true]) {
     const view = facts(result);
 
     for (const [index, points] of thresholds.entries()) {
-      assert.ok(view.text.includes(`${points}点 → 灵石 x10、灵肥 x1、藏宝图 x${mapQuantities[index]}`));
+      assert.ok(view.text.includes(`🎁 ${points}点：灵石 ×10、灵肥 ×1、藏宝图 ×${mapQuantities[index]}`));
       assert.equal(view.commands.filter(command => command === `/领取周常活跃奖励 ${points}`).length, 0);
     }
-    assert.equal(view.text.match(/点 →/g)?.length, 5);
-    assert.equal(view.text.match(/藏宝图 x/g)?.length, 5);
+    assert.equal(view.text.match(/点：/g)?.length, 5);
+    assert.equal(view.text.match(/藏宝图 ×/g)?.length, 5);
     assert.doesNotMatch(view.text, /额外藏宝图|原档达标领取后到账|可补领/);
     assert.equal(view.commands.filter(c => c === '/一键日常').length, 1);
     assert.ok(!view.commands.includes('/一键领取周常活跃奖励'));
@@ -634,7 +634,7 @@ test('已领原周活宝箱能补图，多行原奖励保留且图与按钮各�
   const weekly={rewardType:'weekly',cyclePeriod:'2026-10-26',currentPoints:10,taskRewardsCanClaim:false,tasks:[],rewards:['灵石','灵肥'].map((name,index)=>({requiredPoints:10,name,category:'item',currencyCode:'',itemId:index+1,quantity:index?1:10,claimed:true,canClaim:false,treasureMapQuantity:2,treasureMapGranted:false,treasureMapClaimable:true,treasureMapBackfillOnly:true}))};
   const {app,requests}=await gameFixture(t,r=>businessEnvelope(r.bid,r.path.endsWith('activity-points.weekly')?weekly:{userName:'道友',requiredPoints:10,issued:[{type:'item',name:'藏宝图',amount:2}],treasureMapBackfillOnly:true}));
   const view=facts(await app.runHandler(weeklyHandler,app.events.privateMessage({text:'/周常活跃',platform:'qq-bot'})));
-  assert.match(view.text,/10点 → 灵石 x10、灵肥 x1、藏宝图 x2（可补领）/);assert.equal(view.text.match(/藏宝图 x2/g)?.length,1);assert.doesNotMatch(view.text,/额外藏宝图/);assert.equal(view.commands.filter(c=>c==='/领取周常活跃奖励 10').length,0);
+  assert.match(view.text,/【可补领藏宝图】 10点：灵石 ×10、灵肥 ×1、藏宝图 ×2/);assert.equal(view.text.match(/藏宝图 ×2/g)?.length,1);assert.doesNotMatch(view.text,/额外藏宝图/);assert.equal(view.commands.filter(c=>c==='/领取周常活跃奖励 10').length,0);
   assert.equal(view.commands.filter(c=>c==='/一键日常').length,1);
   assert.ok(!view.commands.includes('/一键领取周常活跃奖励'));
   const done=facts(await app.runHandler(claimWeeklyHandler,app.events.privateMessage({text:'/领取周常活跃奖励 10',platform:'qq-bot'})));

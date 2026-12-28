@@ -1,3 +1,4 @@
+import { rewardTierLine } from '@src/response/presentation/format';
 import { routine } from '@src/response/taskPanel/routine';
 import { useMessage } from '@src/utils/useMessage';
 import { parseBackendNewcomerLoginView } from '@src/api/bot/newcomer-login-queries';
@@ -150,19 +151,15 @@ function renderDayDetail(day: number, view: NewcomerLoginView, md: ReturnType<ty
     md.addNewline();
 
     for (const milestone of task.milestones) {
-      if (milestone.status === 'CLAIMED') {
-        md.addText(`✅ ${milestone.text}`);
-        md.addNewline();
-      } else if (milestone.status === 'CLAIMABLE') {
-        md.addText(`🎁 ${milestone.text} `);
-        const legacyCommand = !view.claimAllCommand && /^\/新人任务领取 \d+$/.test(milestone.command ?? '') ? milestone.command : '';
+      const status = milestone.status === 'CLAIMED' ? 'claimed' : milestone.status === 'CLAIMABLE' ? 'claimable' : 'locked';
+      const [threshold, ...details] = milestone.text.split(' - ');
+      const reward = details.join(' - ').replace(/灵晶×(\d+) \+ VIPexp\+(\d+)/, '灵晶 ×$1、VIP经验 +$2');
 
-        md.addText(legacyCommand ? `· 可手动发送 ${legacyCommand}` : '· 可领取');
-        md.addNewline();
-      } else {
-        md.addText(`🔒 ${milestone.text}`);
-        md.addNewline();
+      md.addText(rewardTierLine(status, threshold, reward));
+      if (status === 'claimable' && !view.claimAllCommand && /^\/新人任务领取 \d+$/.test(milestone.command ?? '')) {
+        md.addText(` · 可手动发送 ${milestone.command}`);
       }
+      md.addNewline();
     }
   }
 }

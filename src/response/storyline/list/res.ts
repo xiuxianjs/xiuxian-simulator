@@ -1,3 +1,4 @@
+import { chestLine } from '../chestLine';
 import { checkEncounterAfterPanel } from '@src/response/onlineEncounter/afterPanel';
 import { commandText } from '@src/utils/commandPrefix';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
@@ -175,16 +176,8 @@ export default onResponse(selects, async e => {
         detailMd.addNewline();
 
         for (const chest of result.data.chests) {
-          if (chest.claimed) {
-            detailMd.addText(`🎁(${chest.requiredStars}⭐)灵晶×${chest.reward} ✅`);
-            detailMd.addNewline();
-          } else if (chest.unlocked) {
-            detailMd.addText(`🎁(${chest.requiredStars}⭐)灵晶×${chest.reward} 🔓`);
-            detailMd.addNewline();
-          } else {
-            detailMd.addText(`🎁(${chest.requiredStars}⭐)灵晶×${chest.reward} 🔒`);
-            detailMd.addNewline();
-          }
+          detailMd.addText(chestLine(chest));
+          detailMd.addNewline();
         }
         detailMd.addNewline();
 

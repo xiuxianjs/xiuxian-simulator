@@ -99,8 +99,28 @@ export function errandsBubble(view: TaskPanelView, page: number, frame: { isPriv
       rows.push(row);
     }
   }
+  const shortcuts = rows.filter(row => row.priority === 0).length;
+  const choices = rows.filter(row => row.priority === 1 || row.priority === 2).length;
+  const inProgress = rows.length - shortcuts - choices + progress.size;
+  const warnings = issues.size ? [`未查到：${[...issues].join('、')}，请刷新核对`] : [];
+
+  if (receipt) {
+    const counts = [shortcuts && `快捷办理 ${shortcuts} 项`, choices && `自选 ${choices} 项`, inProgress && `进行中 ${inProgress} 项`].filter(Boolean);
+    const lines = [
+      ...(issues.size > 3 ? [`${issues.size} 项待办未查到，请打开今日待办核对`] : warnings),
+      ...(daily.size ? ['仍待核对：' + (daily.size > 3 ? `${daily.size} 项日常` : [...daily].join('、'))] : []),
+      ...(counts.length ? ['剩余待办 · ' + counts.join(' · ')] : [])
+    ];
+
+    return buildBubble({
+      ...frame,
+      title: '一键日常',
+      bar: false,
+      sections: [...receipt, ...(lines.length ? [{ plain: true, lines }] : [])],
+      footer: [errands, { label: '返回主页', command: '/我' }]
+    });
+  }
   if (reserveDaily) {
-    // Keep the same row boundary on the read-only next page even after partial settlement.
     rows.unshift({ lines: [...daily], actions: [routine], priority: 0 });
   }
   rows.sort((a, b) => a.priority - b.priority);
@@ -120,28 +140,12 @@ export function errandsBubble(view: TaskPanelView, page: number, frame: { isPriv
       return true;
     });
   }
-  const pending = receipt && reserveDaily ? 1 : 0;
-  // A hidden routine button should not push the seventh real choice onto a second page.
-  const pages = pending && rows.slice(1).reduce((n, row) => n + row.actions.length, 0) <= 7 ? [rows] : paginate(rows);
+  const pages = paginate(rows);
   const total = pages.length;
   const current = Math.min(total, Number.isSafeInteger(page) && page > 0 ? page : 1);
-  const shortcuts = rows.filter(row => row.priority === 0).length - pending;
-  const choices = rows.filter(row => row.priority === 1 || row.priority === 2).length;
   const summary = [
-    ...(receipt ? ['剩余待办'] : []),
-    ...(receipt && daily.size ? ['仍待核对：' + [...daily].join('、')] : []),
-    `快捷办理 ${shortcuts} 项 · 自选 ${choices} 项 · 进度 ${rows.length - shortcuts - choices - pending + progress.size} 项`,
-    ...(receipt && total > 1
-      ? [
-          '后续页：' +
-            pages
-              .slice(1)
-              .flat()
-              .map(row => row.lines[0].split(' · ')[0])
-              .join('、')
-        ]
-      : []),
-    ...(issues.size ? [`未查到：${[...issues].join('、')}，请刷新核对`] : []),
+    `快捷办理 ${shortcuts + (reserveDaily ? 1 : 0)} 项 · 自选 ${choices} 项 · 进度 ${inProgress} 项`,
+    ...warnings,
     ...(totals.length ? [totals.join(' · ')] : []),
     ...progress,
     ...unavailable
@@ -150,11 +154,10 @@ export function errandsBubble(view: TaskPanelView, page: number, frame: { isPriv
   return buildBubble({
     ...frame,
     bar: [{ label: '返回主页', command: '/我' }],
-    title: receipt ? '一键日常' : '今日待办 · 含周常',
+    title: '今日待办 · 含周常',
     sections: [
-      ...(receipt ?? []),
       { plain: true, lines: summary },
-      ...pages[current - 1].slice(pending).map(({ lines, actions }) => ({ lines, actions })),
+      ...pages[current - 1].map(({ lines, actions }) => ({ lines, actions })),
       ...(!rows.length && !issues.size && !daily.size ? [{ lines: ['本次查询没有可操作的待办。'] }] : [])
     ],
     nav: total > 1 ? { current, total, count: rows.length, command: '/任务面板 待办 {page}', autoEnter: false } : undefined,

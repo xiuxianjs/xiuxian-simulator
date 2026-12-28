@@ -47,7 +47,11 @@ test('world milestones preserve the original complete view, claim, realm and rep
     assert.equal(view.commands.includes('/里程碑 领取'), data.unclaimedCount > 0);
     const all = inspectMessage((await run('current', row, '/里程碑 全部')).flat());
     assert.equal(state.calls.length, 1);
-    for (const item of data.milestones) for (const text of [String(item.milestoneCount), item.statusText, item.rewardText]) assert.ok(all.text.includes(text), text);
+    for (const item of data.milestones) {
+      const prefix = item.isClaimed ? '【已领取】' : item.canClaim ? '🎁' : '【未达标】';
+      const rewards = item.rewardText.replace(/x(\d+)(?= \+ |$)/g, ' ×$1').replaceAll(' + ', '、');
+      assert.ok(all.text.includes(`${prefix} ${item.milestoneCount}人：${rewards}`), all.text);
+    }
   } else if (row.result.success && row.operation === 'claim-all') {
     assert.ok(view.text.includes(`成功领取 ${row.result.data.claimed.length} 个里程碑奖励`));
     for (const claim of row.result.data.claimed) for (const reward of claim.issued) assert.ok(view.text.includes(`${displayCurrencyText(reward.name) || '物品'} ×${reward.amount}`));
