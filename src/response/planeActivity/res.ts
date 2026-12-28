@@ -15,6 +15,10 @@ type Currency = keyof typeof currencies;
 type Item = { name: string; quantity: number };
 type Product = { id: string; currency: Currency; price: number; remaining: number; limit: number; item: Item; daily?: boolean };
 type Overview = {
+  count?: number;
+  records?: Result[];
+  taskCount?: number;
+  doneCount?: number;
   period: string;
   title: string;
   phase: 'preview' | 'active' | 'redeem' | 'closed';
@@ -56,6 +60,34 @@ const pageFor = (n: string, count: number) => {
 
   return { total, current: Math.min(total, Math.max(1, Math.trunc(Number(n)) || 1)) };
 };
+const planeView = (action: string, value: string, extra: string) => {
+  const page = (raw: string) => Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, Math.trunc(Number(raw)) || 1));
+
+  if (action === '任务') {
+    return `v1/tasks/${page(value)}`;
+  }
+  if (action === '商店') {
+    const currency = (Object.keys(currencies) as Currency[]).find(code => currencies[code] === value) ?? 'TIME_LEAF';
+
+    return `v1/shop/${page(extra)}/${currency}`;
+  }
+  if (action === '记录') {
+    return `v1/history/${page(value)}`;
+  }
+
+  if (action === '签到') {
+    return 'v1/sign';
+  }
+
+  return ['前往', '兑换', '确认'].includes(action) ? 'v1/period' : 'v1/home';
+};
+
+// Older servers return the whole list without a count.
+const planeRows = <T>(rows: T[], requested: string, count?: number) => {
+  const { current, total } = pageFor(requested, count ?? rows.length);
+
+  return { current, total, count: count ?? rows.length, items: count === undefined ? rows.slice((current - 1) * 3, current * 3) : rows };
+};
 /** 兑换份数：缺省 1 份；非正整数返回 undefined，由调用方给固定提示。 */
 const quantityOf = (raw: string): number | undefined => {
   if (!raw) {
@@ -85,9 +117,9 @@ export default onResponse(selects, async event => {
       throw new Error('时空活动需要角色身份');
     }
     const path = { id: account.playerId };
-    const overview = (await requestBackend(bid, 'get_players_id_plane_activity', { path })) as Overview;
-    const attendanceDays = Math.ceil((Date.parse(overview.endsAt) - Date.parse(overview.startsAt)) / (24 * 60 * 60 * 1000));
+    const overview = (await requestBackend(bid, 'get_players_id_plane_activity', { path, headers: { 'X-QQ-Plane': planeView(action, value, extra) } })) as Overview;
     const period = overview.period;
+    const attendanceDays = () => Math.ceil((Date.parse(overview.endsAt) - Date.parse(overview.startsAt)) / (24 * 60 * 60 * 1000));
 
     if (action === '签到') {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -104,7 +136,7 @@ export default onResponse(selects, async event => {
           ...base,
           title: '时空活动 · 签到成功',
           status: 'done',
-          lines: [`进度：累计签到 ${result.attendance ?? 0}/${attendanceDays} 天`, `余额：时空落叶 ×${result.balance}`],
+          lines: [`进度：累计签到 ${result.attendance ?? 0}/${attendanceDays()} 天`, `余额：时空落叶 ×${result.balance}`],
           rewards: rewards(result),
           footer: [tasks, shop, back]
         })
@@ -181,18 +213,18 @@ export default onResponse(selects, async event => {
     }
 
     if (action === '任务') {
-      const { current, total } = pageFor(value, overview.tasks.length);
+      const { current, total, count, items } = planeRows(overview.tasks, value, overview.count);
 
       return await send(
         listBubble({
           ...base,
           title: '时空任务',
-          items: overview.tasks.slice((current - 1) * 3, current * 3).map(task => ({
+          items: items.map(task => ({
             title: task.name,
             lines: [`说明：${task.condition}`, `状态：${task.done ? '已完成' : '待完成'} · 时空落叶 ×1`],
             actions: overview.phase === 'active' && !task.done ? [{ label: '前往玩法', command: `/时空活动 前往 ${task.id}` }] : []
           })),
-          nav: total > 1 ? { current, total, count: overview.tasks.length, command: '/时空活动 任务 {page}' } : undefined,
+          nav: total > 1 ? { current, total, count, command: '/时空活动 任务 {page}' } : undefined,
           footer: [back]
         })
       );
@@ -201,8 +233,8 @@ export default onResponse(selects, async event => {
     if (action === '商店') {
       const codes: Currency[] = overview.phase === 'redeem' ? ['TIME_LEAF'] : ['TIME_LEAF', 'SPIRIT_CRYSTAL', 'SPIRIT_MILK'];
       const selected = codes.find(code => currencies[code] === value) ?? 'TIME_LEAF';
-      const products = overview.products.filter(product => product.currency === selected);
-      const { current, total } = pageFor(extra, products.length);
+      const products = overview.count === undefined ? overview.products.filter(product => product.currency === selected) : overview.products;
+      const { current, total, count, items } = planeRows(products, extra, overview.count);
 
       return await send(
         listBubble({
@@ -215,7 +247,7 @@ export default onResponse(selects, async event => {
                 ...(selected === 'TIME_LEAF' ? [`余额：时空落叶 ×${overview.leaves}`] : [])
               ]
             },
-            ...products.slice((current - 1) * 3, current * 3).map(product => ({
+            ...items.map(product => ({
               title: `${product.item.name} ×${product.item.quantity}`,
               lines: [
                 `价格：${product.price} ${currencies[selected]}`,
@@ -232,32 +264,34 @@ export default onResponse(selects, async event => {
                   : []
             }))
           ],
-          nav: total > 1 ? { current, total, count: products.length, command: `/时空活动 商店 ${currencies[selected]} {page}` } : undefined,
+          nav: total > 1 ? { current, total, count, command: `/时空活动 商店 ${currencies[selected]} {page}` } : undefined,
           footer: [...codes.map(code => ({ label: currencies[code], command: `/时空活动 商店 ${currencies[code]}`, selected: code === selected })), back]
         })
       );
     }
 
     if (action === '记录') {
-      const rows = (await requestBackend(bid, 'get_players_id_plane_activity_history', { path, query: { period } })) as Result[];
-      const { current, total } = pageFor(value, rows.length);
+      const rows = overview.records ?? ((await requestBackend(bid, 'get_players_id_plane_activity_history', { path, query: { period } })) as Result[]);
+      const { current, total, count, items } = planeRows(rows, value, overview.count);
 
       return await send(
         listBubble({
           ...base,
           title: '时空活动 · 活动记录',
           items: rows.length
-            ? rows.slice((current - 1) * 3, current * 3).map(row => ({
+            ? items.map(row => ({
                 lines: [`时间：${row.recordedAt ? time(row.recordedAt) : '—'}`, `结果：${rewards(row).join('、')}`]
               }))
             : [{ lines: ['状态：暂无活动记录'] }],
-          nav: total > 1 ? { current, total, count: rows.length, command: '/时空活动 记录 {page}' } : undefined,
+          nav: total > 1 ? { current, total, count, command: '/时空活动 记录 {page}' } : undefined,
           footer: [back]
         })
       );
     }
 
-    const daily = [...overview.daily.map(item => `${item.name} ×${item.quantity}`), '时空落叶 ×1'].join('、');
+    const done = overview.doneCount ?? overview.tasks?.filter(task => task.done).length;
+    const taskCount = overview.taskCount ?? overview.tasks?.length;
+    const daily = [...(overview.daily ?? []).map(item => `${item.name} ×${item.quantity}`), '时空落叶 ×1'].join('、');
     const status = { preview: '即将开启', active: overview.signed ? '今日已签到' : '今日未签到', redeem: '时空落叶兑换宽限', closed: '活动已结束' }[
       overview.phase
     ];
@@ -274,7 +308,7 @@ export default onResponse(selects, async event => {
               ...(overview.phase === 'preview'
                 ? [`奖励：${daily}`]
                 : [
-                    `进度：签到 ${overview.attendance}/${attendanceDays} 天 · 时空任务 ${overview.tasks.filter(task => task.done).length}/${overview.tasks.length}`,
+                    `进度：签到 ${overview.attendance}/${attendanceDays()} 天 · 时空任务 ${done}/${taskCount}`,
                     `余额：时空落叶 ×${overview.leaves}`,
                     ...(overview.phase === 'active' ? [`奖励：${daily}`] : [])
                   ])
