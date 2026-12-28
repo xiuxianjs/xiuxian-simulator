@@ -115,11 +115,8 @@ export async function getBackendCompanionProposalPreflight(
   return parseCompanionProposalPreflight(data);
 }
 
-export function parseCompanionProposalPreflight(value: unknown): CompanionProposalPreflight {
-  const data = record(value);
-
+function parseProposalList<T>(data: Record<string, unknown>, parseItem: (value: unknown) => T) {
   if (
-    typeof data.initiatorName !== 'string' ||
     !Array.isArray(data.oathItems) ||
     !Array.isArray(data.friends) ||
     !nonNegativeInteger(data.currentPage) ||
@@ -130,12 +127,36 @@ export function parseCompanionProposalPreflight(value: unknown): CompanionPropos
   }
 
   return {
-    initiatorName: data.initiatorName,
-    target: parseTarget(data.target),
-    oathItems: data.oathItems.map(parseOathItem),
+    oathItems: data.oathItems.map(parseItem),
     friends: data.friends.map(parseFriend),
     currentPage: data.currentPage,
     totalPages: data.totalPages,
     totalCount: data.totalCount
+  };
+}
+
+export function parseCompanionCandidatePage(value: unknown) {
+  return parseProposalList(record(value), value => {
+    const item = record(value);
+
+    if (typeof item.name !== 'string' || !nonNegativeInteger(item.quantity)) {
+      throw new Error('道侣申请预检数据不完整');
+    }
+
+    return { name: item.name, quantity: item.quantity };
+  });
+}
+
+export function parseCompanionProposalPreflight(value: unknown): CompanionProposalPreflight {
+  const data = record(value);
+
+  if (typeof data.initiatorName !== 'string') {
+    throw new Error('道侣申请预检数据不完整');
+  }
+
+  return {
+    initiatorName: data.initiatorName,
+    target: parseTarget(data.target),
+    ...parseProposalList(data, parseOathItem)
   };
 }

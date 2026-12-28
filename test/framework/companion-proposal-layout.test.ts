@@ -30,3 +30,26 @@ test('结缘候选、誓约选择、申请列表和处理回执使用服务端�
  reply={title:'',heading:'',text:'你没有誓约道具，无法发起道侣申请',quote:'需要持有「白首盟书」或「三生同心笺」',buttons:[],advice:[]};
  const result=await app.dispatch(app.events.privateMessage({text:'/结为道侣 青禾',platform:'qq-bot'}));const view=inspectMessage(result.messages[0].nodes);assert.match(view.text,/没有誓约道具/);assert.ok(view.commands.includes('/商店'));assert.ok(view.commands.includes('/我的道侣'));assert.equal(requests.length,cases.length+1);
 });
+
+test('结缘候选仅请求气泡字段，旧列表与精简页逐节点一致', async t => {
+  let raw: unknown;
+  const { app, requests } = await gameFixture(t, req => businessEnvelope(req.bid, raw));
+
+  await app.mount({ responseRouter: app.run(createGameRouter).router });
+  for (const count of [0, 11]) {
+    const page = { currentPage: count ? 2 : 1, totalPages: count ? 2 : 1, totalCount: count, friends: count ? [friend] : [] };
+    const send = () => app.dispatch(app.events.privateMessage({ text: '/结为道侣 2', platform: 'qq-bot' }));
+
+    raw = { mode: 'friends', preflight: { ...preflight, ...page } };
+    const old = await send();
+
+    raw = { mode: 'friends', page: { ...page, oathItems: [{ name: oath.name, quantity: oath.quantity }] } };
+    const current = await send();
+
+    assert.deepEqual(current.errors, []);
+    assert.equal(requests.at(-1)?.listPage, 'v1/2');
+    assert.deepEqual(requests.at(-1)?.body.arguments, { mode: 'friends', page: '2' });
+    assert.deepEqual(current.messages[0].nodes, old.messages[0].nodes);
+    assert.match(inspectMessage(current.messages[0].nodes).text, /白首盟书 ×2/);
+  }
+});

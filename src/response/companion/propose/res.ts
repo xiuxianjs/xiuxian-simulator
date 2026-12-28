@@ -1,6 +1,6 @@
 import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
-import { parseRobotCompanionPropose } from '@src/api/bot/companion-propose-robot';
+import { parseCompanionProposalBubble } from '@src/api/bot/companion-propose-robot';
 import { selects } from '@src/response/config';
 import { buildBubble } from '@src/response/presentation';
 import { onResponse, useEvent, useMention } from 'alemonjs';
@@ -38,11 +38,11 @@ export default onResponse(selects, async e => {
         oathIndex,
         fallbackPage: isPureNumber ? Number(first) || 1 : 1
       }
-    : { mode: 'friends', page: String(page) };
+    : { mode: 'friends', page: String(page), pageOnly: true };
   const view = proposalView(e, 'companion.propose', '结为道侣');
 
   try {
-    const response = await runRobotBusiness(e, 'companion.propose', input, parseRobotCompanionPropose, next, view.render, undefined, view.handleError);
+    const response = await runRobotBusiness(e, 'companion.propose', input, parseCompanionProposalBubble, next, view.render, undefined, view.handleError);
 
     if (response.handled) {
       return;
