@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import type { TestContext } from 'node:test';
 import { createTestApp } from 'alemonjs/testing';
 
-export type BusinessRequest = { path: string; bid: string; body: Record<string, unknown>; idempotencyKey: string; petLoadoutPage?: string; planeView?: string; halfMonthView?: string };
+export type BusinessRequest = { path: string; bid: string; body: Record<string, unknown>; idempotencyKey: string; listPage?: string; petLoadoutPage?: string; planeView?: string; halfMonthView?: string };
 
 /** Real project HTTP/parsers/hooks; only the backend response and platform are simulated. */
 export async function gameFixture(t: TestContext, respond: (request: BusinessRequest) => unknown, statusCode: number | ((request: BusinessRequest) => number) = 200, appConfig: Record<string, unknown> = {}, timeoutMs?: number) {
@@ -15,6 +15,7 @@ export async function gameFixture(t: TestContext, respond: (request: BusinessReq
       for await (const chunk of req) body += chunk;
       const request = {
         path: req.url ?? '',
+        ...(req.headers['x-qq-list-page'] ? { listPage: String(req.headers['x-qq-list-page']) } : {}),
         ...(req.headers['x-qq-half-month'] ? { halfMonthView: String(req.headers['x-qq-half-month']) } : {}),
         ...(req.headers['x-qq-plane'] ? { planeView: String(req.headers['x-qq-plane']) } : {}),
         ...(req.headers['x-qq-pet-loadout-page'] ? { petLoadoutPage: String(req.headers['x-qq-pet-loadout-page']) } : {}),

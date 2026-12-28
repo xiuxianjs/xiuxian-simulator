@@ -12,6 +12,23 @@ import { PAGE_SIZE } from '@src/constants';
 import { onResponse, useEvent } from 'alemonjs';
 import { backToFriends, friendQueryFailure } from '../queryView';
 
+function blocklistPage(value: unknown, page: number) {
+  const legacy = Array.isArray(value);
+  const data = value as { total: number; items: unknown };
+  const rows = parseBackendBlocklist(legacy ? value : data.items);
+  const count = legacy ? rows.length : data.total;
+  const total = Math.max(1, Math.ceil(count / PAGE_SIZE));
+  const current = Math.min(page, total);
+  const start = (current - 1) * PAGE_SIZE;
+  const items = legacy ? rows.slice(start, start + PAGE_SIZE) : rows;
+
+  if (!Number.isSafeInteger(count) || count < 0 || items.length !== Math.min(PAGE_SIZE, count - start)) {
+    throw new Error('黑名单分页数据不完整');
+  }
+
+  return { items, count, total, current };
+}
+
 export default onResponse(selects, async e => {
   const [message] = useMessage();
   const [, next] = useEvent();
@@ -26,8 +43,8 @@ export default onResponse(selects, async e => {
     result = await runRobotBusiness(
       e,
       'friends.blocklist',
-      {},
-      data => parseGuardedSocialQuery(data, parseBackendBlocklist),
+      { pageOnly: true, page },
+      data => parseGuardedSocialQuery(data, value => blocklistPage(value, page)),
       next,
       failure.render,
       undefined,
@@ -39,16 +56,15 @@ export default onResponse(selects, async e => {
     return;
   }
   if (result.handled) { return; }
-  const { access, data: items } = result.data;
+  const { access, data } = result.data;
 
   if (!access.ok) {
     sendFifthLayerLockedPage({ bid: frame.bid, isPrivate: frame.isPrivate, message, title: frame.title, realmName: access.realmName });
 
     return;
   }
-  if (!items) { return; }
-  const total = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
-  const current = Math.min(page, total);
+  if (!data) { return; }
+  const { items, count, total, current } = data;
 
   await message.send(
     buildBubble({
@@ -56,13 +72,13 @@ export default onResponse(selects, async e => {
       sections: [
         {
           lines: [
-            items.length ? `状态：已拉黑 ${items.length} 位道友。` : '状态：黑名单为空。',
+            items.length ? `状态：已拉黑 ${count} 位道友。` : '状态：黑名单为空。',
             ...(items.length
               ? ['说明：解除拉黑后可重新结交，原好友关系不会自动恢复。']
               : friendRecoveryTips('friends.blocklist', '黑名单为空').map(tip => tip.description))
           ]
         },
-        ...items.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE).map(item => ({
+        ...items.map(item => ({
           title: item.blockedUserName,
           id: item.id,
           suffix: '· 黑名单记录',
@@ -70,7 +86,7 @@ export default onResponse(selects, async e => {
           actions: [{ label: '解除拉黑', command: `/取消拉黑 ${item.id}` }]
         }))
       ],
-      nav: total > 1 ? { current, total, count: items.length, command: '/黑名单 {page}' } : undefined,
+      nav: total > 1 ? { current, total, count, command: '/黑名单 {page}' } : undefined,
       footer: [
         [
           { label: '刷新', command: `/黑名单 ${current}` },

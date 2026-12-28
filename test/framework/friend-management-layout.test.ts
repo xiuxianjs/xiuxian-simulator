@@ -48,3 +48,35 @@ test('好友删除确认、黑名单及操作回执保留原指令和五键，�
   }
   assert.equal(requests.length, 11);
 });
+
+test('黑名单新旧结果的气泡、总数、记录编号与翻页指令一致', async t => {
+  let data: unknown;
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, { access, data }));
+
+  await app.mount({ responseRouter: app.run(createGameRouter).router });
+  const rows = Array.from({ length: 100 }, (_, i) => ({
+    id: 201 + i, blockedUserName: i === 1 ? '' : `青云${i}`, createdAt: '2026-12-18T08:30:00Z'
+  }));
+  const query = async (page: number, payload: unknown) => {
+    data = payload;
+    const result = await app.dispatch(app.events.privateMessage({ text: `/黑名单 ${page}`, platform: 'qq-bot' }));
+
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.messages.length, 1);
+    assert.equal(requests.at(-1)?.listPage, `v1/${page}`);
+    assert.deepEqual(requests.at(-1)?.body.arguments, {});
+
+    return inspectMessage(result.messages[0].nodes);
+  };
+
+  for (const [total, page, start] of [[0, 1, 0], [6, 1, 0], [6, 2, 5], [6, 99, 5], [100, 20, 95]]) {
+    const full = rows.slice(0, total);
+    const old = await query(page, full);
+    const current = await query(page, { items: full.slice(start, start + 5), total });
+
+    assert.equal(current.text, old.text);
+    assert.deepEqual(current.commands, old.commands);
+    if (total) assert.ok(current.commands.includes(`/取消拉黑 ${201 + start}`));
+  }
+  assert.match((await query(1, { items: [], total: 6 })).text, /黑名单加载失败/);
+});

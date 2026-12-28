@@ -715,18 +715,21 @@ export async function requestRobotBusiness<T>(
   const storagePage = (operation === 'storage.props' || operation === 'storage.materials') && args.pageOnly === true;
 
   const petLoadoutPage = (operation === 'spirit-pet.loadout-overview' || operation === 'spirit-pet.loadout-candidates') && args.pageOnly === true;
-  const petPage = petLoadoutPage ? Number(args.page) : 0;
+  const listPage = operation === 'friends.blocklist' && args.pageOnly === true;
+  const requestedPage = petLoadoutPage || listPage ? Number(args.page) : 0;
 
-  if (benefitPage || storagePage || petLoadoutPage) {
+  if (benefitPage || storagePage || petLoadoutPage || listPage) {
     args = { ...args };
     delete args.pageOnly;
-    if (petLoadoutPage && operation === 'spirit-pet.loadout-overview') {
+    if (listPage || (petLoadoutPage && operation === 'spirit-pet.loadout-overview')) {
       delete args.page;
     }
   }
   const parameters = {
     ...(storagePage || benefitPage ? { headers: { [storagePage ? 'X-QQ-Storage-Page' : 'X-QQ-Benefit-Page']: 'v1' } } : {}),
-    ...(Number.isSafeInteger(petPage) && petPage > 0 ? { headers: { 'X-QQ-Pet-Loadout-Page': `v1/${petPage}` } } : {}),
+    ...(Number.isSafeInteger(requestedPage) && requestedPage > 0
+      ? { headers: { [listPage ? 'X-QQ-List-Page' : 'X-QQ-Pet-Loadout-Page']: `v1/${requestedPage}` } }
+      : {}),
     path: { operation },
     body: { ...input, arguments: args },
     ...writeContext(
