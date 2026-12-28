@@ -196,7 +196,7 @@ export default onResponse(selects, async event => {
     if (!requested || args.length > 1) {
       return invalid('使用 /灵宠配装 或填写页码。');
     }
-    const result = await runRobotBusiness(event, 'spirit-pet.loadout-overview', {}, record, next);
+    const result = await runRobotBusiness(event, 'spirit-pet.loadout-overview', { pageOnly: true, page: requested }, record, next);
 
     if (result.handled) {
       return;
@@ -204,8 +204,12 @@ export default onResponse(selects, async event => {
     const data = result.data;
     const rows = Array.isArray(data.entries) ? data.entries.map(loadoutEntry).filter(row => row.slot !== 'soul_artifact') : [];
     const pageSize = 5;
-    const total = Math.max(1, Math.ceil(rows.length / pageSize));
-    const current = Math.min(requested, total);
+    // Older services return all slots and no page metadata.
+    const paged = typeof data.page === 'number' && data.page > 0 && typeof data.pages === 'number' && data.pages > 0;
+    const count = paged ? number(data.total) : rows.length;
+    const total = paged ? number(data.pages) : Math.max(1, Math.ceil(count / pageSize));
+    const current = paged ? number(data.page) : Math.min(requested, total);
+    const visible = paged ? rows : rows.slice((current - 1) * pageSize, current * pageSize);
     const activePet = data.petId
       ? `${text(data.petName)} #${number(data.petId)} · ${text(data.petRealm)}${data.canFight === true ? '' : ' · 暂缓出战'}`
       : '空置';
@@ -217,14 +221,14 @@ export default onResponse(selects, async event => {
         header: [...assetKinds.keys()].map(label => ({ label: `选${label}`, command: `/灵宠选装 ${label}` })),
         items: [
           { lines: [`出战：${activePet}`, '配装：保存在出战位', ...setLines(data.sets), ...(rows.length ? [] : ['配置：当前没有已配置的资产'])] },
-          ...rows.slice((current - 1) * pageSize, current * pageSize).map(row => ({
+          ...visible.map(row => ({
             title: row.name,
             id: row.id,
             lines: [`槽位：${row.slotName} · ${row.active ? '已生效' : '暂未生效'}`, ...(row.requirement ? [`境界要求：${row.requirement}`] : [])],
             actions: slotPattern.test(row.slot) ? [{ label: '解除配置', command: `/解除灵宠配置 ${row.slot} ${row.id}` }] : []
           }))
         ],
-        nav: { current, total, count: rows.length, command: '/灵宠配装 {page}' },
+        nav: { current, total, count, command: '/灵宠配装 {page}' },
         footer: [battlePanel]
       })
     );
@@ -240,7 +244,7 @@ export default onResponse(selects, async event => {
     if (!kind || !page || args.length > 2) {
       return invalid('可从配装页选择装备或功法。');
     }
-    const result = await runRobotBusiness(event, 'spirit-pet.loadout-candidates', { kind, page }, record, next);
+    const result = await runRobotBusiness(event, 'spirit-pet.loadout-candidates', { kind, page, pageOnly: true }, record, next);
 
     if (result.handled) {
       return;

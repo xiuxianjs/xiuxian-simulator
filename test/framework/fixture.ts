@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import type { TestContext } from 'node:test';
 import { createTestApp } from 'alemonjs/testing';
 
-export type BusinessRequest = { path: string; bid: string; body: Record<string, unknown>; idempotencyKey: string };
+export type BusinessRequest = { path: string; bid: string; body: Record<string, unknown>; idempotencyKey: string; petLoadoutPage?: string };
 
 /** Real project HTTP/parsers/hooks; only the backend response and platform are simulated. */
 export async function gameFixture(t: TestContext, respond: (request: BusinessRequest) => unknown, statusCode: number | ((request: BusinessRequest) => number) = 200, appConfig: Record<string, unknown> = {}, timeoutMs?: number) {
@@ -15,6 +15,7 @@ export async function gameFixture(t: TestContext, respond: (request: BusinessReq
       for await (const chunk of req) body += chunk;
       const request = {
         path: req.url ?? '',
+        ...(req.headers['x-qq-pet-loadout-page'] ? { petLoadoutPage: String(req.headers['x-qq-pet-loadout-page']) } : {}),
         bid: String(req.headers['x-bid'] ?? ''),
         idempotencyKey: String(req.headers['idempotency-key'] ?? ''),
         body: JSON.parse(body || '{}')

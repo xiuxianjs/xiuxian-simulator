@@ -194,3 +194,48 @@ test('QQ 灵宠配装只佩戴空闲装备，保留功法移装预览和按槽�
     assert.deepEqual(refusal.commands, ['/灵宠选装 装备']);
   }
 });
+
+test('QQ 灵宠配装新旧服务端翻页、套装与选装气泡一致', async t => {
+  let legacy = true;
+  const entries = Array.from({ length: 7 }, (_, i) => ({
+    assetId: 100 + i, slot: `equipment:${i + 1}`, slotName: `部位${i + 1}`, kind: 'equipment',
+    name: `青羽${i + 1}`, requiredRealm: '筑基', active: i !== 4
+  }));
+  const { app, requests } = await gameFixture(t, request => {
+    const page = Math.min(2, Number(request.petLoadoutPage?.split('/')[1] ?? 1));
+    if (request.path.endsWith('spirit-pet.loadout-candidates')) {
+      const item = { ...entries[0], selectable: false };
+      return businessEnvelope(request.bid, { total: 1, page: 1, pages: 1, items: [legacy ? { ...item, fromPlayer: false } : { ...item, active: undefined, kind: undefined }] });
+    }
+    const sets = [{ id: 3, name: '青羽', count: 6, effects: [{ active: true, effect: { pieces: 4, hp: 30, critRate: 1.25, ...(legacy ? { speed: 0, id: 1 } : {}) } }] }];
+    const visible = entries.slice((page - 1) * 5, page * 5).map(row => ({ ...row, kind: undefined }));
+    return businessEnvelope(request.bid, { petId: 15, petName: '赤纹狐', petRealm: '筑基', canFight: true, sets,
+      ...(legacy ? { entries } : { page, pages: 2, total: 7, entries: visible }) });
+  });
+  await app.mount({ responseRouter: router });
+  const send = async (text: string) => {
+    const run = await app.dispatch(app.events.privateMessage({ text, platform: 'qq-bot' }));
+    assert.deepEqual(run.errors, []);
+    assert.equal(run.messages.length, 1);
+    const reply = run.messages[0];
+    assert.equal(run.actions[reply.actionIndex].results?.[0].code, ResultCode.Ok);
+    return reply;
+  };
+  for (const command of ['/灵宠配装', '/灵宠配装 2', '/灵宠配装 99', '/灵宠选装 装备']) {
+    legacy = true;
+    const before = await send(command);
+    legacy = false;
+    const after = await send(command);
+    assert.deepEqual(after.nodes, before.nodes);
+    assert.deepEqual(after.commands, before.commands);
+    const req = requests.at(-1)!;
+    const picker = command.includes('选装');
+    assert.equal(req.petLoadoutPage, `v1/${picker ? 1 : command.split(' ')[1] ?? 1}`);
+    assert.deepEqual(req.body.arguments, picker ? { kind: 'equipment', page: 1 } : {});
+    if (command.endsWith(' 2')) {
+      assert.ok(after.commands.includes('/解除灵宠配置 equipment:7 106'));
+      assert.doesNotMatch(after.text, /青羽1/);
+      assert.match(after.text, /青羽 · 6 件生效/);
+    }
+  }
+});

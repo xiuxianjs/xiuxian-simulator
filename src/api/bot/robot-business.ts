@@ -714,12 +714,19 @@ export async function requestRobotBusiness<T>(
 
   const storagePage = (operation === 'storage.props' || operation === 'storage.materials') && args.pageOnly === true;
 
-  if (benefitPage || storagePage) {
+  const petLoadoutPage = (operation === 'spirit-pet.loadout-overview' || operation === 'spirit-pet.loadout-candidates') && args.pageOnly === true;
+  const petPage = petLoadoutPage ? Number(args.page) : 0;
+
+  if (benefitPage || storagePage || petLoadoutPage) {
     args = { ...args };
     delete args.pageOnly;
+    if (petLoadoutPage && operation === 'spirit-pet.loadout-overview') {
+      delete args.page;
+    }
   }
   const parameters = {
     ...(storagePage || benefitPage ? { headers: { [storagePage ? 'X-QQ-Storage-Page' : 'X-QQ-Benefit-Page']: 'v1' } } : {}),
+    ...(Number.isSafeInteger(petPage) && petPage > 0 ? { headers: { 'X-QQ-Pet-Loadout-Page': `v1/${petPage}` } } : {}),
     path: { operation },
     body: { ...input, arguments: args },
     ...writeContext(
