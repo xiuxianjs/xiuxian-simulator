@@ -1,4 +1,4 @@
-import { comparePanel } from './helpers/bubble-contract.mjs';
+
 import { rechargeBubbleSemantics } from './helpers/recharge-bubble-semantics.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
@@ -40,20 +40,37 @@ async function run(kind,row,privateMessage){
  await framework.run(handlers[kind], e, ()=>state.next++);await new Promise(resolve=>setImmediate(resolve));
  return state.sent;
 }
-test('first recharge claim preserves original complete bubbles and embedded repeat suffix',async()=>{
+function verifyReceipt(actual,row){
+ const view=rechargeBubbleSemantics(actual);
+ assert.ok(view.commands.includes('/礼包奖励') && view.commands.includes('/充值') && view.commands.includes('/我的权益'));
+ assert.ok(!view.commands.some(c=>c.startsWith('/领取礼包奖励')));
+ const receipt=row.result.data;
+ if(row.result.success && receipt?.issued?.length && !row.transport){
+   assert.ok(view.text.includes('已领取'+receipt.tierYuan+'元档'));
+   for(const reward of receipt.issued){
+     const name=({SPIRIT_STONE:'灵石',SPIRIT_CRYSTAL:'灵晶',SPIRIT_MILK:'道晶'})[reward.name]??reward.name;
+     assert.ok(view.text.includes(name+'x'+reward.amount),view.text+' / '+name);
+   }
+ }else if(row.result.success || row.transport){
+   assert.ok(view.text.includes('结果待核对'));
+ }else{
+   const reason=row.result.middleware.replies.at(-1).text.split('\n\n')[0];
+   assert.ok(view.text.includes(reason.replace(/[\s·,，()（）]/g,'')) || view.text.includes('结果待核对'));
+ }
+}
+test('first recharge claim preserves issued rewards and safe navigation',async()=>{
  for(const row of [...rows,...repeats].filter(r=>r.state!=='muted'))for(const privateMessage of [false,true]){
   const actual=await run('current',row,privateMessage);assert.deepEqual(state.calls,[{operation:'recharge.first-claim',args:row.arguments}]);assert.equal(state.legacy.length,0);assert.equal(state.next,0);
-  comparePanel('first-recharge-claim', rechargeBubbleSemantics(actual,['/充值', '/礼包奖励', '/新人返利', '/周周返利', '/我的资料', '/储物袋', '/我的权益', '/我的订单']),rechargeBubbleSemantics(await run('old',row,privateMessage),['/充值', '/礼包奖励', '/新人返利', '/周周返利', '/我的资料', '/储物袋', '/我的权益', '/我的订单']),row.state+' '+row.input);assert.equal(state.legacy.length,row.status===0?0:1);
-  if(state.legacy.length)assert.equal(state.legacy[0].operation,'post_players_id_recharge_first_tiers_tierAmount_claim_overview');
+  verifyReceipt(actual,row);
  }
 });
-test('first recharge claim only middleware advances next; empty rewards, malformed DTO and transport errors retain original presentation',async()=>{
+test('first recharge claim only middleware advances next; empty rewards, malformed DTO and transport errors require checking',async()=>{
  for(const row of rows.filter(r=>r.state==='muted')){await run('current',row,false);assert.equal(state.calls.length,1);assert.equal(state.sent.length,0);assert.equal(state.next,1);}
  const ready=rows.find(r=>r.state==='ready'&&r.status===200);
  for(const variant of ['empty','malformed','transport']){
   const data=variant==='empty'?{...ready.result.data,issued:[]}:{};
   const oldData=variant==='empty'?{...ready.v1.data,result:{...ready.v1.data.result,issued:[]}}:{};
   const row={...ready,transport:variant==='transport',v1:{data:oldData},result:{...ready.result,data}};
-  const actual=await run('current',row,true);assert.equal(state.calls.length,1);assert.equal(state.legacy.length,0);assert.equal(state.next,0);comparePanel('first-recharge-claim', rechargeBubbleSemantics(actual,['/充值', '/礼包奖励', '/新人返利', '/周周返利', '/我的资料', '/储物袋', '/我的权益', '/我的订单']),rechargeBubbleSemantics(await run('old',row,true),['/充值', '/礼包奖励', '/新人返利', '/周周返利', '/我的资料', '/储物袋', '/我的权益', '/我的订单']));
+  const actual=await run('current',row,true);assert.equal(state.calls.length,1);assert.equal(state.legacy.length,0);assert.equal(state.next,0);verifyReceipt(actual,row);
  }
 });

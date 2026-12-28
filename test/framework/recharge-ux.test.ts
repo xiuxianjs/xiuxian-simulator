@@ -186,7 +186,7 @@ test('首充两个入口共用五档分页，保留可领取状态和各自回�
       const cards = quotes(result.messages[0].nodes);
       assert.equal(cards.length, page === 1 ? 5 : 1);
       const view = inspectMessage(result.messages[0].nodes);
-      assert.match(view.text, /条件：按首次充值金额解锁/);
+      assert.match(view.text, /条件：符合活动规则的单笔实付达到档位金额/);
       assert.deepEqual(view.commands.filter(c=>c.startsWith('/领取礼包奖励')),['/领取礼包奖励 全部']);
       assert.ok(view.commands.includes(command + ' ' + (page === 1 ? 2 : 1)));
       assert.ok(!view.commands.some(c => c.startsWith('/充值购买')));
@@ -273,4 +273,27 @@ test('充值目录按服务端权益和限购状态控制支付入口，区分�
   const failed = await run('/充值 月卡');
   assert.match(failed.text, /加载失败/);
   assert.ok(failed.commands.includes('/充值 月卡') && failed.commands.includes('/我的权益'));
+});
+
+test('首充跨页只提供一次批领，已领、无可领和未知结果均不重复提交', async t => {
+  const tiers = Array.from({ length: 6 }, (_, i) => ({ tierAmountYuan: i + 1, status: i === 5 ? 'claimable' : 'claimed', rewards: [], rewardText: '灵石 +1' }));
+  let reason = '';
+  const { app, requests } = await gameFixture(t, r => reason
+    ? businessEnvelope(r.bid, undefined, [{ title: '', heading: '', text: reason, buttons: [], advice: [] }])
+    : businessEnvelope(r.bid, { names, tiers }));
+  const run = async (handler: typeof first | typeof claimFirst, text: string) => inspectMessage((await app.runHandler(handler, app.events.groupMessage({ text, platform: 'qq-bot' }))).messages[0].nodes);
+  const page = await run(first, '/礼包奖励');
+  assert.match(page.text, /可领取 1 档，已领取 5 档/);
+  assert.deepEqual(page.commands.filter(c => c.startsWith('/领取礼包奖励')), ['/领取礼包奖励 全部']);
+  assert.deepEqual(page.commands.slice(-5), ['/我','/属性面板','/查看主线','/我的活动','/商店']);
+  tiers[5].status = 'claimed';
+  assert.match((await run(first, '/礼包奖励')).text, /全部已领取/);
+  for (const [message, state] of [['奖励已领取', '已领取'], ['当前没有可领取的首充奖励。', '暂无可领'], ['领取失败，请稍后再试。', '结果待核对']]) {
+    reason = message;
+    const receipt = await run(claimFirst, '/领取礼包奖励 全部');
+    assert.ok(receipt.text.includes('状态：' + state));
+    assert.ok(receipt.commands.includes('/礼包奖励') && receipt.commands.includes('/充值'));
+    assert.ok(!receipt.commands.some(c => c.startsWith('/领取礼包奖励')));
+  }
+  assert.equal(requests.length, 5);
 });

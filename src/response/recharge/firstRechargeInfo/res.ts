@@ -22,10 +22,20 @@ export async function showFirstRecharge(e: Parameters<typeof runRobotBusiness>[0
     ]
   };
 
+  const requestedPage = Number(e.MessageText.trim().match(/\s+(\d+)$/)?.[1] ?? 1);
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+  const failure = async (reason: string) => {
+    await message.send(
+      FormatGui({
+        ...common,
+        content: Format.createMarkdown().addText('状态：首充奖励暂未获取').addNewline().addText(reason),
+        footer: [{ label: '刷新本页', command: page === 1 ? entry : entry + ' ' + page, autoEnter: false }, ...common.footer]
+      })
+    );
+  };
+
   try {
-    const response = await runRobotBusiness(e, 'recharge.first-info', {}, parseBackendFirstRechargeInfo, next, async reply => {
-      await message.send(FormatGui({ ...common, content: Format.createMarkdown().addText(reply.text) }));
-    });
+    const response = await runRobotBusiness(e, 'recharge.first-info', {}, parseBackendFirstRechargeInfo, next, reply => failure(reply.text));
 
     if (response.handled) {
       return false;
@@ -33,13 +43,21 @@ export async function showFirstRecharge(e: Parameters<typeof runRobotBusiness>[0
 
     const { tiers } = response.data;
 
-    if (tiers.some(tier => tier.status === 'claimable')) {
+    const available = tiers.filter(tier => tier.status === 'claimable').length;
+    const received = tiers.filter(tier => tier.status === 'claimed').length;
+    const content = Format.createMarkdown();
+
+    if (available) {
+      content.addText(`状态：可领取 ${available} 档，已领取 ${received} 档`).addNewline();
       common.footer.unshift({ label: '一键领取全部首充奖励', command: '/领取礼包奖励 全部', autoEnter: false });
+    } else if (tiers.length) {
+      content.addText(received === tiers.length ? '状态：全部已领取' : '状态：暂无可领奖励').addNewline();
     }
-    const content = Format.createMarkdown().addText('条件：按首次充值金额解锁').addNewline();
-    const requestedPage = Number(e.MessageText.trim().match(/\s+(\d+)$/)?.[1] ?? 1);
+    if (tiers.length) {
+      content.addText('条件：符合活动规则的单笔实付达到档位金额').addNewline();
+    }
     const total = Math.max(1, Math.ceil(tiers.length / 5));
-    const current = Math.max(1, Math.min(total, requestedPage));
+    const current = Math.max(1, Math.min(total, page));
     const statusText = { claimable: '可领取', claimed: '已领取', locked: '未解锁' };
 
     if (!tiers.length) {
@@ -53,18 +71,18 @@ export async function showFirstRecharge(e: Parameters<typeof runRobotBusiness>[0
         })
       );
     }
-    await message.send(FormatGui({ ...common, content, nav: { current, total, command: `${entry} {page}`, autoEnter: false } }));
+    await message.send(
+      FormatGui({
+        ...common,
+        content,
+        nav: total > 1 ? { current, total, count: tiers.length, command: `${entry} {page}`, autoEnter: false } : undefined
+      })
+    );
 
     return true;
   } catch (error) {
     logger.error('查询首充奖励失败:', error);
-    await message.send(
-      FormatGui({
-        ...common,
-        content: Format.createMarkdown().addText('状态：首充奖励暂未获取'),
-        keyboard: [{ label: '刷新', command: entry, autoEnter: false }]
-      })
-    );
+    await failure('请刷新本页查看最新领取状态。');
 
     return false;
   }
