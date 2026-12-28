@@ -56,9 +56,14 @@ function nextPlayTime(value: unknown) {
   return Number.isFinite(time.getTime()) ? `时间：${ownerTime.format(time)} 可再次玩耍` : '';
 }
 
+function petEndTime(value: unknown) {
+  const endedAt = new Date(typeof value === 'string' ? value : '');
+
+  return Number.isFinite(endedAt.getTime()) ? ownerDateTime.format(endedAt) : '';
+}
+
 export function parsePet(input: unknown) {
   const pet = record(input);
-  const endedAt = new Date(typeof pet.endedAt === 'string' ? pet.endedAt : '');
 
   return {
     id: number(pet.id),
@@ -68,7 +73,7 @@ export function parsePet(input: unknown) {
     state: text(pet.state),
     realmName: typeof pet.realmName === 'string' ? pet.realmName : '',
     life: petLifeText(number(pet.remainingSeconds)),
-    endedAt: Number.isFinite(endedAt.getTime()) ? ownerDateTime.format(endedAt) : '',
+    endedAt: petEndTime(pet.endedAt),
     bloodline: number(pet.bloodline),
     power: typeof pet.power === 'number' && Number.isSafeInteger(pet.power) && pet.power >= 0 ? pet.power : undefined,
     rank: number(pet.rank),
@@ -210,7 +215,7 @@ export default onResponse(selects, async event => {
     if (args.length > 1 || !/^[1-9]\d*$/.test(pageText) || !Number.isSafeInteger(page)) {
       return invalid('可用 /我的灵宠 查看持有灵宠。');
     }
-    const result = await runRobotBusiness(event, 'spirit-pet.collection', { state: collectionFilters.get(filter), page, ...bloodlineArguments(grade) }, record, next);
+    const result = await runRobotBusiness(event, 'spirit-pet.collection', { pageOnly: true, state: collectionFilters.get(filter), page, ...bloodlineArguments(grade) }, record, next);
 
     if (result.handled) {
       return;
@@ -220,19 +225,20 @@ export default onResponse(selects, async event => {
     const selected = typeof data.selectedPetId === 'number' ? data.selectedPetId : 0;
     const items = Array.isArray(data.pets)
       ? data.pets.map(value => {
-          const pet = parsePet(value);
+          const pet = record(value);
+          const id = number(pet.id);
 
           return {
-            title: pet.name,
-            id: pet.id,
-            suffix: `〔${spiritPetBloodlineName(pet.bloodline)}〕`,
+            title: text(pet.displayName),
+            id,
+            suffix: `〔${spiritPetBloodlineName(number(pet.bloodline))}〕`,
             lines: [
-              `状态：${states.get(pet.state) ?? '未知'}${pet.id === selected ? (data.selectedActive === true ? ' · 出战中' : ' · 暂缓出战') : ''}`,
-              ...(pet.realmName ? [`境界：${pet.realmName}`] : []),
-              ...(pet.coTalent ? [`共斗天赋：${pet.coTalent}`] : []),
-              `剩余寿命：${pet.life}`
+              `状态：${states.get(text(pet.state)) ?? '未知'}${id === selected ? (data.selectedActive === true ? ' · 出战中' : ' · 暂缓出战') : ''}`,
+              ...(typeof pet.realmName === 'string' && pet.realmName ? [`境界：${pet.realmName}`] : []),
+              ...(typeof pet.coTalent === 'string' && pet.coTalent ? [`共斗天赋：${pet.coTalent}`] : []),
+              `剩余寿命：${petLifeText(number(pet.remainingSeconds))}`
             ],
-            actions: [{ label: '查看灵宠', command: `/灵宠详情 ${pet.id} 持有 ${filter}${suffix} ${current}` }]
+            actions: [{ label: '查看灵宠', command: `/灵宠详情 ${id} 持有 ${filter}${suffix} ${current}` }]
           };
         })
       : [];
@@ -263,22 +269,24 @@ export default onResponse(selects, async event => {
     if (!/^\d+$/.test(argument ?? '1') || !Number.isSafeInteger(page) || page < 1) {
       return invalid(`使用 /${action} 或 /${action} 页码。`);
     }
-    const result = await runRobotBusiness(event, 'spirit-pet.history', { page }, record, next);
+    const result = await runRobotBusiness(event, 'spirit-pet.history', { pageOnly: true, page }, record, next);
 
     if (!result.handled) {
       const data = result.data;
       const current = number(data.page);
       const items = Array.isArray(data.pets)
         ? data.pets.map(value => {
-            const pet = parsePet(value);
+            const pet = record(value);
+            const id = number(pet.id);
+            const endedAt = petEndTime(pet.endedAt);
 
             return {
-              title: pet.name,
-              id: pet.id,
-              lines: [`状态：${states.get(pet.state) ?? '未知'}`, ...(pet.endedAt ? [`结束时间：${pet.endedAt}`] : [])],
+              title: text(pet.displayName),
+              id,
+              lines: [`状态：${states.get(text(pet.state)) ?? '未知'}`, ...(endedAt ? [`结束时间：${endedAt}`] : [])],
               actions: [
-                ...(pet.canRevive ? [{ label: '复活', command: `/灵宠复活 ${pet.id}` }] : []),
-                { label: '查看记录', command: `/灵宠详情 ${pet.id} 历史 ${current}` }
+                ...(pet.canRevive === true ? [{ label: '复活', command: `/灵宠复活 ${id}` }] : []),
+                { label: '查看记录', command: `/灵宠详情 ${id} 历史 ${current}` }
               ]
             };
           })

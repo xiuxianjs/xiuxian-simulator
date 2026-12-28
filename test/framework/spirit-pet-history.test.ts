@@ -17,7 +17,7 @@ test('灵宠历史分页及只读详情保留寿尽和吞噬结果', async t => 
     switch (request.path.split('/').at(-1)) {
       case 'spirit-pet.history':
         return businessEnvelope(request.bid, {
-          page: 2, pages: 2, total: 8, pets: [pet, devoured]
+          page: 2, pages: 2, total: 8, pets: [pet, devoured].map(({ id, displayName, state, endedAt, canRevive }) => ({ id, displayName, state, endedAt, canRevive }))
         });
       case 'spirit-pet.detail':
         return businessEnvelope(request.bid, (request.body.arguments as { petId: number }).petId === 15 ? pet : devoured);
@@ -38,6 +38,7 @@ test('灵宠历史分页及只读详情保留寿尽和吞噬结果', async t => 
   assert.doesNotMatch(history.text, /出战选择已清除/);
   assert.match(history.text, /金甲鹿[\s\S]+已吞噬/);
   assert.ok(history.commands.includes('/灵宠历史 1'));
+  assert.equal(requests[0].storagePage, 'v1');
   assert.deepEqual(requests[0].body.arguments, { page: 2 });
   const link = '/灵宠详情 15 历史 2';
   assert.ok(history.commands.includes(link));
@@ -48,6 +49,7 @@ test('灵宠历史分页及只读详情保留寿尽和吞噬结果', async t => 
   assert.ok(detail.commands.includes('/灵宠复活 15'));
   assert.ok(detail.commands.includes('/灵宠历史 2'));
   assert.ok(detail.commands.every(command => !/灵宠(迁移|出战|培养|突破)/.test(command)));
+  assert.equal(requests[1].storagePage, undefined);
   assert.deepEqual(requests[1].body.arguments, { petId: 15 });
 
   const swallowed = await dispatch('/灵宠详情 16 历史 2');

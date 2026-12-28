@@ -18,7 +18,7 @@ test('我的灵宠筛选分页、详情返回及空页入口', async t => {
     switch (request.path.split('/').at(-1)) {
       case 'spirit-pet.collection':
         return businessEnvelope(request.bid, record(request.body.arguments).state === 'listed'
-          ? { page: 2, pages: 2, total: 8, selectedPetId: 4, selectedActive: false, pets: [pet] }
+          ? { page: 2, pages: 2, total: 8, pets: [{ id: pet.id, displayName: pet.displayName, state: pet.state, realmName: pet.realmName, bloodline: pet.bloodline, remainingSeconds: pet.remainingSeconds, coTalent: pet.coTalent }] }
           : record(request.body.arguments).state === 'pasture'
             ? { page: 1, pages: 1, total: 1, selectedPetId: 4, selectedActive: false, pets: [{ ...pet, id: 4, state: 'pasture' }] }
             : { page: 1, pages: 1, total: 0, pets: [] });
@@ -40,6 +40,7 @@ test('我的灵宠筛选分页、详情返回及空页入口', async t => {
   assert.doesNotMatch(listed.text, /灵宠 #4/);
   assert.match(listed.text, /赤纹狐[\s\S]+已上架[\s\S]+筑基初期/);
   assert.ok(listed.commands.includes('/我的灵宠 已上架 1'));
+  assert.equal(requests[0].storagePage, 'v1');
   assert.deepEqual(requests[0].body.arguments, { state: 'listed', page: 9 });
   const link = '/灵宠详情 15 持有 已上架 2';
   assert.ok(listed.commands.includes(link));
@@ -48,6 +49,7 @@ test('我的灵宠筛选分页、详情返回及空页入口', async t => {
   assert.match(detail.text, /共斗天赋：天毒 · 主人法术攻击 \+6%/);
   assert.ok(detail.commands.includes('/我的灵宠 已上架 2'));
   assert.ok(!detail.commands.includes('/我的上架'));
+  assert.equal(requests[1].storagePage, undefined);
   assert.deepEqual(requests[1].body.arguments, { petId: 15 });
   const empty = await dispatch('/灵宠');
   assert.match(empty.text, /你还没有灵宠/);
