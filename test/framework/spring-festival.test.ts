@@ -184,3 +184,47 @@ test('开街图与地点选择同一气泡，图片不可用仍可挂灯', async
   const invalid = await app.runHandler(spring, app.events.groupMessage({ text: '/新春', platform: 'qq-bot' }));
   assert.match(inspectMessage(invalid.messages[0].nodes).text, /新春菜单已更新/);
 });
+
+test('新春每行只展示一个预填入口及介绍，子页不重复同级玩法', async t => {
+  const treasure = { label: '开街寻宝', command: '/新春 开街寻宝' };
+  const panel = {
+    title: '仙岁长歌', back: '/我的活动', lines: ['进度：1/9 灯'],
+    header: [{ label: '今日节俗', command: '/新春 旧事 3' }],
+    fair: [treasure, { label: '抽吉签', command: '/新春 吉签' }, { label: '灯火礼', command: '/新春 灯火礼' }],
+    homeLinks: [{ label: '我的锦鲤', command: '/新春 锦鲤' }],
+    buttons: [treasure, { label: '九灯', command: '/新春 九灯' }]
+  };
+  const child = {
+    title: '开街寻宝 · 集年货', back: '/新春', lines: ['年货：1/5'],
+    buttons: [{ label: '抽吉签', command: '/新春 吉签' }, { label: '垂钓', command: '/垂钓' }, { label: '灯火礼', command: '/新春 灯火礼' }]
+  };
+  let current: typeof panel | typeof child = panel;
+  const { app } = await gameFixture(t, r => businessEnvelope(r.bid, current));
+  const send = async (text: string) => {
+    const result = await app.runHandler(spring, app.events.groupMessage({ text, platform: 'qq-bot' }));
+    assert.equal(result.messages.length, 1);
+    assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
+    return result.messages[0].nodes;
+  };
+  const nodes = await send('/新春');
+  const view = inspectMessage(nodes);
+  assert.ok(view.commands.includes('/新春 锦鲤'));
+  let count = 0;
+  for (const node of nodes) {
+    if (node.type !== 'Markdown') continue;
+    for (const item of node.value) {
+      if (item.type !== 'MD.button' || !item.options?.data?.startsWith('/新春 ')) continue;
+      assert.equal(item.options.autoEnter, false);
+      count++;
+    }
+  }
+  assert.match(view.text, /日常与节俗\n‹今日节俗›.*\n‹开街寻宝›.*\n‹抽吉签›.*\n\n点灯祈福\n‹灯火礼›.*\n‹九灯›.*\n\n收藏与回顾\n‹我的锦鲤›/u);
+  assert.doesNotMatch(view.text, /年街互动|福利与年货/u);
+  assert.equal(count, 6);
+  assert.equal(view.commands.filter(x => x === treasure.command).length, 1);
+  assert.match(view.text, /开街寻宝.*——做日常集年货/u);
+  assert.match(view.text, /抽吉签.*——抽取今日吉签/u);
+  current = child;
+  const page = inspectMessage(await send(treasure.command));
+  assert.deepEqual(page.commands.filter(value => value === '/垂钓' || value.startsWith('/新春')), ['/垂钓', '/新春']);
+});

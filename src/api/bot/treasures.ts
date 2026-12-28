@@ -653,6 +653,7 @@ export function parseTreasureConfirmation(value: unknown) {
 
   return {
     kind: item.kind as TreasurePreviewKind,
+    shouldConfirm: item.shouldConfirm !== false,
     summary: array(item.summary, text),
     decomposition: scopedDecomposition(item, item.data, 'totalXianYun'),
     cultivationChange: treasureCultivationChange(item),

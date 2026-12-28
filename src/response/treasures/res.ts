@@ -443,7 +443,7 @@ export default onResponse(selects, async event => {
     if (plan.kind !== 'explore' || !plan.summary.length) {
       throw new Error('原探索报价不完整');
     }
-    if (source !== 'free') {
+    if (source !== 'free' && source !== 'treasure_map' && plan.shouldConfirm) {
       title = '上古遗珍 · 确认探索';
       const confirmation = buildTreasureConfirmationView('explore', plan);
 

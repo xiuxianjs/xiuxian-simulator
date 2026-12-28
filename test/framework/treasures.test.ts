@@ -400,19 +400,20 @@ for (const [command, kind, input] of [
   ['/上古遗珍 自选 604', 'select-mythic', { treasureId: 604 }],
   ['/灵脉租契 领取', 'claimLease', {}]
 ] as const) {
-  test(`${kind === 'explore' ? '免费直办或消耗确认后按原操作重放' : '真实按钮预览到确认与重复回执'} ${command}`, async t => {
+  test(`${kind === 'explore' ? '免费和藏宝图直办，旧版晶石预览保留确认' : '真实按钮预览到确认与重复回执'} ${command}`, async t => {
     const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, r.path.endsWith('/treasures.preview') ? preview(kind, input) : receipt(kind,input)));
     await mount(app);
     const event = app.events.privateMessage({ text: command, platform: 'qq-bot' });
     if (kind === 'explore') {
+      const direct = input.source === 'free' || input.source === 'treasure_map';
       const confirmEvent=app.events.privateMessage({text:'/确认宝物 '+confirmationRef,platform:'qq-bot'});
       for (let i = 0; i < 2; i++) {
-        if(input.source!=='free'){
+        if(!direct){
           const plan=facts(await app.runHandler(handler,event));
           assert.equal(requests.length,i*2+1);
           assert.ok(plan.commands.includes('/确认宝物 '+confirmationRef));
         }
-        const result = await completeExploration(app, app.runHandler(handler, input.source==='free'?event:confirmEvent));
+        const result = await completeExploration(app, app.runHandler(handler, direct?event:confirmEvent));
         const done = facts(result, 2);
         assert.match(done.text, /上古遗珍探索完成/);
         assert.match(done.text, /乾坤鼎/);
@@ -702,3 +703,26 @@ for(const rulesVersion of ['treasure-v1-20261027','treasure-v2-20261027-first-dr
  const {app}=await gameFixture(t,r=>businessEnvelope(r.bid,data));const view=facts(await completeExploration(app,app.runHandler(handler,app.events.privateMessage({text:`/确认宝物 ${confirmationRef}`,platform:'qq-bot'}))),2);
  assert.match(view.text,/上古遗珍探索完成/);assert.match(view.text,/宝物经验 \+0/);assert.ok(!view.commands.some(command=>command.startsWith('/确认宝物 ')));
 });
+
+for (const [source, label, count] of [['spirit_crystal', '灵晶', 1], ['dao_crystal', '道晶', 10]] as const) {
+  for (const shouldConfirm of [false, true]) {
+    test(`上古遗珍按服务端整笔费用阈值决定确认 ${label} ×${count} ${shouldConfirm}`, async t => {
+      const input = { source, count };
+      const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, r.path.endsWith('/treasures.preview')
+        ? { ...preview('explore', input), shouldConfirm }
+        : receipt('explore', input)));
+      const text = '/上古遗珍 ' + (count === 1 ? '探索 ' : '十连探索 ') + label;
+      const run = app.runHandler(handler, app.events.privateMessage({ text, platform: 'qq-bot' }));
+      if (shouldConfirm) {
+        const view = facts(await run);
+        assert.ok(view.commands.includes('/确认宝物 ' + confirmationRef));
+        assert.equal(requests.length, 1);
+      } else {
+        const view = facts(await completeExploration(app, run), 2);
+        assert.match(view.text, /上古遗珍探索完成/);
+        assert.equal(requests.length, 2);
+        assert.deepEqual(requests[1].body.arguments, { confirmationRef });
+      }
+    });
+  }
+}

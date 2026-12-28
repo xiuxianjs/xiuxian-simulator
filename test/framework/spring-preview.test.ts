@@ -43,6 +43,13 @@ test('服务端真实结算回执与机器人入口对照', { skip: !process.env
   let panel: unknown;
   const { app } = await gameFixture(t, r => businessEnvelope(r.bid, panel));
   const all: unknown[] = [];
+  const directory = new Set<string>();
+  for (const page of [...panels, ...returning, ...fair]) {
+    if (page.back !== '/我的活动') continue;
+    for (const { command } of [...page.buttons, ...(page.fair ?? []), ...(page.welcome ? [page.welcome] : [])]) {
+      if (command.split(' ').length <= 2) directory.add(command);
+    }
+  }
   for (const [i, data] of [hub, { ...hub, springVisible: true }, ...panels, ...returning, ...opening, ...koi, ...relay, ...fair, ...history].entries()) {
     panel = data;
     const result = await app.runHandler(i < 2 ? activity : spring, app.events.groupMessage({ text: i < 2 ? '/我的活动' : '/新春', platform: 'qq-bot' }));
@@ -62,8 +69,18 @@ test('服务端真实结算回执与机器人入口对照', { skip: !process.env
         assert.match(view.text, /晒年报/);
         assert.doesNotMatch(view.text, /私聊年报/);
       }
+      const home = data.back === '/我的活动';
+      const common = new Set(directory);
+      for (const link of data.homeLinks ?? []) {
+        common.add(link.command);
+        if (home) assert.ok(view.commands.includes(link.command), link.label);
+      }
       for (const b of [...(data.header ?? []), ...(data.fair ?? []), ...data.buttons, ...(data.welcome ? [data.welcome] : [])]) {
-        assert.ok(view.commands.includes(b.command), b.label);
+        if (!home && common.has(b.command) && data.back !== b.command) {
+          assert.ok(!view.commands.includes(b.command), b.label);
+        } else {
+          assert.ok(view.commands.includes(b.command), b.label);
+        }
       }
     }
     all.push(msg.nodes);
