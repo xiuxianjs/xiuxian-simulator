@@ -20,7 +20,7 @@ export function spiritPetAdmissionLink(petId: number) {
 
 export async function showPendingSpiritPets(event: GameEvent, next: Next, mode: AdmissionMode, page: number, focusPetId = 0, grade = '', menu = false) {
   const [message] = useMessage();
-  const result = await runRobotBusiness(event, 'spirit-pet.storage', { page, ...bloodlineArguments(grade), ...(focusPetId ? { focusPetId } : {}) }, record, next);
+  const result = await runRobotBusiness(event, 'spirit-pet.storage', { page, pageOnly: true, ...bloodlineArguments(grade), ...(focusPetId ? { focusPetId } : {}) }, record, next);
 
   if (result.handled) {
     return;

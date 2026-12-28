@@ -718,7 +718,7 @@ export async function requestRobotBusiness<T>(
   }
   const benefitPage = operation === 'account.group-benefit' && args.pageOnly === true;
 
-  const storagePage = (operation === 'storage.props' || operation === 'storage.materials') && args.pageOnly === true;
+  const storagePage = (operation === 'storage.props' || operation === 'storage.materials' || operation === 'spirit-pet.storage') && args.pageOnly === true;
 
   const petLoadoutPage = (operation === 'spirit-pet.loadout-overview' || operation === 'spirit-pet.loadout-candidates') && args.pageOnly === true;
   const proposalPage = operation === 'companion.propose' && args.mode === 'friends' && args.pageOnly === true;

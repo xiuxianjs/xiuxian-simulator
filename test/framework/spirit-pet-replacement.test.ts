@@ -47,6 +47,9 @@ test('满位入住提示可直接选择替换，确认展示实际移出与取�
   assert.ok(full.commands.includes('/扩建灵宠山'));
   assert.ok(full.commands.includes('/灵宠山 替换 灵宠 15'));
   const pending = await dispatch('/灵宠山 替换 灵宠 15');
+  assert.equal(requests[1].storagePage, 'v1');
+  assert.deepEqual(requests[1].body.arguments, { page: 1, focusPetId: 15 });
+  assert.equal(requests[0].storagePage, undefined);
   assert.match(pending.text, /待加入灵宠[\s\S]*饲养位已满[\s\S]*金甲鹿 #15/);
   const select = pending.commands.find(command => command === '/灵宠山替换 15');
   assert.ok(select);
