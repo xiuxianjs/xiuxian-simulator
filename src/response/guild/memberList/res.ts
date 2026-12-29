@@ -1,7 +1,7 @@
 import { formatGameDate } from '@src/utils/gameTime';
 import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
-import { parseGuildMembers } from '@src/api/bot/queries';
+import { parseGuildMembersPage } from '@src/api/bot/queries';
 import { selects } from '@src/response/config';
 import { listBubble } from '@src/response/presentation';
 import { onResponse, useEvent } from 'alemonjs';
@@ -16,7 +16,7 @@ export default onResponse(selects, async e => {
   const view = guildMemberView(e, 'guild.members', '宗门成员', false, [refresh(page)]);
 
   try {
-    const loaded = await runRobotBusiness(e, 'guild.members', { page }, parseGuildMembers, next, view.render, undefined, view.handleError);
+    const loaded = await runRobotBusiness(e, 'guild.members', { page, pageOnly: true }, parseGuildMembersPage, next, view.render, undefined, view.handleError);
 
     if (loaded.handled) {
       return;
@@ -34,7 +34,7 @@ export default onResponse(selects, async e => {
     const items = d.members.map(member => ({
       title: member.userName,
       id: member.userId,
-      suffix: '· ' + (member.isDeputy ? '代理宗主' : member.roleName),
+      suffix: '· ' + member.displayRole,
       lines: [
         '状态：' + (member.userId === e.uid ? '本人' : member.isOnLeave ? '请假中' : '在宗成员'),
         ...(member.isOnLeave && member.leaveEndAt ? ['请假至：' + formatGameDate(member.leaveEndAt)] : []),

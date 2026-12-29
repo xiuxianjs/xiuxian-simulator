@@ -742,13 +742,14 @@ export async function requestRobotBusiness<T>(
   const petLoadoutPage = (operation === 'spirit-pet.loadout-overview' || operation === 'spirit-pet.loadout-candidates') && args.pageOnly === true;
   const proposalPage = operation === 'companion.propose' && args.mode === 'friends' && args.pageOnly === true;
   const listPage = args.pageOnly === true &&
-    ['friends.requests', 'friends.blocklist', 'titles.overview', 'leaderboard.popularity', 'leaderboard.realm', 'leaderboard.realm-region', 'master.ranking', 'player-shop.ranking'].includes(operation);
+    ['guild.members', 'friends.requests', 'friends.blocklist', 'titles.overview', 'leaderboard.popularity', 'leaderboard.realm', 'leaderboard.realm-region', 'master.ranking', 'player-shop.ranking'].includes(operation);
   const requestedPage = petLoadoutPage || listPage || proposalPage ? Number(args.page) : 0;
 
   if (benefitPage || storagePage || petLoadoutPage || listPage || proposalPage) {
     args = { ...args };
     delete args.pageOnly;
-    if (listPage || (petLoadoutPage && operation === 'spirit-pet.loadout-overview')) {
+    // Guild roster already accepted a page before the optional QQ header.
+    if ((listPage && operation !== 'guild.members') || (petLoadoutPage && operation === 'spirit-pet.loadout-overview')) {
       delete args.page;
     }
   }

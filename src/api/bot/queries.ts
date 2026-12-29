@@ -1336,6 +1336,41 @@ export async function getBackendGuildMembers(bid: string | undefined, uid: numbe
   return parseGuildMembers(await requestBackend(identity(bid), 'get_players_id_guild_members', { path: { id: uid }, query: { page, pageSize } }));
 }
 
+export function parseGuildMembersPage(value: unknown) {
+  const data = record(value);
+
+  if (data.items === undefined) {
+    const full = parseGuildMembers(value);
+
+    return {
+      ...full,
+      members: full.members.map(member => ({ ...member, displayRole: member.isDeputy ? '代理宗主' : member.roleName }))
+    };
+  }
+
+  return {
+    membershipStatus: 'joined',
+    guildName: text(data.guildName),
+    page: integer(data.page),
+    total: integer(data.total),
+    totalPages: integer(data.totalPages),
+    members: rows(data.items).map(item => {
+      const leaveEndAt = item.leaveEndAt === undefined ? undefined : date(item.leaveEndAt);
+
+      return {
+        userId: integer(item.userId),
+        userName: text(item.name),
+        displayRole: text(item.role),
+        dailyActivity: integer(item.daily),
+        weeklyActivity: integer(item.weekly),
+        contributionTotal: integer(item.contribution),
+        isOnLeave: leaveEndAt !== undefined,
+        leaveEndAt
+      };
+    })
+  };
+}
+
 export function parseGuildMembers(value: unknown) {
   const data = record(value);
   const status = text(data.membershipStatus);
