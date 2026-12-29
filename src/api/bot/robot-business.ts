@@ -734,6 +734,13 @@ export async function requestRobotBusiness<T>(
     delete args.bloodline;
   }
 
+  const masterView = operation === 'master.info' && typeof args.masterView === 'string' ? args.masterView : undefined;
+
+  if (masterView !== undefined) {
+    args = { ...args };
+    delete args.masterView;
+  }
+
   const benefitPage = operation === 'account.group-benefit' && args.pageOnly === true;
 
   const storagePage = args.pageOnly === true &&
@@ -754,7 +761,7 @@ export async function requestRobotBusiness<T>(
     }
   }
   const parameters = {
-    ...(petBubble ? { headers: { 'X-QQ-Pet-Bubble': 'v1' } } : {}),
+    ...(masterView || petBubble ? { headers: { [masterView ? 'X-QQ-Master-Info' : 'X-QQ-Pet-Bubble']: masterView ?? 'v1' } } : {}),
     ...(pasture || meditationBubble ? { headers: { [pasture ? 'X-QQ-Pet-Pasture' : 'X-QQ-Meditation-Bubble']: pasture || 'v1' } } : {}),
     ...(storagePage || benefitPage ? { headers: { [storagePage ? 'X-QQ-Storage-Page' : 'X-QQ-Benefit-Page']: 'v1' } } : {}),
     ...(Number.isSafeInteger(requestedPage) && requestedPage > 0

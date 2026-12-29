@@ -38,10 +38,20 @@ export default onResponse(selects, async e => {
   const [, next] = useEvent();
   const bid = e.UserId;
   const isPrivate = e.isPrivate ?? false;
+  const args = e.MessageText.trim()
+    .replace(/^[!！/#＃]?(?:我的师门|师门)\s*/, '')
+    .split(/\s+/);
+  const detailUid = args[0] === '徒弟详情' ? Number(args[1]) : undefined;
+  const tab = detailUid !== undefined ? '徒弟' : (TABS.find(value => value === args[0]) ?? '总览');
+  const rawPage = Number(args[1] ?? 1);
+  const requestedPage = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1;
+  const view = detailUid !== undefined ? 'detail' : ({ 总览: 'home', 日常: 'daily', 师父: 'teacher', 徒弟: 'students', 履历: 'history', 管理: 'manage' } as const)[tab];
+  const masterView = detailUid === undefined || (Number.isSafeInteger(detailUid) && detailUid > 0) ? `v1/${view}/${requestedPage}` : '';
+
   let result: ReturnType<typeof parseMasterInfo>;
 
   try {
-    const loaded = await runRobotBusiness(e, 'master.info', {}, parseMasterInfo, next);
+    const loaded = await runRobotBusiness(e, 'master.info', { masterView }, parseMasterInfo, next);
 
     if (loaded.handled) {
       return;
@@ -61,16 +71,6 @@ export default onResponse(selects, async e => {
     return;
   }
 
-  // /我的师门 is the categorized gameplay hub. Keep daily training, relationship
-  // history and destructive management apart; never restore the old all-in-one bubble.
-  // Tabs select presentation only: every view uses the same authoritative read.
-  const args = e.MessageText.trim()
-    .replace(/^[!！/#＃]?(?:我的师门|师门)\s*/, '')
-    .split(/\s+/);
-  const detailUid = args[0] === '徒弟详情' ? Number(args[1]) : undefined;
-  const tab = detailUid !== undefined ? '徒弟' : (TABS.find(value => value === args[0]) ?? '总览');
-  const rawPage = Number(args[1] ?? 1);
-  const requestedPage = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1;
   const md = Format.createMarkdown();
 
   for (const row of [TABS.slice(0, 3), TABS.slice(3)]) {
@@ -92,17 +92,22 @@ export default onResponse(selects, async e => {
   ];
   let back = { label: '返回总览', command: '/我的师门' };
   const disciples = master?.disciples ?? [];
-  const historyCount = result.discipleHistory.length + (master?.history.length ?? 0);
+  const projection = result.qqPage;
+  const studentCount = projection?.students ?? disciples.length;
+  const selfHistory = projection?.selfHistory ?? result.discipleHistory.length;
+  const history = projection?.history ?? master?.history.length ?? 0;
+  const historyCount = selfHistory + history;
   let nav: Parameters<typeof FormatGui>[0]['nav'];
   const paged = <T>(items: T[], command: string): T[] => {
-    const total = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+    const count = projection?.students ?? items.length;
+    const total = Math.max(1, Math.ceil(count / PAGE_SIZE));
     const page = Math.min(total, requestedPage);
 
     if (total > 1) {
-      nav = { current: page, total, count: items.length, command };
+      nav = { current: page, total, count, command };
     }
 
-    return items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    return projection?.students !== undefined ? items : items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   };
   const virtueLine = master
     ? `师德 ${master.virtueProgress.progressExp}${master.virtueProgress.progressRequired === null ? '' : `/${master.virtueProgress.progressRequired}`} · ${master.virtueTitle}`
@@ -140,11 +145,11 @@ export default onResponse(selects, async e => {
     if (!teacher && (master || historyCount)) {
       block(['当前没有师父'], [{ label: '查看拜师条件', command: '/我的师门 师父' }]);
     }
-    if (teacher || disciples.length) {
+    if (teacher || studentCount) {
       block(['今日培养'], [{ label: '师门日常', command: '/我的师门 日常' }]);
     }
     if (historyCount) {
-      block([`师承履历 ${result.discipleHistory.length} 段 · 收徒履历 ${master?.history.length ?? 0} 段`], [{ label: '查看履历', command: '/我的师门 履历' }]);
+      block([`师承履历 ${selfHistory} 段 · 收徒履历 ${history} 段`], [{ label: '查看履历', command: '/我的师门 履历' }]);
     }
     if (!teacher && !master && !historyCount) {
       block(
@@ -174,7 +179,7 @@ export default onResponse(selects, async e => {
       if (!disciple) {
         block(['当前徒弟中没有这位道友']);
       } else {
-        const page = Math.floor(index / PAGE_SIZE) + 1;
+        const page = Math.floor((projection?.index ?? index) / PAGE_SIZE) + 1;
 
         block(
           [`${disciple.displayDiscipleName} #${disciple.discipleUserId} · ${disciple.displayDiscipleRealm}`, ...relationLines(disciple)],
@@ -216,13 +221,13 @@ export default onResponse(selects, async e => {
     const active = disciples.map(item => item.dailyProgress).filter(daily => !daily.rewardClosed);
     const buttons: Button[] = [];
 
-    if (active.some(daily => daily.teachCount < daily.teachLimit)) {
+    if (projection?.actions?.teach ?? active.some(daily => daily.teachCount < daily.teachLimit)) {
       buttons.push({ label: '一键传功', command: '/一键传功' });
     }
-    if (active.some(daily => daily.blessCount < daily.blessLimit)) {
+    if (projection?.actions?.bless ?? active.some(daily => daily.blessCount < daily.blessLimit)) {
       buttons.push({ label: '一键赐福', command: '/一键赐福' });
     }
-    if (active.some(daily => daily.giftCount < daily.giftLimit)) {
+    if (projection?.actions?.gift ?? active.some(daily => daily.giftCount < daily.giftLimit)) {
       buttons.push({ label: '一键赐丹', command: '/一键赐丹' });
     }
     if (buttons.length) {

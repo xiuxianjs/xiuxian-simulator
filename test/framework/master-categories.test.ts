@@ -167,3 +167,36 @@ test('空师门保留分类与寻找师父入口，师门别名分类可经真�
   const history = inspect(await app.runHandler(info, app.events.privateMessage({ text: '/我的师门 履历', platform: 'qq-bot' })));
   assert.match(history.text, /拜师 2025-01-01 · 结束 --/);
 });
+
+test('师门精简回包保留全页培养、末页导航和详情的返回页', async t => {
+  const { app, requests } = await gameFixture(t, r => {
+    const value = data();
+    const master = value.masterSide!;
+
+    if (r.masterView === 'v1/daily/1') {
+      master.disciples = master.disciples.slice(0, 5);
+      master.disciples.forEach(row => { row.dailyProgress.rewardClosed = true; });
+      value.qqPage = { students: 6, actions: { teach: true, bless: false, gift: false } };
+    } else {
+      master.disciples = master.disciples.slice(5);
+      value.qqPage = r.masterView === 'v1/detail/106' ? { index: 5 } : { students: 6 };
+    }
+    return businessEnvelope(r.bid, value);
+  });
+  const run = async (text: string) => inspect(await app.runHandler(info, app.events.groupMessage({ text, platform: 'qq-bot' })));
+  const daily = await run('/我的师门 日常');
+
+  assert.ok(daily.commands.includes('/一键传功'));
+  assert.ok(!daily.commands.includes('/一键赐福'));
+  assert.ok(daily.commands.includes('/我的师门 日常 2'));
+  const last = await run('/我的师门 徒弟 99');
+
+  assert.match(last.text, /徒弟6/);
+  assert.ok(last.commands.includes('/我的师门 徒弟 1'));
+  const detail = await run('/我的师门 徒弟详情 106');
+
+  assert.ok(detail.commands.includes('/我的师门 徒弟 2'));
+  assert.ok(detail.commands.includes('/我的师门 管理 2'));
+  assert.deepEqual(requests.map(r => r.masterView), ['v1/daily/1', 'v1/students/99', 'v1/detail/106']);
+  for (const r of requests) assert.deepEqual(r.body.arguments, {});
+});

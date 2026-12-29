@@ -24,6 +24,18 @@ export function parseMasterInfo(value: unknown): MasterInfoQueryData {
   ) {
     throw new Error('师门接口数据不完整');
   }
+  const page = v.qqPage;
+
+  if (page !== undefined) {
+    if (
+      !page ||
+      [page.students, page.index, page.history, page.selfHistory].some(n => n !== undefined && (!Number.isSafeInteger(n) || n < 0)) ||
+      (page.students !== undefined && page.students < (v.masterSide?.disciples.length ?? 0)) ||
+      (page.actions !== undefined && [page.actions?.teach, page.actions?.bless, page.actions?.gift].some(flag => typeof flag !== 'boolean'))
+    ) {
+      throw new Error('师门分页信息不完整');
+    }
+  }
   const rows = [...(v.discipleSide ? [v.discipleSide] : []), ...(v.masterSide?.disciples ?? [])];
 
   for (const row of rows) {

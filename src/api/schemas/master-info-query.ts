@@ -51,6 +51,13 @@ export type MasterInfoHistory = {
   displayFinishedAt: string;
 };
 export interface MasterInfoQueryData {
+  qqPage?: {
+    students?: number;
+    selfHistory?: number;
+    history?: number;
+    index?: number;
+    actions?: { teach: boolean; bless: boolean; gift: boolean };
+  };
   access: { allowed: boolean; realmName: string | null };
   discipleSide:
     | null
