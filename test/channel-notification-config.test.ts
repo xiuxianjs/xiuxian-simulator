@@ -3,7 +3,7 @@ import { after, test } from 'node:test';
 import axios from 'axios';
 import { shutdownLogger } from 'alemonjs';
 import { assertChannelRobotEvent, getBackendConfig, getNotificationBackendConfig } from '../src/api/bot/config';
-import { claimNotificationRelay, getLegacySentNotificationIDs, registerNotificationRecipient, scanLegacyNotificationPool } from '../src/api/bot/notification-relay';
+import { claimNotificationRelay, getNotificationSubscriptionTarget, recordNotificationSubscriptionDelivery, getLegacySentNotificationIDs, registerNotificationRecipient, scanLegacyNotificationPool } from '../src/api/bot/notification-relay';
 import { readPlatformDeliveryReceipt } from '../src/api/bot/notification-cache';
 import { claimChatNotice, claimNextChatNotice, observeChatContacts } from '../src/api/bot/chat';
 import { mockBackendConfig } from './backend-config-helper';
@@ -140,4 +140,36 @@ test('通知超时保留实际请求编号与时间预算，不输出原始错�
     assert.equal(calls, before + 1);
   }
   assert.equal(new Set(ids).size, requests.length);
+});
+
+test('subscription delivery uses routing fields and sends no historical diagnostics', async t => {
+  mockBackendConfig(t, { api_url: 'https://offline.invalid', worker_token: 'worker-only', robot_auth_token: 'robot-only' });
+  const route = { platform: 'qq-bot', channelId: 'group-1', botId: null, targetScope: 'group' };
+  const target = { ...route, isEnabled: true };
+  let response: unknown = target;
+  let receipts = 0;
+
+  t.mock.method(axios, 'create', () => ({
+    async post(path: string, body: unknown, options: { headers: Record<string, string> }) {
+      if (path.endsWith('/subscription')) {
+        assert.equal(options.headers['X-Notification-View'], 'delivery-v1');
+        return { data: { data: response } };
+      }
+      assert.ok(path.endsWith('/subscription/receipt'));
+      assert.equal(options.headers['X-Notification-View'], undefined);
+      assert.deepEqual(body, { playerId: 1, target: route, failure: 'failed' });
+      receipts++;
+      return { data: { data: { ok: true } } };
+    }
+  } as never));
+  assert.deepEqual(await getNotificationSubscriptionTarget(1), target);
+  response = { ...target, failureCount: 3, lastError: 'previous error', lastDeliveryAt: null };
+  const legacy = await getNotificationSubscriptionTarget(1);
+  assert.ok(legacy);
+  await recordNotificationSubscriptionDelivery(1, legacy, 'failed');
+  assert.equal(receipts, 1);
+  response = { ...target, botId: 123 };
+  await assert.rejects(getNotificationSubscriptionTarget(1), /通知订阅目标数据不完整/);
+  response = null;
+  assert.equal(await getNotificationSubscriptionTarget(1), null);
 });

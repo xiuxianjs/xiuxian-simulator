@@ -52,7 +52,12 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   const endpoint = `${config.apiBase}/v1/internal/notification-relay${path}`;
 
   try {
-    const response = await observeBackendRequest(config, () => client.post<{ data: T }>(endpoint, body, { headers: { 'X-Request-ID': context.requestId } }));
+    const headers: Record<string, string> = { 'X-Request-ID': context.requestId };
+
+    if (path === '/subscription') {
+      headers['X-Notification-View'] = 'delivery-v1';
+    }
+    const response = await observeBackendRequest(config, () => client.post<{ data: T }>(endpoint, body, { headers }));
 
     return response.data.data;
   } catch (error) {
@@ -184,9 +189,6 @@ export type NotificationSubscriptionTarget = {
   botId: string | null;
   targetScope: 'group' | 'channel';
   isEnabled: boolean;
-  failureCount: number;
-  lastDeliveryAt: string | null;
-  lastError: string | null;
 };
 
 export async function getNotificationSubscriptionTarget(playerId: number): Promise<NotificationSubscriptionTarget | null> {
@@ -201,8 +203,7 @@ export async function getNotificationSubscriptionTarget(playerId: number): Promi
     typeof data.channelId !== 'string' ||
     !['group', 'channel'].includes(data.targetScope) ||
     typeof data.isEnabled !== 'boolean' ||
-    !Number.isSafeInteger(data.failureCount) ||
-    ![data.botId, data.lastDeliveryAt, data.lastError].every(value => value === null || typeof value === 'string')
+    (data.botId !== null && typeof data.botId !== 'string')
   ) {
     throw new Error('通知订阅目标数据不完整');
   }
@@ -211,5 +212,9 @@ export async function getNotificationSubscriptionTarget(playerId: number): Promi
 }
 
 export async function recordNotificationSubscriptionDelivery(playerId: number, target: NotificationSubscriptionTarget, failure?: string): Promise<void> {
-  await post('/subscription/receipt', { playerId, target, failure: failure ?? null });
+  // An older server may also return diagnostics. A receipt identifies only
+  // the original destination so it cannot overwrite a changed subscription.
+  const { platform, channelId, botId, targetScope } = target;
+
+  await post('/subscription/receipt', { playerId, target: { platform, channelId, botId, targetScope }, failure: failure ?? null });
 }
