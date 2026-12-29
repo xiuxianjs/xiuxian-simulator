@@ -4,6 +4,7 @@ import { ResultCode, shutdownLogger } from 'alemonjs';
 import { inspectMessage } from 'alemonjs/testing';
 import dailyPanel from '../../src/response/activityPoints/daily/res';
 import weeklyPanel from '../../src/response/activityPoints/weekly/res';
+import claimDaily from '../../src/response/activityPoints/claimDaily/res';
 import claimAll from '../../src/response/activityPoints/claimAll/res';
 import { parseRobotActivityClaimAll } from '../../src/api/bot/activity-points-robot';
 import { businessEnvelope, gameFixture } from './fixture';
@@ -54,3 +55,25 @@ for (const [kind, label, handler] of [['daily', '日常', dailyPanel], ['weekly'
     assert.ok(commands.includes(`/一键领取${label}活跃奖励`));
   });
 }
+
+test('活跃奖励拒绝和待核对回执仅提供查询与返回', async t => {
+  let reason = '';
+  const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, undefined, [{ title: '', heading: '', text: reason, buttons: [], advice: [] }]));
+  for (const [text, status, feedback] of [
+    ['/领取日常活跃奖励 20', '已领取', '日常活跃度 20 点奖励已领取。'],
+    ['/领取日常活跃奖励 20', '未达条件', '日常活跃度不足，当前10点 · 需要20点 · 还差10点'],
+    ['/一键领取日常活跃奖励', '暂无可领', '当前没有可领取的日常活跃奖励。'],
+    ['/一键领取日常活跃奖励', '结果待核对', '一键领取失败，请稍后再试。']
+  ]) {
+    reason = feedback;
+    const event = app.events.privateMessage({ text, platform: 'qq-bot' });
+    const sent = (await app.runHandler(text.includes('一键') ? claimAll : claimDaily, event)).messages[0];
+    assert.ok(sent.text.includes('状态：' + status));
+    assert.ok(sent.commands.includes('/日常活跃') && sent.commands.includes('/更多'));
+    assert.ok(!sent.commands.some(cmd => cmd.includes('领取')));
+    const bar = sent.nodes.find(node => node.type === 'BT.group');
+    assert.ok(bar?.type === 'BT.group');
+    assert.deepEqual(bar.value[0].value.map(button => button.value), ['我', '战', '本', '动', '店']);
+  }
+  assert.equal(requests.length, 4);
+});

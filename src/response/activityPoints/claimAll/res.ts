@@ -1,4 +1,4 @@
-import { combinedReceipt } from '../rewardReceipt';
+import { combinedReceipt, claimStatus, receiptFooter } from '../rewardReceipt';
 import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotActivityClaimAll } from '@src/api/bot/activity-points-robot';
@@ -26,15 +26,18 @@ export default onResponse(selects, async e => {
           title: '活跃奖励',
           sections,
           footer: [
-            { label: '日常进度', command: '/日常活跃' },
-            { label: '周常进度', command: '/周常活跃' },
-            { label: '查看待办', command: '/任务面板 待办' }
+            [
+              { label: '日常进度', command: '/日常活跃' },
+              { label: '周常进度', command: '/周常活跃' },
+              { label: '查看待办', command: '/任务面板 待办' }
+            ],
+            [{ label: '返回更多', command: '/更多' }]
           ]
         })
       );
     };
     const result = await runRobotBusiness(e, 'activity-points.claim-all', {}, combinedReceipt, next, async reply => {
-      await show([{ title: '领取提示', lines: [reply.text] }]);
+      await show([{ title: claimStatus(reply.text), lines: [reply.text] }]);
     }).catch(() => ({ handled: false as const, data: combinedReceipt(null) }));
 
     if (!result.handled) {
@@ -49,11 +52,16 @@ export default onResponse(selects, async e => {
 
   const type = isDaily ? 'daily' : 'weekly';
   const title = isDaily ? '日常活跃' : '周常活跃';
-  const backCommand = isDaily ? '/日常活跃' : '/周常活跃';
+  const footer = receiptFooter(title);
   const renderFailure = async (text: string) => {
-    const content = Format.createMarkdown().addText(text);
+    const status = claimStatus(text);
+    const detail = status === '结果待核对' && !text.includes('待核对') ? text + '\n请先查看任务核对领取状态。' : text;
+    const content = Format.createMarkdown()
+      .addText('状态：' + status)
+      .addNewline()
+      .addText(detail);
 
-    await message.send(FormatGui({ isPrivate, bid, title, content, footer: [{ label: `查看${title}`, command: backCommand }] }));
+    await message.send(FormatGui({ isPrivate, bid, title, content, footer }));
   };
 
   try {
@@ -63,7 +71,9 @@ export default onResponse(selects, async e => {
       return;
     }
     const result = { data: loaded.data };
-    const md = Format.createMarkdown();
+    const md = Format.createMarkdown()
+      .addText(result.data.partial ? '状态：部分已领取' : '状态：领取成功')
+      .addNewline();
 
     md.addText(
       result.data.partial
@@ -88,7 +98,7 @@ export default onResponse(selects, async e => {
     if (result.data.partial && result.data.error) {
       md.addText(`剩余奖励领取失败：${result.data.error}`);
     }
-    void message.send(FormatGui({ isPrivate, bid, title, content: md, footer: [{ label: `查看${title}`, command: backCommand }] }));
+    await message.send(FormatGui({ isPrivate, bid, title, content: md, footer }));
   } catch {
     await renderFailure(`${title}奖励领取结果待核对，请先查看领取状态。`);
   }

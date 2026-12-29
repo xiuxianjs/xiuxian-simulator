@@ -4,8 +4,10 @@ import { parseBackendActivityClaim, parseBackendActivityClaimAll } from './activ
 import { displayCurrencyText } from '@src/constants/currency';
 
 export function parseRobotActivityPoints(value: unknown, type: 'daily' | 'weekly') {
-  const data = parseBackendActivityPoints(value, type);
+  return presentActivityPoints(parseBackendActivityPoints(value, type));
+}
 
+export function presentActivityPoints(data: ReturnType<typeof parseBackendActivityPoints>) {
   return {
     currentPoints: data.currentPoints,
     treasureMapsUnavailableReason: data.treasureMapsUnavailableReason,
