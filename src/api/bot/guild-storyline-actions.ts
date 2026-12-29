@@ -173,6 +173,33 @@ export async function getBackendGuildStorylineHome(bid: string | undefined, uid:
   return parseGuildStorylineHome(await requestBackend(bid, 'get_players_id_guild_storyline', { path: { id: uid } }));
 }
 
+// The QQ overview and reward detail share ordered [stage, state, crystals] rows.
+// Older servers still return the full stage and progress for this request.
+export function parseGuildStorylineBubble(value: unknown): GuildStorylineHomeView {
+  const data = record(value, '宗门主线资料不完整');
+
+  if (data.guildId !== undefined) {
+    return parseGuildStorylineHome(value).home;
+  }
+  const home = record(data.home, '宗门主线首页投影不完整');
+
+  if (home.continuous !== true) {
+    return parseGuildStorylineHomeView(home);
+  }
+  if (!Array.isArray(data.rewardRows) || !data.rewardRows.length || data.rewardRows.length !== home.stageCount) {
+    throw new Error('关卡奖励响应不完整');
+  }
+  const stageRewards = data.rewardRows.map((row, index) => {
+    if (!Array.isArray(row) || row.length !== 3 || row[0] !== index + 1) {
+      throw new Error('关卡奖励响应不完整');
+    }
+
+    return { stage: row[0], state: row[1], spiritCrystal: row[2] };
+  });
+
+  return parseGuildStorylineHomeView({ ...home, stageRewards, milestones: [] });
+}
+
 export function parseGuildStorylineHome(value: unknown): GuildStorylineHome {
   const data = record(value, '宗门主线资料不完整');
 

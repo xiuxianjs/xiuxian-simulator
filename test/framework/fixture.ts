@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import type { TestContext } from 'node:test';
 import { createTestApp } from 'alemonjs/testing';
 
-export type BusinessRequest = { path: string; bid: string; body: Record<string, unknown>; idempotencyKey: string; treasureView?: string; masterView?: string; pasture?: string; storagePage?: string; meditationBubble?: string; petBubble?: string; listPage?: string; petLoadoutPage?: string; planeView?: string; halfMonthView?: string };
+export type BusinessRequest = { path: string; bid: string; body: Record<string, unknown>; idempotencyKey: string; storylinePage?: string; treasureView?: string; masterView?: string; pasture?: string; storagePage?: string; meditationBubble?: string; petBubble?: string; listPage?: string; petLoadoutPage?: string; planeView?: string; halfMonthView?: string };
 
 /** Real project HTTP/parsers/hooks; only the backend response and platform are simulated. */
 export async function gameFixture(t: TestContext, respond: (request: BusinessRequest) => unknown, statusCode: number | ((request: BusinessRequest) => number) = 200, appConfig: Record<string, unknown> = {}, timeoutMs?: number) {
@@ -15,6 +15,7 @@ export async function gameFixture(t: TestContext, respond: (request: BusinessReq
       for await (const chunk of req) body += chunk;
       const request = {
         path: req.url ?? '',
+        ...(req.headers['x-qq-guild-storyline'] ? { storylinePage: String(req.headers['x-qq-guild-storyline']) } : {}),
         ...(req.headers['x-qq-treasure-view'] ? { treasureView: String(req.headers['x-qq-treasure-view']) } : {}),
         ...(req.headers['x-qq-master-info'] ? { masterView: String(req.headers['x-qq-master-info']) } : {}),
         ...(req.headers['x-qq-pet-pasture'] ? { pasture: String(req.headers['x-qq-pet-pasture']) } : {}),

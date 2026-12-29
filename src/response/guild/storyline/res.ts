@@ -1,14 +1,14 @@
-import { parseGuildStorylineHome } from '@src/api/bot/guild-storyline-actions';
+import { parseGuildStorylineBubble } from '@src/api/bot/guild-storyline-actions';
 import { selects } from '@src/response/config';
 import { createQuoteMarkdown } from '@src/utils/messageHelper';
 import { Format, onResponse } from 'alemonjs';
 import { stageLabels } from './stageLabels';
 
 import { runStory, records, daily, back, home } from './view';
-export default onResponse(selects, e => runStory(e, 'guild.storyline-home', {}, parseGuildStorylineHome, data => {
+export default onResponse(selects, e => runStory(e, 'guild.storyline-home', { pageOnly: true }, parseGuildStorylineBubble, data => {
     const result = {
-      code: data.home.allCleared ? 'ALL_CLEARED' : 'OK',
-      data: { guildId: data.guildId, ...data.home, claimableStages: data.claimableStages }
+      code: data.allCleared ? 'ALL_CLEARED' : 'OK',
+      data
     };
     const md = Format.createMarkdown();
 
