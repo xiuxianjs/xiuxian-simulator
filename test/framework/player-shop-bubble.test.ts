@@ -23,7 +23,7 @@ test('逛店使用精简响应并保留余额、按钮和翻页', async t => {
     items: [{ ...item, sellerUserId: 2, attributes: { detail: '原始属性' }, attributeView: { hidden: false, attrText: '攻击 +7' } }],
     pagination: { ...pagination, total: 11 }
   };
-  const bubble = { currencies, shop, items: [{ ...item, attributeText: '攻击 +7' }], pagination };
+  const bubble = { currencies, shop: { ...shop, shopId: 3, activeListings: 11, level: 2 }, items: [{ ...item, attributeText: '攻击 +7' }], pagination };
   let data: unknown = full;
   const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, data));
   const render = async (payload: unknown) => {
@@ -38,6 +38,17 @@ test('逛店使用精简响应并保留余额、按钮和翻页', async t => {
   const compact = await render(bubble);
   assert.deepEqual(original, compact);
   assert.match(inspectMessage(compact).text, /攻击 \+7/);
+  assert.match(inspectMessage(compact).text, /小铺 #3/);
+  assert.match(inspectMessage(compact).text, /在售 11 件/);
+  assert.deepEqual(inspectMessage(compact).commands.slice(-5), ['/我','/属性面板','/查看主线','/我的活动','/商店']);
+  const legacy = inspectMessage(await render({ ...bubble, shop }));
+  assert.match(legacy.text, /小铺/);
+  assert.doesNotMatch(legacy.text, /undefined/);
+  const empty = inspectMessage(await render({ ...bubble, items: [] }));
+  assert.match(empty.text, /暂无在售商品/);
+  const failed = inspectMessage(await render({}));
+  assert.match(failed.text, /加载失败/);
+  assert.ok(failed.commands.includes('/逛店 2 2'));
   assert.ok(inspectMessage(compact).commands.includes('/选购 42'));
   assert.ok(inspectMessage(compact).commands.includes('/逛店 2 3'));
   assert.ok(requests.every(req => (req.body.arguments as Record<string, unknown>).projection === 'bubble'));

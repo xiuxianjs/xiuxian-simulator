@@ -89,8 +89,10 @@ export function parsePlayerShopBubble(value: unknown) {
   const { shop, pagination, items, currencies } = value;
   const { userId, heatScore, totalSales, ownerName, shopName, levelName, description } = shop;
   const { currentPage, totalPages } = pagination;
+  const { shopId, activeListings, level } = shop;
 
   if (
+    [shopId, activeListings, level].some(value => value !== undefined && (!integer(value) || value < 0)) ||
     !integer(userId) ||
     !integer(heatScore) ||
     !integer(totalSales) ||
@@ -105,7 +107,7 @@ export function parsePlayerShopBubble(value: unknown) {
   }
 
   return {
-    shop: { userId, heatScore, totalSales, ownerName, shopName, levelName, description },
+    shop: { shopId, activeListings, level, userId, heatScore, totalSales, ownerName, shopName, levelName, description },
     pagination: { currentPage, totalPages },
     currencies: {
       spiritStone: exactInteger(currencies.spiritStone),

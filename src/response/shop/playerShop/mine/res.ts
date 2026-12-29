@@ -23,24 +23,14 @@ export default onResponse(selects, async e => {
   const isPrivate = e.isPrivate ?? false;
 
   const [, next] = useEvent();
+  const back = { label: '返回珍宝楼', command: '/珍宝楼', autoEnter: false };
+  const frame = { isPrivate, bid, title: '我的小店' };
   const sendFailure = async (text: string) => {
-    const md = Format.createMarkdown();
-
-    md.addText(text);
-
     await message.send(
       FormatGui({
-        isPrivate,
-        bid,
-        title: '我的小店',
-        content: md,
-        header: SHOP_HEADER,
-        footer: [
-          { label: '重命名', command: '/命名店铺 ' },
-          { label: '店铺简介', command: '/店铺简介 ' },
-          { label: '调整上架', command: '/我的上架' },
-          { label: '上架', command: '/交易上架' }
-        ]
+        ...frame,
+        content: Format.createMarkdown().addText('状态：加载失败').addNewline().addText(text),
+        footer: [{ label: '刷新', command: '/我的小店', autoEnter: false }, back]
       })
     );
   };
@@ -57,7 +47,9 @@ export default onResponse(selects, async e => {
     const shop = loaded.data;
     const contentMd = Format.createMarkdown();
 
-    contentMd.addText(`店铺名：「${shop.shopName}」`);
+    contentMd.addText(shop.activeListings ? '状态：在售 ' + shop.activeListings + ' 件' : '状态：暂无在售商品').addNewline();
+    contentMd.addText(`店铺：${shop.shopName ?? '未命名'} #${shop.shopId}`).addNewline();
+    contentMd.addText(`店主：${shop.ownerName ?? '名称暂缺'} #${shop.userId}`);
     contentMd.addNewline();
 
     if (shop.description) {
@@ -74,8 +66,7 @@ export default onResponse(selects, async e => {
     contentMd.addNewline();
     contentMd.addText(`累计成交额：${shop.totalVolume} 灵晶`);
     contentMd.addNewline();
-    contentMd.addText(`在售物品：${shop.activeListings}件`);
-    contentMd.addNewline();
+
     contentMd.addNewline();
     contentMd.addBlockquote(
       Format.createMarkdown()
@@ -86,40 +77,25 @@ export default onResponse(selects, async e => {
         .addText('热度每日自然衰减2%，保持交易才能维持排名')
     );
 
-    void message.send(
+    await message.send(
       FormatGui({
-        isPrivate,
-        bid,
-        title: '我的小店',
-        header: SHOP_HEADER,
+        ...frame,
+        header: SHOP_HEADER.slice(0, 2),
         content: contentMd,
         footer: [
-          { label: '重命名', command: '/命名店铺 ' },
-          { label: '店铺简介', command: '/店铺简介 ' },
-          { label: '调整上架', command: '/我的上架' },
-          { label: '上架', command: '/交易上架' }
+          [
+            { label: '重命名', command: '/命名店铺 ', autoEnter: false },
+            { label: '店铺简介', command: '/店铺简介 ', autoEnter: false }
+          ],
+          [
+            { label: '调整上架', command: '/我的上架' },
+            { label: '上架', command: '/交易上架' }
+          ],
+          [back]
         ]
       })
     );
   } catch {
-    const md = Format.createMarkdown();
-
-    md.addText('获取店铺信息失败，请稍后再试');
-
-    void message.send(
-      FormatGui({
-        isPrivate,
-        bid,
-        title: '我的小店',
-        content: md,
-        header: SHOP_HEADER,
-        footer: [
-          { label: '重命名', command: '/命名店铺 ' },
-          { label: '店铺简介', command: '/店铺简介 ' },
-          { label: '调整上架', command: '/我的上架' },
-          { label: '上架', command: '/交易上架' }
-        ]
-      })
-    );
+    await sendFailure('获取店铺信息失败，请稍后再试');
   }
 });

@@ -28,10 +28,28 @@ export default onResponse(selects, async e => {
   const m = text.match(/逛店\s+(\S+)(?:\s+(\d+))?/);
 
   const page = m?.[2] ? Math.max(1, Number(m[2])) : 1;
+  const back = [
+    { label: '返回小店列表', command: '/小店' },
+    { label: '返回珍宝楼', command: '/珍宝楼' }
+  ];
   const sendFailure = async (text: string) => {
-    const md = Format.createMarkdown().addText(text);
+    const missing = text.includes('尚未开店');
+    const invalid = text.includes('请指定') || text.includes('请提供');
+    const status = missing ? '暂无店铺' : invalid ? '请指定店主' : '加载失败';
+    const retry = !missing && !invalid && m && /^\d+$/.test(m[1]) ? [{ label: '刷新本页', command: `/逛店 ${m[1]} ${page}`, autoEnter: false }] : [];
 
-    await message.send(FormatGui({ isPrivate, bid, title: '逛店', content: md, footer: [{ label: '小店列表', command: '/小店' }] }));
+    await message.send(
+      FormatGui({
+        isPrivate,
+        bid,
+        title: '逛店',
+        content: Format.createMarkdown()
+          .addText('状态：' + status)
+          .addNewline()
+          .addText(text),
+        footer: [...retry, ...back]
+      })
+    );
   };
 
   try {
@@ -55,63 +73,61 @@ export default onResponse(selects, async e => {
 
     const contentMd = Format.createMarkdown();
 
-    appendCurrencyCardToMd(contentMd, currencies);
+    const stale = listings.length === 0 && page > pagination.totalPages && pagination.totalPages > 0;
+    const status = stale
+      ? '本页已失效'
+      : !listings.length
+        ? '暂无在售商品'
+        : shop.activeListings === undefined
+          ? '在售商品'
+          : '在售 ' + shop.activeListings + ' 件';
 
-    // 店铺信息头部
-    contentMd.addBlockquote(Format.createMarkdown().addText(`店主：${shop.ownerName}(${shop.levelName})`));
+    contentMd.addText('状态：' + status).addNewline();
+    contentMd.addText('店铺：' + shop.shopName + (shop.shopId ? ' #' + shop.shopId : '')).addNewline();
+    contentMd.addText(`店主：${shop.ownerName} #${shop.userId}`).addNewline();
+    contentMd.addText('等级：' + shop.levelName + (shop.level === undefined ? '' : '（Lv.' + shop.level + '）')).addNewline();
+    contentMd.addText(`热度：${shop.heatScore} · 成交：${shop.totalSales}笔`).addNewline();
+    appendCurrencyCardToMd(contentMd, currencies);
 
     if (shop.description) {
       contentMd.addBlockquote(Format.createMarkdown().addText(`${shop.description}`));
     }
 
-    contentMd.addBlockquote(Format.createMarkdown().addText(`热度：${shop.heatScore},成交：${shop.totalSales}笔`));
-
     // 在售物品列表
     if (listings.length === 0) {
-      contentMd.addText('店里暂无物品');
+      if (stale) {
+        back.unshift({ label: '查看末页', command: `/逛店 ${shop.userId} ${pagination.totalPages}` });
+      }
       contentMd.addNewline();
     } else {
       listings.forEach(it => {
         const canBuy = it.canPurchase;
         const typeLabel = it.itemCategoryLabel;
 
-        const lines = [`【${it.listingId}】【${typeLabel}】 ${it.itemName} ×${it.quantity}`];
+        const lines = [`【${typeLabel}】 ${it.itemName} #${it.listingId} ×${it.quantity}`];
 
         if (it.attributeText) {
           lines.push(`属性：${it.attributeText}`);
         }
         lines.push(`单价：${it.unitPriceAmount} ${it.currencyName}`);
-        contentMd.addBlockquote(createQuoteMarkdown(lines, canBuy ? [{ label: '购买', command: `/选购 ${it.listingId}` }] : []));
+        contentMd.addBlockquote(createQuoteMarkdown(lines, canBuy ? [{ label: '购买', command: `/选购 ${it.listingId}`, autoEnter: false }] : []));
       });
     }
 
     const { currentPage, totalPages } = pagination;
-    const footer: { label: string; command: string }[] = [];
 
     void message.send(
       FormatGui({
         isPrivate,
         bid,
         title: `逛店 - ${shop.shopName}`,
-        header: SHOP_HEADER,
+        header: SHOP_HEADER.slice(1, 2),
         content: contentMd,
-        footer,
-        nav: { current: currentPage, total: totalPages, command: `/逛店 ${shop.userId} {page}` }
+        footer: back,
+        nav: listings.length ? { current: currentPage, total: totalPages, command: `/逛店 ${shop.userId} {page}`, autoEnter: false } : undefined
       })
     );
   } catch {
-    const md = Format.createMarkdown();
-
-    md.addText('获取店铺信息失败，请稍后再试');
-
-    void message.send(
-      FormatGui({
-        isPrivate,
-        bid,
-        title: '逛店',
-        content: md,
-        header: SHOP_HEADER
-      })
-    );
+    await sendFailure('获取店铺信息失败，请稍后再试');
   }
 });

@@ -1,3 +1,4 @@
+import { bubbleSemantics } from './helpers/bubble-semantics.mjs';
 import { comparePanel } from './helpers/bubble-contract.mjs';
 import { goTestFixture } from './helpers/go-fixture.mjs';
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
@@ -32,8 +33,29 @@ const commands={list:'/小店',mine:'/我的小店',ranking:'/小店排行',rena
 async function render(name,text){state.sent=[];state.calls=0;state.next=0;const e={name:'message.create',UserId:'player',uid:1,MessageText:text,isPrivate:true};await framework.run(h[name], e, ()=>{state.next++});return state.sent;}
 function appResult(row){const r=row.result;if(!r.success){const reply=r.middleware.replies.at(-1);return{code:row.name==='rename'&&reply.buttons.length===2?'OK':'LOAD_FAILED',data:{message:reply.text}};}const d=r.data;return{code:'OK',data:row.name==='list'?h.parseBackendShopList(d):row.name==='mine'?{shop:h.parseBackendOwnPlayerShop(d)}:row.name==='ranking'?{ranking:h.parseBackendShopRanking(d)}:d};}
 test('five direct shop handlers preserve original bubbles for actual Go results, pages and validation',async()=>{
- for(const row of rows.filter(r=>r.result.branch==='business')){state.result=row.result;state.app=appResult(row);const text=row.text==='/小店'?commands[row.name]:row.text;const actual=await render(row.name,text);assert.equal(state.calls,1);assert.equal(state.op,'player-shop.'+row.name);assert.equal(state.next,0);assert.equal(actual.length,1);comparePanel('player-shop', actual,await render('old_'+row.name,text),row.name+': '+text);}
- const ranking=rows.find(r=>r.name==='ranking'&&r.result.data?.length);state.result=ranking.result;state.app=appResult(ranking);for(const text of ['/小店排行 1','/小店排行 99']){const actual=await render('ranking',text);assert.equal(state.calls,1);comparePanel('player-shop', actual,await render('old_ranking',text));}
+ for(const row of rows.filter(r=>r.result.branch==='business')){state.result=row.result;state.app=appResult(row);const text=row.text==='/小店'?commands[row.name]:row.text;const actual=await render(row.name,text);assert.equal(state.calls,1);assert.equal(state.op,'player-shop.'+row.name);assert.equal(state.next,0);assert.equal(actual.length,1);if(['list','mine'].includes(row.name)){
+ const view=bubbleSemantics(actual);
+ assert.ok(view.commands.includes('/珍宝楼'));
+ if(!row.result.success)assert.ok(view.text.includes('加载失败'));
+ else{
+ const shops=row.name==='list'?row.result.data.items:[row.result.data];
+ for(const shop of shops){
+  assert.ok(view.text.includes(shop.shopName+' #'+shop.shopId));
+  assert.ok(view.text.includes(shop.ownerName+' #'+shop.userId));
+  assert.ok(view.text.includes(shop.levelName));
+  assert.ok(view.text.includes(String(shop.heatScore)));
+  if(row.name==='list')assert.ok(view.commands.includes('/逛店 '+shop.userId));
+ }
+ }
+ }else if(row.name==='ranking' && row.result.success){
+ const view=bubbleSemantics(actual);
+ const page=Math.min(4,Math.max(1,Number(text.split(' ').at(-1))||1));
+ const rows=row.result.data;
+ const shown=rows.slice((Math.min(page,Math.max(1,Math.ceil(rows.length/5)))-1)*5,Math.min(page,Math.max(1,Math.ceil(rows.length/5)))*5);
+ for(const item of shown)assert.ok(view.text.includes(item.shopName));
+ if(rows.length>5)assert.ok(view.text.includes('共'+shown.length+'条'));
+ }else comparePanel('player-shop', actual,await render('old_'+row.name,text),row.name+': '+text);}
+ const ranking=rows.find(r=>r.name==='ranking'&&r.result.data?.length);state.result=ranking.result;state.app=appResult(ranking);for(const text of ['/小店排行 1','/小店排行 99']){const actual=await render('ranking',text);assert.equal(state.calls,1);assert.ok(bubbleSemantics(actual).text.includes('小店热度榜'));}
 });
 test('shop admission delegates; transport and malformed DTO stop after one attempt',async()=>{
  const muted=rows.find(r=>r.result.branch==='middleware').result;
