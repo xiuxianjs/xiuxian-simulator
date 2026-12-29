@@ -1,5 +1,11 @@
 export type CheckInViewButton = { label: string; command: string };
-export type CheckInView = { title: string; blocks: Array<{ text: string; buttons: CheckInViewButton[] }>; buttons: CheckInViewButton[] };
+export type CheckInView = {
+  page?: number;
+  pages?: number;
+  title: string;
+  blocks: Array<{ text: string; buttons: CheckInViewButton[] }>;
+  buttons: CheckInViewButton[];
+};
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 
 function buttons(value: unknown): CheckInViewButton[] {
@@ -20,7 +26,16 @@ export function parseCheckInView(value: unknown): CheckInView {
     throw new Error('签到日历响应不完整');
   }
 
+  const { page, pages } = value;
+
+  if (page !== undefined || pages !== undefined) {
+    if (typeof page !== 'number' || typeof pages !== 'number' || !Number.isSafeInteger(page) || !Number.isSafeInteger(pages) || page < 1 || page > pages) {
+      throw new Error('签到日历页码无效');
+    }
+  }
+
   return {
+    ...(typeof page === 'number' && typeof pages === 'number' ? { page, pages } : {}),
     title: value.title,
     blocks: value.blocks.map(row => {
       if (!record(row) || typeof row.text !== 'string') {

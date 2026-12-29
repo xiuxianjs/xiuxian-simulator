@@ -104,3 +104,29 @@ test('日常签到区分已签到与结果待核对，只提供日历和返回�
   }
   assert.equal(requests.length, 2);
 });
+
+test('日期奖励按服务端实际页码翻页，刷新保留当前页，返回独立于页签', async t => {
+  const { app } = await gameFixture(t, r => businessEnvelope(r.bid, {
+    title: '日常签到日历 · 2026-12 · 日期奖励 2/5', page: 2, pages: 5,
+    blocks: [{ text: '今日已签到 · 本月累计6天', buttons: [{ label: '累计奖励', command: '/签到日历 累计' }] }],
+    buttons: [{ label: '上一页', command: '/签到日历 日期 1' }, { label: '下一页', command: '/签到日历 日期 3' }]
+  }));
+  const sent = (await app.runHandler(calendar, app.events.privateMessage({ text: '/签到日历 日期', platform: 'qq-bot' }))).messages[0];
+  assert.match(sent.text, /第2\/5页/);
+  assert.equal(sent.commands.filter(cmd => cmd === '/签到日历 累计').length, 1);
+  assert.ok(!sent.commands.includes('/一键日常'));
+  const actions = sent.commands.filter(cmd => cmd.startsWith('/签到日历 日期 ') || cmd === '/签到概览');
+  assert.deepEqual(actions, ['/签到日历 日期 1', '/签到日历 日期 3', '/签到日历 日期 2', '/签到概览']);
+  const bar = sent.nodes.find(node => node.type === 'BT.group');
+  assert.ok(bar?.type === 'BT.group');
+  assert.deepEqual(bar.value[0].value.map(button => button.value), ['我', '战', '本', '动', '店']);
+});
+
+test('加载失败保留原页重试和返回入口', async t => {
+  const { app } = await gameFixture(t, r => businessEnvelope(r.bid, {}));
+  const sent = (await app.runHandler(calendar, app.events.groupMessage({ text: '/签到日历 日期 3', platform: 'qq-bot' }))).messages[0];
+  assert.match(sent.text, /加载失败/);
+  assert.ok(sent.commands.includes('/签到日历 日期 3'));
+  assert.ok(sent.commands.includes('/签到概览'));
+  assert.ok(!sent.commands.includes('/一键日常'));
+});
