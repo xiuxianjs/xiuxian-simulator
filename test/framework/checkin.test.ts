@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, mock, test } from 'node:test';
 import { Router, shutdownLogger, ResultCode, createResult } from 'alemonjs';
 import { createMarkdownText } from '../../node_modules/@alemonjs/qq-bot/lib/format.js';
+import celestial from '../../src/response/signIn/celestial/res';
 import signIn from '../../src/response/signIn/newcomer/res';
 import hub from '../../src/response/signIn/hub/res';
 import newcomer from '../../src/response/activity/newcomerLoginClaim/res';
@@ -205,4 +206,38 @@ test('新人签到与狂欢回执区分领取、过期和待核对，保留日�
     assert.deepEqual(bar.value[0].value.map(button => button.value), ['我', '战', '本', '动', '店']);
   }
   assert.equal(requests.length, cases.length);
+});
+
+test('登仙台按时段展示实际奖励和上限，重复、未开放及待核对保留查询入口', async t => {
+  let reason = '';
+  let data: unknown = {
+    signedSlots: ['午时', '夜间'],
+    issued: [{ type: 'mental', name: '精力', amount: 5 }, { type: 'qi', name: '元力', amount: 0 }],
+    slotDetails: [{ window: '12:00—13:00', cap: 100 }, { window: '23:00—次日01:00', cap: 600 }],
+    repeatSuffix: ''
+  };
+  const { app, requests } = await gameFixture(t, r => reason
+    ? businessEnvelope(r.bid, undefined, [{ title: '', heading: '', text: reason, buttons: [], advice: [] }])
+    : businessEnvelope(r.bid, data));
+  const run = async () => {
+    const sent = (await app.runHandler(celestial, app.events.groupMessage({ text: '/登仙台签到', platform: 'qq-bot' }))).messages[0];
+    assert.ok(sent.commands.includes('/签到日历 时段') && sent.commands.includes('/签到概览'));
+    assert.ok(!sent.commands.includes('/登仙台签到'));
+    const bar = sent.nodes.find(node => node.type === 'BT.group');
+    assert.ok(bar?.type === 'BT.group');
+    assert.deepEqual(bar.value[0].value.map(button => button.value), ['我', '战', '本', '动', '店']);
+    return sent.text;
+  };
+  const success = await run();
+  assert.match(success, /精力 ×5 · 上限100/);
+  assert.match(success, /元力已达上限，本次增加0 · 上限600/);
+  for (reason of ['当前时段已签到：午时', '当前不在签到时段']) {
+    const text = await run();
+    assert.ok(text.includes(reason));
+    assert.doesNotMatch(text, /签到成功|实际获得/);
+  }
+  reason = '';
+  data = {};
+  assert.match(await run(), /结果待核对/);
+  assert.equal(requests.length, 4);
 });
