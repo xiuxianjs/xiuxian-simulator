@@ -60,14 +60,14 @@ function parsePasture(input: unknown) {
 
 function parseSelection(input: unknown) {
   const data = record(input);
-  const pasture = parsePasture(data.pasture);
+  const selected = data.pasture === undefined && data.selection !== undefined ? undefined : parsePasture(data.pasture).selected;
   const change = data.selection === undefined ? {} : record(data.selection);
   const previous = change.previous === undefined ? undefined : record(change.previous);
   const current = change.current === undefined ? undefined : record(change.current);
   const petLine = (subject: Record<string, unknown>) => `${typeof subject.name === 'string' ? subject.name : '灵宠'} #${number(subject.id)}`;
   const lines = [
     ...(previous && previous.id !== current?.id ? [`原出战：${petLine(previous)}`] : []),
-    current ? `当前出战：${petLine(current)}` : pasture.selected ? `已指定灵宠 #${pasture.selected} 出战。` : '已取消灵宠出战。'
+    current ? `当前出战：${petLine(current)}` : selected ? `已指定灵宠 #${selected} 出战。` : '已取消灵宠出战。'
   ];
 
   if (Array.isArray(change.inactiveLoadout)) {
@@ -142,7 +142,7 @@ export default onResponse(selects, async event => {
 
       return;
     }
-    const changed = await runRobotBusiness(event, 'spirit-pet.select', { petId }, parseSelection, next);
+    const changed = await runRobotBusiness(event, 'spirit-pet.select', { bubbleOnly: true, petId }, parseSelection, next);
 
     if (changed.handled) {
       return;

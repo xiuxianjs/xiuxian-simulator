@@ -310,7 +310,7 @@ export default onResponse(selects, async event => {
     if (direction !== undefined || !validMoveOutRef(argument)) {
       return invalid('确认编号无效，可从灵宠山重新预览。');
     }
-    const result = await runRobotBusiness(event, 'spirit-pet.move-out-confirm', { confirmationRef: argument }, value => record(record(value).moveOut), next);
+    const result = await runRobotBusiness(event, 'spirit-pet.move-out-confirm', { bubbleOnly: true, confirmationRef: argument }, value => record(record(value).moveOut), next);
 
     if (!result.handled) {
       const pet = result.data;
@@ -455,7 +455,7 @@ export default onResponse(selects, async event => {
 
       return;
     }
-    const result = await runRobotBusiness(event, 'spirit-pet.move', { petId, intoPasture: true }, record, next);
+    const result = await runRobotBusiness(event, 'spirit-pet.move', { bubbleOnly: true, petId, intoPasture: true }, record, next);
 
     if (!result.handled) {
       const view = result.data.pasture === undefined ? {} : record(result.data.pasture);

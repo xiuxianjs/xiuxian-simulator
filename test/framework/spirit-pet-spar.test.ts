@@ -103,6 +103,7 @@ test('旧比试战宠入口调整后可前往队伍比试', async t => {
   const changed = await app.dispatch(app.events.privateMessage({ text: command, platform: 'qq-bot' }));
   assert.deepEqual(changed.errors, []);
   assert.equal(requests[1].path, '/api/v2/robot/business/spirit-pet.select');
+  assert.equal(requests[1].petBubble, 'v1');
   assert.deepEqual(requests[1].body.arguments, { petId: 0 });
   assert.equal(changed.actions[changed.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
   assert.match(changed.messages[0].text, /已取消灵宠出战/);

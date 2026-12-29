@@ -712,7 +712,10 @@ export async function requestRobotBusiness<T>(
   // Expose continues to request the complete contracts.
   const meditationBubble = (operation === 'meditation.start' || operation === 'meditation.end') && args.bubbleOnly === true;
 
-  if (meditationBubble) {
+  const petBubble = args.bubbleOnly === true &&
+    ['spirit-pet.move', 'spirit-pet.move-out-confirm', 'spirit-pet.replacement-confirm', 'spirit-pet.select'].includes(operation);
+
+  if (meditationBubble || petBubble) {
     args = { ...args };
     delete args.bubbleOnly;
   }
@@ -746,6 +749,7 @@ export async function requestRobotBusiness<T>(
     }
   }
   const parameters = {
+    ...(petBubble ? { headers: { 'X-QQ-Pet-Bubble': 'v1' } } : {}),
     ...(pasture || meditationBubble ? { headers: { [pasture ? 'X-QQ-Pet-Pasture' : 'X-QQ-Meditation-Bubble']: pasture || 'v1' } } : {}),
     ...(storagePage || benefitPage ? { headers: { [storagePage ? 'X-QQ-Storage-Page' : 'X-QQ-Benefit-Page']: 'v1' } } : {}),
     ...(Number.isSafeInteger(requestedPage) && requestedPage > 0

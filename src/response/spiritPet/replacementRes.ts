@@ -41,7 +41,7 @@ export default onResponse(selects, async event => {
     if (args.length !== 1 || !validReference(args[0])) {
       return invalid('确认编号无效，可从灵宠山的待加入列表重新选择。');
     }
-    const result = await runRobotBusiness(event, 'spirit-pet.replacement-confirm', { confirmationRef: args[0] }, value => record(record(value).replacement), next);
+    const result = await runRobotBusiness(event, 'spirit-pet.replacement-confirm', { bubbleOnly: true, confirmationRef: args[0] }, value => record(record(value).replacement), next);
 
     if (!result.handled) {
       const receipt = result.data;
