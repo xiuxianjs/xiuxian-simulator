@@ -113,9 +113,12 @@ export const newcomerActions = {
     object(
       {
         code: { type: 'string', enum: ['OK', 'ALL_CLAIMED', 'NO_CLAIMABLE'] },
+        activityDay: integer,
+        deadline: text,
+        claimedDays: integer,
         data: object({ claimDay: integer, spiritCrystal: integer, grantedItems: list(text) })
       },
-      ['data']
+      ['data', 'activityDay', 'deadline', 'claimedDays']
     ),
     input => newcomerCommand(input, true),
     parseRobotNewcomerLogin,

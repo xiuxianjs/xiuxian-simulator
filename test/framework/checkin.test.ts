@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, mock, test } from 'node:test';
 import { Router, shutdownLogger, ResultCode, createResult } from 'alemonjs';
 import { createMarkdownText } from '../../node_modules/@alemonjs/qq-bot/lib/format.js';
+import signIn from '../../src/response/signIn/newcomer/res';
 import hub from '../../src/response/signIn/hub/res';
 import newcomer from '../../src/response/activity/newcomerLoginClaim/res';
 import { businessEnvelope, gameFixture } from './fixture';
@@ -170,3 +171,38 @@ for (const privateChat of [false, true]) {
     assert.ok(message.commands.every(cmd => Array.from(cmd).length <= 80 && !/补签|道侣|月卡签到/.test(cmd)));
   });
 }
+
+test('新人签到与狂欢回执区分领取、过期和待核对，保留日历、返回及常驻底栏', async t => {
+  let data: unknown;
+  let reason = '';
+  const { app, requests } = await gameFixture(t, r => reason
+    ? businessEnvelope(r.bid, undefined, [{ title: '', heading: '', text: reason, buttons: [], advice: [] }])
+    : businessEnvelope(r.bid, data));
+  const progress = { activityDay: 10, claimedDays: 4, deadline: '2026-12-14' };
+  const cases = [
+    ['新人签到', {}, '今日已签到 · 累计3天\n截止2026-12-30', '今日已签到'],
+    ['新人签到', {}, '新人签到活动已于 2026-12-30 结束', '活动已结束'],
+    ['新人签到', {}, '', '结果待核对'],
+    ['新人狂欢签到', { code: 'NO_CLAIMABLE', ...progress }, '', '第7天奖励已领取'],
+    ['初入仙途签到', { code: 'OK', ...progress, data: { claimDay: 7, spiritCrystal: 8, grantedItems: [] } }, '', '累计已领4/7档'],
+    ['新人狂欢签到', {}, '当前签到内容已过期，无法补签', '奖励已过期'],
+    ['新人狂欢签到', {}, '初入仙途的试炼期已过。\n活动截止：2026-12-14', '活动已结束'],
+    ['新人狂欢签到', {}, '', '结果待核对']
+  ] as const;
+  for (const [command, response, feedback, expected] of cases) {
+    data = response;
+    reason = feedback;
+    const normal = command === '新人签到';
+    const event = app.events.groupMessage({ text: '/' + command, platform: 'qq-bot' });
+    const sent = (await app.runHandler(normal ? signIn : newcomer, event)).messages[0];
+    assert.ok(sent.text.includes(expected), sent.text);
+    assert.ok(sent.commands.includes(normal ? '/签到日历 新人' : '/签到日历 狂欢'));
+    assert.ok(sent.commands.includes('/签到概览'));
+    assert.ok(!sent.commands.includes('/' + command));
+    if (!('code' in response) || response.code !== 'OK') assert.doesNotMatch(sent.text, /获得：|领取成功/);
+    const bar = sent.nodes.find(node => node.type === 'BT.group');
+    assert.ok(bar?.type === 'BT.group');
+    assert.deepEqual(bar.value[0].value.map(button => button.value), ['我', '战', '本', '动', '店']);
+  }
+  assert.equal(requests.length, cases.length);
+});
