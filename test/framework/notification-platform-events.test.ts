@@ -142,11 +142,7 @@ for (const [tag, name, endpoint, replies] of cases) {
       assert.equal(event.MemberId, 'actual-member');
     }
     if (tag === 'GROUP_MEMBER_ADD') {
-      const queued = requests.find(request => request.path === '/community/queue');
-      assert.ok(queued);
-      assert.equal(queued.body.itemId, 'actual-member');
-      assert.equal(queued.body.occurredAt, event.OccurredAt);
-      assert.equal(queued.body.memberObservedAt, event.OccurredAt);
+      assert.equal(requests.some(request => request.path === "/community/queue"), false);
     }
     if (tag === 'GROUP_JOIN_REQUEST') assert.ok(requests.some(request => request.path === '/community/queue'));
     assert.equal(result.messages.length, replies ? 1 : 0);

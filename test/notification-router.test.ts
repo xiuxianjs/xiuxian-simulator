@@ -10,25 +10,23 @@ test('main router selects platform events precisely without platform restriction
   const expected = [
     ['notice.create', 'private.notice.create'],
     ['private.friend.add', 'guild.join'],
-    ['member.add'],
-    ['private.friend.remove', 'guild.exit', 'member.remove'],
-    ['message.create', 'private.message.create', 'interaction.create', 'private.interaction.create']
+    ['private.friend.remove', 'guild.exit', 'member.add', 'member.remove'],
   ];
-  for (const [index, events] of expected.entries()) {
-    assert.deepEqual(router.current[index].selects, events);
-    assert.equal(router.current[index].platform, undefined);
-  }
-  const commands = new Set(expected[4]);
-  for (const entry of router.current.slice(4)) {
+  const commands = new Set(['message.create', 'private.message.create', 'interaction.create', 'private.interaction.create']);
+  const platformRoutes = router.current.filter(entry => {
     const events = Array.isArray(entry.selects) ? entry.selects : [entry.selects];
 
-    assert.ok(events.every(name => typeof name === 'string' && commands.has(name)), 'platform events must not reach game middleware or fallbacks');
+    return events.some(name => typeof name !== 'string' || !commands.has(name));
+  });
+  assert.deepEqual(platformRoutes.map(entry => entry.selects), expected);
+  for (const entry of platformRoutes) {
+    assert.equal(entry.platform, undefined);
   }
 });
 
 test('QQ-only notification actions safely ignore events from other platforms', async () => {
   const other = { Platform: 'other', name: 'member.add' } as LifecycleEvent;
-  await handleNotificationLifecycle(other, true);
+  await handleNotificationLifecycle(other);
   await handleCommunityJoinRequest({ Platform: 'other', name: 'notice.create' } as Parameters<typeof handleCommunityJoinRequest>[0]);
   await handleNotificationPermissionEvent({ Platform: 'other', name: 'notice.create' } as Parameters<typeof handleNotificationPermissionEvent>[0]);
   let sent = false;

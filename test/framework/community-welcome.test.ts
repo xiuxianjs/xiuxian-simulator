@@ -9,8 +9,6 @@ import { pathToFileURL } from 'node:url';
 import axios, { AxiosError } from 'axios';
 import { createResult, ResultCode, shutdownLogger } from 'alemonjs';
 import { createTestApp, inspectMessage } from 'alemonjs/testing';
-import { createMarkdownText } from '../../node_modules/@alemonjs/qq-bot/lib/format.js';
-import community from '../../src/response/notification/community/res';
 import * as communityDeliverySource from '../../src/notification/communityDelivery';
 import type { CommunityBatch } from '../../src/api/bot/notification-cache';
 
@@ -30,28 +28,18 @@ function fixture(t: TestContext) {
     rmSync(directory, { recursive: true, force: true });
   });
   const batches: CommunityBatch[] = [];
-  const absent = new Set<string>();
-  const unavailableMembers = new Set<string>();
-  const memberReads: string[] = [];
-  const availabilityBatches: string[][] = [];
-  let batchAvailability = false;
-  let malformedBatchAvailability = false;
   let readDestination: (() => boolean) | undefined;
   let destinationReads = 0;
   let standalonePermissionReads = 0;
   let finishQueueHint = false;
   let afterFinish: (() => void) | undefined;
-  let concurrentMemberReads = 0;
-  let peakMemberReads = 0;
   const receipts = new Map<string, unknown>();
   const leases = new Set<string>();
   const missingReceipts = new Set<string>();
-  const writes: Record<string, any>[] = [];
   const finished: Array<{ eventId: string; retry: boolean; deferred?: true }> = [];
   const finishRequests: boolean[] = [];
   const finishConsumers: string[] = [];
   const unavailable = new Set<string>();
-  let enabled = true;
   let shopRaidEnabled = false;
   let rejectSend = false;
   let loseClaimResponse = false;
@@ -81,8 +69,7 @@ function fixture(t: TestContext) {
       else if (path.endsWith('/community/claim/recover')) {
         data = lostClaim;
       }
-      else if (path.endsWith('/community/settings/read')) data = { welcomeEnabled: enabled, requestReminders: false, shopRaidEnabled };
-      else if (path.endsWith('/community/settings/write')) { writes.push(body); enabled = body.settings.welcomeEnabled; }
+      else if (path.endsWith('/community/settings/read')) data = { welcomeEnabled: true, requestReminders: true, shopRaidEnabled };
       else if (path.endsWith('/availability/read')) {
         if (readDestination && body.includePermission === true) {
           destinationReads++;
@@ -93,32 +80,15 @@ function fixture(t: TestContext) {
             raw: ''
           } } };
         }
-        if (Array.isArray(body.memberIds)) {
-          availabilityBatches.push(body.memberIds);
-          if (batchAvailability) {
-            return { data: { data: { memberAvailability: malformedBatchAvailability ? [] : body.memberIds.map(id => !absent.has(id)) } } };
-          }
-        }
-        if (body.memberId) {
-          memberReads.push(body.memberId);
-          concurrentMemberReads++;
-          peakMemberReads = Math.max(peakMemberReads, concurrentMemberReads);
-          await new Promise<void>(resolve => setImmediate(resolve));
-          concurrentMemberReads--;
-          if (unavailableMembers.has(body.memberId)) {
-            throw new AxiosError('成员状态暂不可用', 'ERR_BAD_RESPONSE', undefined, undefined, {
-              status: 503, data: {}, headers: {}, config: {}
-            } as never);
-          }
-        }
-        data = { available: !absent.has(body.memberId), updatedAt: 1 };
+        data = { available: true, updatedAt: 1 };
       }
-      else if (path.endsWith('/permission/probe')) data = { previous: '', acquired: false };
+      else if (path.endsWith('/permission/probe')) data = { previous: '', acquired: true };
       else if (path.endsWith('/permission/read')) {
         standalonePermissionReads++;
         data = { state: { state: 'allowed', source: 'event', updatedAt: 1 }, raw: '' };
       }
-      else if (path.endsWith('/permission/cas') || path.endsWith('/permission/failure')) data = null;
+      else if (path.endsWith('/permission/cas')) data = { applied: true, state: body.state, raw: JSON.stringify(body.state) };
+      else if (path.endsWith('/permission/failure')) data = null;
       else if (path.endsWith('/receipt/read')) data = receipts.get(body.eventId) ?? null;
       else if (path.endsWith('/receipt/lease/acquire')) {
         data = { acquired: !leases.has(body.eventId) };
@@ -143,25 +113,23 @@ function fixture(t: TestContext) {
     'xiuxian-game': { backend: { api_url: 'http://offline.invalid', worker_token: 'fixture', robot_auth_token: 'robot-fixture' } }
   } });
   t.after(() => app.dispose());
+  app.actions.on('guild.bot.info', () => [createResult(ResultCode.Ok, 'ok', { role: 'admin', allowsProactiveMessages: true })]);
   app.actions.on('message.send.target', () => rejectSend
     ? [createResult(ResultCode.Fail, '发送未被平台接受')]
-    : [createResult(ResultCode.Ok, '送达', { id: 'welcome-receipt' })]);
+    : [createResult(ResultCode.Ok, '送达', { id: 'request-receipt' })]);
   const batch = (eventId: string, items: string[]): CommunityBatch => ({
-    eventId, kind: 'welcome', items,
-    target: { platform: 'qq-bot', BotId: 'community-bot', scope: 'group', targetId: 'welcome-group' }
+    eventId, kind: 'request', items,
+    target: { platform: 'qq-bot', BotId: 'community-bot', scope: 'group', targetId: 'request-group' }
   });
   const run = (...values: CommunityBatch[]) => {
     batches.push(...values);
     return app.runHandler(dispatchCommunityNotifications, app.events.groupMessage({ platform: 'qq-bot', botId: 'community-bot' }));
   };
-  return { app, batch, run, absent, finished, finishRequests, finishConsumers, receipts, writes, missingReceipts, unavailable, claimRequests,
-    memberReads, unavailableMembers, peakMemberReads: () => peakMemberReads,
-    availabilityBatches,
+  return { app, batch, run, finished, finishRequests, finishConsumers, receipts, missingReceipts, unavailable, claimRequests,
     enableDestinationReads: (leaveBeforeSend: boolean) => {
       readDestination = () => !leaveBeforeSend || destinationReads === 1;
     },
     getDestinationReads: () => ({ combined: destinationReads, permissionOnly: standalonePermissionReads }),
-    enableBatchAvailability: () => { batchAvailability = true; },
     enableFinishQueueHint: () => { finishQueueHint = true; },
     wakeAfterNextFinish: (value: CommunityBatch) => {
       afterFinish = () => {
@@ -170,8 +138,7 @@ function fixture(t: TestContext) {
         void dispatchCommunityNotifications();
       };
     },
-    setMalformedBatchAvailability: () => { malformedBatchAvailability = true; },
-    disable: () => { enabled = false; }, enableShopRaid: () => { shopRaidEnabled = true; },
+    enableShopRaid: () => { shopRaidEnabled = true; },
     loseNextClaimResponse: () => { loseClaimResponse = true; },
     rejectDelivery: (reject: boolean) => { rejectSend = reject; } };
 }
@@ -235,7 +202,7 @@ test('空队列回执在途时到达的唤醒仍处理新批次', async t => {
 
 test('领取响应丢失后只读取原租约，再继续投递', async t => {
   const { run, batch, loseNextClaimResponse, claimRequests, finished } = fixture(t);
-  const value = batch('welcome-lost-claim', ['member']);
+  const value = batch('request-lost-claim', ['member']);
 
   loseNextClaimResponse();
   const delivered = await run(value);
@@ -249,7 +216,7 @@ test('领取响应丢失后只读取原租约，再继续投递', async t => {
 
 test('领取和回查连续失败后，下次唤醒继续回查原领取令牌', async t => {
   const { run, batch, loseNextClaimResponse, unavailable, claimRequests, finished, finishConsumers } = fixture(t);
-  const value = batch('welcome-lost-claim-recovery-unavailable', ['member']);
+  const value = batch('request-lost-claim-recovery-unavailable', ['member']);
   loseNextClaimResponse();
   unavailable.add('/community/claim/recover');
   await assert.rejects(run(value), /community\/claim/);
@@ -268,7 +235,7 @@ test('领取和回查连续失败后，下次唤醒继续回查原领取令牌',
 
 test('重开领取模块后，只接管已退出进程的原领取回执', async t => {
   const { app, run, batch, loseNextClaimResponse, unavailable, claimRequests } = fixture(t);
-  const value = batch('welcome-reopened-claim', ['member']);
+  const value = batch('request-reopened-claim', ['member']);
   loseNextClaimResponse();
   unavailable.add('/community/claim/recover');
   await assert.rejects(run(value), /community\/claim/);
@@ -314,16 +281,16 @@ test('领取响应丢失但找不到原租约时保留错误，不再发起领�
   const { run, batch, unavailable, claimRequests, finished } = fixture(t);
   unavailable.add('/community/claim');
 
-  await assert.rejects(run(batch('welcome-claim-not-committed', ['member'])), /status=503/);
+  await assert.rejects(run(batch('request-claim-not-committed', ['member'])), /status=503/);
   assert.equal(claimRequests.length, 2);
   assert.match(claimRequests[0].path, /\/claim$/);
   assert.match(claimRequests[1].path, /\/claim\/recover$/);
   assert.deepEqual(finished, []);
 });
 
-test('缓存读失败时延后欢迎任务，恢复后发送同一批次', async t => {
+test('缓存读失败时延后申请提醒，恢复后发送同一批次', async t => {
   const { run, batch, unavailable, finished } = fixture(t);
-  const value = batch('welcome-cache-outage', ['member']);
+  const value = batch('request-cache-outage', ['member']);
 
   for (const path of ['/receipt/read', '/community/settings/read', '/permission/read']) {
     unavailable.add(path);
@@ -341,7 +308,7 @@ test('缓存读失败时延后欢迎任务，恢复后发送同一批次', async
 
 test('完成回执失败时保留已送达记录，恢复后只补完成回执', async t => {
   const { run, batch, unavailable, finishRequests, receipts, missingReceipts } = fixture(t);
-  const value = batch('welcome-finish-cache-outage', ['member']);
+  const value = batch('request-finish-cache-outage', ['member']);
 
   unavailable.add('/community/finish');
   missingReceipts.add(value.eventId);
@@ -357,7 +324,7 @@ test('完成回执失败时保留已送达记录，恢复后只补完成回执',
 
 test('回查领取成功后，完成确认失败仍保留原令牌供重试', async t => {
   const { run, batch, loseNextClaimResponse, unavailable, claimRequests, finishRequests, finishConsumers, receipts } = fixture(t);
-  const value = batch('welcome-recovered-claim-finish-outage', ['member']);
+  const value = batch('request-recovered-claim-finish-outage', ['member']);
   loseNextClaimResponse();
   unavailable.add('/community/finish');
   await assert.rejects(run(value), /status=503/);
@@ -413,232 +380,12 @@ test('商运 QQ 已送达但回执暂时写不进时，同车重试不再发卡'
   assert.deepEqual(finished, [{ eventId: value.eventId, retry: false }, { eventId: value.eventId, retry: false }]);
 });
 
-function quoteOf(message: { nodes: NonNullable<Parameters<typeof inspectMessage>[0]> }) {
-  const quotes = message.nodes.flatMap(node => node.type === 'Markdown' ? node.value.filter(child => child.type === 'MD.blockquote') : []);
-  assert.equal(quotes.length, 1);
-  const quote = quotes[0];
-  if (quote.type !== 'MD.blockquote' || !Array.isArray(quote.value)) throw new Error('Expected structured quote');
-  return quote.value;
-}
-
-test('单人欢迎提及真实成员，新老玩家与玩法入口在同一引用块，成功后不重复投递', async t => {
+test('历史欢迎批次直接完成，不发消息、不阻塞加群申请提醒', async t => {
   const { run, batch, finished, receipts } = fixture(t);
-  const value = batch('welcome-once', ['new-member']);
-  const result = await run(value);
+  const result = await run({ ...batch('legacy', ['member']), kind: 'welcome' }, batch('next', ['application']));
   assert.deepEqual(result.errors, []);
   assert.equal(result.messages.length, 1);
-  const message = result.messages[0];
-  assert.equal(message.target?.targetId, 'welcome-group');
-  assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
-  assert.match(inspectMessage(message.nodes).text, /仙途来客/);
-  const quote = quoteOf(message);
-  const view = inspectMessage([{ type: 'Markdown', value: quote }]);
-  assert.match(view.text, /愿你在此结识同道，共赴仙途/);
-  assert.doesNotMatch(view.text, /欢迎 1 位|新玩家|帮助查看|礼包|UID|登录/);
-  assert.deepEqual(quote.filter(node => node.type === 'MD.mention').map(node => node.value), ['new-member']);
-  assert.deepEqual(view.commands, ['/踏入仙途', '/我的活动', '/配置群欢迎 关闭']);
-  assert.ok(quote.filter(node => node.type === 'MD.button').every(node => !node.options?.autoEnter));
-  assert.deepEqual(receipts.get(value.eventId), { route: 'group', reason: 'sent' });
-  assert.deepEqual(finished, [{ eventId: value.eventId, retry: false }]);
-  const repeat = await run(value);
-  assert.equal(repeat.messages.length, 0);
-});
-
-test('小批欢迎合并成员状态请求，只提及仍在群内的成员且不修改原批次', async t => {
-  const { run, batch, absent, availabilityBatches, memberReads, enableBatchAvailability } = fixture(t);
-  absent.add('left');
-  enableBatchAvailability();
-  const value = batch('welcome-many', ['first', 'left', 'second', 'first']);
-  const result = await run(value);
-  assert.deepEqual(result.errors, []);
-  assert.deepEqual(availabilityBatches, [['first', 'left', 'second']]);
-  assert.deepEqual(memberReads, []);
-  assert.equal(result.messages.length, 1);
-  const message = result.messages[0];
-  assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
-  const view = inspectMessage(message.nodes);
-  assert.match(view.text, /同道相逢/);
-  assert.match(view.text, /迎来 2 位道友/);
-  assert.match(view.text, /仙途漫漫，往后便有同道同行/);
-  assert.deepEqual(quoteOf(message).filter(node => node.type === 'MD.mention').map(node => node.value), ['first', 'second']);
-  assert.deepEqual(value.items, ['first', 'left', 'second', 'first']);
-});
-
-test('群欢迎分批核对全部成员并保留原顺序', async t => {
-  const { run, batch, absent, memberReads, peakMemberReads, finished } = fixture(t);
-  const members = Array.from({ length: 21 }, (_, index) => `member-${index}`);
-  absent.add(members[1]);
-  absent.add(members[17]);
-
-  const value = batch('welcome-bounded', members);
-  const result = await run(value);
-  assert.deepEqual(result.errors, []);
-  assert.deepEqual(memberReads, members);
-  assert.equal(peakMemberReads(), 8);
-  assert.equal(result.messages.length, 1);
-  assert.deepEqual(quoteOf(result.messages[0]).filter(node => node.type === 'MD.mention').map(node => node.value),
-    members.filter(id => !absent.has(id)));
-  assert.deepEqual(finished, [{ eventId: value.eventId, retry: false }]);
-});
-
-test('支持批读的服务端按分页返回状态，无需逐个成员请求', async t => {
-  const { run, batch, absent, memberReads, availabilityBatches, enableBatchAvailability, finished } = fixture(t);
-  const members = Array.from({ length: 65 }, (_, index) => `member-${index}`);
-  absent.add(members[1]);
-  absent.add(members[64]);
-  enableBatchAvailability();
-
-  const value = batch('welcome-batch-read', members);
-  const result = await run(value);
-  assert.deepEqual(result.errors, []);
-  assert.deepEqual(availabilityBatches, [members.slice(0, 64), members.slice(64)]);
-  assert.deepEqual(memberReads, []);
-  assert.equal(result.messages.length, 1);
-  assert.deepEqual(quoteOf(result.messages[0]).filter(node => node.type === 'MD.mention').map(node => node.value),
-    members.filter(id => !absent.has(id)));
-  assert.deepEqual(finished, [{ eventId: value.eventId, retry: false }]);
-});
-
-test('批量状态响应缺少成员时延期，不发送部分欢迎', async t => {
-  const { run, batch, memberReads, enableBatchAvailability, setMalformedBatchAvailability, finished } = fixture(t);
-  enableBatchAvailability();
-  setMalformedBatchAvailability();
-  const value = batch('welcome-batch-invalid', Array.from({ length: 9 }, (_, index) => `member-${index}`));
-  const result = await run(value);
-
-  assert.equal(result.messages.length, 0);
-  assert.deepEqual(memberReads, []);
-  assert.deepEqual(finished, [{ eventId: value.eventId, retry: true, deferred: true }]);
-});
-
-test('成员状态读取失败时延期整批，等待当前请求并停止后续读取', async t => {
-  const { run, batch, memberReads, unavailableMembers, finished, receipts } = fixture(t);
-  const members = Array.from({ length: 21 }, (_, index) => `member-${index}`);
-  unavailableMembers.add(members[2]);
-  const value = batch('welcome-batch-unavailable', members);
-  const first = await run(value);
-
-  assert.deepEqual(first.errors, []);
-  assert.equal(first.messages.length, 0);
-  assert.deepEqual(memberReads, members.slice(0, 8));
-  assert.deepEqual(finished.at(-1), { eventId: value.eventId, retry: true, deferred: true });
-  assert.equal(receipts.has(value.eventId), false);
-
-  unavailableMembers.clear();
-  const recovered = await run(value);
-  assert.equal(recovered.messages.length, 1);
-  assert.deepEqual(memberReads.slice(8), members);
-  assert.deepEqual(finished.at(-1), { eventId: value.eventId, retry: false });
-});
-
-test('重新投递同一事件保持欢迎文案，多人批次剩一人使用单人排版', async t => {
-  const { run, batch, absent, rejectDelivery, app } = fixture(t);
-  absent.add('left');
-  const value = batch('stable-scene', ['left', 'remaining']);
-  rejectDelivery(true);
-  const first = await run(value);
-  assert.equal(first.messages.length, 1);
-  assert.equal(first.actions[first.messages[0].actionIndex].results?.[0].code, ResultCode.Fail);
-  assert.match(inspectMessage(first.messages[0].nodes).text, /仙途来客/);
-  assert.doesNotMatch(inspectMessage(first.messages[0].nodes).text, /迎来 2 位/);
-  rejectDelivery(false);
-  await app.clock.advance(60_000);
-  const retry = await run(value);
-  assert.equal(retry.messages.length, 1);
-  assert.equal(retry.actions[retry.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
-  assert.deepEqual(retry.messages[0].nodes, first.messages[0].nodes);
-});
-
-test('欢迎关闭或成员全部离群时结束批次，不发送空欢迎', async t => {
-  const { run, batch, absent, disable, finished } = fixture(t);
-  absent.add('left');
-  assert.equal((await run(batch('all-left', ['left']))).messages.length, 0);
-  disable();
-  assert.equal((await run(batch('disabled', ['member']))).messages.length, 0);
-  assert.deepEqual(finished, [{ eventId: 'all-left', retry: false }, { eventId: 'disabled', retry: false }]);
-});
-
-test('欢迎按钮往返：普通成员拒绝，群管理关闭指定群，重复关闭不反转，管理页仅显示开启', async t => {
-  const { app, run, batch, writes } = fixture(t);
-  const value = batch('welcome-toggle', ['new-member']);
-  const welcome = await run(value);
-  const command = inspectMessage(welcome.messages[0].nodes).commands.find(command => command === '/配置群欢迎 关闭');
-  assert.ok(command);
-  for (const role of ['member', 'admin', 'admin'] as const) {
-    const result = await app.runHandler(community, {
-      ...app.events.groupMessage({ platform: 'qq-bot', botId: 'community-bot', text: command }),
-      Role: role, Target: value.target
-    });
-    assert.deepEqual(result.errors, []);
-    assert.equal(result.messages.length, 1);
-    const message = result.messages[0];
-    assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
-    const view = inspectMessage(message.nodes);
-    if (role === 'member') {
-      assert.equal(writes.length, 0);
-      assert.match(view.text, /仅本群管理员或群主可操作/);
-    } else {
-      assert.match(view.text, /结果：本群成员欢迎已关闭/);
-      assert.ok(view.commands.includes('/配置群欢迎 开启'));
-      assert.ok(!view.commands.includes('/配置群欢迎 关闭'));
-    }
-  }
-  assert.equal(writes.length, 2);
-  for (const write of writes) {
-    assert.deepEqual(write.target, value.target);
-    assert.equal(write.settings.welcomeEnabled, false);
-  }
-  const stopped = await run(batch('after-disable', ['another-member']));
-  assert.equal(stopped.messages.length, 0);
-});
-
-test('群欢迎同一消息展示已核验成员的道友和灵宠信息，离群成员与照料状态不公开', async t => {
-  const { run, batch, absent } = fixture(t);
-  const { eventId, target, items } = batch('welcome-with-pet', ['present', 'without-pet', 'left']);
-  absent.add('left');
-  const pet = { name: '冥羽鸦', species: 'mingyuya', bloodline: 3, realm: '洞虚初期', status: '已入山', remainingSeconds: 86400 };
-  let portraitReads = 0;
-  let portraitUnavailable = false;
-  t.mock.method(globalThis, 'fetch', async (input: string, init?: RequestInit) => {
-    assert.equal(input, 'http://offline.invalid/api/v1/robot/spirit-pet-portraits');
-    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer robot-fixture');
-    portraitReads++;
-    return new Response(JSON.stringify({ data: [
-      { species: 'mingyuya', bloodline: 3, imageUrl: 'https://images.example.test/welcome-pet.png' }
-    ] }), { status: portraitUnavailable ? 503 : 200 });
-  });
-  const result = await run({
-    eventId, target, items, kind: 'welcome',
-    welcomeProfiles: { present: { name: '青山', realm: '元婴初期', pet }, left: { name: '已经离群', realm: '元婴初期', pet } }
-  });
-  assert.deepEqual(result.errors, []);
-  assert.equal(result.messages.length, 1);
-  assert.equal(portraitReads, 1);
-  const message = result.messages[0];
-  const markup = message.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []).join('\n');
-  assert.match(markup, /https:\/\/images\.example\.test\/welcome-pet\.png[\s\S]+青山[\s\S]+元婴初期[\s\S]+同行灵宠：冥羽鸦 · 洞虚初期/);
-  assert.doesNotMatch(markup, /已经离群|余寿|已入山/);
-
-  const bannerImageUrl = 'https://example.test/title.png';
-  const single = await run({ ...batch('welcome-single-with-title', ['present']), kind: 'welcome',
-    welcomeProfiles: { present: { name: '青山', realm: '元婴初期', pet, bannerImageUrl } } });
-  assert.deepEqual(single.errors, []);
-  assert.equal(single.messages.length, 1);
-  const singleCard = single.messages[0];
-  const singleNodes = singleCard.nodes.flatMap(node => node.type === 'Markdown' ? node.value : []);
-  const banner = singleNodes.find(node => node.type === 'MD.image' && node.value === bannerImageUrl);
-  assert.ok(banner?.type === 'MD.image');
-  assert.deepEqual(banner.options, { width: 400, height: 100 });
-  const singleMarkup = singleCard.nodes.flatMap(node => node.type === 'Markdown' ? [createMarkdownText(node.value, 'group')] : []).join('\n');
-  assert.match(decodeURIComponent(singleMarkup), /欢迎[\s\S]*入群[\s\S]*title\.png[\s\S]*青山[\s\S]*同行灵宠：冥羽鸦[\s\S]*welcome-pet[\s\S]*玩法大厅[\s\S]*关闭/);
-  assert.deepEqual(singleCard.commands, ['/我的活动', '/配置群欢迎 关闭']);
-  assert.equal(portraitReads, 2);
-
-  portraitUnavailable = true;
-  const fallback = await run({ ...batch('welcome-without-image', ['present']), kind: 'welcome',
-    welcomeProfiles: { present: { name: '青山', realm: '元婴初期', pet } } });
-  assert.deepEqual(fallback.errors, []);
-  assert.equal(fallback.messages.length, 1);
-  assert.match(fallback.messages[0].text, /青山[\s\S]+同行灵宠：冥羽鸦/);
-  assert.doesNotMatch(fallback.messages[0].text, /welcome-pet|踏入仙途/);
+  assert.match(inspectMessage(result.messages[0].nodes).text, /加群申请/);
+  assert.equal(receipts.has('legacy'), false);
+  assert.deepEqual(finished, [{ eventId: 'legacy', retry: false }, { eventId: 'next', retry: false }]);
 });

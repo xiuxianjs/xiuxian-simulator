@@ -63,10 +63,7 @@ export function createGameRouter() {
 
   // 朋友新增、加入群聊
   res({ events: ['private.friend.add', 'guild.join'] }, () => import('@src/response/notification/welcome/res'));
-  // 群成员加入
-  res({ events: ['member.add'] }, () => import('@src/response/notification/member/res'));
-  // 失去朋友、退出群聊、被踢出群聊
-  res({ events: ['private.friend.remove', 'guild.exit', 'member.remove'] }, () => import('@src/response/notification/lifecycle/res'));
+  res({ events: ['private.friend.remove', 'guild.exit', 'member.add', 'member.remove'] }, () => import('@src/response/notification/lifecycle/res'));
 
   // 下架指令在进入游戏分组前终止，避免旧按钮误入其他玩法。
   res(
@@ -91,13 +88,13 @@ export function createGameRouter() {
 
   res({ events: commandEvents, regular: commandPattern(/^\/?(?:订阅充值|取消订阅充值|充值身份)$/) }, () => import('@src/response/rechargeSubscription/res'));
 
-  // 群 通知管理、群欢迎、加群提醒、加群申请记录
+  // 群 通知管理、加群提醒、加群申请记录
   res({ events: commandEvents, regular: commandPattern(/^\/?(?:开启每日机缘|关闭每日机缘)$/) }, () => import('@src/response/dailyFortune/res'));
 
   res({ events: commandEvents, regular: commandPattern(/^\/?群主福利(?:\s|$)/) }, () => import('@src/response/notification/benefit/res'));
 
   res(
-    { events: commandEvents, regular: commandPattern(/^\/?(?:群通知管理|配置(?:群欢迎|加群提醒|商运公示)(?:\s|$)|加群申请记录(?:\s|$))/) },
+    { events: commandEvents, regular: commandPattern(/^\/?(?:群通知管理|配置(?:加群提醒|商运公示)(?:\s|$)|加群申请记录(?:\s|$))/) },
     () => import('@src/response/notification/community/res')
   );
 

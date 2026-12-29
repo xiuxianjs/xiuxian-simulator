@@ -8,10 +8,8 @@ import {
   finishCommunityNotification,
   observePlatformPrivateTarget,
   queueCommunityNotification,
-  readPlatformAvailability,
   recordCommunityJoinRequest,
   recordPlatformAvailability,
-  recordPlatformAvailabilitySnapshot,
   recordPlatformPermissionEvent,
   rememberPlatformPrivateTarget,
   type CommunityJoinRequest
@@ -22,14 +20,14 @@ type AvailabilityObservation = Parameters<typeof recordPlatformAvailability>;
 type PermissionObservation = Parameters<typeof recordPlatformPermissionEvent>;
 type PrivateTargetObservation = Parameters<typeof observePlatformPrivateTarget>;
 type CommunityFinish = Parameters<typeof finishCommunityNotification>;
-type MemberWelcome = { target: NotificationTarget; memberId: string; observedAt: number; observedOnly: boolean };
+type LegacyMemberWelcome = { target: NotificationTarget; memberId: string; observedAt: number; observedOnly: boolean };
 type JoinRequest = { target: NotificationTarget; request: CommunityJoinRequest };
 type Observation =
   | AvailabilityObservation
   | { permission: PermissionObservation }
   | { privateTarget: PrivateTargetObservation }
   | { communityFinish: CommunityFinish }
-  | { welcome: MemberWelcome }
+  | { welcome: LegacyMemberWelcome }
   | { joinRequest: JoinRequest };
 type PendingObservation = { id: number; body: string; attempts: number };
 
@@ -98,10 +96,6 @@ export class PlatformObservationOutbox {
     this.save(this.scopeKey(scope), { privateTarget: observation });
   }
 
-  recordMemberWelcome(target: NotificationTarget, memberId: string, observedAt: number, observedOnly: boolean): Promise<void> {
-    return this.record({ welcome: { target, memberId, observedAt, observedOnly } });
-  }
-
   recordJoinRequest(target: NotificationTarget, request: CommunityJoinRequest): Promise<void> {
     return this.record({ joinRequest: { target, request } });
   }
@@ -158,20 +152,6 @@ export class PlatformObservationOutbox {
     }
   }
 
-  private async sendMemberWelcome(welcome: MemberWelcome, scope: string): Promise<void> {
-    const { target, memberId, observedAt, observedOnly } = welcome;
-
-    const snapshot = await recordPlatformAvailabilitySnapshot(target, true, observedAt, memberId, observedOnly);
-
-    this.checkCommunityScope(scope);
-    const state = snapshot ?? (await readPlatformAvailability(target, memberId));
-
-    this.checkCommunityScope(scope);
-    if (state?.available && state.updatedAt <= observedAt) {
-      await queueCommunityNotification(target, 'welcome', memberId, state.updatedAt, state.updatedAt);
-    }
-  }
-
   private async sendJoinRequest({ target, request }: JoinRequest, scope: string): Promise<void> {
     await recordCommunityJoinRequest(target, request);
     if (!request.autoApproved) {
@@ -209,7 +189,10 @@ export class PlatformObservationOutbox {
       return;
     }
     if ('welcome' in observation) {
-      return this.sendMemberWelcome(observation.welcome, scope);
+      // 旧版待重试的入群事件只恢复成员状态。
+      const { target, observedAt, memberId, observedOnly } = observation.welcome;
+
+      return recordPlatformAvailability(target, true, observedAt, memberId, observedOnly);
     }
     if ('joinRequest' in observation) {
       return this.sendJoinRequest(observation.joinRequest, scope);

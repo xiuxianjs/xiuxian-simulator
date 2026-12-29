@@ -1,4 +1,3 @@
-import type { SpiritPetWelcomeProfile } from '@src/api/schemas/spirit-pet-presence';
 import { observeBackendRequest } from './backend-availability';
 import { isRetryableNotificationRequestError, notificationRequestContext, notificationRequestError } from './notification-error';
 import type { NotificationDelivery, NotificationTarget, PermissionState } from '@src/types/notification';
@@ -246,21 +245,14 @@ type CommunityConvoy = {
   manifest: { name?: string; templateId?: number; currency?: string; effectCode?: string; quantity: number }[];
 };
 export type CommunityBatch = { eventId: string; target: NotificationTarget; items: string[] } & (
-  { kind: 'welcome'; welcomeProfiles?: Record<string, SpiritPetWelcomeProfile> } | { kind: 'request' } | { kind: 'shop-raid'; convoy: CommunityConvoy }
+  { kind: 'welcome' } | { kind: 'request' } | { kind: 'shop-raid'; convoy: CommunityConvoy }
 );
-export async function queueCommunityNotification(
-  target: NotificationTarget,
-  kind: 'welcome' | 'request',
-  itemId: string,
-  occurredAt: number,
-  memberObservedAt?: number
-): Promise<void> {
+export async function queueCommunityNotification(target: NotificationTarget, kind: 'request', itemId: string, occurredAt: number): Promise<void> {
   const receipt = await post<{ ok: boolean }>('/community/queue', {
     target,
     kind,
     itemId,
-    occurredAt,
-    ...(memberObservedAt === undefined ? {} : { memberObservedAt })
+    occurredAt
   });
 
   requireObservationReceipt(receipt);
