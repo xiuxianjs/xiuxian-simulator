@@ -109,6 +109,7 @@ test('QQ 扫荡回执可打开本批灵宠事件，收取当前页并区分逃�
   assert.ok(join);
   assert.match((await dispatch(join)).text, /待加入灵宠/);
   assert.deepEqual(requests.find(request => request.path.endsWith('spirit-pet.storage'))?.body.arguments, { page: 1, focusPetId: 41 });
+  assert.equal(requests.find(request => request.path.endsWith('spirit-pet.claim-page'))?.petBubble, 'v1');
   assert.deepEqual(requests.find(request => request.path.endsWith('spirit-pet.claim-page'))?.body.arguments, { confirmationRef: claimRef });
 
   assert.ok(!list.commands.includes('/放弃灵宠事件 102'));
@@ -144,6 +145,7 @@ test('QQ 扫荡回执可打开本批灵宠事件，收取当前页并区分逃�
   assert.match(abandoned.text, /已放弃：1 只/);
   assert.ok(abandoned.commands.includes('/秘境灵宠事件 批次 97'));
   assert.ok(abandoned.commands.every(command => !command.startsWith('/灵宠山')));
+  assert.equal(requests.find(request => request.path.endsWith('spirit-pet.abandon-confirm'))?.petBubble, 'v1');
   assert.deepEqual(requests.find(request => request.path.endsWith('spirit-pet.abandon-confirm'))?.body.arguments, { confirmationRef: abandonRef });
 });
 

@@ -713,7 +713,11 @@ export async function requestRobotBusiness<T>(
   const meditationBubble = (operation === 'meditation.start' || operation === 'meditation.end') && args.bubbleOnly === true;
 
   const petBubble = args.bubbleOnly === true &&
-    ['spirit-pet.move', 'spirit-pet.move-out-confirm', 'spirit-pet.replacement-confirm', 'spirit-pet.select'].includes(operation);
+    [
+      'spirit-pet.move', 'spirit-pet.move-out-confirm', 'spirit-pet.replacement-confirm', 'spirit-pet.select',
+      'spirit-pet.claim', 'spirit-pet.claim-page', 'spirit-pet.abandon-confirm',
+      'spirit-pet.play', 'spirit-pet.growth-confirm', 'spirit-pet.training-confirm'
+    ].includes(operation);
 
   if (meditationBubble || petBubble) {
     args = { ...args };

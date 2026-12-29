@@ -8,19 +8,27 @@ import { useMessage } from '@src/utils/useMessage';
 export const spiritPetProfessionButton = { label: '灵宠师', command: '/灵宠师' };
 export const spiritPetExpansionButton = { label: '扩建灵宠山', command: '/扩建灵宠山' };
 
+export function parseProfessionProgress(input: unknown) {
+  const data = record(input);
+
+  return {
+    experience: number(data.experience),
+    maxExperience: number(data.maxExperience),
+    nextRankExperience: typeof data.nextRankExperience === 'number' ? data.nextRankExperience : 0,
+    capacity: number(data.capacity),
+    nextExpansion: data.nextExpansion === undefined ? undefined : record(data.nextExpansion)
+  };
+}
+
 export function parseSpiritPetProfession(input: unknown) {
   const data = record(input);
 
   return {
+    ...parseProfessionProgress(data),
     rank: number(data.rank),
-    experience: number(data.experience),
-    maxExperience: number(data.maxExperience),
-    nextRankExperience: typeof data.nextRankExperience === 'number' ? data.nextRankExperience : 0,
     daily: number(data.dailyExperience),
     earnedToday: data.earnedToday === true,
-    pastureOpen: data.pastureOpen === true,
-    capacity: number(data.capacity),
-    nextExpansion: data.nextExpansion === undefined ? undefined : record(data.nextExpansion)
+    pastureOpen: data.pastureOpen === true
   };
 }
 

@@ -103,7 +103,7 @@ function validRef(reference: string) {
   return referencePattern.test(reference) && [...`${confirmCommand} ${reference}`].length <= 80;
 }
 
-function growthPresentation(quote: Record<string, unknown>) {
+function growthCosts(quote: Record<string, unknown>) {
   const cost = record(quote.cost);
   const names = record(quote.materialNames);
 
@@ -121,6 +121,12 @@ function growthPresentation(quote: Record<string, unknown>) {
   if (stones > 0) {
     costs.push(`灵石 ×${stones.toLocaleString('zh-CN')}`);
   }
+
+  return costs;
+}
+
+function growthPresentation(quote: Record<string, unknown>) {
+  const costs = growthCosts(quote);
 
   if (quote.kind === 'revive') {
     const life = record(quote.life);
@@ -337,7 +343,7 @@ export default onResponse(selects, async event => {
     if (direction !== undefined || !argument || !validRef(argument)) {
       return invalid('确认编号无效，请从灵宠详情重新预览。');
     }
-    const result = await runRobotBusiness(event, 'spirit-pet.growth-confirm', { confirmationRef: argument }, record, next);
+    const result = await runRobotBusiness(event, 'spirit-pet.growth-confirm', { bubbleOnly: true, confirmationRef: argument }, record, next);
 
     if (!result.handled) {
       const data = result.data;
@@ -345,9 +351,9 @@ export default onResponse(selects, async event => {
       const id = number(pet.id);
       const bloodline = number(pet.bloodline);
       const quote = data.growth ? record(data.growth) : undefined;
-      const details = quote ? growthPresentation(quote) : undefined;
       const kind = quote?.kind;
       const enhancement = data.enhancement ? record(data.enhancement) : undefined;
+      const details = quote && !enhancement ? growthPresentation(quote) : undefined;
       const remaining = enhancement?.attemptsUntilGuarantee;
       let title = '历史养成回执';
 
@@ -374,7 +380,7 @@ export default onResponse(selects, async event => {
                         ? `保底进度：已失败 ${number(enhancement.failureCount)} 次，再试最多 ${remaining} 次必成`
                         : `保底进度：已失败 ${number(enhancement.failureCount)} 次，第 ${number(quote?.guaranteedAttempt)} 次必成`
                     ]),
-                `消耗：${details?.costs.join(' · ')}`
+                `消耗：${quote ? growthCosts(quote).join(' · ') : undefined}`
               ]
             : details
               ? [...details.lines, `消耗：${details.costs.join(' · ')}`]
@@ -477,7 +483,7 @@ export default onResponse(selects, async event => {
   }
 
   if (action === '灵宠玩耍') {
-    const result = await runRobotBusiness(event, 'spirit-pet.play', { petId }, input => record(record(input).play), next);
+    const result = await runRobotBusiness(event, 'spirit-pet.play', { bubbleOnly: true, petId }, input => record(record(input).play), next);
 
     if (!result.handled) {
       const { affection, added, stage, nextPlayAt } = result.data;

@@ -1,6 +1,6 @@
 import { naturalTalentLine, spiritPetBloodlineName } from './statPresentation';
 import { petLifeText } from './petLife';
-import { parseSpiritPetProfession, spiritPetExpansionButton, spiritPetProfessionButton } from './professionRes';
+import { parseProfessionProgress, spiritPetExpansionButton, spiritPetProfessionButton } from './professionRes';
 import { exitSpiritPetPreview } from '@src/response/spiritPet/previewExitRes';
 import { onResponse, useEvent } from 'alemonjs';
 import { number, record, text } from '@src/api/schemas/ranking-values';
@@ -137,6 +137,7 @@ export default onResponse(selects, async event => {
       event,
       'spirit-pet.training-confirm',
       {
+        bubbleOnly: true,
         confirmationRef: args[0],
         ...(acknowledgeOverRealm ? { acknowledgeOverRealm } : {})
       },
@@ -149,7 +150,7 @@ export default onResponse(selects, async event => {
       const input = record(quote.input);
       const gained = result.data.professionExperienceGained;
       const view = result.data.pasture === undefined ? {} : record(result.data.pasture);
-      const profession = view.profession === undefined ? undefined : parseSpiritPetProfession(view.profession);
+      const profession = view.profession === undefined ? undefined : parseProfessionProgress(view.profession);
       const costs = trainingCosts(quote);
       const earnedExperience = typeof gained === 'number' && gained > 0;
       const nextExpansion = profession?.nextExpansion;

@@ -229,7 +229,7 @@ export default onResponse(selects, async event => {
     const result = await runRobotBusiness(
       event,
       abandon ? 'spirit-pet.abandon-confirm' : 'spirit-pet.claim-page',
-      { confirmationRef: reference },
+      { bubbleOnly: true, confirmationRef: reference },
       receipt,
       next
     );
@@ -247,7 +247,7 @@ export default onResponse(selects, async event => {
     if (!eventIds.length || eventIds.length > 30 || eventIds.includes(0)) {
       return invalid('从列表点「收取」，或填写要收取的灵宠事件编号。');
     }
-    const result = await runRobotBusiness(event, 'spirit-pet.claim', { eventIds }, receipt, next);
+    const result = await runRobotBusiness(event, 'spirit-pet.claim', { bubbleOnly: true, eventIds }, receipt, next);
 
     if (!result.handled) {
       await sendReceipt(result.data, false);
