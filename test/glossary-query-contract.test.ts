@@ -17,7 +17,17 @@ test('glossary v1 view and pure original parsers retain their contracts',async t
  t.mock.method(axios,'create',()=>({request:async(call:{url:string;method:string})=>{calls.push(call);return{status:200,headers:{},data:JSON.stringify({data:payload})}}}));
  for(const row of rows){
   payload=row.result.data;calls.length=0;const {keyword,category,page}=row.args;const action=row.op==='glossary.category'?'category':keyword?'search':'browse';
-  const result=await glossaryView('player',action,page,keyword,category);assert.deepEqual(result,parseRobotGlossaryView(payload,action));assert.deepEqual(result,parseGlossaryView(payload as any,action));
+  const result=await glossaryView('player',action,page,keyword,category);
+  // Only the robot endpoint returns a continuation reference on a non-exact search.
+  const {searchReference,...display}=parseRobotGlossaryView(payload,action);
+  assert.deepEqual(result,display);
+  assert.deepEqual(result,parseGlossaryView(payload as any,action));
+  if(action==='search'&&!result.exact){
+   assert.match(searchReference??'',/^[a-f0-9]{24}$/);
+   assert.equal(searchReference,row.result.data.searchReference);
+  }else{
+   assert.equal(searchReference,undefined);
+  }
   assert.equal(calls.length,1);const url=new URL(calls[0].url);assert.equal(url.pathname,'/api/v1/glossary/view');assert.equal(url.searchParams.get('action'),action);assert.equal(url.searchParams.get('page'),String(page));assert.equal(calls[0].method.toUpperCase(),'GET');
  }
  for(const text of ['/词典','/词典 p2','/词典 灵石 p2','/词典分类','/词典分类 道具 p2','/词典分类 错误分类','/词典 灵石%','/词典 p0','/词典 p999999999999999999999999999999999999999999']){assert.deepEqual(parseQueryParams(text),oldQuery(text));assert.deepEqual(parseCategoryParams(text),oldCategory(text));}
