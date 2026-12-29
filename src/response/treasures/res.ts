@@ -6,6 +6,13 @@ import {
   parseTreasureConfirmation,
   parseTreasureActionPreview,
   parseTreasureOverview,
+  parseTreasureEffects,
+  parseTreasureStock,
+  parseTreasureMythic,
+  parseTreasureCultivation,
+  parseTreasureRecordPage,
+  parseTreasureListPage,
+  parseTreasureFortune,
   parseTreasureCatalog,
   parseTreasureMerchant,
   parseTreasureMerchantExchange,
@@ -703,7 +710,7 @@ export default onResponse(selects, async event => {
 
           return;
         }
-        const data = await call('treasures.overview', {}, parseTreasureOverview);
+        const data = await call('treasures.overview', { treasureView: 'stock' }, parseTreasureStock);
 
         if (data) {
           const page = buildTreasureDecompositionPage(data, { rarity: args[1] === '品质' ? Number(args[2]) : undefined, page: Number(args[3]?.slice(1) ?? 1) });
@@ -754,18 +761,17 @@ export default onResponse(selects, async event => {
 
           return;
         }
-        const data = await call('treasures.overview', {}, parseTreasureOverview);
+        const page = Number(pageArg?.slice(1) ?? 1);
+        const data = await call('treasures.overview', { treasureView: `records/${page}` }, value => parseTreasureRecordPage(value, page));
 
         if (!data) {
           return;
         }
-        const size = 5;
-        const total = Math.max(1, Math.ceil(data.records.length / size));
-        const current = Math.min(total, Number(pageArg?.slice(1) ?? 1));
+        const { current, total, count } = data;
         const nav: GuiNav | undefined =
-          total > 1 ? { current, total, count: data.records.length, command: `/宝物 记录${view ? ` ${args[1]}` : ''} p{page}`, autoEnter: false } : undefined;
+          total > 1 ? { current, total, count, command: `/宝物 记录${view ? ` ${args[1]}` : ''} p{page}`, autoEnter: false } : undefined;
 
-        for (const record of data.records.slice((current - 1) * size, current * size)) {
+        for (const record of data.records) {
           quote([`时间：${record.createdAt}`, record.message, `说明：操作编号 ${record.operationId}`]);
         }
         if (!data.records.length) {
@@ -777,21 +783,20 @@ export default onResponse(selects, async event => {
       }
       if (action === '批量培养' && args.length === 1) {
         title = '宝物 · 批量培养';
-        const data = await call('treasures.overview', {}, parseTreasureOverview);
+        const data = await call('treasures.overview', { treasureView: 'cultivation' }, parseTreasureCultivation);
 
         if (!data) {
           return;
         }
-        const owned = data.items.filter(item => item.owned);
         const actions = [
-          ...(owned.some(item => item.canUpgrade) ? [{ label: '一键升级', command: '/宝物 一键升级' }] : []),
-          ...(owned.some(item => item.canPromote) ? [{ label: '一键突破', command: '/宝物 一键突破' }] : [])
+          ...(data.canUpgrade ? [{ label: '一键升级', command: '/宝物 一键升级' }] : []),
+          ...(data.canPromote ? [{ label: '一键突破', command: '/宝物 一键突破' }] : [])
         ];
 
         content.addBlockquote(
           section({
             lines: [
-              `数量：已激活 ${owned.length} 件宝物`,
+              `数量：已激活 ${data.ownedCount} 件宝物`,
               `物品：宝物经验 ${number(data.experience)} · 仙蕴 ${number(data.xianYun)}`,
               actions.length ? '说明：先查看本次培养清单和消耗。' : '状态：当前没有满足培养条件的宝物。'
             ],
@@ -843,15 +848,39 @@ export default onResponse(selects, async event => {
       }
       if (isFortune) {
         backCommand = pageArg ? `/宝物 效果 ${pageArg}` : '/宝物 效果';
+        const data = await call('treasures.overview', { treasureView: 'fortune' }, parseTreasureFortune);
+
+        if (data) {
+          title = '宝物 · 鸿蒙气运';
+          content = buildTreasureFortunePage(data);
+          await send();
+        }
+
+        return;
       } else if (isDetail) {
         backCommand = ['/宝物', ...(detailRarity === undefined ? [] : ['品质', detailRarity]), ...(pageArg ? [pageArg] : [])].join(' ');
       }
-      const data = await call('treasures.overview', {}, parseTreasureOverview);
+      if (!isDetail && !isEffects) {
+        const rarity = isFiltered ? Number(args[1]) : undefined;
+        const requested = Number(pageArg?.slice(1) ?? 1);
+        const list = await call('treasures.overview', { treasureView: `list/${rarity ?? 0}/${requested}` }, value => parseTreasureListPage(value, requested, rarity));
 
-      if (!data) {
+        if (list) {
+          title = '我的宝物';
+          const page = buildOwnedTreasurePage(list, { rarity });
+
+          content = page.content;
+          await send(ownedFooter, '/属性面板', page.nav);
+        }
+
         return;
       }
       if (isDetail) {
+        const data = await call('treasures.overview', { treasureView: `detail/${Number(args[1])}` }, parseTreasureOverview);
+
+        if (!data) {
+          return;
+        }
         title = '宝物详情';
         const item = data.items.find(item => item.definition.id === Number(args[1]));
 
@@ -864,26 +893,19 @@ export default onResponse(selects, async event => {
 
         return;
       }
-      if (isFortune) {
-        title = '宝物 · 鸿蒙气运';
-        content = buildTreasureFortunePage(data);
-        await send();
-      } else if (isEffects) {
-        title = '宝物 · 效果总览';
-        const page = buildTreasureEffectsPage(data, Number(pageArg?.slice(1) ?? 1));
+      const data = await call('treasures.overview', { treasureView: 'effects' }, parseTreasureEffects);
 
-        content = page.content;
-        const current = page.nav?.current ?? 1;
-        const fortuneCommand = current > 1 ? `/宝物 气运 p${current}` : '/宝物 气运';
-
-        await send([{ label: '鸿蒙气运', command: fortuneCommand }], backCommand, page.nav);
-      } else {
-        title = '我的宝物';
-        const page = buildOwnedTreasurePage(data, { rarity: isFiltered ? Number(args[1]) : undefined, page: Number(pageArg?.slice(1) ?? 1) });
-
-        content = page.content;
-        await send(ownedFooter, '/属性面板', page.nav);
+      if (!data) {
+        return;
       }
+      title = '宝物 · 效果总览';
+      const page = buildTreasureEffectsPage(data, Number(pageArg?.slice(1) ?? 1));
+
+      content = page.content;
+      const current = page.nav?.current ?? 1;
+      const fortuneCommand = current > 1 ? `/宝物 气运 p${current}` : '/宝物 气运';
+
+      await send([{ label: '鸿蒙气运', command: fortuneCommand }], backCommand, page.nav);
 
       return;
     }
@@ -1123,7 +1145,7 @@ export default onResponse(selects, async event => {
       } else if (args[0] === '自选') {
         title = '上古遗珍 · 神话自选';
         quote([`进度：神话自选 ${data.milestoneProgress}/300`, `待领取：神话自选 ${data.pendingSelections}份`]);
-        const treasures = await call('treasures.overview', {}, parseTreasureOverview, createBackendRequestContext(event, 'treasures.overview'));
+        const treasures = await call('treasures.overview', { treasureView: 'mythic' }, parseTreasureMythic, createBackendRequestContext(event, 'treasures.overview'));
 
         if (!treasures) {
           return;

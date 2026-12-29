@@ -458,3 +458,50 @@ for (const recovery of ['experience', 'realm'] as const) {
     assert.ok(result.commands.every(command => [...command].length <= 80 && !command.startsWith('/确认宝物')));
   });
 }
+
+test('宝物按视图请求，旧版完整响应与新版翻页、详情、气运及记录一致', async t => {
+  const items = [101, 201, 301, 401, 501, 601].map(id => item(id));
+  const records = items.map(({ definition }) => ({
+    operationId: String(definition.id), kind: 'upgrade', createdAt: '2026-11-01T08:00:00Z', message: definition.name
+  }));
+  const full = { ...overview(items), records };
+  const last = items[5];
+  const list = {
+    experience: full.experience, xianYun: full.xianYun, levelCap: full.levelCap,
+    page: 2, count: 6, ownedCount: 6, rarities: [1, 2, 3, 4, 5, 6],
+    items: [{ id: 601, name: last.definition.name, rarityName: last.definition.rarityName, level: last.level, gradeName: last.gradeName }]
+  };
+
+  for (const [text, header, projected] of [
+    ['/宝物 p99', 'v1/list/0/99', list],
+    ['/宝物 品质 6', 'v1/list/6/1', { ...list, page: 1, count: 1 }],
+    ['/宝物 批量培养', 'v1/cultivation', { ownedCount: 6, experience: 100, xianYun: 5, canUpgrade: true, canPromote: false }],
+    ['/宝物 分解', 'v1/stock', {
+      xianYun: 5, decompositionValues: [],
+      items: items.map(({ definition: { id, name, rarity, maxGrade }, grade, owned, duplicates, fragments }) => ({
+        definition: { id, name, rarity, maxGrade }, grade, owned, duplicates, fragments
+      }))
+    }],
+    ['/宝物 效果', 'v1/effects', {
+      items: items.map(({ definition: { id, name, effectDescription }, currentEffect, owned, attributes, percentAttributes }) => ({
+        definition: { id, name, effectDescription }, currentEffect, owned, attributes, percentAttributes
+      }))
+    }],
+    ['/宝物 气运', 'v1/fortune', { fortune: full.fortune }],
+    ['/宝物 详情 601', 'v1/detail/601', overview([last])],
+    ['/宝物 记录 p2', 'v1/records/2', { records: records.slice(5), page: 2, count: 6 }]
+  ] as const) {
+    const replies: Array<{ text: string; commands: string[] }> = [];
+
+    for (const payload of [full, projected]) {
+      const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, payload));
+      const result = view(await app.runHandler(handler, app.events.privateMessage({ text, platform: 'qq-bot' })));
+
+      assert.equal(requests.length, 1);
+      assert.equal(requests[0].treasureView, header);
+      assert.deepEqual(requests[0].body.arguments, {});
+      replies.push({ text: result.text, commands: result.commands });
+    }
+    assert.deepEqual(replies[0], replies[1], text);
+  }
+});

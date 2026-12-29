@@ -1,5 +1,5 @@
 import { commandText } from '@src/utils/commandPrefix';
-import { treasureAttributeNames, type OwnedTreasure, type TreasureOverview, type TreasurePromotionRequirement } from '@src/api/bot/treasures';
+import { treasureAttributeNames, type OwnedTreasure, type TreasureEffectsPage, type TreasureStockPage, type TreasureListPage, type TreasureOverview, type TreasurePromotionRequirement } from '@src/api/bot/treasures';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { createQuoteMarkdown } from '@src/utils/messageHelper';
 import { Format, type FormatMarkDown } from 'alemonjs';
@@ -22,21 +22,15 @@ function addButtons(content: FormatMarkDown, buttons: PageButton[]) {
   content.addNewline();
 }
 
-export function buildOwnedTreasurePage(data: TreasureOverview, options: { rarity?: number; page?: number } = {}) {
+export function buildOwnedTreasurePage(data: TreasureListPage, options: { rarity?: number } = {}) {
   const content = Format.createMarkdown();
-  const owned = data.items.filter(item => item.owned).sort((a, b) => a.definition.id - b.definition.id);
-  const availableRarities = [...new Set(owned.map(item => item.definition.rarity))].sort((a, b) => a - b);
-  const items = owned.filter(item => options.rarity === undefined || item.definition.rarity === options.rarity);
-  // The unfiltered view can show all seven filter links on the same page.
-  const size = options.rarity === undefined ? 5 : pageSize;
-  const total = Math.max(1, Math.ceil(items.length / size));
-  const current = Math.min(total, Math.max(1, options.page ?? 1));
+  const { ownedCount, rarities: availableRarities, items, count, total, current } = data;
   const nav: GuiNav | undefined =
     total > 1
       ? {
           current,
           total,
-          count: items.length,
+          count,
           command: options.rarity === undefined ? '/宝物 p{page}' : `/宝物 品质 ${options.rarity} p{page}`,
           autoEnter: false
         }
@@ -45,7 +39,7 @@ export function buildOwnedTreasurePage(data: TreasureOverview, options: { rarity
   content.addBlockquote(
     section({
       lines: [
-        `数量：已激活 ${owned.length} 件宝物`,
+        `数量：已激活 ${ownedCount} 件宝物`,
         `物品：宝物经验 ${number(data.experience)} · 仙蕴 ${number(data.xianYun)}`,
         `等级：当前境界上限 Lv.${data.levelCap}`
       ]
@@ -65,8 +59,8 @@ export function buildOwnedTreasurePage(data: TreasureOverview, options: { rarity
   if (!items.length) {
     content.addBlockquote(
       section({
-        lines: [owned.length ? `状态：尚未拥有${rarityNames[(options.rarity ?? 1) - 1]}宝物。` : '状态：尚未拥有宝物。'],
-        actions: !owned.length
+        lines: [ownedCount ? `状态：尚未拥有${rarityNames[(options.rarity ?? 1) - 1]}宝物。` : '状态：尚未拥有宝物。'],
+        actions: !ownedCount
           ? [{ label: '前往上古遗珍', command: '/上古遗珍', autoEnter: false }]
           : availableRarities.length <= 1
             ? [{ label: '查看全部', command: '/宝物', autoEnter: false }]
@@ -76,14 +70,14 @@ export function buildOwnedTreasurePage(data: TreasureOverview, options: { rarity
   }
   const detailOrigin = [...(options.rarity === undefined ? [] : ['品质', String(options.rarity)]), ...(current > 1 ? [`p${current}`] : [])];
 
-  for (const item of items.slice((current - 1) * size, current * size)) {
+  for (const item of items) {
     content.addBlockquote(
       section({
-        title: item.definition.name,
-        id: item.definition.id,
-        suffix: item.definition.rarityName,
+        title: item.name,
+        id: item.id,
+        suffix: item.rarityName,
         lines: [`品级：${gradeName(item.gradeName)} · Lv.${item.level}`],
-        actions: [{ label: '详情', command: [`/宝物 详情 ${item.definition.id}`, ...detailOrigin].join(' '), autoEnter: false }]
+        actions: [{ label: '详情', command: [`/宝物 详情 ${item.id}`, ...detailOrigin].join(' '), autoEnter: false }]
       })
     );
   }
@@ -163,7 +157,7 @@ export function buildTreasureCatalogPage(items: OwnedTreasure['definition'][], o
   return { content, nav };
 }
 
-export function buildTreasureDecompositionPage(data: TreasureOverview, options: { rarity?: number; page?: number } = {}) {
+export function buildTreasureDecompositionPage(data: TreasureStockPage, options: { rarity?: number; page?: number } = {}) {
   const content = Format.createMarkdown();
   const stock = data.items.filter(item => item.duplicates > 0 || item.fragments > 0).sort((a, b) => a.definition.id - b.definition.id);
   const selectedRarity = options.rarity ?? stock[0]?.definition.rarity ?? 1;
@@ -198,7 +192,7 @@ export function buildTreasureDecompositionPage(data: TreasureOverview, options: 
       })
     );
   }
-  const canBatch = (item: OwnedTreasure) => item.owned && (item.grade === item.definition.maxGrade || (item.autoDecomposePortions ?? 0) > 0);
+  const canBatch = (item: TreasureStockPage['items'][number]) => item.owned && (item.grade === item.definition.maxGrade || (item.autoDecomposePortions ?? 0) > 0);
   const hasBatchStock = stock.some(canBatch);
   const actions: PageButton[] = [];
 
@@ -221,7 +215,7 @@ export function buildTreasureDecompositionPage(data: TreasureOverview, options: 
   return { content, nav, actions, rarity: selectedRarity, origin };
 }
 
-export function buildTreasureFortunePage(data: TreasureOverview): FormatMarkDown {
+export function buildTreasureFortunePage(data: Pick<TreasureOverview, 'fortune'>): FormatMarkDown {
   const content = Format.createMarkdown();
   const f = data.fortune;
 
@@ -246,7 +240,7 @@ export function buildTreasureFortunePage(data: TreasureOverview): FormatMarkDown
   return content;
 }
 
-export function buildTreasureEffectsPage(data: TreasureOverview, requestedPage = 1) {
+export function buildTreasureEffectsPage(data: TreasureEffectsPage, requestedPage = 1) {
   const content = Format.createMarkdown();
   const owned = data.items.filter(item => item.owned);
   const stats: string[] = [];

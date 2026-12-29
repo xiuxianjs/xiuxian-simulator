@@ -741,6 +741,13 @@ export async function requestRobotBusiness<T>(
     delete args.masterView;
   }
 
+  const treasureView = operation === 'treasures.overview' && typeof args.treasureView === 'string' ? args.treasureView : undefined;
+
+  if (treasureView !== undefined) {
+    args = { ...args };
+    delete args.treasureView;
+  }
+
   const benefitPage = operation === 'account.group-benefit' && args.pageOnly === true;
 
   const storagePage = args.pageOnly === true &&
@@ -761,6 +768,7 @@ export async function requestRobotBusiness<T>(
     }
   }
   const parameters = {
+    ...(treasureView ? { headers: { 'X-QQ-Treasure-View': `v1/${treasureView}` } } : {}),
     ...(masterView || petBubble ? { headers: { [masterView ? 'X-QQ-Master-Info' : 'X-QQ-Pet-Bubble']: masterView ?? 'v1' } } : {}),
     ...(pasture || meditationBubble ? { headers: { [pasture ? 'X-QQ-Pet-Pasture' : 'X-QQ-Meditation-Bubble']: pasture || 'v1' } } : {}),
     ...(storagePage || benefitPage ? { headers: { [storagePage ? 'X-QQ-Storage-Page' : 'X-QQ-Benefit-Page']: 'v1' } } : {}),

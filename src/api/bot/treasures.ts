@@ -200,6 +200,166 @@ function fortune(value: unknown) {
     bonus: { critRate: number(bonus.critRate), critDamage: number(bonus.critDamage), hitRate: number(bonus.hitRate), dodgeRate: number(bonus.dodgeRate) }
   };
 }
+function treasureRecords(value: unknown) {
+  return array(value, value => {
+    const v = row(value);
+
+    return { operationId: text(v.operationId), kind: text(v.kind), createdAt: date(v.createdAt), message: text(v.message) };
+  });
+}
+
+export function parseTreasureListPage(value: unknown, requested: number, filter?: number) {
+  const data = row(value);
+  const size = filter === undefined ? 5 : 6;
+
+  if (data.ownedCount === undefined) {
+    const overview = parseTreasureOverview(value);
+    const owned = overview.items.filter(item => item.owned).sort((a, b) => a.definition.id - b.definition.id);
+    const rarities = [...new Set(owned.map(item => item.definition.rarity))].sort((a, b) => a - b);
+    const selected = owned.filter(item => filter === undefined || item.definition.rarity === filter);
+    const total = Math.max(1, Math.ceil(selected.length / size));
+    const current = Math.min(total, requested);
+    const items = selected.slice((current - 1) * size, current * size).map(({ definition, gradeName, level }) => ({
+      id: definition.id, name: definition.name, rarityName: definition.rarityName, gradeName, level
+    }));
+
+    return { ...overview, items, ownedCount: owned.length, rarities, count: selected.length, total, current };
+  }
+
+  const ownedCount = integer(data.ownedCount);
+  const count = integer(data.count);
+  const total = Math.max(1, Math.ceil(count / size));
+  const current = integer(data.page);
+  const rarities = array(data.rarities, rarity);
+  const items = array(data.items, value => {
+    const item = row(value);
+
+    return { id: integer(item.id), name: text(item.name), rarityName: text(item.rarityName), gradeName: text(item.gradeName), level: integer(item.level) };
+  });
+
+  if (count > ownedCount || current !== Math.min(total, requested) || items.length !== Math.min(size, count - (current - 1) * size)) {
+    return invalid();
+  }
+
+  return {
+    items, ownedCount, rarities, count, total, current,
+    experience: integer(data.experience), xianYun: integer(data.xianYun), levelCap: integer(data.levelCap)
+  };
+}
+
+export type TreasureListPage = ReturnType<typeof parseTreasureListPage>;
+
+export function parseTreasureRecordPage(value: unknown, requested: number) {
+  const item = row(value);
+  const records = treasureRecords(item.records);
+  const size = 5;
+  // A server predating the optional header returns the whole recent history.
+  const legacy = item.count === undefined && item.page === undefined;
+  const count = legacy ? records.length : integer(item.count);
+  const total = Math.max(1, Math.ceil(count / size));
+  const current = Math.min(total, requested);
+  const offset = (current - 1) * size;
+
+  if (!legacy && (integer(item.page) !== current || records.length !== Math.min(size, count - offset))) {
+    return invalid();
+  }
+
+  return { records: legacy ? records.slice(offset, offset + size) : records, count, current, total };
+}
+
+export function parseTreasureFortune(value: unknown) {
+  return { fortune: fortune(row(value).fortune) };
+}
+
+function decompositionValues(value: unknown) {
+  return array(value, value => {
+  const v = row(value);
+
+  return { rarity: rarity(v.rarity), bodyXianYun: integer(v.bodyXianYun), fragmentXianYun: integer(v.fragmentXianYun) };
+});
+}
+
+function panelItem(value: unknown) {
+  const item = row(value);
+  const d = row(item.definition);
+
+  return { item, d, owned: bool(item.owned), definition: { id: integer(d.id), name: text(d.name) } };
+}
+
+export function parseTreasureEffects(value: unknown) {
+  return {
+    items: array(row(value).items, value => {
+      const { item, d, owned, definition } = panelItem(value);
+
+      return {
+        owned,
+        definition: { ...definition, effectDescription: text(d.effectDescription) },
+        currentEffect: text(item.currentEffect),
+        attributes: attributes(item.attributes),
+        percentAttributes: attributes(item.percentAttributes)
+      };
+    })
+  };
+}
+export type TreasureEffectsPage = ReturnType<typeof parseTreasureEffects>;
+
+export function parseTreasureStock(value: unknown) {
+  const data = row(value);
+
+  return {
+    xianYun: integer(data.xianYun),
+    decompositionValues: decompositionValues(data.decompositionValues),
+    items: array(data.items, value => {
+      const { item, d, owned, definition } = panelItem(value);
+
+      return {
+        owned,
+        definition: { ...definition, rarity: rarity(d.rarity), maxGrade: integer(d.maxGrade) },
+        grade: integer(item.grade),
+        fragments: integer(item.fragments),
+        duplicates: integer(item.duplicates),
+        autoDecomposePortions: item.autoDecomposePortions === undefined ? undefined : integer(item.autoDecomposePortions)
+      };
+    })
+  };
+}
+export type TreasureStockPage = ReturnType<typeof parseTreasureStock>;
+
+export function parseTreasureMythic(value: unknown) {
+  return {
+    items: array(row(value).items, value => {
+      const { item, d, owned, definition } = panelItem(value);
+
+      return { owned, definition: { ...definition, rarity: rarity(d.rarity) }, gradeName: text(item.gradeName) };
+    })
+  };
+}
+
+export function parseTreasureCultivation(value: unknown) {
+  const data = row(value);
+
+  if (data.ownedCount === undefined) {
+    const full = parseTreasureOverview(value);
+    const owned = full.items.filter(item => item.owned);
+
+    return {
+      ownedCount: owned.length,
+      experience: full.experience,
+      xianYun: full.xianYun,
+      canUpgrade: owned.some(item => item.canUpgrade),
+      canPromote: owned.some(item => item.canPromote)
+    };
+  }
+
+  return {
+    ownedCount: integer(data.ownedCount),
+    experience: integer(data.experience),
+    xianYun: integer(data.xianYun),
+    canUpgrade: bool(data.canUpgrade),
+    canPromote: bool(data.canPromote)
+  };
+}
+
 export function parseTreasureOverview(value: unknown) {
   const item = row(value);
 
@@ -210,16 +370,8 @@ export function parseTreasureOverview(value: unknown) {
     levelCap: integer(item.levelCap),
     fortune: fortune(item.fortune),
     version: integer(item.version),
-    decompositionValues: array(item.decompositionValues, value => {
-      const v = row(value);
-
-      return { rarity: rarity(v.rarity), bodyXianYun: integer(v.bodyXianYun), fragmentXianYun: integer(v.fragmentXianYun) };
-    }),
-    records: array(item.records, value => {
-      const v = row(value);
-
-      return { operationId: text(v.operationId), kind: text(v.kind), createdAt: date(v.createdAt), message: text(v.message) };
-    })
+    decompositionValues: decompositionValues(item.decompositionValues),
+    records: treasureRecords(item.records)
   };
 }
 export type TreasureOverview = ReturnType<typeof parseTreasureOverview>;
