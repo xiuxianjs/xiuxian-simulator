@@ -122,3 +122,33 @@ test('队伍申请拒绝缺项、错误总数与无效目标，保留境界门�
   assert.equal(locked.canUseSecondLayerFeature, false);
   assert.equal(locked.realmName, '炼气');
 });
+
+test('我的队伍邀请按页接收，支持旧响应、越界和错误恢复', async t => {
+  let payload: unknown;
+  const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, payload));
+  const rows = Array.from({ length: 5 }, (_, i) => ({ ...invitation, id: 301 + i }));
+
+  await app.mount({ responseRouter: app.run(createGameRouter).router });
+  const run = async (page: number, data: unknown) => {
+    payload = data;
+    const result = await app.dispatch(app.events.privateMessage({ text: '/我的队伍邀请 ' + page, platform: 'qq-bot' }));
+
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.messages.length, 1);
+    assert.equal(requests.at(-1)?.listPage, 'v1/' + page);
+    assert.deepEqual(requests.at(-1)?.body.arguments, {});
+    const { text, commands } = inspectMessage(result.messages[0].nodes);
+
+    return { text, commands };
+  };
+
+  for (const page of [1, 2, 99]) {
+    const start = (Math.min(3, page) - 1) * 2;
+    const compact = await run(page, { total: 5, invitations: rows.slice(start, start + 2) });
+
+    assert.ok(compact.commands.includes('/队伍邀请同意 ' + (301 + start)));
+    assert.deepEqual(compact, await run(page, { access, invitations: rows }));
+  }
+  assert.ok((await run(2, { total: 5, invitations: [] })).text.includes('加载失败'));
+  assert.equal(requests.length, 7);
+});

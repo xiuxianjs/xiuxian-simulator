@@ -38,3 +38,22 @@ export function parseBackendTeamInvitationInbox(value: unknown): TeamInvitationI
 
   return data;
 }
+
+export function parseTeamInvitationPage(value: unknown, requested: number) {
+  if (!value || typeof value !== 'object' || !('total' in value)) {
+    return { ...parseBackendTeamInvitationInbox(value), total: undefined };
+  }
+  const { total } = value;
+
+  if (typeof total !== 'number' || !Number.isSafeInteger(total) || total < 0 || 'access' in value) {
+    throw new Error('队伍邀请页总数无效');
+  }
+  const data = parseBackendTeamInvitationInbox({ ...value, access: { ok: true, realmName: null } });
+  const current = Math.min(requested, Math.max(1, Math.ceil(total / 2)));
+
+  if (data.invitations.length !== Math.min(2, total - (current - 1) * 2)) {
+    throw new Error('队伍邀请分页不完整');
+  }
+
+  return { ...data, total };
+}

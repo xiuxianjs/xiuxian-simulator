@@ -1,7 +1,7 @@
 import { formatGameTime } from '@src/utils/gameTime';
 import { useMessage } from '@src/utils/useMessage';
 import { sendSecondLayerLockedPage } from '@src/response/access/secondLayer';
-import { parseBackendTeamInvitationInbox } from '@src/api/bot/team-invitation-inbox';
+import { parseTeamInvitationPage } from '@src/api/bot/team-invitation-inbox';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
 import { onResponse, useEvent } from 'alemonjs';
@@ -21,7 +21,7 @@ export default onResponse(selects, async e => {
   const view = teamWorkflowView(e, 'teams.invitations', '我的队伍邀请', `/我的队伍邀请 ${page}`);
 
   try {
-    const loaded = await runRobotBusiness(e, 'teams.invitations', {}, parseBackendTeamInvitationInbox, next, view.render, undefined, view.handleError);
+    const loaded = await runRobotBusiness(e, 'teams.invitations', { pageOnly: true, page }, value => parseTeamInvitationPage(value, page), next, view.render, undefined, view.handleError);
 
     if (loaded.handled) {
       return;
@@ -33,6 +33,8 @@ export default onResponse(selects, async e => {
 
       return;
     }
+    const count = loaded.data.total ?? invitations.length;
+
     await message.send(
       workflowList(
         view.frame,
@@ -48,13 +50,14 @@ export default onResponse(selects, async e => {
         })),
         {
           lines: [
-            invitations.length ? `状态：收到 ${invitations.length} 条待处理邀请。` : '状态：暂无待处理的队伍邀请。',
+            count ? `状态：收到 ${count} 条待处理邀请。` : '状态：暂无待处理的队伍邀请。',
             '说明：邀请有效期为24小时，同意后按当前入队条件核验。'
           ]
         },
         page,
         '/我的队伍邀请',
-        [[backToTeamList], [backToTeam]]
+        [[backToTeamList], [backToTeam]],
+        loaded.data.total
       )
     );
   } catch {
