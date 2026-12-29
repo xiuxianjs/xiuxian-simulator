@@ -200,6 +200,85 @@ export function parseGuildStorylineBubble(value: unknown): GuildStorylineHomeVie
   return parseGuildStorylineHomeView({ ...home, stageRewards, milestones: [] });
 }
 
+type StorylineRewards = { stages: number[]; spiritCrystal: number };
+type StorylinePanel =
+  | { kind: 'home'; home: GuildStorylineHomeView; rewards?: StorylineRewards }
+  | { kind: 'rewards'; guildName: string; guildLevel: number; rewards: StorylineRewards & { claimed: number[]; locked: number[] } };
+
+export function parseGuildStorylinePanel(value: unknown, detail: boolean): StorylinePanel {
+  const data = record(value, '宗门主线资料不完整');
+
+  if (data.rewards === undefined) {
+    const home = parseGuildStorylineBubble(value);
+    const rows = home.continuousView?.stageRewards;
+
+    if (!rows) {
+      return { kind: 'home', home };
+    }
+    const claims = rows.filter(item => item.state === 'claimable');
+    const rewards = {
+      stages: claims.map(item => item.stage),
+      spiritCrystal: claims.reduce((sum, item) => sum + item.spiritCrystal, 0)
+    };
+
+    if (!detail) {
+      return { kind: 'home', home, rewards };
+    }
+    const claimed = rows.filter(item => item.state === 'claimed').map(item => item.stage);
+    const locked = rows.filter(item => item.state === 'locked').map(item => item.stage);
+
+    return { kind: 'rewards', guildName: home.guildName, guildLevel: home.guildLevel, rewards: { ...rewards, claimed, locked } };
+  }
+
+  const message = '关卡奖励响应不完整';
+  const raw = record(data.rewards, message);
+  const source = detail ? data : record(data.home, message);
+  const count = integer(source.stageCount, message);
+  const seen = new Set<number>();
+  const stagesFor = (list: unknown) => {
+    if (!Array.isArray(list)) {
+      throw new Error(message);
+    }
+
+    return list.map((value, index) => {
+      const stage = integer(value, message);
+
+      if (stage < 1 || stage > count || seen.has(stage) || (index && stage <= list[index - 1])) {
+        throw new Error(message);
+      }
+      seen.add(stage);
+
+      return stage;
+    });
+  };
+  const stages = stagesFor(raw.stages);
+  const spiritCrystal = integer(raw.spiritCrystal, message);
+
+  if (count < 1 || spiritCrystal < 0 || (!stages.length && spiritCrystal !== 0)) {
+    throw new Error(message);
+  }
+  if (detail) {
+    const claimed = stagesFor(raw.claimed);
+    const locked = stagesFor(raw.locked);
+
+    if (seen.size !== count || typeof source.guildName !== 'string') {
+      throw new Error(message);
+    }
+
+    return {
+      kind: 'rewards',
+      guildName: source.guildName,
+      guildLevel: integer(source.guildLevel, message),
+      rewards: { stages, spiritCrystal, claimed, locked }
+    };
+  }
+  if (source.continuous !== true) {
+    throw new Error(message);
+  }
+
+  return { kind: 'home', home: parseGuildStorylineHomeView({ ...source, milestones: [] }), rewards: { stages, spiritCrystal } };
+}
+
 export function parseGuildStorylineHome(value: unknown): GuildStorylineHome {
   const data = record(value, '宗门主线资料不完整');
 

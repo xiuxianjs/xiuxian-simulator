@@ -748,7 +748,7 @@ export async function requestRobotBusiness<T>(
     delete args.treasureView;
   }
 
-  const storylinePage = operation === 'guild.storyline-home' && args.pageOnly === true;
+  const storylinePage = operation === 'guild.storyline-home' && (args.pageOnly === 'home' || args.pageOnly === 'rewards') ? args.pageOnly : undefined;
   const benefitPage = operation === 'account.group-benefit' && args.pageOnly === true;
 
   const storagePage = args.pageOnly === true &&
@@ -772,7 +772,8 @@ export async function requestRobotBusiness<T>(
     ...(treasureView ? { headers: { 'X-QQ-Treasure-View': `v1/${treasureView}` } } : {}),
     ...(masterView || petBubble ? { headers: { [masterView ? 'X-QQ-Master-Info' : 'X-QQ-Pet-Bubble']: masterView ?? 'v1' } } : {}),
     ...(pasture || meditationBubble ? { headers: { [pasture ? 'X-QQ-Pet-Pasture' : 'X-QQ-Meditation-Bubble']: pasture || 'v1' } } : {}),
-    ...(storagePage || benefitPage || storylinePage ? { headers: { [storylinePage ? 'X-QQ-Guild-Storyline' : storagePage ? 'X-QQ-Storage-Page' : 'X-QQ-Benefit-Page']: 'v1' } } : {}),
+    ...(storagePage || benefitPage ? { headers: { [storagePage ? 'X-QQ-Storage-Page' : 'X-QQ-Benefit-Page']: 'v1' } } : {}),
+    ...(storylinePage ? { headers: { 'X-QQ-Guild-Storyline': `v1/${storylinePage}` } as Record<string, string> } : {}),
     ...(Number.isSafeInteger(requestedPage) && requestedPage > 0
       ? { headers: { [listPage || proposalPage ? 'X-QQ-List-Page' : 'X-QQ-Pet-Loadout-Page']: `v1/${requestedPage}` } }
       : {}),

@@ -1,20 +1,51 @@
-import { parseGuildStorylineBubble } from '@src/api/bot/guild-storyline-actions';
+import { parseGuildStorylinePanel } from '@src/api/bot/guild-storyline-actions';
 import { selects } from '@src/response/config';
 import { createQuoteMarkdown } from '@src/utils/messageHelper';
 import { Format, onResponse } from 'alemonjs';
 import { stageLabels } from './stageLabels';
 
 import { runStory, records, daily, back, home } from './view';
-export default onResponse(selects, e => runStory(e, 'guild.storyline-home', { pageOnly: true }, parseGuildStorylineBubble, data => {
+function rewardSummary(stages: number[], total: number) {
+  const line = stages.length ? `奖励：第${stageLabels(stages)}关可领，共${total}灵晶` : '奖励：当前无可领取关卡';
+  const buttons = stages.length ? [{ label: '一键领取', command: '/领取宗门主线奖励' }] : [];
+
+  return { line, buttons };
+}
+
+export default onResponse(selects, e => {
+  const detail = /\s+奖励$/u.test((e.MessageText ?? '').trim());
+
+  return runStory(e, 'guild.storyline-home', { pageOnly: detail ? 'rewards' : 'home' }, value => parseGuildStorylinePanel(value, detail), panel => {
+    const md = Format.createMarkdown();
+
+    if (panel.kind === 'rewards') {
+      const { stages, spiritCrystal, claimed, locked } = panel.rewards;
+      const { line, buttons } = rewardSummary(stages, spiritCrystal);
+      const lines = [line, '解锁条件：宗门攻破对应关卡，每人每关仅可领取一次'];
+
+      md.addText(`${panel.guildName} · ${panel.guildLevel}级`).addNewline();
+      if (claimed.length) {
+        lines.push(`状态：第${stageLabels(claimed)}关已领取`);
+      }
+      if (locked.length) {
+        lines.push(`状态：第${stageLabels(locked)}关未解锁`);
+      }
+      if (stages.length) {
+        lines.push(`指令：/领取宗门主线奖励 第${stages[0]}关`);
+        buttons.push({ label: `领取第${stages[0]}关`, command: `/领取宗门主线奖励 第${stages[0]}关` });
+      }
+      md.addBlockquote(createQuoteMarkdown(lines, buttons));
+
+      return { title: '宗门主线 · 奖励', footer: [records, back], content: md };
+    }
+    const data = panel.home;
     const result = {
       code: data.allCleared ? 'ALL_CLEARED' : 'OK',
       data
     };
-    const md = Format.createMarkdown();
 
     md.addText(`${result.data.guildName} · ${result.data.guildLevel}级`).addNewline();
     const state = result.data.continuousView;
-    const showRewards = /\s+奖励$/u.test((e.MessageText ?? '').trim());
 
     if (state) {
       const { allCleared, canChallenge } = result.data;
@@ -48,37 +79,13 @@ export default onResponse(selects, e => runStory(e, 'guild.storyline-home', { pa
       }
       const buttons = canChallenge ? [{ label: state.replayStage === undefined ? '挑战' : `重打第${state.replayStage}关`, command: '/宗门主线挑战' }] : [];
 
-      if (state.stageRewards) {
-        const rewards = state.stageRewards;
-        const claims = rewards.filter(item => item.state === 'claimable');
-        const total = claims.reduce((sum, item) => sum + item.spiritCrystal, 0);
-        const rewardLine = claims.length ? `奖励：第${stageLabels(claims.map(item => item.stage))}关可领，共${total}灵晶` : '奖励：当前无可领取关卡';
-        const claimButtons = claims.length ? [{ label: '一键领取', command: '/领取宗门主线奖励' }] : [];
+      if (panel.rewards) {
+        const reward = rewardSummary(panel.rewards.stages, panel.rewards.spiritCrystal);
 
-        if (showRewards) {
-          const lines = [rewardLine, '解锁条件：宗门攻破对应关卡，每人每关仅可领取一次'];
+        md.addBlockquote(createQuoteMarkdown(summary, buttons));
+        md.addBlockquote(createQuoteMarkdown([reward.line, '宗门攻破对应关卡后可领取'], [...reward.buttons, { label: '奖励明细', command: '/宗门主线 奖励' }]));
 
-          for (const [state, label] of [
-            ['claimed', '已领取'],
-            ['locked', '未解锁']
-          ]) {
-            const stages = rewards.filter(item => item.state === state).map(item => item.stage);
-
-            if (stages.length) {
-              lines.push(`状态：第${stageLabels(stages)}关${label}`);
-            }
-          }
-          if (claims.length) {
-            lines.push(`指令：/领取宗门主线奖励 第${claims[0].stage}关`);
-            claimButtons.push({ label: `领取第${claims[0].stage}关`, command: `/领取宗门主线奖励 第${claims[0].stage}关` });
-          }
-          md.addBlockquote(createQuoteMarkdown(lines, claimButtons));
-        } else {
-          md.addBlockquote(createQuoteMarkdown(summary, buttons));
-          md.addBlockquote(createQuoteMarkdown([rewardLine, '宗门攻破对应关卡后可领取'], [...claimButtons, { label: '奖励明细', command: '/宗门主线 奖励' }]));
-        }
-
-        return { title: showRewards ? '宗门主线 · 奖励' : '宗门主线', footer: showRewards ? [records, back] : [records, daily, home], content: md };
+        return { title: '宗门主线', footer: [records, daily, home], content: md };
       }
       md.addBlockquote(createQuoteMarkdown(summary, buttons));
       const rewards = state.milestones.map(item => {
@@ -143,5 +150,5 @@ export default onResponse(selects, e => runStory(e, 'guild.storyline-home', { pa
     }
 
     return { title: '宗门主线', content: md, footer: [records, home] };
-  })
-);
+  });
+});
