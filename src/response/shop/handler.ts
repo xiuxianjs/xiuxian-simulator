@@ -1,6 +1,4 @@
 import { checkEncounterAfterPanel } from '@src/response/onlineEncounter/afterPanel';
-import { commandText } from '@src/utils/commandPrefix';
-import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
 import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
@@ -445,46 +443,92 @@ export const shopBuyHandler = onResponse(selects, async e => {
   const [, next] = useEvent();
   const [message] = useMessage();
   const bid = e?.UserId;
+  const isPrivate = e.isPrivate ?? false;
   const fallbackTitle = '商店';
+  const back = { label: '返回商店', command: '/商店', autoEnter: false };
+  const feedback = async (reason: string, shopCode?: string) => {
+    const pending = /未确认|待核对|响应不完整|服务暂时不可用|超时|内部错误|购买失败/.test(reason);
+    const state = pending
+      ? '结果待核对'
+      : /余额不足|灵鳞钱不足/.test(reason)
+        ? '余额不足'
+        : /已售罄|额度已用完/.test(reason)
+          ? '已售罄'
+          : /未解锁|需达到|请先完成|需鱼塘|需拥有/.test(reason)
+            ? '未解锁'
+            : '购买未完成';
+    const detail = pending ? '请先核对货币余额和储物袋，避免重复购买。' : displayCurrencyText(reason);
+    const meta = shopCode ? SHOP_META[shopCode] : undefined;
+    const footer = [
+      ...(pending ? [{ label: '查看储物袋', command: '/储物袋', autoEnter: false }] : []),
+      ...(meta ? [{ ...back, command: '/' + meta.listCmd }] : [back])
+    ];
+
+    await message.send(
+      FormatGui({
+        isPrivate,
+        bid,
+        title: meta?.name ?? fallbackTitle,
+        content: Format.createMarkdown()
+          .addText('状态：' + state)
+          .addNewline()
+          .addText(detail),
+        footer
+      })
+    );
+  };
+  const purchase = <T>(args: Record<string, unknown>, decode: (value: unknown) => T) => runRobotBusiness(
+      e,
+      'shops.purchase',
+      { ...args, display: true },
+      decode,
+      next,
+      reply => feedback(reply.text, reply.heading),
+      undefined,
+      async error => {
+        await feedback(getCommandBusinessErrorMessage(error) ?? '购买结果未确认');
+
+        return true;
+      }
+    );
   const command = e.MessageText?.trim() ?? '';
   const referenceCommand = /^(?:[!！/#＃]\s*)?购买\s+确认(?:\s+(.*))?$/.exec(command);
 
   if (referenceCommand) {
     const reference = referenceCommand[1];
-    const content = Format.createMarkdown();
-    let openedCave = false;
 
-    try {
-      if (!isShopPurchaseReference(reference) || [...command].length > 80) {
-        throw new Error('购买引用无效');
-      }
-      const business = await loadFinalBusiness(e, next, 'shops.purchase', { mode: 'reference', reference }, data => parseShopPurchaseReferenceResult(data, reference)
-      );
+    if (!isShopPurchaseReference(reference) || [...command].length > 80) {
+      await feedback('购买引用无效，请重新查看商品。');
 
-      if (business.handled) {
-        return;
-      }
-      const result = await business.load();
-
-      if (!result) {
-        throw new Error('购买回执不完整');
-      }
-      openedCave = Boolean(result.plotSummary);
-      content.addText(
-        result.plotSummary
-          ? `已开垦灵田 ${result.plotSummary}，支付 ${displayCurrencyText(result.paid)}`
-          : `购买成功：${result.name}，支付${displayCurrencyText(result.paid)}，获得×${result.granted}`
-      );
-    } catch (error) {
-      content.addText(error instanceof BackendAPIError ? error.message : '购买结果未确认，请使用原确认入口核对。');
+      return;
     }
+    const business = await purchase({ mode: 'reference', reference }, data => parseShopPurchaseReferenceResult(data, reference));
+
+    if (business.handled) {
+      return;
+    }
+    const result = business.data;
+
+    if (!result) {
+      await feedback('购买结果未确认');
+
+      return;
+    }
+    const openedCave = Boolean(result.plotSummary);
+    const meta = result.shopCode ? SHOP_META[result.shopCode] : undefined;
+    const content = Format.createMarkdown().addText('状态：购买成功').addNewline();
+
+    content.addText('商品：' + result.name + (result.productId ? ' #' + result.productId : '')).addNewline();
+    content.addText(`购买数量：${result.buyCount} 份`).addNewline();
+    content.addText(openedCave ? `已开垦灵田 ${result.plotSummary}` : `获得×${result.granted}`).addNewline();
+    content.addText('实付：' + displayCurrencyText(result.paid));
     await message.send(
       FormatGui({
-        isPrivate: e.isPrivate ?? false,
+        isPrivate,
         bid,
-        title: openedCave ? '万宝楼 · 开垦灵田' : '渔市',
+        title: openedCave ? '万宝楼 · 开垦灵田' : (meta?.name ?? fallbackTitle),
         content,
-        footer: openedCave ? [{ label: '返回灵田', command: '/我的灵田' }] : [{ label: '返回渔市', command: '/商店 渔市' }]
+        footer: [...(openedCave ? [{ label: '返回灵田', command: '/我的灵田' }] : []), { ...back, command: meta ? '/' + meta.listCmd : back.command }]
       })
     );
 
@@ -503,7 +547,7 @@ export const shopBuyHandler = onResponse(selects, async e => {
     content.addText('格式：购买 商品编号 数量');
     content.addNewline();
     content.addText('示例：购买 301（购买1个）或 购买 301 10（购买10个）');
-    void message.send(FormatGui({ isPrivate: e.isPrivate ?? false, bid, title: fallbackTitle, content }));
+    await message.send(FormatGui({ isPrivate, bid, title: fallbackTitle, content, footer: [back] }));
 
     return;
   }
@@ -513,17 +557,14 @@ export const shopBuyHandler = onResponse(selects, async e => {
   let overview;
 
   try {
-    const business = await loadFinalBusiness(e, next, 'shops.purchase', { productId, count, confirmed }, parseShopPurchaseOverview);
+    const business = await purchase({ productId, count, confirmed }, parseShopPurchaseOverview);
 
     if (business.handled) {
       return;
     }
-    overview = await business.load();
-  } catch (error) {
-    const content = Format.createMarkdown();
-
-    content.addText(error instanceof BackendAPIError ? error.message : '购买预检失败，请稍后再试');
-    void message.send(FormatGui({ isPrivate: e.isPrivate ?? false, bid, title: fallbackTitle, content }));
+    overview = business.data;
+  } catch {
+    await feedback('购买结果未确认');
 
     return;
   }
@@ -547,12 +588,19 @@ export const shopBuyHandler = onResponse(selects, async e => {
     const confirmCmd = overview.reference ? `/购买 确认 ${overview.reference}` : `/${meta?.buyCmd ?? '购买'} ${productId}${count > 1 ? ` ${count}` : ''} 确认`;
     const content = Format.createMarkdown();
 
-    content.addText(preview.plotIndices?.length ? '开垦灵田确认' : '⚠️ 大额购买提醒');
-    content.addNewline();
+    content.addText('状态：待确认购买').addNewline();
+    content.addText(`商品：${preview.name} #${preview.productId}`).addNewline();
+    content.addText(`购买数量：${preview.buyCount} 份`).addNewline();
+    if (preview.display) {
+      content.addText('折后单价：' + displayCurrencyText(preview.display.unitPrice)).addNewline();
+      content.addText('余额：' + displayCurrencyText(preview.display.balance)).addNewline();
+      content.addText('限购：' + preview.display.limit).addNewline();
+    }
+
     content.addText(
       preview.plotIndices?.length
         ? `将开垦 ${preview.plotIndices.join('、')} 号灵田，共 ${preview.granted} 块，合计 ${displayCurrencyText(preview.paid)}`
-        : `将购买：${preview.name} ×${preview.granted}；合计：${displayCurrencyText(preview.paid)}`
+        : `获得：×${preview.granted}；合计：${displayCurrencyText(preview.paid)}`
     );
     content.addNewline();
     appendAlternative(content, false);
@@ -563,8 +611,11 @@ export const shopBuyHandler = onResponse(selects, async e => {
         title: shopName,
         content,
         footer: [
-          { label: preview.plotIndices?.length ? '确认购买并开垦' : '确认购买', command: confirmCmd },
-          { label: preview.plotIndices?.length ? '返回灵田' : '返回商店', command: preview.plotIndices?.length ? '/我的灵田' : `/${meta?.listCmd ?? '商店'}` }
+          { label: preview.plotIndices?.length ? '确认购买并开垦' : '确认购买', command: confirmCmd, autoEnter: false },
+          {
+            label: preview.plotIndices?.length ? '取消并返回灵田' : '取消并返回商店',
+            command: preview.plotIndices?.length ? '/我的灵田' : `/${meta?.listCmd ?? '商店'}`
+          }
         ]
       })
     );
@@ -582,11 +633,10 @@ export const shopBuyHandler = onResponse(selects, async e => {
     }
     const content = Format.createMarkdown();
 
-    if (meta?.listCmd) {
-      content.addButton(markdownButtonLabel('返回'), { data: commandText(`${meta.listCmd}`) });
-      content.addNewline();
-    }
-    content.addText(`购买成功：${result.name}，支付${displayCurrencyText(result.paid)}，获得×${result.granted}`);
+    content.addText('状态：购买成功').addNewline();
+    content.addText(`商品：${result.name} #${preview.productId}`).addNewline();
+    content.addText(`购买数量：${result.buyCount} 份`).addNewline();
+    content.addText(`支付：${displayCurrencyText(result.paid)}，获得×${result.granted}`);
     appendAlternative(content, true);
     const emotionalText = buildEmotionalPurchaseText(preview.shopCode, result.name);
 
@@ -594,11 +644,8 @@ export const shopBuyHandler = onResponse(selects, async e => {
       content.addNewline();
       content.addBlockquote(Format.createMarkdown().addText(emotionalText));
     }
-    void message.send(FormatGui({ isPrivate: e.isPrivate ?? false, bid, title: shopName, content }));
+    await message.send(FormatGui({ isPrivate, bid, title: shopName, content, footer: [{ ...back, command: '/' + (meta?.listCmd ?? '商店') }] }));
   } catch (error) {
-    const content = Format.createMarkdown();
-
-    content.addText(error instanceof BackendAPIError ? error.message : '购买失败，请稍后再试');
-    void message.send(FormatGui({ isPrivate: e.isPrivate ?? false, bid, title: shopName, content }));
+    await feedback(error instanceof BackendAPIError ? error.message : '购买结果未确认', preview.shopCode);
   }
 });

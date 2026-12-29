@@ -107,3 +107,26 @@ for (const confirmedPreview of [false, true]) {
     assert.equal(result.actions[message.actionIndex].results?.[0].code, ResultCode.Ok);
   });
 }
+
+test('商店购买显示服务端折后单价与总价，异常回执可核对', async t => {
+  const reference = 'r1_1_s_1_' + 'a'.repeat(24);
+  const preview = { productId: 2, shopCode: 'WANBAOLOU', name: '精力丹', paid: '191 SPIRIT_CRYSTAL', granted: 2, buyCount: 2, needsConfirmation: true,
+    display: { unitPrice: '95 SPIRIT_CRYSTAL', balance: '300 SPIRIT_CRYSTAL', limit: '每日限3份，购买前剩余2份' } };
+  let reason = '';
+  const { app, requests } = await gameFixture(t, r => reason
+    ? businessEnvelope(r.bid, undefined, [{ title: '商店', heading: 'WANBAOLOU', text: reason, buttons: [], advice: [] }])
+    : businessEnvelope(r.bid, { preview, reference, result: null }));
+  const run = async () => (await app.runHandler(shopBuyHandler, app.events.privateMessage({ text: '/购买 2 2', platform: 'qq-bot' }))).messages[0];
+  const page = await run();
+  for (const part of ['精力丹 #2','购买数量：2 份','折后单价：95 灵晶','合计：191 灵晶','余额：300 灵晶','购买前剩余2份']) assert.ok(page.text.includes(part), page.text);
+  assert.ok(page.commands.includes('/购买 确认 ' + reference) && page.commands.includes('/商店 万宝楼'));
+  for (const [message, status] of [['余额不足：灵晶需191，现有100，还差91','余额不足'],['已售罄','已售罄'],['需达到境界 ID5','未解锁'],['购买失败','结果待核对']]) {
+    reason = message;
+    const receipt = await run();
+    assert.ok(receipt.text.includes('状态：' + status));
+    assert.ok(receipt.commands.includes('/商店 万宝楼'));
+    assert.ok(!receipt.commands.some(c => c.startsWith('/购买')));
+    assert.deepEqual(receipt.commands.slice(-5), ['/我','/属性面板','/查看主线','/我的活动','/商店']);
+  }
+  assert.equal(requests.length, 5);
+});

@@ -3,7 +3,7 @@ import { parseCompanionProposalPreflight } from './companion-proposal-preflight'
 import { requestBackend, writeContext } from './client';
 import type { BackendRequestContext } from './context';
 import { parseCompanionInfo } from './companion-info-queries';
-import { decodeShopPreview } from './shop-purchase';
+import { decodeShopPreview, validateShopDisplay } from './shop-purchase';
 import type { ShopPurchaseOverviewData } from '../schemas/interaction-overview';
 const record = (v: unknown): Record<string, unknown> => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) {
@@ -103,6 +103,11 @@ const purchaseResult = (v: unknown) => {
   const data = record(v);
 
   if (typeof data.name !== 'string' || typeof data.paid !== 'string' || ![data.granted, data.buyCount].every(Number.isFinite)) {
+    throw new Error('商店结算响应不完整');
+  }
+
+  validateShopDisplay(data.display);
+  if (data.productId !== undefined && (!Number.isSafeInteger(data.productId) || Number(data.productId) < 1 || typeof data.shopCode !== 'string')) {
     throw new Error('商店结算响应不完整');
   }
 

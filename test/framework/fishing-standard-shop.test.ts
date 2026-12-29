@@ -62,16 +62,16 @@ test('渔市走标准商店目录，批量和大额确认走标准购买指令',
   assert.doesNotMatch(page.text, /灵鳞钱：/);
   const singlePurchase = await send(page.commands.find(command => command === '/购买 501')!);
   assert.match(singlePurchase.text, /获得×1(?:\D|$)/);
-  assert.deepEqual(requests[1].body.arguments, { productId: 501, count: 1, confirmed: false });
+  assert.deepEqual(requests[1].body.arguments, { productId: 501, count: 1, confirmed: false, display: true });
   const receipt = await send('/购买 501 20');
   assert.match(receipt.text, /获得×20/);
-  assert.deepEqual(requests[2].body.arguments, { productId: 501, count: 20, confirmed: false });
+  assert.deepEqual(requests[2].body.arguments, { productId: 501, count: 20, confirmed: false, display: true });
   const confirm = await send('/购买 502 2');
   const command = `/购买 确认 ${reference}`;
   assert.ok(confirm.commands.includes(command));
   assert.ok([...command].length <= 80);
   assert.match((await send(command)).text, /获得×2/);
-  assert.deepEqual(requests[4].body.arguments, { mode: 'reference', reference });
+  assert.deepEqual(requests[4].body.arguments, { mode: 'reference', reference, display: true });
 });
 
 test('渔市与其他商店共用商品卡片，不同币种各有编号', async t => {
