@@ -241,3 +241,29 @@ test('登仙台按时段展示实际奖励和上限，重复、未开放及待�
   assert.match(await run(), /结果待核对/);
   assert.equal(requests.length, 4);
 });
+
+test('一键签到按明细区分全部成功、部分成功、已签到和结果待核对', async t => {
+  const done = { name: '日常签到', status: 'done', message: '签到成功\n获得：灵石 ×3' };
+  const repeat = { name: '登仙台签到', status: 'skip', message: '当前时段已签到：午时' };
+  const unknown = { name: '新人签到', status: 'error', message: '内部错误' };
+  let results: unknown[] = [];
+  const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, r.path.endsWith('/checkin.hub') ? { results } : { triggered: false, pending: null }));
+  for (const [rows, status] of [
+    [[done], '全部成功'],
+    [[done, repeat, unknown], '部分成功'],
+    [[repeat, { name: '宗门签到', status: 'skip', message: '未加入宗门' }], '已签到'],
+    [[unknown], '结果待核对'],
+    [[], '结果待核对']
+  ] as const) {
+    results = [...rows];
+    const sent = (await app.runHandler(hub, app.events.privateMessage({ text: '/一键签到', platform: 'qq-bot' }))).messages[0];
+    assert.ok(sent.text.includes('状态：' + status), sent.text);
+    assert.ok(sent.commands.includes('/签到概览'));
+    assert.ok(!sent.commands.includes('/新人签到'));
+    if (results.includes(repeat)) assert.ok(sent.commands.includes('/签到日历 时段'));
+    const bar = sent.nodes.find(node => node.type === 'BT.group');
+    assert.ok(bar?.type === 'BT.group');
+    assert.deepEqual(bar.value[0].value.map(button => button.value), ['我', '战', '本', '动', '店']);
+  }
+  assert.equal(requests.filter(r => r.path.endsWith('/checkin.hub')).length, 5);
+});
