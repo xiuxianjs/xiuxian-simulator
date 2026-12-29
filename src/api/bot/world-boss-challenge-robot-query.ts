@@ -1,4 +1,4 @@
-import { parseWorldBossChallenge } from './world-boss-challenge';
+import { parseWorldBossChallenge, parseWorldBossBubble } from './world-boss-challenge';
 import { worldBossChallengeView } from '@src/response/worldBoss/challenge/view';
 
 export function worldBossChallengeArguments(text: string) {
@@ -21,6 +21,10 @@ export function parseRobotWorldBossChallenge(value: unknown) {
     throw new Error('凶兽挑战响应不完整');
   }
   const all = row.mode === 'all';
+
+  if (row.projection === 'worldBossV1') {
+    return { outcome: 'result' as const, data: parseWorldBossBubble(row.data, all) };
+  }
 
   return { outcome: 'result' as const, data: worldBossChallengeView(parseWorldBossChallenge(row.data, all), all) };
 }

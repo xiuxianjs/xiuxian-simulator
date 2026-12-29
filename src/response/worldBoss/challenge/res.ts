@@ -26,7 +26,7 @@ export default onResponse(selects, async e => {
   const loaded = await runRobotBusiness(
     e,
     'world-boss.challenge',
-    worldBossChallengeArguments(e.MessageText ?? ''),
+    { ...worldBossChallengeArguments(e.MessageText ?? ''), bubbleOnly: true },
     parseRobotWorldBossChallenge,
     next,
     async reply => {

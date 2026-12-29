@@ -101,23 +101,31 @@ function battleSummary(value: unknown): WorldBossBattleSummary {
     totalHealsB: exactInteger(data.totalHealsB)
   };
 }
-function round(value: unknown): WorldBossRound {
-  const data = row(value, '凶兽挑战回执不完整');
-  const rank = data.rank;
-
+function parseRank(rank: unknown) {
   if (rank !== null && rank !== undefined && (typeof rank !== 'number' || !Number.isSafeInteger(rank) || rank < 1)) {
     throw new Error('凶兽挑战回执不完整');
   }
 
+  return rank ?? null;
+}
+
+function scoreLine(data: Row) {
   return {
     damageDealt: exactInteger(data.damageDealt),
     totalPlayerDamage: exactInteger(data.totalPlayerDamage),
     attackCount: integer(data.attackCount, 'attackCount'),
+    logId: text(data.logId, 'logId')
+  };
+}
+
+function round(value: unknown): WorldBossRound {
+  const data = row(value, '凶兽挑战回执不完整');
+  return {
+    ...scoreLine(data),
     remainingAttempts: integer(data.remainingAttempts, 'remainingAttempts'),
-    rank: rank ?? null,
+    rank: parseRank(data.rank),
     battle: battle(data.battle),
     battleSummary: battleSummary(data.battleSummary),
-    logId: text(data.logId, 'logId'),
     stageName: text(data.stageName, 'stageName'),
     bossTitle: text(data.bossTitle, 'bossTitle'),
     bossName: text(data.bossName, 'bossName')
@@ -168,5 +176,41 @@ export function parseWorldBossChallenge(value: unknown, useAllAttempts: boolean)
     bossTitle: text(data.bossTitle, 'bossTitle'),
     bossName: text(data.bossName, 'bossName'),
     remainingAttempts: integer(data.remainingAttempts, 'remainingAttempts')
+  };
+}
+
+export function parseWorldBossBubble(value: unknown, all: boolean) {
+  const data = row(value, '凶兽挑战响应不完整');
+  const last = all ? row(data.lastRound, '凶兽批量挑战响应不完整') : data;
+  const fight = row(last.battle, '凶兽战斗回执不完整');
+  const summary = row(last.battleSummary, '凶兽战斗统计不完整');
+  const winner = text(fight.Winner, 'battle.winner');
+
+  if (winner !== 'A' && winner !== 'B' && winner !== 'draw') {
+    throw new Error('凶兽战斗回执不完整');
+  }
+  const rounds = all && Array.isArray(data.rounds) ? data.rounds.map(v => scoreLine(row(v, '凶兽挑战回执不完整'))) : undefined;
+
+  if (all && (!rounds?.length || rounds.length !== integer(data.attemptsUsed, 'attemptsUsed'))) {
+    throw new Error('凶兽批量挑战响应不完整');
+  }
+
+  return {
+    ...(rounds ? rounds[rounds.length - 1] : scoreLine(data)),
+    batchMode: all,
+    rounds,
+    attemptsUsed: rounds?.length,
+    totalDamageDealt: all ? exactInteger(data.totalDamageDealt) : undefined,
+    stopReason: all && typeof data.stopReason === 'string' ? data.stopReason : undefined,
+    remainingAttempts: integer(data.remainingAttempts, 'remainingAttempts'),
+    rank: parseRank(last.rank),
+    battle: { winner, totalRounds: integer(fight.Rounds, 'battle.rounds') },
+    battleSummary: {
+      sideACount: integer(summary.sideACount, 'battleSummary.sideACount'),
+      sideBCount: integer(summary.sideBCount, 'battleSummary.sideBCount')
+    },
+    stageName: text(data.stageName, 'stageName'),
+    bossTitle: text(data.bossTitle, 'bossTitle'),
+    bossName: text(data.bossName, 'bossName')
   };
 }
