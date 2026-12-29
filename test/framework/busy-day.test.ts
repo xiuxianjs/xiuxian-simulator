@@ -60,6 +60,13 @@ test('任务面板服务端全量回执可读，旧别名保留，查询失败�
     const view = inspectMessage(result.messages[0].nodes);
     if (process.env.BUSY_WIRE) {
       assert.match(view.text, /今日待办/);
+      data = wire('BUSY_PANEL_BUBBLE');
+      const replay = await app.dispatch(app.events.privateMessage({ text, platform: 'qq-bot' }));
+      assert.deepEqual(replay.errors, []);
+      const compact = inspectMessage(replay.messages[0].nodes);
+      assert.equal(compact.text, view.text);
+      assert.deepEqual(compact.commands, view.commands);
+      data = wire('BUSY_PANEL');
       assert.equal(view.commands.filter(c => c === routine).length, 1);
     }
     assert.ok(view.commands.includes(due));
@@ -122,8 +129,15 @@ test('忙碌玩家上线只点可见按钮，办完免费事项，保留自选�
     if (request.path.endsWith('/online-encounter.check'))
       return respond({ triggered: false, pending: null, nextCheckAt: '2099-01-01T00:00:00Z', nextGameDayAt: '2099-01-01T16:00:00Z', quotaExhausted: false });
     if (request.path.endsWith('/home-overview')) return respond({ profile, notifications: [], atmosphere: { text: null, kind: 'none' } });
-    if (request.path.endsWith('/task-panel.view')) return respond(overview());
+    if (request.path.endsWith('/task-panel.view')) {
+      if ((request.body.arguments as { tab: string }).tab === '待办') {
+        assert.equal(request.errandsBubble, 'v1');
+        assert.deepEqual(request.body.arguments, { tab: '待办' });
+      }
+      return respond(overview());
+    }
     assert.ok(request.path.endsWith('/checkin.routine'));
+    assert.equal(request.dailyBubble, 'v1');
     assert.ok(request.idempotencyKey);
     assert.deepEqual(request.body.arguments, {});
     for (const cmd of ['/签到', tend, combined, guild]) done.add(cmd);
@@ -204,6 +218,10 @@ test('一键日常真实合并回执与部分故障，查询失败不丢到账�
   if (process.env.BUSY_WIRE) {
     answer = wire('ROUTINE_FULL');
     const full = await send();
+    answer = wire('ROUTINE_BUBBLE');
+    const bubble = await send();
+    assert.equal(bubble.text, full.text);
+    assert.deepEqual(bubble.commands, full.commands);
     assert.match(full.text, /收割 2 块灵田/);
     assert.match(full.text, /个人贡献点 \+20[\s\S]+个人灵石 \+2000/);
     assert.ok(!full.commands.includes('/宗门采矿'));

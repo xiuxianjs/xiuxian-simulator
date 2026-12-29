@@ -216,7 +216,7 @@ export default onResponse(selects, async e => {
   const frame = { bid: e.UserId, isPrivate: e.isPrivate ?? false };
   const show = (sections: BubbleSection[]) =>
     message.send(buildBubble({ ...frame, title: '一键日常', sections, bar: false, footer: [errands, { label: '返回主页', command: '/我' }] }));
-  const result = await runRobotBusiness(e, 'checkin.routine', {}, receipt, next, async reply => {
+  const result = await runRobotBusiness(e, 'checkin.routine', { bubbleOnly: true }, receipt, next, async reply => {
     await show([{ lines: [reply.text] }]);
   }).catch(() => null);
 

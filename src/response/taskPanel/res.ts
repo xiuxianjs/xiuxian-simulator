@@ -145,7 +145,7 @@ const response = onResponse(selects, (e, next) => measureTransportStage(
           })
         );
       };
-      const response = await runRobotBusiness(e, 'task-panel.view', { tab: pending ? '待办' : tab }, parseRobotTaskPanel, parentNext, reply => failure(reply.text)
+      const response = await runRobotBusiness(e, 'task-panel.view', pending ? { tab: '待办', bubbleOnly: true } : { tab }, parseRobotTaskPanel, parentNext, reply => failure(reply.text)
       ).catch(async error => {
         logger.error('任务面板查询失败:', error);
         await failure('任务进度暂未获取，请刷新核对。');
