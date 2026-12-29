@@ -191,7 +191,7 @@ export default onResponse(selects, async event => {
     if (!eventIds.length || eventIds.length > 30 || eventIds.includes(0)) {
       return invalid('从列表点「放弃」，或填写要放弃的灵宠事件编号。');
     }
-    const result = await runRobotBusiness(event, 'spirit-pet.abandon-preview', { eventIds }, record, next);
+    const result = await runRobotBusiness(event, 'spirit-pet.abandon-preview', { pageOnly: true, eventIds }, record, next);
 
     if (!result.handled) {
       const ref = result.data.confirmationRef;
@@ -199,14 +199,15 @@ export default onResponse(selects, async event => {
       if (!validReference(abandonConfirmCommand, ref, 'sa')) {
         return invalid('当前预览不可确认，请返回事件列表重新操作。');
       }
-      const rows = eventRows(result.data, 'encounters');
-      const names = record(result.data.names);
+      const names = Array.isArray(result.data.petNames)
+        ? result.data.petNames.map(value => text(value))
+        : eventRows(result.data, 'encounters').map(row => text(record(result.data.names)[number(row.id)]));
 
       await message.send(
         confirmBubble({
           ...target,
           title: '放弃灵宠',
-          target: [`灵宠：${rows.map(row => text(names[number(row.id)])).join('、')}`],
+          target: [`灵宠：${names.join('、')}`],
           risks: ['确认后放弃所选灵宠，无法撤回。'],
           actions: [{ label: '确认放弃', command: `${abandonConfirmCommand} ${ref}${batchSuffix}` }],
           back: exitSpiritPetPreview(ref)

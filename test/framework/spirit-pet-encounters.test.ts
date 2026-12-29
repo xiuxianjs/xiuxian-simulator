@@ -54,6 +54,9 @@ test('QQ 扫荡回执可打开本批灵宠事件，收取当前页并区分逃�
           pets: [{ id: 41, displayName: '赤纹狐', canMove: true, realmName: '筑基初期', remainingSeconds: 86400 }]
         });
       case 'spirit-pet.abandon-preview':
+        if ((request.body.arguments as { eventIds: number[] }).eventIds.length > 1) {
+          return businessEnvelope(request.bid, { petNames: ['赤纹狐', '万毒貂'], confirmationRef: abandonRef });
+        }
         return businessEnvelope(request.bid, { encounters: [events[1]], names: { 102: '万毒貂' }, confirmationRef: abandonRef });
       case 'spirit-pet.abandon-confirm':
         return businessEnvelope(request.bid, { encounters: [{ ...events[1], state: 'abandoned' }] });
@@ -125,10 +128,16 @@ test('QQ 扫荡回执可打开本批灵宠事件，收取当前页并区分逃�
   const abandon = eventCard.commands.find(command => command === '/放弃灵宠事件 102 本批');
   assert.ok(abandon);
   const preview = await dispatch(abandon);
+  const previewRequest = requests.find(request => request.path.endsWith('spirit-pet.abandon-preview'));
+  assert.equal(previewRequest?.storagePage, 'v1');
+  assert.deepEqual(previewRequest?.body.arguments, { eventIds: [102] });
   assert.doesNotMatch(preview.text, /我战本动店/);
   assert.match(preview.text, /灵宠：万毒貂/);
   assert.ok(preview.commands.includes(`/取消灵宠预览 ${abandonRef}`));
   assert.equal(requests.filter(request => request.path.endsWith('spirit-pet.abandon-confirm')).length, 0);
+  const multiple = await dispatch('/放弃灵宠事件 102 101');
+  assert.match(multiple.text, /灵宠：赤纹狐、万毒貂/);
+  assert.ok(multiple.commands.includes(`/确认放弃灵宠 ${abandonRef}`));
   const confirm = preview.commands.find(command => command === `/确认放弃灵宠 ${abandonRef} 本批`);
   assert.ok(confirm);
   const abandoned = await dispatch(confirm);
