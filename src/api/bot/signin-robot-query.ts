@@ -4,6 +4,7 @@ import { parseDailyCheckIn, parseNewcomerCheckIn } from './daily-checkin';
 import { parseCelestialCheckIn } from './celestial-checkin';
 
 export function presentDailyCheckIn(result: ReturnType<typeof parseDailyCheckIn>) {
+  const progress = result.progressText?.replace(/^本月累计\d+天\n/u, '');
   const rewards = result.issued.map(reward => `${displayCurrencyText(reward.name)} ×${reward.amount}`).join('、');
 
   const rewardText =
@@ -17,7 +18,7 @@ export function presentDailyCheckIn(result: ReturnType<typeof parseDailyCheckIn>
     code: 'OK' as const,
     data: {
       ritualText: result.ritualText,
-      message: `日常签到成功！\n本月累计签到：${result.accumulatedDays}天${rewardText}${result.progressText ? `\n${result.progressText}` : ''}${result.titleMessage ? `\n${result.titleMessage}` : ''}`
+      message: `日常签到成功！\n本月累计签到：${result.accumulatedDays}天${rewardText}${progress ? `\n${progress}` : ''}${result.titleMessage ? `\n${result.titleMessage}` : ''}`
     }
   };
 }

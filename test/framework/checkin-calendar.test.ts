@@ -35,7 +35,7 @@ test('日期与累计同名奖励分别展示，称号有效期不丢失', async
   const { app } = await gameFixture(t, request => businessEnvelope(request.bid, {
     accumulatedDays: 7, issued: [{ type: 'item', name: '宝箱', amount: 2 }, { type: 'item', name: '宝箱', amount: 3 }],
     dateIssued: [{ type: 'item', name: '宝箱', amount: 2 }], accumulatedIssued: [{ type: 'item', name: '宝箱', amount: 3 }],
-    progressText: '再签到7天 → 下一档奖励', titleReward: { message: '称号有效期更新至：2026-11-08' }, repeatSuffix: '', ritualText: ''
+    progressText: '本月累计7天\n🎁 再签到7天 → 下一档奖励', titleReward: { message: '称号有效期更新至：2026-11-08' }, repeatSuffix: '', ritualText: ''
   }));
   const result = await app.runHandler(daily, app.events.privateMessage({ text: '/日常签到', platform: 'qq-bot' }));
   const sent = result.messages[0];
@@ -43,6 +43,7 @@ test('日期与累计同名奖励分别展示，称号有效期不丢失', async
   assert.ok(sent.text.includes('累计奖励已到账：宝箱 ×3'));
   assert.ok(sent.text.includes('2026-11-08'));
   assert.ok(sent.text.includes('再签到7天'));
+  assert.doesNotMatch(sent.text, /本月累计7天|🎁/);
   assert.ok(sent.commands.includes('/签到日历 日常'));
   assert.equal(result.actions[sent.actionIndex].results?.[0].code, ResultCode.Ok);
 });
@@ -81,3 +82,25 @@ for (const privateChat of [false, true]) {
     assert.ok(!result.messages[0].commands.some(cmd => commands.slice(0, 5).includes(cmd)));
   });
 }
+
+test('日常签到区分已签到与结果待核对，只提供日历和返回入口', async t => {
+  let reason = '今日已签到\n本月累计7天\n再签到7天 → 宝箱 ×1';
+  const { app, requests } = await gameFixture(t, r => reason
+    ? businessEnvelope(r.bid, undefined, [{ title: '', heading: '', text: reason, buttons: [], advice: [] }])
+    : businessEnvelope(r.bid, {}));
+  const run = async () => inspectMessage((await app.runHandler(daily, app.events.groupMessage({ text: '/日常签到', platform: 'qq-bot' }))).messages[0].nodes);
+  const repeated = await run();
+  assert.match(repeated.text, /状态：今日已签到/);
+  assert.match(repeated.text, /本月累计7天/);
+  assert.match(repeated.text, /宝箱 ×1/);
+  assert.doesNotMatch(repeated.text, /签到成功|已到账/);
+  reason = '';
+  const unknown = await run();
+  assert.match(unknown.text, /结果待核对/);
+  for (const view of [repeated, unknown]) {
+    assert.ok(view.commands.includes('/签到日历 日常') && view.commands.includes('/签到概览'));
+    assert.ok(!view.commands.includes('/日常签到') && !view.commands.includes('/签到'));
+    assert.deepEqual(view.commands.slice(-5), ['/我','/属性面板','/查看主线','/我的活动','/商店']);
+  }
+  assert.equal(requests.length, 2);
+});

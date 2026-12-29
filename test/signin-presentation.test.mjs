@@ -43,7 +43,7 @@ test('daily and newcomer preserve counts, rewards, ritual placement and navigati
   assert.ok(commands(nodes).includes(name==='daily'?'/签到日历 日常':'/签到日历 新人'));
   if(name==='newcomer')assert.ok(quotes(state.sent[0]).some(n=>textOf(flatten(n.value)).includes('原寄语')));
   const stopped=await render(name,'/新人签到',{text:'新人签到失败，请稍后再试。',quote:name==='newcomer'?'失败寄语':undefined},true);
-  assert.ok(textOf(stopped).includes('签到失败'));if(name==='newcomer')assert.ok(textOf(stopped).includes('失败寄语'));
+  assert.ok(textOf(stopped).includes(name==='daily'?'结果待核对':'签到失败'));if(name==='newcomer')assert.ok(textOf(stopped).includes('失败寄语'));
  }
  assert.ok(textOf(await render('daily','/日常签到',{accumulatedDays:1,issued:[],ritualText:'',repeatSuffix:''})).includes('今日暂无配置奖励'));
 });
