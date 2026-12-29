@@ -262,6 +262,44 @@ export async function batchChallengeBackendTongtianTower(bid: string | undefined
   );
 }
 
+function batchSummary(data: Row) {
+  return {
+    treasureEffects: parseTreasureEffects(data.treasureEffects),
+    startRank: integer(data.startRank, 'startRank', 1),
+    finalRank: integer(data.finalRank, 'finalRank', 1),
+    winCount: integer(data.winCount, 'winCount'),
+    lossCount: integer(data.lossCount, 'lossCount'),
+    experienceGained: integer(data.experienceGained, 'experienceGained'),
+    experienceBonusText: string(data.experienceBonusText, 'experienceBonusText'),
+    reputationGained: integer(data.reputationGained, 'reputationGained')
+  };
+}
+
+export function parseTongtianBatchBubble(value: unknown) {
+  const data = row(value, '通天塔连续挑战响应不完整');
+
+  if (data.projection !== 'towerBatchV1') {
+    return parseTongtianBatch(data);
+  }
+  const summary = batchSummary(data);
+
+  if (integer(data.roundCount, 'roundCount') !== summary.winCount + summary.lossCount) {
+    throw new Error('通天塔连续挑战汇总响应不完整');
+  }
+  const events = array(data.events, 'events').map(value => {
+    const event = row(value, '通天塔连续挑战事件不完整');
+
+    return {
+      index: integer(event.index, 'event.index', 1),
+      displayText: string(event.displayText, 'event.displayText'),
+      needPotion: bool(event.needPotion, 'event.needPotion'),
+      ...(event.logId === undefined ? {} : { logId: string(event.logId, 'event.logId') })
+    };
+  });
+
+  return { ...summary, events };
+}
+
 export function parseTongtianBatch(value: unknown): BackendTongtianBatch {
   const data = row(value, '通天塔连续挑战响应不完整');
   const events = array(data.events, 'events').map(value => {
@@ -287,17 +325,10 @@ export function parseTongtianBatch(value: unknown): BackendTongtianBatch {
     return parsed;
   });
   const output: BackendTongtianBatch = {
-    treasureEffects: parseTreasureEffects(data.treasureEffects),
+    ...batchSummary(data),
     normalExperienceGained: parseNormalExperienceGained(data.normalExperienceGained),
     ...(data.talentExperienceBonus === undefined ? {} : { talentExperienceBonus: integer(data.talentExperienceBonus, 'talentExperienceBonus', 1) }),
-    startRank: integer(data.startRank, 'startRank', 1),
-    finalRank: integer(data.finalRank, 'finalRank', 1),
     rounds: array(data.rounds, 'rounds').map(parseTongtianChallenge),
-    winCount: integer(data.winCount, 'winCount'),
-    lossCount: integer(data.lossCount, 'lossCount'),
-    experienceGained: integer(data.experienceGained, 'experienceGained'),
-    experienceBonusText: string(data.experienceBonusText, 'experienceBonusText'),
-    reputationGained: integer(data.reputationGained, 'reputationGained'),
     events
   };
 

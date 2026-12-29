@@ -711,6 +711,7 @@ export async function requestRobotBusiness<T>(
   // Old servers ignore the header but reject unknown operation arguments.
   // Expose continues to request the complete contracts.
   const errandsBubble = operation === 'task-panel.view' && args.tab === '待办' && args.bubbleOnly === true;
+  const towerBatchBubble = operation === 'ranking.batch-challenge' && args.bubbleOnly === true;
   const dailyBubble = operation === 'checkin.routine' && args.bubbleOnly === true;
   const meditationBubble = (operation === 'meditation.start' || operation === 'meditation.end') && args.bubbleOnly === true;
 
@@ -721,7 +722,7 @@ export async function requestRobotBusiness<T>(
       'spirit-pet.play', 'spirit-pet.growth-confirm', 'spirit-pet.training-confirm'
     ].includes(operation);
 
-  if (errandsBubble || dailyBubble || meditationBubble || petBubble) {
+  if (towerBatchBubble || errandsBubble || dailyBubble || meditationBubble || petBubble) {
     args = { ...args };
     delete args.bubbleOnly;
   }
@@ -773,6 +774,7 @@ export async function requestRobotBusiness<T>(
   const parameters = {
     ...(treasureView ? { headers: { 'X-QQ-Treasure-View': `v1/${treasureView}` } } : {}),
     ...(masterView || petBubble ? { headers: { [masterView ? 'X-QQ-Master-Info' : 'X-QQ-Pet-Bubble']: masterView ?? 'v1' } } : {}),
+    ...(towerBatchBubble ? { headers: { 'X-QQ-Tower-Batch': 'v1' } } : {}),
     ...(dailyBubble || errandsBubble ? { headers: { [dailyBubble ? 'X-QQ-Daily-Routine' : 'X-QQ-Errands']: 'v1' } } : {}),
     ...(pasture || meditationBubble ? { headers: { [pasture ? 'X-QQ-Pet-Pasture' : 'X-QQ-Meditation-Bubble']: pasture || 'v1' } } : {}),
     ...(storagePage || benefitPage ? { headers: { [storagePage ? 'X-QQ-Storage-Page' : 'X-QQ-Benefit-Page']: 'v1' } } : {}),

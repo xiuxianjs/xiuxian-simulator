@@ -25,7 +25,7 @@ export default onResponse(selects, async e => {
   let result: ReturnType<typeof parseRobotTowerBatch>;
 
   try {
-    const loaded = await runRobotBusiness(e, 'ranking.batch-challenge', {}, parseRobotTowerBatch, next, async reply => {
+    const loaded = await runRobotBusiness(e, 'ranking.batch-challenge', { bubbleOnly: true }, parseRobotTowerBatch, next, async reply => {
       await message.send(
         FormatGui({ isPrivate, bid, title: '', content: Format.createMarkdown().addText(reply.text), footer: reply.buttons.length ? reply.buttons : undefined })
       );

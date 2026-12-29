@@ -1,6 +1,6 @@
 import { parseTowerRewardClaim } from './tower-reward-claims';
 import { parseTowerFirstRewards, parseTowerMonthlyRewards } from './tower-rewards-queries';
-import { parseTongtianTower, parseTongtianChallenge, parseTongtianBatch, parseTongtianSweep } from './tongtian-tower';
+import { parseTongtianTower, parseTongtianChallenge, parseTongtianBatchBubble, parseTongtianSweep } from './tongtian-tower';
 import type { ViewFirstRewardsResult } from '@src/response-apps/ranking/viewFirstRewards/app';
 import type { ViewMonthlyRewardsResult } from '@src/response-apps/ranking/viewMonthlyRewards/app';
 
@@ -132,7 +132,7 @@ export function parseRobotTowerChallenge(value: unknown) {
 
   return { code: 'SUCCESS' as const, data: parseTongtianChallenge(value) };
 }
-export const parseRobotTowerBatch = (value: unknown) => ({ code: 'OK' as const, data: parseTongtianBatch(value) });
+export const parseRobotTowerBatch = (value: unknown) => ({ code: 'OK' as const, data: parseTongtianBatchBubble(value) });
 export function parseRobotTowerSweep(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('通天塔扫荡响应不完整');
