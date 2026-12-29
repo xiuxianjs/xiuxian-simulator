@@ -1,6 +1,6 @@
 import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
-import { parseGuildMyRedPackets } from '@src/api/bot/guild-my-red-packets-queries';
+import { parseSentPacketPage } from '@src/api/bot/guild-packet-page';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { section } from '@src/response/presentation/sections';
@@ -36,7 +36,7 @@ export default onResponse(selects, async e => {
   const sendFailure = async (text: string) => {
     await message.send(FormatGui({ isPrivate, bid, title: '', content: Format.createMarkdown().addText(text), footer: [refresh, back] }));
   };
-  const loaded = await runRobotBusiness(e, 'guild.my-red-packets', {}, parseGuildMyRedPackets, next, async reply => {
+  const loaded = await runRobotBusiness(e, 'guild.my-red-packets', { pageOnly: true, page }, value => parseSentPacketPage(value, page), next, async reply => {
     await sendFailure(reply.text);
   }).catch(async () => {
     await sendFailure('红包列表暂时无法读取，请刷新本页。');
@@ -48,12 +48,9 @@ export default onResponse(selects, async e => {
     return;
   }
   const guildName = loaded.data.guildName !== null && loaded.data.guildName !== '' ? loaded.data.guildName : '未知宗门';
-  const allPackets = loaded.data.packets;
+  const { total, items: pageList } = loaded.data;
 
-  const limit = 5;
-  const offset = (page - 1) * limit;
-
-  if (!allPackets || allPackets.length === 0) {
+  if (total === 0) {
     const md = Format.createMarkdown();
 
     md.addText('你还没有发过红包。');
@@ -63,7 +60,7 @@ export default onResponse(selects, async e => {
     return;
   }
 
-  const totalPages = Math.max(1, Math.ceil(allPackets.length / limit));
+  const totalPages = Math.ceil(total / 5);
 
   if (page > totalPages) {
     const md = Format.createMarkdown();
@@ -84,8 +81,6 @@ export default onResponse(selects, async e => {
 
     return;
   }
-
-  const pageList = allPackets.slice(offset, offset + limit);
 
   const md = Format.createMarkdown();
 
@@ -115,7 +110,7 @@ export default onResponse(selects, async e => {
       title: `我发的红包 · ${guildName}`,
       content: md,
       footer,
-      nav: totalPages > 1 ? { current: page, total: totalPages, count: allPackets.length, command: '/我发的红包 {page}' } : undefined
+      nav: totalPages > 1 ? { current: page, total: totalPages, count: total, command: '/我发的红包 {page}' } : undefined
     })
   );
 });

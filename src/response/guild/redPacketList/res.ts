@@ -1,7 +1,7 @@
 import { useMessage } from '@src/utils/useMessage';
 import { createGuildRedPacketButtons } from '@src/markdown/buttons/guild';
 import { runRobotBusiness } from '@src/response/robotBusiness';
-import { parseGuildRedPackets } from '@src/api/bot/guild-red-packets-queries';
+import { parseClaimPacketPage } from '@src/api/bot/guild-packet-page';
 import { selects } from '@src/response/config';
 import { FormatGui } from '@src/utils/messageHelper';
 import { section } from '@src/response/presentation/sections';
@@ -33,7 +33,7 @@ export default onResponse(selects, async e => {
   const sendFailure = async (text: string) => {
     await message.send(FormatGui({ isPrivate, bid, title: '', content: Format.createMarkdown().addText(text), footer: [refresh, back] }));
   };
-  const loaded = await runRobotBusiness(e, 'guild.red-packets', {}, parseGuildRedPackets, next, async reply => {
+  const loaded = await runRobotBusiness(e, 'guild.red-packets', { pageOnly: true, page }, value => parseClaimPacketPage(value, page), next, async reply => {
     await sendFailure(reply.text);
   }).catch(async () => {
     await sendFailure('红包列表暂时无法读取，请刷新本页。');
@@ -45,12 +45,9 @@ export default onResponse(selects, async e => {
     return;
   }
   const guildName = loaded.data.guildName !== null && loaded.data.guildName !== '' ? loaded.data.guildName : '未知宗门';
-  const available = loaded.data.packets;
+  const { total, items: pageList } = loaded.data;
 
-  const limit = 5;
-  const offset = (page - 1) * limit;
-
-  if (available.length === 0) {
+  if (total === 0) {
     const md = Format.createMarkdown();
 
     md.addText('没有可领红包。');
@@ -68,7 +65,7 @@ export default onResponse(selects, async e => {
     return;
   }
 
-  const totalPages = Math.max(1, Math.ceil(available.length / limit));
+  const totalPages = Math.ceil(total / 5);
   const requestedPage = page;
 
   if (requestedPage > totalPages) {
@@ -91,12 +88,10 @@ export default onResponse(selects, async e => {
     return;
   }
 
-  const pageList = available.slice(offset, offset + limit);
-
   const md = Format.createMarkdown();
 
   for (const p of pageList) {
-    const remainTimeStr = p.expiresAt ? `剩余时间：${p.remainingTimeText}` : '';
+    const remainTimeStr = p.remainingTimeText ? `剩余时间：${p.remainingTimeText}` : '';
 
     md.addBlockquote(
       section({
