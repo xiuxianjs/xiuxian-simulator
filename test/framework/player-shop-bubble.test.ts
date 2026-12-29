@@ -3,6 +3,8 @@ import { after, before, mock, test } from 'node:test';
 import { ResultCode, shutdownLogger } from 'alemonjs';
 import { inspectMessage } from 'alemonjs/testing';
 import ranking from '../../src/response/shop/playerShop/ranking/res';
+import rename from '../../src/response/shop/playerShop/rename/res';
+import description from '../../src/response/shop/playerShop/description/res';
 import visit from '../../src/response/shop/playerShop/visit/res';
 import { businessEnvelope, gameFixture } from './fixture';
 
@@ -75,5 +77,34 @@ test('小店热度榜按页请求兼容完整榜单和越界页', async t => {
     assert.deepEqual(requests.at(-1)?.body.arguments, {});
     assert.deepEqual(next.messages[0].nodes, old.messages[0].nodes);
     assert.ok(inspectMessage(next.messages[0].nodes).text.includes(total ? '小店' + offset : '暂无店铺上榜'));
+  }
+});
+
+test('小店编辑读取当前资料，审核拒绝和未知结果不回显提交内容', async t => {
+  let data: unknown;
+  let reason = '';
+  const { app, requests } = await gameFixture(t, r => reason
+    ? businessEnvelope(r.bid, undefined, [{ title: '', heading: '', text: reason, buttons: [], advice: [] }])
+    : businessEnvelope(r.bid, data));
+  for (const [handler, cmd, field] of [[rename, '命名店铺', '店铺名称'], [description, '店铺简介', '店铺简介']] as const) {
+    const run = async (text: string) => inspectMessage((await app.runHandler(handler, app.events.privateMessage({ text, platform: 'qq-bot' }))).messages[0].nodes);
+    reason = '';
+    data = { edit: field, shopId: 3, name: '青云小铺', description: '欢迎光临' };
+    const edit = await run('/' + cmd);
+    assert.deepEqual(requests.at(-1)?.body.arguments, { edit: true });
+    assert.match(edit.text, /青云小铺 #3/);
+    assert.match(edit.text, /欢迎光临/);
+    assert.ok(edit.commands.includes('/我的小店') && edit.commands.includes('/' + cmd + ' '));
+    assert.deepEqual(edit.commands.slice(-5), ['/我','/属性面板','/查看主线','/我的活动','/商店']);
+    reason = field + '未通过审核，请修改后重试';
+    const rejected = await run('/' + cmd + ' 测试内容');
+    assert.match(rejected.text, /审核拒绝/);
+    assert.doesNotMatch(JSON.stringify(rejected), /测试内容/);
+    reason = '';
+    data = {};
+    const unknown = await run('/' + cmd + ' 测试内容');
+    assert.match(unknown.text, /结果待核对/);
+    assert.ok(unknown.commands.includes('/我的小店'));
+    assert.ok(!unknown.commands.some(c => c.startsWith('/' + cmd)));
   }
 });

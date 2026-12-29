@@ -33,7 +33,12 @@ const commands={list:'/小店',mine:'/我的小店',ranking:'/小店排行',rena
 async function render(name,text){state.sent=[];state.calls=0;state.next=0;const e={name:'message.create',UserId:'player',uid:1,MessageText:text,isPrivate:true};await framework.run(h[name], e, ()=>{state.next++});return state.sent;}
 function appResult(row){const r=row.result;if(!r.success){const reply=r.middleware.replies.at(-1);return{code:row.name==='rename'&&reply.buttons.length===2?'OK':'LOAD_FAILED',data:{message:reply.text}};}const d=r.data;return{code:'OK',data:row.name==='list'?h.parseBackendShopList(d):row.name==='mine'?{shop:h.parseBackendOwnPlayerShop(d)}:row.name==='ranking'?{ranking:h.parseBackendShopRanking(d)}:d};}
 test('five direct shop handlers preserve original bubbles for actual Go results, pages and validation',async()=>{
- for(const row of rows.filter(r=>r.result.branch==='business')){state.result=row.result;state.app=appResult(row);const text=row.text==='/小店'?commands[row.name]:row.text;const actual=await render(row.name,text);assert.equal(state.calls,1);assert.equal(state.op,'player-shop.'+row.name);assert.equal(state.next,0);assert.equal(actual.length,1);if(['list','mine'].includes(row.name)){
+ for(const row of rows.filter(r=>r.result.branch==='business')){state.result=row.result;state.app=appResult(row);const text=row.text==='/小店'?commands[row.name]:row.text;const actual=await render(row.name,text);assert.equal(state.calls,1);assert.equal(state.op,'player-shop.'+row.name);assert.equal(state.next,0);assert.equal(actual.length,1);if(['rename','description'].includes(row.name)){
+ const view=bubbleSemantics(actual);
+ assert.ok(view.commands.includes('/我的小店'));
+ if(row.result.success)assert.ok(view.text.includes(row.result.data.edit?'等待输入':'修改成功'));
+ else assert.ok(view.text.includes('输入无效')||view.text.includes('结果待核对')||view.text.includes('加载失败')||view.text.includes('审核拒绝'));
+ }else if(['list','mine'].includes(row.name)){
  const view=bubbleSemantics(actual);
  assert.ok(view.commands.includes('/珍宝楼'));
  if(!row.result.success)assert.ok(view.text.includes('加载失败'));
