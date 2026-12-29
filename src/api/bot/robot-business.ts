@@ -757,7 +757,7 @@ export async function requestRobotBusiness<T>(
   const petLoadoutPage = (operation === 'spirit-pet.loadout-overview' || operation === 'spirit-pet.loadout-candidates') && args.pageOnly === true;
   const proposalPage = operation === 'companion.propose' && args.mode === 'friends' && args.pageOnly === true;
   const listPage = args.pageOnly === true &&
-    ['guild.members', 'guild.red-packets', 'guild.my-red-packets', 'friends.requests', 'friends.blocklist', 'titles.overview', 'leaderboard.popularity', 'leaderboard.realm', 'leaderboard.realm-region', 'master.ranking', 'player-shop.ranking'].includes(operation);
+    ['teams.applications', 'teams.my-applications', 'guild.members', 'guild.red-packets', 'guild.my-red-packets', 'friends.requests', 'friends.blocklist', 'titles.overview', 'leaderboard.popularity', 'leaderboard.realm', 'leaderboard.realm-region', 'master.ranking', 'player-shop.ranking'].includes(operation);
   const requestedPage = petLoadoutPage || listPage || proposalPage ? Number(args.page) : 0;
 
   if (storylinePage || benefitPage || storagePage || petLoadoutPage || listPage || proposalPage) {

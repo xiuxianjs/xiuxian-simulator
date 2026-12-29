@@ -1,6 +1,6 @@
 import { useMessage } from '@src/utils/useMessage';
 import { sendSecondLayerLockedPage } from '@src/response/access/secondLayer';
-import { parseBackendTeamWorkflow } from '@src/api/bot/social-workflows';
+import { parseMyTeamApplicationPage } from '@src/api/bot/team-application-page';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { selects } from '@src/response/config';
 import { onResponse, useEvent } from 'alemonjs';
@@ -23,16 +23,8 @@ export default onResponse(selects, async e => {
     const loaded = await runRobotBusiness(
       e,
       'teams.my-applications',
-      {},
-      value => {
-        const data = parseBackendTeamWorkflow(value, 'applications');
-
-        if (!('records' in data)) {
-          throw new Error('队伍申请响应不完整');
-        }
-
-        return data;
-      },
+      { pageOnly: true, page },
+      value => parseMyTeamApplicationPage(value, page),
       next,
       view.render,
       undefined,
@@ -50,6 +42,8 @@ export default onResponse(selects, async e => {
       return;
     }
     if (records.isLeader && pending) {
+      const count = loaded.data.total ?? pending.applications.length;
+
       await message.send(
         workflowList(
           view.frame,
@@ -58,31 +52,35 @@ export default onResponse(selects, async e => {
             title: `${pending.leaderName ?? '未知'}的队伍`,
             id: pending.teamId,
             lines: [
-              pending.applications.length ? `状态：${pending.applications.length} 条待处理入队申请。` : '状态：暂无入队申请。',
+              count ? `状态：${count} 条待处理入队申请。` : '状态：暂无入队申请。',
               '说明：同意后申请人加入队伍，拒绝后结束本次申请。'
             ]
           },
           page,
           '/我的队伍申请',
-          [[backToTeam]]
+          [[backToTeam]],
+          loaded.data.total
         )
       );
 
       return;
     }
+    const count = loaded.data.total ?? records.applications.length;
+
     await message.send(
       workflowList(
         view.frame,
         sentApplicationSections(records.applications),
         {
           lines: [
-            records.applications.length ? `状态：已发出 ${records.applications.length} 条待审核申请。` : '状态：暂无待审核的队伍申请。',
+            count ? `状态：已发出 ${count} 条待审核申请。` : '状态：暂无待审核的队伍申请。',
             '说明：取消仅撤回待审核申请，已加入的队伍不受影响。'
           ]
         },
         page,
         '/我的队伍申请',
-        [[myInvitations, backToTeamList], [backToTeam]]
+        [[myInvitations, backToTeamList], [backToTeam]],
+        loaded.data.total
       )
     );
   } catch {

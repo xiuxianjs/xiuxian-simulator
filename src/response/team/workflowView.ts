@@ -166,16 +166,18 @@ export function workflowList(
   summary: BubbleSection,
   page: number,
   command: string,
-  footer: BubbleAction[][]
+  footer: BubbleAction[][],
+  projectedCount?: number
 ) {
   const size = 2;
-  const total = Math.max(1, Math.ceil(sections.length / size));
+  const count = projectedCount ?? sections.length;
+  const total = Math.max(1, Math.ceil(count / size));
   const current = Math.min(page, total);
 
   return buildBubble({
     ...frame,
-    sections: [summary, ...sections.slice((current - 1) * size, current * size)],
-    nav: total > 1 ? { current, total, count: sections.length, command: `${command} {page}` } : undefined,
+    sections: [summary, ...(projectedCount === undefined ? sections.slice((current - 1) * size, current * size) : sections)],
+    nav: total > 1 ? { current, total, count, command: `${command} {page}` } : undefined,
     footer
   });
 }
