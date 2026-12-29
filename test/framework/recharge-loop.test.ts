@@ -251,3 +251,23 @@ test('订单展示服务端商品和支付时间，过期或已付款的原单�
   assert.match((await run('/继续支付 N1')).text, /结果待核对/);
   assert.ok(!requests.some(r => r.path.endsWith('/checkout')));
 });
+
+test('里程碑领取失败按服务端状态核对，保留原入口和常驻底栏', async t => {
+  let reason = '';
+  const { app, requests } = await gameFixture(t, r => reason
+    ? businessEnvelope(r.bid, undefined, [{ title: '', heading: '', text: reason, buttons: [], advice: [] }])
+    : businessEnvelope(r.bid, {}));
+  const run = async (text: string) => inspectMessage((await app.runHandler(milestone, app.events.groupMessage({ text, platform: 'qq-bot' }))).messages[0].nodes);
+  for (const [message, state] of [['已达标的里程碑奖励均已领取', '已领取'], ['全服充值人数未达条件，当前1人，需3人，还差2人', '未达条件'], ['暂无可领取的里程碑奖励', '暂无可领'], ['', '结果待核对']]) {
+    reason = message;
+    const view = await run('/里程碑 领取');
+    assert.ok(view.text.includes('状态：' + state));
+    assert.ok(view.commands.includes('/里程碑') && view.commands.includes('/充值'));
+    assert.ok(!view.commands.includes('/里程碑 领取'));
+    assert.deepEqual(view.commands.slice(-5), ['/我','/属性面板','/查看主线','/我的活动','/商店']);
+  }
+  const failure = await run('/里程碑 全部');
+  assert.match(failure.text, /加载失败/);
+  assert.ok(failure.commands.includes('/里程碑 全部'));
+  assert.equal(requests.length, 5);
+});

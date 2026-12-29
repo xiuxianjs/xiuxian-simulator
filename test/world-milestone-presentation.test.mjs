@@ -36,7 +36,7 @@ async function run(mode,row,command=row.input){
  const e={name:'message.create',UserId:'player',uid:1,MessageId:'catalog',MessageText:command,isPrivate:false};
  await framework.run(handlers[mode], e, ()=>state.next++);await new Promise(resolve=>setImmediate(resolve));return state.sent;
 }
-test('world milestones preserve the original complete view, claim, realm and repeated failure bubbles with one request',async()=>{
+test('world milestones show progress, granted rewards and safe recovery with one request',async()=>{
  for(const row of rows.filter(r=>r.state!=='muted')){
   const actual=await run('current',row);assert.deepEqual(state.calls,[{operation:'world-milestones.'+row.operation,args:row.arguments}]);assert.equal(state.legacy.length,0);assert.equal(state.next,0);
   const view = inspectMessage(actual.flat());
@@ -56,10 +56,16 @@ test('world milestones preserve the original complete view, claim, realm and rep
     assert.ok(view.text.includes(`成功领取 ${row.result.data.claimed.length} 个里程碑奖励`));
     for (const claim of row.result.data.claimed) for (const reward of claim.issued) assert.ok(view.text.includes(`${displayCurrencyText(reward.name) || '物品'} ×${reward.amount}`));
   } else {
-    assert.deepEqual(bubbleSemantics(actual, ['/我的权益']), bubbleSemantics(await run('old', row), ['/我的权益']));
+    assert.ok(view.commands.includes('/里程碑') && view.commands.includes('/充值'));
+    assert.ok(!view.commands.includes('/里程碑 领取'));
+    if(row.result.success)assert.ok(view.text.includes('暂无里程碑配置'));
+    else if(row.operation==='claim-all' && row.state==='claimed')assert.ok(view.text.includes('已领取'));
+    else if(row.operation==='claim-all' && ['missing-counter','malformed-counter'].includes(row.state))assert.ok(view.text.includes('未达条件'));
+    else if(row.operation==='claim-all' && row.state==='empty')assert.ok(view.text.includes('暂无可领'));
+    else if(row.operation==='claim-all')assert.ok(view.text.includes('结果待核对') || view.text.includes('暂不可用'));
+    else assert.ok(view.text.includes('加载失败') || view.text.includes('暂不可用'));
   }
-  await run('old',row);
-  assert.equal(state.legacy.length,row.access.canUseMeridian?2:1);
+  assert.ok(view.commands.includes('/充值'));
  }
 });
 test('only middleware advances next; DTO and transport errors never supplement a game request',async()=>{
@@ -67,7 +73,7 @@ test('only middleware advances next; DTO and transport errors never supplement a
  const ready=rows.find(r=>r.state==='ready'&&r.operation==='view');
  for(const transport of [false,true]){
   const row={...ready,transport,v1:{data:{}},result:{...ready.result,data:{}}};
-  const actual=await run('current',row);assert.equal(state.calls.length,1);assert.equal(state.legacy.length,0);assert.equal(state.repeats,0);assert.equal(state.next,0);assert.deepEqual(bubbleSemantics(actual, ['/我的权益']), bubbleSemantics(await run('old',row), ['/我的权益']));
+  const actual=await run('current',row);assert.equal(state.calls.length,1);assert.equal(state.legacy.length,0);assert.equal(state.repeats,0);assert.equal(state.next,0);assert.ok(inspectMessage(actual.flat()).text.includes('加载失败'));
   assert.ok(inspectMessage(actual.flat()).commands.includes('/我的权益'));
  }
 });
