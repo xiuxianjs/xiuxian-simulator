@@ -54,7 +54,8 @@ test('渔市走标准商店目录，批量和大额确认走标准购买指令',
   assert.ok(!page.commands.includes('/购买 501 1'));
   assert.deepEqual(page.text.split('\n').filter(line => line.startsWith('> ')), [
     '> 【501】【物品】定鳞饵 ×1',
-    '> 100 灵石  不限购 ‹购买›‹详情›'
+    '> 价格：100 灵石',
+    '> 限购：不限购 ‹购买›‹详情›'
   ]);
   assert.doesNotMatch(page.text, /‹买\d+份›/);
   assert.match(page.text, /\| 同心值 \| 小绿瓶 \| 灵鳞钱 \|\n\| 608 \| 42 \| 4\.43万 \|/);
@@ -156,10 +157,10 @@ test('渔市与其他商店共用商品卡片，不同币种各有编号', async
     [['【598】【物品】升灵散 ×1'], ['/物品详情 物品 5032']],
     [['【599】【物品】升灵散 ×1'], ['/购买 599', '/物品详情 物品 5032']]
   ]);
-  assert.match(fishing.text, /4600 灵鳞钱（原价5000，9\.2折）\s+每日限3份 · 剩余3份/);
-  assert.match(fishing.text, /920 灵晶（原价1000，9\.2折）\s+每日限1份 · 剩余0份/);
+  assert.match(fishing.text, /4600 灵鳞钱（原价5000，9\.2折）\s+> 限购：每日限3份 · 剩余3份/);
+  assert.match(fishing.text, /920 灵晶（原价1000，9\.2折）\s+> 限购：每日限1份 · 剩余0份/);
   assert.match(fishing.text, /今日已兑完/);
-  assert.match(fishing.text, /23 道晶（原价25，9\.2折）\s+不限购/);
+  assert.match(fishing.text, /23 道晶（原价25，9\.2折）\s+> 限购：不限购/);
   assert.deepEqual(cards(bait), [
     [['【501】【物品】定鳞饵 ×1'], ['/购买 501', '/物品详情 物品 5001']],
     [['【502】【物品】定鳞饵 ×1'], ['/物品详情 物品 5001']]

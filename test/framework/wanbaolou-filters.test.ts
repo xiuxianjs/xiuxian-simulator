@@ -174,3 +174,27 @@ test('header 货币商店、footer 物品分类独立组合，切换和搜索不
     assert.equal(switched.shopCode, 'CHECKIN'); assert.equal(switched.filters.category, 'prop'); assert.equal(switched.searchReference, searchReference);
   }
 });
+
+test('商店空页、失效搜索与加载失败保留安全入口和常驻底栏', async t => {
+  let data: unknown = shop(1, true);
+  let expired = false;
+  const { app } = await gameFixture(t, r => expired
+    ? businessEnvelope(r.bid, undefined, [{ title: '商店', heading: '', text: '搜索已失效，请重新输入关键词', buttons: [], advice: [] }])
+    : businessEnvelope(r.bid, data));
+  const run = async (text: string) => inspectMessage((await app.runHandler(handler, app.events.privateMessage({ text, platform: 'qq-bot' }))).messages[0].nodes);
+  const empty = await run('/商店');
+  assert.match(empty.text, /状态：暂无商品/);
+  assert.match(empty.text, /签到币.*积分.*声望/);
+  assert.match(empty.text, /\| 0 \| 0 \| 0 \|/);
+  assert.deepEqual(empty.commands.slice(-5), ['/我','/属性面板','/查看主线','/我的活动','/商店']);
+  data = {};
+  const failure = await run('/商店 万宝楼 筛选 道具 2');
+  assert.match(failure.text, /加载失败/);
+  assert.ok(failure.commands.includes('/商店 万宝楼 筛选 道具 2'));
+  assert.ok(failure.commands.includes('/商店 1'));
+  expired = true;
+  const stale = await run('/商店 万宝楼 搜索续 ' + searchReference + ' 2');
+  assert.match(stale.text, /搜索已失效/);
+  assert.ok(stale.commands.includes('/商店 万宝楼 搜索 '));
+  assert.ok(!stale.commands.some(c => c.includes(searchReference)));
+});

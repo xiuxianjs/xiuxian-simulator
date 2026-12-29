@@ -1,6 +1,10 @@
 import { checkEncounterAfterPanel } from '@src/response/onlineEncounter/afterPanel';
 import { commandText } from '@src/utils/commandPrefix';
 import { markdownButtonLabel } from '@src/utils/buttonLabel';
+import { runRobotBusiness } from '@src/response/robotBusiness';
+import { adviceRenderer } from '@src/response/feedbackRenderer';
+import { appendMiddlewareAdvice } from '@src/response/middlewareReply';
+import { getCommandBusinessErrorMessage } from '@src/utils/commandError';
 import { loadFinalBusiness } from '@src/response/finalBusiness';
 import { errorBubble } from '@src/response/presentation';
 import { useEvent } from 'alemonjs';
@@ -141,7 +145,7 @@ const formatItem = (item: ShopListProductItem) => {
 
   const limitText = item.limit === -1 ? '不限购' : `限${item.limit}份 · 剩余${item.remaining}份`;
   const periodText = item.limit > 0 ? `${item.limitPeriodCN}` : '';
-  const lockText = item.unlocked ? '' : ` 🔒${item.lockReason ?? '未解锁'}`;
+  const lockText = item.unlocked ? '' : `状态：🔒${item.lockReason ?? '未解锁'}`;
 
   return {
     limitText,
@@ -159,7 +163,9 @@ const appendShopOffer = (quote: ReturnType<typeof Format.createMarkdown>, item: 
 
   // A raid ban already explains itself in the page banner and the row lock text;
   // keep the buy button off so the player cannot walk into the rejection.
-  if (item.unlocked && !soldOut && !(raidBanned && item.shopCode === 'WANBAOLOU')) {
+  const blocked = raidBanned && item.shopCode === 'WANBAOLOU';
+
+  if (item.unlocked && !soldOut && !blocked) {
     const buyCmd = SHOP_META[item.shopCode]?.buyCmd ?? '购买';
 
     shopBtns.push({ label: '购买', command: `/${buyCmd} ${item.productId}` });
@@ -168,7 +174,7 @@ const appendShopOffer = (quote: ReturnType<typeof Format.createMarkdown>, item: 
     shopBtns.push({ label: '详情', command: detailCommand });
   }
 
-  const lines = [...(!item.unlocked ? [lockText] : []), `${price}  ${periodText}${limitText}`];
+  const lines = [...(!item.unlocked ? [lockText] : blocked ? ['状态：万宝楼暂禁购买'] : []), `价格：${price}`, `限购：${periodText}${limitText}`];
 
   if (soldOut) {
     lines.push(
@@ -228,12 +234,38 @@ export const createShopListHandler = (shopCode?: string) => {
     const activeShopCode = parsed.shopCode;
     const page = parsed.page;
     const currencyCode = parsed.currencyCode;
-    let shopQuery: Awaited<ReturnType<typeof decodeShopData>>;
+    const back = { label: '返回商店', command: '/商店 1', autoEnter: false };
+    const recovery = (reason: string) => {
+      const search = Boolean(parsed.filters.keyword) || reason.includes('搜索已失效');
+      const command = search
+        ? buildShopBrowseCommand(parsed, { searchReference: undefined }).replace(/ 1$/, ' 搜索 ')
+        : buildShopBrowseCommand(parsed, {}, page);
+
+      return [{ label: search ? '重新搜索' : '刷新本页', command, autoEnter: false }, back];
+    };
+    const failure = adviceRenderer(async reply => {
+      const expired = reply.text.includes('搜索已失效');
+      const content = Format.createMarkdown()
+        .addText(expired ? '状态：搜索已失效' : '状态：加载失败')
+        .addNewline()
+        .addText(reply.text);
+
+      appendMiddlewareAdvice(content, reply.advice);
+      await message.send(
+        FormatGui({
+          isPrivate: e.isPrivate ?? false,
+          bid,
+          title: '商店',
+          content,
+          footer: [...reply.buttons, ...recovery(reply.text)]
+        })
+      );
+    });
+    let shopQuery: ReturnType<typeof decodeShopData>;
 
     try {
-      const business = await loadFinalBusiness(
+      const business = await runRobotBusiness(
         e,
-        next,
         'shops.list',
         {
           page,
@@ -242,30 +274,23 @@ export const createShopListHandler = (shopCode?: string) => {
           ...(!parsed.error && parsed.searchReference ? { searchReference: parsed.searchReference } : {}),
           ...(!parsed.error && Object.values(parsed.filters).some(value => value !== undefined) ? { filters: parsed.filters } : {})
         },
-        (value: any) => decodeShopData(value)
+        value => decodeShopData(value as Record<string, unknown>),
+        next,
+        failure,
+        undefined,
+        async error => {
+          await failure({ title: '', heading: '', text: getCommandBusinessErrorMessage(error) ?? '商店暂不可用，请稍后刷新。', buttons: [], advice: [] });
+
+          return true;
+        }
       );
 
       if (business.handled) {
         return;
       }
-      shopQuery = await business.load();
+      shopQuery = business.data;
     } catch {
-      const response = measureTransportStageSync(
-        'response.build',
-        () => {
-          const md = Format.createMarkdown();
-
-          const baseTitle = activeShopCode ? (SHOP_META[activeShopCode]?.name ?? '商店') : '商店（全部）';
-          const errorTitle = currencyCode ? `${baseTitle}（${toCurrencyName(currencyCode)}）` : baseTitle;
-
-          md.addText(`${errorTitle}暂不可用`);
-
-          return FormatGui({ isPrivate: e.isPrivate ?? false, bid, title: errorTitle, content: md });
-        },
-        e
-      );
-
-      void message.send(response);
+      await failure({ title: '', heading: '', text: '商店暂不可用，请稍后刷新。', buttons: [], advice: [] });
 
       return;
     }
@@ -276,8 +301,19 @@ export const createShopListHandler = (shopCode?: string) => {
         const searching = Boolean(parsed.filters.keyword ?? parsed.searchReference);
         const selection = { ...parsed, searchReference: searching ? shopQuery.searchReference : undefined };
         const renderCurrency = (md: ReturnType<typeof Format.createMarkdown>) => {
-          appendCurrencyCardToMd(md, shopQuery.currencies, { hideZero: true });
-          if (!shopQuery.access.deniedReason) {
+          appendCurrencyCardToMd(md, shopQuery.currencies);
+          if (!access.deniedReason) {
+            const category = [parsed.categoryLabel, parsed.secondaryLabel].filter(Boolean).join(' · ');
+            const filters = [category];
+
+            if (parsed.filters.availableOnly) {
+              filters.push('仅可购');
+            }
+            if (parsed.filters.sort) {
+              filters.push(parsed.filters.sort === 'price_asc' ? '价格升序' : '价格降序');
+            }
+
+            md.addText('筛选：' + filters.join(' · ')).addNewline();
             appendShopSearch(md, parsed);
             if (searching && !selection.searchReference) {
               md.addText('搜索续查暂不可用，请重新输入关键词。').addNewline();
@@ -288,6 +324,7 @@ export const createShopListHandler = (shopCode?: string) => {
 
         const categoryFooter = createShopCategoryFooter(selection).map(action => ({ ...action, autoEnter: false as const }));
         const accessDeniedReason = access.deniedReason;
+        const footer = [categoryFooter, [back]];
         const meta = activeShopCode ? SHOP_META[activeShopCode] : undefined;
 
         let title = meta?.name ?? '商店';
@@ -301,15 +338,16 @@ export const createShopListHandler = (shopCode?: string) => {
         if (accessDeniedReason) {
           const md = Format.createMarkdown();
 
+          md.addText('状态：暂不可用').addNewline().addText(accessDeniedReason).addNewline();
           renderCurrency(md);
-          md.addText(accessDeniedReason);
 
           return FormatGui({
             isPrivate: e.isPrivate ?? false,
             bid,
             title,
             header: shopHeader,
-            content: md
+            content: md,
+            footer: [back]
           });
         }
 
@@ -318,8 +356,14 @@ export const createShopListHandler = (shopCode?: string) => {
         if (parsed.error || result.data.length === 0) {
           const emptyMd = Format.createMarkdown();
 
+          const stale = !parsed.error && result.pagination.total > 0 && page > result.pagination.totalPages;
+          const empty = Object.values(parsed.filters).some(Boolean) || currencyCode || searching ? '没有符合条件的商品' : '暂无商品';
+
+          emptyMd.addText('状态：' + (parsed.error ?? (stale ? '本页已失效，请查看末页' : empty))).addNewline();
           renderCurrency(emptyMd);
-          emptyMd.addText(parsed.error ?? (Object.values(parsed.filters).some(Boolean) || currencyCode ? '没有符合条件的商品' : '暂无商品'));
+          if (stale && (!searching || selection.searchReference)) {
+            footer[1].unshift({ label: '查看末页', command: buildShopBrowseCommand(selection, {}, result.pagination.totalPages), autoEnter: false });
+          }
 
           return FormatGui({
             isPrivate: e.isPrivate ?? false,
@@ -327,19 +371,20 @@ export const createShopListHandler = (shopCode?: string) => {
             title,
             header: shopHeader,
             content: emptyMd,
-            footer: categoryFooter
+            footer
           });
         }
 
         const contentMd = Format.createMarkdown();
 
+        contentMd.addText(`状态：共 ${result.pagination.total} 件商品`).addNewline();
         // 货币概览
         renderCurrency(contentMd);
 
         // 劫车禁购：先说明原因和恢复时刻，再列商品，避免玩家点到购买才知道
-        const raidBanned = access.shopRaidBan && access.shopRaidBanUntil !== null;
+        const raidBanned = access.shopRaidBan;
 
-        if (raidBanned) {
+        if (raidBanned && access.shopRaidBanUntil) {
           contentMd.addText(`昨日参与劫车，${access.shopRaidBanUntil} 前无法在万宝楼购买。`);
           contentMd.addNewline();
         }
@@ -362,7 +407,7 @@ export const createShopListHandler = (shopCode?: string) => {
           title,
           header: shopHeader,
           content: contentMd,
-          footer: categoryFooter,
+          footer,
           nav:
             !searching || selection.searchReference
               ? {
