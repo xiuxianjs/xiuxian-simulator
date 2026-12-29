@@ -18,10 +18,16 @@ async function fixture(t: TestContext, mockClock = false) {
   const observer = new ChatContactObserver(undefined, () => app.clock.now(), directory);
   t.after(async () => { await observer.dispose(); app.dispose(); await rm(directory, { recursive: true, force: true }); });
   const batches: ChatContactObservation[][] = [];
-  t.mock.method(axios, 'create', () => ({ async post(path: string, body: { items: ChatContactObservation[] }) {
+  t.mock.method(axios, 'create', () => ({ async post(path: string, body: { items: ChatContactObservation[] }, options: { headers: Record<string, string> }) {
+    assert.equal(options.headers['X-Chat-View'], 'observer-v1');
     assert.equal(path, '/api/v1/internal/chat/contacts/observe');
+    for (const item of body.items) {
+      assert.equal('groupSeen' in item, false);
+      assert.notEqual(item.timeUnknown, false);
+      if (!item.aliasId) { assert.notEqual(item.memberId, item.openId); }
+    }
     batches.push(body.items);
-    return { data: { items: body.items.map(item => ({ botId: item.botId, openId: item.openId, relationState: item.kind === 'private' ? 2 : item.kind === 'removed' ? 0 : 1, relationAt: item.occurredAt, groupSeen: item.groupSeen, enabled: false })) } };
+    return { data: { items: body.items.map(item => ({ botId: item.botId, openId: item.openId, relationState: item.kind === 'private' ? 2 : item.kind === 'removed' ? 0 : 1, relationAt: item.occurredAt, groupSeen: item.kind === 'group', enabled: false })) } };
   } }));
   const group = (userId = 'person', at = 1000) => app.events.groupMessage({ platform: 'qq-bot', botId: 'bot', userId }, { Target: { scope: 'group', targetId: 'group' }, OccurredAt: at });
   const privateMessage = (at = 2000) => app.events.privateMessage({ platform: 'qq-bot', botId: 'bot', userId: 'person' }, { Target: { scope: 'c2c', targetId: 'person' }, OccurredAt: at });
@@ -220,7 +226,7 @@ test('群成员离开采用成员身份；明确的私聊 ID 对才提交别名�
   const { app, batches, observer, group, run } = await fixture(t);
   const event = group('member'); event.DirectUserId = 'direct';
   await run(event); await app.run(() => observer.flush());
-  assert.equal(batches[0][0].openId, 'direct'); assert.equal(batches[0][0].aliasId, 'member');
+  assert.equal(batches[0][0].openId, 'direct'); assert.equal(batches[0][0].aliasId, 'member'); assert.equal(batches[0][0].memberId, 'member');
   await run(app.events.event('member.remove', { Platform: 'qq-bot', BotId: 'bot', UserId: 'operator', MemberId: 'member', Target: { scope: 'group', targetId: 'group' }, OccurredAt: 2000 }));
   await app.run(() => observer.flush());
   assert.equal(batches[1][0].openId, 'member'); assert.equal(batches[1][0].kind, 'group_leave');

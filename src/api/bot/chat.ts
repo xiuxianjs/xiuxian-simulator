@@ -40,7 +40,12 @@ async function post<T>(path: string, data: unknown): Promise<T> {
       headers,
       ...(channel ? { maxRedirects: 0 } : {})
     });
-    const response = await observeBackendRequest(config, () => client.post<T>(endpoint, data, { headers: { 'X-Request-ID': context.requestId } }));
+    const requestHeaders: Record<string, string> = { 'X-Request-ID': context.requestId };
+
+    if (path === 'contacts/observe') {
+      requestHeaders['X-Chat-View'] = 'observer-v1';
+    }
+    const response = await observeBackendRequest(config, () => client.post<T>(endpoint, data, { headers: requestHeaders }));
 
     return response.data;
   } catch (error) {
@@ -79,4 +84,18 @@ export type ChatGroup = {
   lastSeenAt: number;
   relationUnknown: boolean;
 };
-export const observeChatContacts = (items: ChatContactObservation[]) => post<{ items: ChatContact[]; groups?: ChatGroup[] }>('contacts/observe', { items });
+// Keep the durable outbox unchanged. The server derives group visibility from
+// membership and defaults an absent memberId to openId except for alias evidence.
+export const observeChatContacts = (items: ChatContactObservation[]) => post<{ items: ChatContact[]; groups?: ChatGroup[] }>('contacts/observe', {
+  items: items.map(({ botId, openId, bid, kind, occurredAt, groupId, memberId, aliasId, timeUnknown }) => ({
+    botId,
+    openId,
+    bid,
+    kind,
+    occurredAt,
+    groupId,
+    memberId: !aliasId && memberId === openId ? undefined : memberId,
+    aliasId,
+    timeUnknown: timeUnknown === false ? undefined : timeUnknown
+  }))
+});

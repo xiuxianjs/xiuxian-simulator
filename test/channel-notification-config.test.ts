@@ -106,7 +106,12 @@ test('通知超时保留实际请求编号与时间预算，不输出原始错�
     assert.equal(config?.maxRedirects, 0);
     return { post: async (_path: string, _body: unknown, options: { headers: Record<string, string> }) => {
       calls++;
-      assert.deepEqual(Object.keys(options.headers), ['X-Request-ID']);
+      if (_path.endsWith('/contacts/observe')) {
+        assert.deepEqual(Object.keys(options.headers), ['X-Request-ID', 'X-Chat-View']);
+        assert.equal(options.headers['X-Chat-View'], 'observer-v1');
+      } else {
+        assert.deepEqual(Object.keys(options.headers), ['X-Request-ID']);
+      }
       const id = options.headers['X-Request-ID'];
       assert.match(id, /^[0-9a-f-]{36}$/);
       ids.push(id);
