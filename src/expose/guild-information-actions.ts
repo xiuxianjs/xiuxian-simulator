@@ -148,7 +148,9 @@ export const guildInformationActions = {
       hasGuild: boolean,
       guildName: text,
       ...fields(integer, 'total page totalPages'),
-      logs: list(object({ id: integer, content: text, formattedTime: text }))
+      logs: list(
+        object({ id: integer, content: text, formattedTime: text, category: text, memberName: text, operation: text }, ['category', 'memberName', 'operation'])
+      )
     }),
     input => `/宗门日志 ${input.page ?? 1}`,
     parseGuildLogs,

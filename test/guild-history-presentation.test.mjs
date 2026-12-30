@@ -41,7 +41,8 @@ test('guild logs preserve guild title, persisted dates, ordering and paging butt
  for(const row of receipts.filter(r=>r.op==='guild.logs'&&r.result.success)){
   const d=row.result.data,nodes=await render('logs','/宗门日志 99',d),text=textOf(nodes);
   assert.ok(text.includes('【'+d.guildName+'】宗门日志'));
-  for(const log of d.logs){assert.ok(text.includes(log.content));assert.ok(text.includes('时间：'+handlers.formatGameTime(log.createdAt)));}
+  for(const log of d.logs){assert.ok(text.includes(log.operation??log.content));assert.ok(text.includes('时间：'+handlers.formatGameTime(log.createdAt)));}
+  assert.ok(commands(nodes).includes('/我的宗门'));assert.ok(commands(nodes).includes('/宗门日志 '+d.page));
   if(d.logs.length)assert.ok(text.includes(`第${d.page}/${d.totalPages}页 · 共${d.total}条`));
  }
 });
@@ -57,4 +58,16 @@ test('guild log failures retain unheaded original feedback without extra API',as
  for(const row of receipts.filter(r=>r.op==='guild.logs'&&!r.result.success)){
   const reply=row.result.middleware.replies.at(-1),nodes=await render('logs','/宗门日志',reply,true);assert.ok(textOf(nodes).includes(reply.text));
  }
+});
+
+test('filtered logs keep the selected page, actor and separate navigation on empty and failed reads',async()=>{
+ const data={hasGuild:true,guildName:'青云',page:2,total:6,totalPages:2,logs:[{id:1,category:'日常',memberName:'青竹',operation:'宗门签到',content:'原记录',createdAt:'2026-01-01T00:00:00Z'}]};
+ const nodes=await render('logs','/宗门日志 日常 2',data);
+ assert.ok(textOf(nodes).includes('青竹'));assert.ok(textOf(nodes).includes('宗门签到'));
+ for(const cmd of ['/宗门日志 日常 1','/宗门日志 日常 2','/我的宗门'])assert.ok(commands(nodes).includes(cmd));
+ assert.deepEqual(commands(nodes).slice(-5),['/我','/属性面板','/查看主线','/我的活动','/商店']);
+ const empty=await render('logs','/宗门日志 成员',{...data,total:0,page:1,totalPages:1,logs:[]});
+ assert.ok(textOf(empty).includes('该分类暂无记录'));assert.ok(commands(empty).includes('/宗门日志 成员 1'));
+ const failed=await render('logs','/宗门日志 日常 2',{});
+ assert.ok(textOf(failed).includes('加载失败'));assert.ok(!textOf(failed).includes('暂无记录'));assert.ok(commands(failed).includes('/宗门日志 日常 2'));
 });

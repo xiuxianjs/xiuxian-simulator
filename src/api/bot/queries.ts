@@ -532,6 +532,9 @@ export function parseGuildLogs(value: unknown) {
     logs: rows(data.logs).map(row => ({
       id: integer(row.id),
       content: text(row.content),
+      ...(row.category === undefined ? {} : { category: text(row.category) }),
+      ...(row.memberName === undefined ? {} : { memberName: text(row.memberName) }),
+      ...(row.operation === undefined ? {} : { operation: text(row.operation) }),
       formattedTime: formatGameTime(row.createdAt === undefined || row.createdAt === null ? null : text(row.createdAt))
     }))
   };
@@ -548,9 +551,13 @@ export function parseMasterRankingPage(value: unknown, requested: number) {
     const full = parseMasterRanking(value);
     const total = Math.min(50, full.top.length);
     const page = Math.min(requested, Math.max(1, Math.ceil(total / 10)));
-    const items = full.top.filter(row => row.rank <= 50).slice((page - 1) * 10, page * 10).map(row => ({
-      ...row, disciples: row.totalGraduatedCount + row.activeDiscipleCount
-    }));
+    const items = full.top
+      .filter(row => row.rank <= 50)
+      .slice((page - 1) * 10, page * 10)
+      .map(row => ({
+        ...row,
+        disciples: row.totalGraduatedCount + row.activeDiscipleCount
+      }));
 
     return { items, total, page, self: full.self, outside: Boolean(full.self && full.self.rank > 50) };
   }
@@ -568,8 +575,15 @@ export function parseMasterRankingPage(value: unknown, requested: number) {
     disciples: integer(row.disciples)
   }));
 
-  if (total < 0 || total > 20 || rank < 0 || rank > 50 || (rank && outside) ||
-    items.length !== Math.min(10, total - start) || items.some((row, i) => row.rank !== start + i + 1)) {
+  if (
+    total < 0 ||
+    total > 20 ||
+    rank < 0 ||
+    rank > 50 ||
+    (rank && outside) ||
+    items.length !== Math.min(10, total - start) ||
+    items.some((row, i) => row.rank !== start + i + 1)
+  ) {
     throw new Error('圣人榜分页数据不完整');
   }
 

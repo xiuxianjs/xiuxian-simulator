@@ -1746,15 +1746,16 @@ test('guild logs and own applications preserve one API for paging, read errors a
  let successes=0,failures=0;
  for(const row of receipts){const result=parseRobotBusinessEnvelope<unknown>(row.result,'player',value=>row.op==='guild.logs'?parseGuildLogs(value):parseGuildApplications(value));if(result.success&&result.branch==='business')successes++;else if(!result.success&&result.branch==='business')failures++;}
  assert.equal(successes,9);assert.equal(failures,4);
- let answer:unknown;const calls=transport(t,()=>response(answer));
+ let answer:unknown;const {app,requests:calls}=await gameFixture(t,()=>answer);
+ await app.mount({responseRouter:router});
  for(const row of [{op:'guild.logs',text:'/宗门日志',args:{page:1}},{op:'guild.logs',text:'/宗门日志 99',args:{page:99}},{op:'guild.logs',text:'/宗门日志 0',args:{page:1}},{op:'guild.my-applications',text:'/我的申请',args:{}}])for(const mode of ['business','failure','muted','handled','reject'] as const){
   calls.length=0;answer=mode==='business'?receipts.find(r=>r.op===row.op&&r.result.success)!.result:mode==='failure'?receipts.find(r=>r.op===row.op&&!r.result.success)!.result:mode==='muted'?muted:mode==='handled'?handled:rejected;
- const e=event(row.text);await dispatchRouterEvent(e,async()=>{throw new Error('guild history escaped fallback');});
-  assert.equal(e.__res,undefined);assert.equal(e.uid,1);assert.deepEqual(calls.map(c=>new URL(c.url).pathname),[`/api/v2/robot/business/${row.op}`]);assert.deepEqual(JSON.parse(calls[0].data!).arguments,row.args);
+ const run=await app.dispatch(app.events.groupMessage({text:row.text,userId:'player',platform:'qq-bot'}));assert.deepEqual(run.errors,[]);
+  assert.deepEqual(calls.map(c=>c.path),[`/api/v2/robot/business/${row.op}`]);assert.deepEqual(calls[0].body.arguments,row.args);
  }
  answer=receipts.find(r=>r.op==='guild.logs'&&!r.result.success)!.result;
- calls.length=0;const invalid=event('/宗门日志 1 多余');await dispatchRouterEvent(invalid,async()=>{throw new Error('invalid guild logs escaped fallback');});
- assert.equal(invalid.__res,undefined);assert.deepEqual(calls.map(c=>new URL(c.url).pathname),['/api/v2/robot/business/guild.logs']);assert.deepEqual(JSON.parse(calls[0].data!).arguments,{page:1});
+ calls.length=0;const invalid=await app.dispatch(app.events.groupMessage({text:'/宗门日志 1 多余',platform:'qq-bot',userId:'player'}));
+ assert.deepEqual(invalid.errors,[]);assert.deepEqual(calls.map(c=>c.path),['/api/v2/robot/business/guild.logs']);assert.deepEqual(calls[0].body.arguments,{page:1});
  assert.throws(()=>parseGuildApplications({hasGuild:false,guildName:null,guildNameText:'',applications:[{id:1}]}));
  assert.throws(()=>parseGuildLogs({hasGuild:true,guildName:'青云',logs:[],page:1,total:0}));
 });
