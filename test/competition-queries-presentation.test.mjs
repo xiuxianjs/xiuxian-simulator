@@ -96,8 +96,8 @@ test('bets retain identity scope, empty state, amounts, odds and all original st
   const statuses = ['未结算', '✅已中奖', '❌未中奖'];
   for (const data of rows('bets')) {
     const text = textOf(await render('bets', '/查看押注记录', data));
-    if (!data.bets.length) assert.ok(text.includes('暂无押注记录'));
-    for (const b of data.bets) {assert.ok(text.includes(`宗门ID:${b.guildId} | 押注:${b.betAmount} | 赔率:${b.odds.toFixed(2)}`));assert.ok(text.includes(`状态：${statuses[b.status] ?? `未知(${b.status})`}`));}
+    if (!data.bets.length) assert.ok(text.includes(data.materialized?'暂无押注记录':'本期赛程未开放'));
+    for (const b of data.bets) {assert.ok(text.includes(`押注：${b.betAmount}灵石 · 赔率：${b.odds.toFixed(2)}`));assert.ok(text.includes(`状态：${statuses[b.status] ?? `未知(${b.status})`}`));}
   }
 });
 test('battle records preserve membership, participation, empty/overflow states and five-row presentation', async () => {
@@ -125,11 +125,11 @@ test('all six entries retain original failure behavior and stop after one transp
   const command = name => name === 'battles' ? '/宗门大比战斗记录 1' : name === 'detail' ? '/宗门大比战斗详情 1' : '/宗门大比';
   for (const {op, result: row} of receipts.filter(r => !r.result.success)) {
     const name = names[op.slice('competition.'.length)], reply = row.middleware.replies.at(-1);
-    assert.ok(textOf(await render(name, command(name), reply, true)).includes(name === 'bets' ? '暂无押注记录' : name === 'detail' && reply.text === 'record not found' ? '记录失效' : name === 'promotion' && reply.text === 'record not found' ? '赛程未开放' : reply.text));
+    assert.ok(textOf(await render(name, command(name), reply, true)).includes(name === 'bets' ? '加载失败' : name === 'detail' && reply.text === 'record not found' ? '记录失效' : name === 'promotion' && reply.text === 'record not found' ? '赛程未开放' : reply.text));
   }
   state.transportError = true;
   try {
-    for (const name of Object.values(names)) assert.ok(textOf(await render(name, command(name), {})).includes(name === 'bets' ? '暂无押注记录' : '网络超时'));
+    for (const name of Object.values(names)) assert.ok(textOf(await render(name, command(name), {})).includes(name === 'bets' ? '加载失败' : '网络超时'));
   } finally {state.transportError=false;}
 });
 
@@ -150,4 +150,13 @@ test('战斗详情仅在服务端提供战报时展示链接',async()=>{
  const failed=await render('detail','/宗门大比战斗详情 1',{text:'网络超时'},true);
  assert.ok(textOf(failed).includes('加载失败'));
  assert.ok(commands(failed).includes('/宗门大比战斗记录 1'));
+});
+
+test('空场退款和查询异常分别展示，旧记录不丢失',async()=>{
+ const data=rows('bets').find(d=>d.bets.length);
+ const nodes=await render('bets','/查看押注记录',{...data,bets:data.bets.map(b=>({...b,status:3,winAmount:0}))});
+ assert.ok(textOf(nodes).includes('本金已退还'));
+ assert.ok(!textOf(nodes).includes('中奖金额'));
+ assert.ok(commands(nodes).includes('/查看押注记录'));
+ assert.ok(commands(nodes).includes('/宗门大比'));
 });

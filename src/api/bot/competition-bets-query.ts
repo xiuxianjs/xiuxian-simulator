@@ -51,6 +51,7 @@ export function parseCompetitionBets(data: unknown): CurrentMonthBetsData {
       !integer(bet.id) ||
       bet.id <= previousId ||
       !integer(bet.guildId) ||
+      (bet.guildName !== undefined && typeof bet.guildName !== 'string') ||
       !integer(bet.betAmount) ||
       typeof bet.odds !== 'number' ||
       !Number.isFinite(bet.odds) ||

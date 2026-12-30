@@ -1,6 +1,7 @@
 export interface CurrentMonthBet {
   id: number;
   guildId: number;
+  guildName?: string;
   betAmount: number;
   odds: number;
   winAmount: number;

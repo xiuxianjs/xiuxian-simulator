@@ -55,7 +55,7 @@ test('usage keeps the plain original format bubble', async () => {
   for (const name of Object.values(names)) {
     const nodes = await render(name, '', {outcome:'usage'});
     assert.ok(textOf(nodes).includes(name==='bet'?'指令格式：/押注宗门大比 [宗门ID] [灵石数量]':'指令格式：/追投宗门大比 [灵石数量]'));
-    assert.ok(!commands(nodes).includes('/查看押注记录'));
+    assert.ok(commands(nodes).includes('/查看押注记录'));
   }
 });
 test('Go success and failure DTOs keep exact messages, repeated hints and navigation', async () => {
@@ -77,4 +77,22 @@ test('network failures stop after one attempt', async () => {
   state.transportError=true;
   try {for(const name of Object.values(names)) assert.ok(textOf(await render(name,'',{})).includes('网络超时'));}
   finally {state.transportError=false;}
+});
+
+test('押注和追投报价只提供有效金额、确认引用及取消入口',async()=>{
+ const quote={guildId:9,guildName:'青云',amount:300,balance:500,total:199500,limit:200000,available:500,odds:2.5};
+ const reference='r1_1_cb_abc_0123456789abcdef01234567';
+ for(const [name,command] of [['bet','押注宗门大比'],['follow','追投宗门大比']]){
+  const nodes=await render(name,'/'+command,{outcome:'preview',quote,reference});
+  assert.ok(textOf(nodes).includes('青云 #9'));
+  assert.ok(textOf(nodes).includes('本次最多可押：500灵石'));
+  assert.ok(commands(nodes).includes('/'+command+' 确认 '+reference));
+  assert.ok(commands(nodes).includes('/宗门大比'));
+  assert.deepEqual(commands(nodes).slice(-5),['/我','/属性面板','/查看主线','/我的活动','/商店']);
+  const limited=await render(name,'/'+command,{outcome:'choices',quote:{...quote,amount:0}});
+  assert.ok(!commands(limited).some(cmd=>cmd.endsWith(' 1000')));
+  const zero=await render(name,'/'+command,{outcome:'choices',quote:{...quote,amount:0,balance:0,available:0}});
+  assert.ok(textOf(zero).includes('暂无可押金额'));
+  assert.ok(!textOf(zero).includes('手动输入'));
+ }
 });
