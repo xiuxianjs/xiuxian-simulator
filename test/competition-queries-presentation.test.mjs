@@ -67,10 +67,10 @@ test('competition home preserves schedule, no-guild state and phase-driven origi
 test('candidate list retains fixed display slots, empty state and challenge buttons in each quote', async () => {
   for (const data of rows('candidates')) {
     const nodes = await render('candidates', '/可挑战宗门列表', data), text = textOf(nodes), buttons = commands(nodes);
-    assert.ok(text.includes(`积分：${data.score} · 挑战次数：${data.remaining}`));
+    assert.ok(text.includes(`积分：${data.score} · 剩余挑战次数：${data.remaining}`));
     if (!data.candidates.length) assert.ok(text.includes('暂无可挑战宗门'));
     for (const c of data.candidates) {
-      assert.ok(text.includes(`${c.guildName}`)); assert.ok(buttons.includes(`/挑战宗门 ${c.guildId}`));
+      assert.ok(text.includes(`${c.guildName}`)); assert.equal(buttons.includes(`/挑战宗门 ${c.guildId}`),data.remaining>0);assert.ok(text.includes("#"+c.guildId));
       for (const slot of c.slots.filter(Boolean)) assert.ok(text.includes(`${slot.position}.${slot.name}`));
     }
   }
@@ -119,4 +119,13 @@ test('all six entries retain original failure behavior and stop after one transp
   try {
     for (const name of Object.values(names)) assert.ok(textOf(await render(name, command(name), {})).includes(name === 'bets' ? '暂无押注记录' : '网络超时'));
   } finally {state.transportError=false;}
+});
+
+test('挑战次数耗尽时只保留查询和返回入口', async()=>{
+ const data=rows('candidates').find(d=>d.candidates.length);
+ const nodes=await render('candidates','/可挑战宗门列表',{...data,remaining:0});
+ assert.ok(textOf(nodes).includes('本期挑战次数已用完'));
+ assert.ok(!commands(nodes).some(c=>c.startsWith('/挑战宗门 ')));
+ assert.ok(commands(nodes).includes('/宗门大比'));
+ assert.deepEqual(commands(nodes).slice(-5),['/我','/属性面板','/查看主线','/我的活动','/商店']);
 });

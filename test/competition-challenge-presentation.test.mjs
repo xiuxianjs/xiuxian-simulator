@@ -52,8 +52,14 @@ test('automatic and real battles preserve messages, remaining attempts and optio
     const nodes=await render('challenge','/挑战宗门 2',row.data);
     assert.ok(textOf(nodes).includes(row.data.message));
     assert.ok(commands(nodes).includes('/可挑战宗门列表'));
-    const id=row.data.receipt.logId;
+    const receipt=row.data.receipt;
+    assert.ok(textOf(nodes).includes(`对手：${receipt.defenderGuildName} #${receipt.defenderGuildId}`));
+    assert.ok(textOf(nodes).includes(`本宗积分：${receipt.scoreBefore} → ${receipt.scoreAfter}`));
+    assert.ok(commands(nodes).includes('/宗门大比'));
+    assert.deepEqual(commands(nodes).slice(-5),['/我','/属性面板','/查看主线','/我的活动','/商店']);
+    const id=receipt.logId;
     assert.equal(commands(nodes).some(c=>c.startsWith('/查看战斗过程 ')),Boolean(id));
+    if(!id)assert.ok(commands(nodes).includes('/宗门大比战斗记录 1'));
     if(id){
       assert.ok(commands(nodes).includes(`/查看战斗过程 ${id}`));
       assert.ok(commands(nodes).includes(`https://tatian-online.alemonjs.com/components/battle-memory/${id}`));
