@@ -1893,12 +1893,14 @@ test('guild dissolve and impeachment preserve one API for confirmation, writes a
  const seen=new Set<string>();
  for(const row of receipts){const result=parseRobotBusinessEnvelope<unknown>(row.result,row.bid,value=>row.op==='guild.dissolve'?parseRobotGuildDissolve(value):parseRobotGuildImpeach(value));if(result.success&&result.branch==='business')seen.add(row.op==='guild.dissolve'?row.result.data.outcome:row.result.data.receipt.outcome);}
  assert.equal(seen.size,5);
- let answer:any;const calls=transport(t,()=>response(answer));
+ let answer:any;const {app,requests:calls}=await gameFixture(t,()=>answer);
+ await app.mount({responseRouter:router});
  for(const row of [{op:'guild.dissolve',text:'/解散宗门',outcome:'confirmation_required'},{op:'guild.dissolve',text:'/解散宗门',outcome:'dissolved'},{op:'guild.impeach',text:'/弹劾宗主',outcome:'counted'},{op:'guild.impeach',text:'/弹劾宗主',outcome:'leader_removed'},{op:'guild.impeach',text:'/弹劾宗主',outcome:'counted_no_successor'}])for(const mode of ['business','failure','muted','handled','reject'] as const){
   calls.length=0;answer=mode==='business'?receipts.find(r=>r.op===row.op&&r.result.success&&(r.result.data.outcome??r.result.data.receipt.outcome)===row.outcome)!.result:mode==='failure'?receipts.find(r=>r.op===row.op&&!r.result.success)!.result:mode==='muted'?muted:mode==='handled'?handled:rejected;
   answer={...answer,middleware:{...answer.middleware,identity:{bid:'player',account:{status:'registered',playerId:1}}}};
-  const e=event(row.text);await dispatchRouterEvent(e,async()=>{throw new Error('guild leadership escaped fallback');});
-  assert.equal(e.__res,undefined);assert.equal(e.uid,1);assert.deepEqual(calls.map(c=>new URL(c.url).pathname),[`/api/v2/robot/business/${row.op}`]);assert.deepEqual(JSON.parse(calls[0].data!).arguments,{});
+  const e=app.events.groupMessage({text:row.text,userId:'player',platform:'qq-bot'});
+  const run=await app.dispatch(e);assert.deepEqual(run.errors,[]);
+  assert.deepEqual(calls.map(c=>c.path),[`/api/v2/robot/business/${row.op}`]);assert.deepEqual(calls[0].body.arguments,row.op==='guild.impeach'?{preview:true}:{});
  }
  assert.throws(()=>parseRobotGuildDissolve({outcome:'not_joined'}));
  assert.throws(()=>parseRobotGuildImpeach({receipt:{outcome:'unknown',message:'bad'},message:'bad'}));

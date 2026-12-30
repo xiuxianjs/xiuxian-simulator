@@ -162,3 +162,22 @@ test('创建宗门确认失效与回执缺失只提供安全入口',async t=>{
  }
  assert.equal(requests.length,2);
 });
+
+test('弹劾宗主只读预览、确认及失效回执保留五键和返回入口',async t=>{
+ const reference='r1_1_gi_abc_0123456789abcdef01234567';
+ const quote={name:'青云',actorRole:'弟子',requiredCount:5,impeachCount:4,inactiveHours:48,reference};
+ const {app,requests}=await gameFixture(t,r=>requests.length===1?businessEnvelope(r.bid,{outcome:'preview',quote}):businessEnvelope(r.bid,undefined,[{title:'',heading:'',text:'确认已过期，请重新预览',buttons:[],advice:[]}]));
+ await app.mount({responseRouter:app.run(createGameRouter).router});
+ const send=async(text:string)=>inspectMessage((await app.dispatch(app.events.privateMessage({text,platform:'qq-bot'}))).messages[0].nodes);
+ const preview=await send('/弹劾宗主');
+ assert.match(preview.text,/48小时/);
+ assert.match(preview.text,/累计4\/5天/);
+ assert.ok(preview.commands.includes('/我的宗门'));
+ assert.deepEqual(preview.commands.slice(-5),['/我','/属性面板','/查看主线','/我的活动','/商店']);
+ const confirm='/弹劾宗主 确认 '+reference;
+ assert.ok(preview.commands.includes(confirm));
+ const expired=await send(confirm);
+ assert.match(expired.text,/确认失效/);
+ assert.ok(!expired.commands.includes(confirm));
+ assert.deepEqual(requests.map(r=>r.body.arguments),[{preview:true},{reference}]);
+});

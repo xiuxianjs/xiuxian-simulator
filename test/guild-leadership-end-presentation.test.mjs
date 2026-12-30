@@ -45,10 +45,10 @@ test('dissolve keeps original confirmation, refunds, failure heading and branch 
   else{assert.ok(text.includes('解散成功'));assert.ok(text.includes(raw.message));assert.ok(text.includes('每位成员 '+raw.refundPerMember+' 灵石'));assert.ok(commands(nodes).includes('/我的宗门'));assert.ok(commands(nodes).includes('/我'));}
  }
 });
-test('impeachment keeps original plain message and same-request repeat suffix',async()=>{
+test('impeachment preserves receipts and repeat suffix with guild navigation',async()=>{
  for(const row of receipts.filter(r=>r.op==='guild.impeach')){
   const raw=row.result.success?row.result.data:row.result.middleware.replies.at(-1),nodes=await render('impeach','/弹劾宗主',raw,!row.result.success);
-  assert.ok(textOf(nodes).includes(row.result.success?raw.message:raw.text));assert.ok(!commands(nodes).includes('/我的宗门'));
+  assert.ok(textOf(nodes).includes(row.result.success?raw.message:raw.text));assert.ok(commands(nodes).includes('/我的宗门'));assert.deepEqual(commands(nodes).slice(-5),['/我','/属性面板','/查看主线','/我的活动','/商店']);
  }
 });
 test('leadership transport errors keep original feedback without another game request',async()=>{
