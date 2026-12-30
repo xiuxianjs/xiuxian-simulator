@@ -46,6 +46,10 @@ test('actual successful currency receipt renders amount and original navigation'
     const nodes=await render('claim','/领取宗门大比奖励',row.data);
     assert.ok(textOf(nodes).includes('领取宗门大比奖励成功，获得12灵晶'));
     assert.ok(!textOf(nodes).includes('宗门大比服务响应不完整'));
+    assert.ok(textOf(nodes).includes('202608届') && textOf(nodes).includes('第2名'));
+    assert.ok(textOf(nodes).includes('灵晶余额：13'));
+    assert.ok(commands(nodes).includes('/领取宗门大比奖励 记录'));
+    assert.deepEqual(commands(nodes).slice(-5),['/我','/属性面板','/查看主线','/我的活动','/商店']);
     assert.ok(commands(nodes).includes('/宗门大比'));
   }
 });
@@ -64,4 +68,13 @@ test('network errors stop after one request attempt', async () => {
   state.transportError=true;
   try {assert.ok(textOf(await render('claim','',{})).includes('网络超时'));}
   finally {state.transportError=false;}
+});
+
+test('奖励记录只读查询展示待领和已领，缺失回执引导核对',async()=>{
+ const nodes=await render('claim','/领取宗门大比奖励 记录',{outcome:'records',rewards:[{season:'202609',rank:2,amount:7,claimed:true},{season:'202610',amount:5,claimed:false}]});
+ assert.ok(textOf(nodes).includes('已领取') && textOf(nodes).includes('待领取'));
+ assert.ok(!commands(nodes).includes('/领取宗门大比奖励'));
+ const failed=await render('claim','/领取宗门大比奖励',{});
+ assert.ok(textOf(failed).includes('结果待核对'));
+ assert.ok(commands(failed).includes('/领取宗门大比奖励 记录'));
 });
