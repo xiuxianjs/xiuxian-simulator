@@ -41,8 +41,8 @@ test('create keeps original usage, creation receipt, headings and navigation',as
  for(const row of receipts.filter(r=>r.op==='guild.create')){
   const raw=row.result.success?row.result.data:row.result.middleware.replies.at(-1),nodes=await render('create',raw.outcome==='usage'?'/创建宗门':'/创建宗门 青云',raw,!row.result.success),text=textOf(nodes);
   if(!row.result.success){assert.ok(text.includes('创建宗门 · 未完成'));assert.ok(text.includes(raw.text));assert.ok(commands(nodes).includes('/宗门列表'));assert.deepEqual(commands(nodes).slice(-5),['/我','/属性面板','/查看主线','/我的活动','/商店']);}
-  else if(raw.outcome==='usage'){assert.ok(text.includes('创建宗门需要消耗100灵石'));assert.ok(text.includes('宗门名称限制2-6个字'));assert.ok(commands(nodes).includes('/创建宗门'));}
-  else{assert.ok(text.includes('创建成功'));assert.ok(text.includes(`宗门【${raw.receipt.name}】创建成功，您已成为宗主`));assert.ok(text.includes('建设宗门设施'));assert.ok(commands(nodes).includes('/我的宗门'));}
+  else if(raw.outcome==='usage'){assert.ok(text.includes('创建宗门需要消耗100灵石'));assert.ok(text.includes('宗门名称限制2-6个字'));assert.ok(nodes.some(node=>node.type==='MD.button' && node.options.data==='/创建宗门 ' && node.options.autoEnter===false));assert.ok(commands(nodes).includes('/宗门列表'));}
+  else{assert.ok(text.includes('创建成功'));assert.ok(text.includes(raw.receipt.name));assert.ok(text.includes('#'+raw.receipt.guildId));assert.ok(text.includes('身份：宗主'));assert.ok(text.includes('建设宗门设施'));assert.ok(commands(nodes).includes('/我的宗门'));}
  }
 });
 test('apply keeps original usage, pending receipt and plain errors',async()=>{

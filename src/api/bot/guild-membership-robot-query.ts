@@ -42,7 +42,7 @@ export function parseRobotGuildCreate(value: unknown) {
   }
   const data = parseGuildCreate(row.receipt);
 
-  return { outcome: 'result' as const, data: { message: `宗门【${data.name}】创建成功，您已成为宗主` } };
+  return { outcome: 'result' as const, data };
 }
 export function parseRobotGuildApply(value: unknown) {
   const row = record(value);

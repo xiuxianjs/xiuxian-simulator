@@ -139,6 +139,26 @@ test('创建宗门先展示服务端总价，原确认按钮只提交引用',asy
  const button=view.commands.find(c=>c.startsWith('/创建宗门 确认 '));
  assert.equal(button,'/创建宗门 确认 '+reference);
  assert.ok(button&&[...button].length<=80);
- assert.match((await send(button)).text,/创建成功/);
+ const receipt=await send(button);
+ assert.match(receipt.text,/创建成功/);
+ assert.match(receipt.text,/#12/);
+ assert.ok(receipt.commands.includes('/我的宗门'));
  assert.deepEqual(requests[1].body.arguments,{reference});
+});
+
+test('创建宗门确认失效与回执缺失只提供安全入口',async t=>{
+ const reference='r1_1_gc_abc_0123456789abcdef01234567';
+ let expired=true;
+ const {app,requests}=await gameFixture(t,r=>expired?businessEnvelope(r.bid,undefined,[{title:'',heading:'',text:'确认已过期，请重新预览',buttons:[],advice:[]}]):businessEnvelope(r.bid,{}));
+ await app.mount({responseRouter:app.run(createGameRouter).router});
+ for(const status of ['确认已失效','结果待核对']){
+  const result=await app.dispatch(app.events.groupMessage({text:'/创建宗门 确认 '+reference,platform:'qq-bot'}));
+  const view=inspectMessage(result.messages[0].nodes);
+  assert.ok(view.text.includes(status),view.text);
+  assert.ok(view.commands.includes('/宗门列表'));
+  assert.ok(!view.commands.some(c=>c.includes('确认 ')));
+  if(!expired)assert.ok(view.commands.includes('/我的宗门'));
+  expired=false;
+ }
+ assert.equal(requests.length,2);
 });
