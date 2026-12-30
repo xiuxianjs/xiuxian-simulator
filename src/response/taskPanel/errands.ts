@@ -62,9 +62,7 @@ export function errandsBubble(
       const line = `${item.label} · ${item.statusText}`;
 
       if (item.status === 'UNAVAILABLE') {
-        if (tab.tabKey === 'checkin' || item.label === '凶兽') {
-          unavailable.add(line);
-        }
+        unavailable.add(line);
         continue;
       }
       // The actionable rows below already link to each task. Keep the two totals as text.
@@ -166,8 +164,8 @@ export function errandsBubble(
     `快捷办理 ${shortcuts + (reserveDaily ? 1 : 0)} 项 · 自选 ${choices} 项 · 进度 ${inProgress} 项`,
     ...warnings,
     ...(totals.length ? [totals.join(' · ')] : []),
-    ...progress,
-    ...unavailable
+    ...(progress.size ? ['进行中', ...progress] : []),
+    ...(unavailable.size ? ['暂不可办', ...unavailable] : [])
   ];
 
   return buildBubble({
@@ -175,7 +173,11 @@ export function errandsBubble(
     title: '今日待办 · 含周常',
     sections: [
       { plain: true, lines: summary },
-      ...pages[current - 1].map(({ lines, actions }) => ({ lines, actions })),
+      ...pages[current - 1].map(({ lines, actions, priority }) => ({
+        title: priority === 0 ? '快捷办理' : priority === 3 ? '进行中' : '自选任务',
+        lines,
+        actions
+      })),
       ...(!rows.length && !issues.size && !daily.size ? [{ lines: ['本次查询没有可操作的待办。'] }] : [])
     ],
     nav: total > 1 ? { current, total, count: rows.length, command: '/任务面板 待办 {page}', autoEnter: false } : undefined,

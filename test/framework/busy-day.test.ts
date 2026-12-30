@@ -383,3 +383,26 @@ test('一键日常区分已签、未开放和部分领取，保留非零待办',
   assert.match(mixed.text, /已签：日常 · 签到跳过 1 项 · 宗门签到：未加入宗门/);
   assert.doesNotMatch(mixed.text, /已签：宗门|本次无新增领取/);
 });
+
+test('分类分页保留完整进度，刷新当前页，未开放项目只显示原因', async t => {
+  const tabs = ['checkin', 'activity', 'cultivation', 'dungeon', 'guild', 'event', 'auto'].map(tabKey => ({
+    tabKey, tabName: tabKey === 'activity' ? '活跃' : tabKey, visible: tabKey === 'activity', hasActionable: tabKey === 'activity',
+    items: tabKey === 'activity' ? Array.from({ length: 8 }, (_, i) => ({
+      label: '任务' + i, visible: true, statusText: i === 7 ? '尚未开放' : '1/2',
+      status: i === 7 ? 'UNAVAILABLE' : 'ACTIONABLE', priority: i === 7 ? 40 : 10, command: '/任务' + i
+    })) : []
+  }));
+  const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, { requestedTab: 'activity', view: { defaultTabKey: 'activity', tabs } }));
+  await app.mount({ responseRouter: app.run(createGameRouter).router });
+  for (const privateChat of [true, false]) {
+    const options = { text: '/任务面板 活跃 2', platform: 'qq-bot' };
+    const result = await app.dispatch(privateChat ? app.events.privateMessage(options) : app.events.groupMessage(options));
+    const view = inspectMessage(result.messages[0].nodes);
+    assert.match(view.text, /已完成 0\/8 · 可办理 7 项/);
+    assert.match(view.text, /第2\/2页/);
+    assert.match(view.text, /尚未开放/);
+    assert.ok(!view.commands.includes('/任务7'));
+    for (const cmd of ['/任务6', '/任务面板 活跃 1', '/任务面板 活跃 2', '/任务面板 待办', '/任务面板']) assert.ok(view.commands.includes(cmd), cmd);
+  }
+  assert.deepEqual(requests.map(r => r.body.arguments), [{ tab: '活跃' }, { tab: '活跃' }]);
+});

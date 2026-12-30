@@ -42,12 +42,20 @@ const addTabNavigation = (md: ReturnType<typeof Format.createMarkdown>, tabs: Ar
 const buildQQContent = (
   tabName: string,
   items: TaskPanelItemView[],
+  page: number,
   tabs: Array<{ label: string; selected?: boolean; command: string }>
 ): ReturnType<typeof Format.createMarkdown> => {
   const md = Format.createMarkdown();
 
   addTabNavigation(md, tabs);
-  md.addText(tabName);
+  const completed = items.filter(item => item.status === 'COMPLETED').length;
+  const actionable = items.filter(item => item.status === 'ACTIONABLE').length;
+  const failed = items.filter(item => item.status === 'ERROR').length;
+
+  md.addBold(tabName).addNewline().addText(`已完成 ${completed}/${items.length} · 可办理 ${actionable} 项`);
+  if (failed) {
+    md.addText(` · 待核对 ${failed} 项`);
+  }
   md.addNewline();
   md.addNewline();
 
@@ -59,19 +67,29 @@ const buildQQContent = (
 
   const statusIcon: Record<string, string> = {
     ACTIONABLE: '●',
-    IN_PROGRESS: '●',
+    IN_PROGRESS: '◐',
     COMPLETED: '✓',
     UNAVAILABLE: '○',
     ERROR: '▲'
   };
 
+  md.addText('● 可办理 · ◐ 进行中 · ✓ 已完成').addNewline();
+  md.addText('○ 暂不可办 · ▲ 待核对').addNewline();
+
   let routineShown = false;
 
-  for (const item of items) {
+  const start = (page - 1) * 6;
+
+  for (const item of items.slice(start, start + 6)) {
     const icon = statusIcon[item.status] ?? '○';
 
     const itemMd = Format.createMarkdown().addText(`${icon} ${item.label} — ${item.statusText}`);
 
+    if (item.status === 'COMPLETED' || item.status === 'UNAVAILABLE') {
+      md.addBlockquote(itemMd);
+
+      continue;
+    }
     if (item.command && partOfRoutine(item.command)) {
       if (!routineShown) {
         itemMd.addNewline().addButton(markdownButtonLabel(routine.label), { data: commandText(routine.command) });
@@ -118,19 +136,21 @@ const response = onResponse(selects, (e, next) => measureTransportStage(
       const [message] = useMessage();
       const isPrivate = e.isPrivate ?? false;
       const [, parentNext] = useEvent();
-      const tab = panelMatch[1]?.trim() ?? '';
+      const input = panelMatch[1]?.trim() ?? '';
+      const paged = input.match(/^(.+?)\s+(\d+)$/);
+      const tab = paged && parseTabKey(paged[1]) ? paged[1] : input;
       const pending = tab.match(/^待办(?:\s+(\d+))?$/);
-      const page = Number(pending?.[1] ?? 1);
+      const page = Number(pending?.[1] ?? paged?.[2] ?? 1);
       const known = TAB_REGISTRY.find(item => item.key === parseTabKey(tab));
       const refresh = pending
         ? Number.isSafeInteger(page) && page > 1
           ? `${errands.command} ${page}`
           : errands.command
         : known
-          ? `/任务面板 ${known.name}`
+          ? `/任务面板 ${known.name}${Number.isSafeInteger(page) && page > 1 ? ' ' + page : ''}`
           : '/任务面板';
       const failure = async (reason: string) => {
-        const md = Format.createMarkdown().addText(reason);
+        const md = Format.createMarkdown().addText('状态：加载失败\n' + reason);
 
         await message.send(
           FormatGui({
@@ -138,7 +158,7 @@ const response = onResponse(selects, (e, next) => measureTransportStage(
             bid,
             title: '任务面板',
             content: md,
-            footer: [{ label: '重新查看', command: refresh }, pending ? { label: '返回任务面板', command: '/任务面板' } : { label: '返回主页', command: '/我' }]
+            footer: [[{ label: '重新查看', command: refresh }], [pending ? { label: '返回任务面板', command: '/任务面板' } : errands]]
           })
         );
       };
@@ -190,7 +210,7 @@ const response = onResponse(selects, (e, next) => measureTransportStage(
 
         md.addText('当前没有开放的任务分类。');
 
-        void message.send(FormatGui({ isPrivate, bid, title: '任务面板', content: md }));
+        await message.send(FormatGui({ isPrivate, bid, title: '任务面板', content: md, footer: [{ label: '刷新', command: refresh }, errands] }));
 
         return;
       }
@@ -205,7 +225,10 @@ const response = onResponse(selects, (e, next) => measureTransportStage(
 
           return { label: name, selected: tab.key === currentTab.tabKey, command: `/任务面板 ${tab.commandAlias[0]}` };
         });
-        const md = buildQQContent(currentTab.tabName, visibleItems, tabButtons);
+        const total = Math.max(1, Math.ceil(visibleItems.length / 6));
+        const current = Math.min(total, Number.isSafeInteger(page) && page > 0 ? page : 1);
+        const command = tabButtons.find(button => button.selected)?.command ?? '/任务面板';
+        const md = buildQQContent(currentTab.tabName, visibleItems, current, tabButtons);
 
         await message.send(
           FormatGui({
@@ -213,7 +236,11 @@ const response = onResponse(selects, (e, next) => measureTransportStage(
             bid,
             title: '任务面板',
             content: md,
-            footer: pending ? [{ label: '返回任务面板', command: '/任务面板' }] : [errands]
+            nav: total > 1 ? { current, total, count: visibleItems.length, command: command + ' {page}', autoEnter: false } : undefined,
+            footer: [
+              [{ label: '刷新本页', command: current > 1 ? command + ' ' + current : command }, errands],
+              [{ label: '返回任务面板', command: '/任务面板' }]
+            ]
           })
         );
         await sendTaskPanelSubscriptionReminder(e);
