@@ -207,7 +207,7 @@ export type CompetitionBattleDetailData = {
   isWin: boolean;
   battleLogId: string | null;
 };
-export type CompetitionPromotionTeam = { id: number; guildId: number; guildName: string; rank: number; status: number; wins: number };
+export type CompetitionPromotionTeam = { statusName?: string; id: number; guildId: number; guildName: string; rank: number; status: number; wins: number };
 const integer = (value: unknown, minimum = -Infinity): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= minimum;
 
 function parsePromotionTeam(value: unknown): CompetitionPromotionTeam {
@@ -219,12 +219,21 @@ function parsePromotionTeam(value: unknown): CompetitionPromotionTeam {
     typeof team.guildName !== 'string' ||
     !integer(team.rank) ||
     !integer(team.status) ||
+    (team.statusName !== undefined && typeof team.statusName !== 'string') ||
     !integer(team.wins, 0)
   ) {
     throw new Error('宗门大比晋级队伍响应不完整');
   }
 
-  return { id: team.id, guildId: team.guildId, guildName: team.guildName, rank: team.rank, status: team.status, wins: team.wins };
+  return {
+    id: team.id,
+    guildId: team.guildId,
+    guildName: team.guildName,
+    rank: team.rank,
+    status: team.status,
+    wins: team.wins,
+    ...(typeof team.statusName === 'string' ? { statusName: team.statusName } : {})
+  };
 }
 export async function getBackendCompetitionBattleDetail(bid: string | undefined, uid: number, battleId: number): Promise<CompetitionBattleDetailData> {
   if (!bid) {
@@ -285,7 +294,7 @@ export async function getBackendPromotionTeams(bid: string | undefined): Promise
   return parseCompetitionPromotionTeams(await requestBackend(bid, 'get_guild_competitions_current_promotion_teams'));
 }
 
-export function parseCompetitionPromotionTeams(value: unknown): { teams: CompetitionPromotionTeam[] } {
+export function parseCompetitionPromotionTeams(value: unknown) {
   const data = record(value);
 
   if (!Array.isArray(data.teams)) {
@@ -293,5 +302,12 @@ export function parseCompetitionPromotionTeams(value: unknown): { teams: Competi
   }
   const teams = data.teams.map(parsePromotionTeam);
 
-  return { teams };
+  if (data.open === undefined && data.phaseName === undefined) {
+    return { teams, open: undefined, phaseName: undefined };
+  }
+  if (typeof data.open !== 'boolean' || typeof data.phaseName !== 'string' || !data.phaseName) {
+    throw new Error('晋级赛赛程信息不完整');
+  }
+
+  return { teams, open: data.open, phaseName: data.phaseName };
 }

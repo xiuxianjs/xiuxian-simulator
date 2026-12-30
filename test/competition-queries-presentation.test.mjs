@@ -75,12 +75,21 @@ test('candidate list retains fixed display slots, empty state and challenge butt
     }
   }
 });
-test('promotion teams retain rank order and original empty state', async () => {
+test('晋级赛按服务端顺序展示排名、宗门编号、胜场和状态', async () => {
   for (const data of rows('promotion-teams')) {
-    const text = textOf(await render('promotion', '/查看晋级赛队伍', data));
-    if (!data.teams.length) assert.ok(text.includes('暂无晋级赛队伍'));
-    let index = -1;
-    for (const team of data.teams) {const next = text.indexOf(`【${team.rank || '-'}】${team.guildName}`); assert.ok(next > index);index=next;}
+    const nodes = await render('promotion', '/查看晋级赛队伍', data);
+    assert.ok(textOf(nodes).includes('晋级赛尚未开放'));
+    assert.ok(!textOf(nodes).includes('暂无晋级赛队伍'));
+    const teams = [{...data.teams[0],rank:1,wins:3,statusName:'冠军'}, {...data.teams[0],guildId:9,guildName:'青云',rank:0,wins:0,statusName:'晋级赛中'}];
+    const open = await render('promotion','/查看晋级赛队伍',{...data,open:true,phaseName:'晋级赛',teams});
+    const text = textOf(open);
+    assert.ok(text.indexOf(teams[0].guildName) < text.indexOf('青云'));
+    for (const value of ['第1名','胜场3','冠军','排名待定','胜场0','晋级赛中','#9']) assert.ok(text.includes(value),value);
+    assert.ok(commands(open).includes('/查看晋级赛队伍') && commands(open).includes('/宗门大比'));
+    assert.deepEqual(commands(open).slice(-5),['/我','/属性面板','/查看主线','/我的活动','/商店']);
+    const empty = await render('promotion','/查看晋级赛队伍',{...data,open:true,phaseName:'晋级赛',teams:[]});
+    assert.ok(textOf(empty).includes('暂无晋级赛队伍'));
+    assert.ok(commands(empty).includes('/查看晋级赛队伍'));
   }
 });
 test('bets retain identity scope, empty state, amounts, odds and all original status labels', async () => {
@@ -116,7 +125,7 @@ test('all six entries retain original failure behavior and stop after one transp
   const command = name => name === 'battles' ? '/宗门大比战斗记录 1' : name === 'detail' ? '/宗门大比战斗详情 1' : '/宗门大比';
   for (const {op, result: row} of receipts.filter(r => !r.result.success)) {
     const name = names[op.slice('competition.'.length)], reply = row.middleware.replies.at(-1);
-    assert.ok(textOf(await render(name, command(name), reply, true)).includes(name === 'bets' ? '暂无押注记录' : name === 'detail' && reply.text === 'record not found' ? '记录失效' : reply.text));
+    assert.ok(textOf(await render(name, command(name), reply, true)).includes(name === 'bets' ? '暂无押注记录' : name === 'detail' && reply.text === 'record not found' ? '记录失效' : name === 'promotion' && reply.text === 'record not found' ? '赛程未开放' : reply.text));
   }
   state.transportError = true;
   try {
