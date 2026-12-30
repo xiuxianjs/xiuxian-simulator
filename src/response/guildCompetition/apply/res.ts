@@ -10,19 +10,31 @@ export default onResponse(selects, async e => {
   const bid = e?.UserId;
   const isPrivate = e.isPrivate ?? false;
   const [, next] = useEvent();
-  const send = async (text: string) => {
+  const send = async (text: string, success = false) => {
+    const status = success
+      ? '报名成功'
+      : text.includes('已报名')
+        ? '已报名'
+        : /报名阶段|宗门等级|未加入宗门|宗门不存在|没有可用/.test(text)
+          ? '条件未达成'
+          : '结果待核对';
     const md = Format.createMarkdown();
 
-    md.addText(text);
+    md.addText('状态：' + status)
+      .addNewline()
+      .addText(text);
+    if (status === '结果待核对') {
+      md.addNewline().addText('请查看宗门大比核对报名状态，避免重复提交。');
+    }
     md.addNewline();
     await message.send(
       FormatGui({
         isPrivate,
         bid,
         title: '宗门大比 - 报名',
-        header: [{ label: '返回', command: '/宗门大比' }],
+
         content: md,
-        footer: [{ label: '宗门大比', command: '/宗门大比' }]
+        footer: [[{ label: '查看大比', command: '/宗门大比' }], [{ label: '返回宗门', command: '/我的宗门' }]]
       })
     );
   };
@@ -44,5 +56,5 @@ export default onResponse(selects, async e => {
   if (loaded.handled) {
     return;
   }
-  await send(loaded.data.message);
+  await send(loaded.data.message, true);
 });

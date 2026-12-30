@@ -45,7 +45,11 @@ test('competition home preserves schedule, no-guild state and phase-driven origi
     const nodes = await render('home', '/宗门大比', data), text = textOf(nodes), buttons = commands(nodes), v = data.view;
     assert.ok(text.includes(`当前阶段：${v.phaseName}`));
     for (const label of ['报名', '淘汰赛', '晋级赛', '结算']) assert.ok(text.includes(label));
-    if (!data.hasGuild) {assert.ok(text.includes('你还未加入宗门'));continue;}
+    assert.deepEqual(buttons.slice(-5),['/我','/属性面板','/查看主线','/我的活动','/商店']);
+    assert.ok(buttons.includes('/宗门大比'));
+    if (!data.hasGuild) {assert.ok(text.includes('你还未加入宗门'));assert.ok(buttons.includes('/宗门列表'));continue;}
+    assert.ok(buttons.includes('/我的宗门'));
+    assert.ok(text.includes('#'+data.guildId));
     if (data.previousSeason) {assert.ok(text.includes(`上一届（${data.previousSeason.competitionId}）：${data.previousSeason.message}`));assert.ok(text.includes('下一届赛程'));}
     assert.ok(text.includes(`${data.guildName}（等级${data.guildLevel}）`));
     assert.equal(buttons.includes('/宗门大比报名'), v.canApply);

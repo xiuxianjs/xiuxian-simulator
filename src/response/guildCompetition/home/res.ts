@@ -1,5 +1,3 @@
-import { commandText } from '@src/utils/commandPrefix';
-import { markdownButtonLabel } from '@src/utils/buttonLabel';
 import { formatGameTime } from '@src/utils/gameTime';
 import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
@@ -16,7 +14,15 @@ export default onResponse(selects, async e => {
 
   const [, next] = useEvent();
   const sendFailure = async (text: string) => {
-    await message.send(FormatGui({ isPrivate, bid, title: '', content: Format.createMarkdown().addText(text) }));
+    await message.send(
+      FormatGui({
+        isPrivate,
+        bid,
+        title: '宗门大比',
+        content: Format.createMarkdown().addText('状态：加载失败').addNewline().addText(text),
+        footer: [[{ label: '刷新', command: '/宗门大比' }], [{ label: '返回宗门', command: '/我的宗门' }]]
+      })
+    );
   };
   const loaded = await runRobotBusiness(e, 'competition.home', {}, parseCompetitionHome, next, async reply => {
     await sendFailure(reply.text);
@@ -29,55 +35,51 @@ export default onResponse(selects, async e => {
   if (loaded.handled) {
     return;
   }
-  const appResult = { code: loaded.data.hasGuild ? 'OK' : 'NO_GUILD', data: loaded.data };
-  const { config, view } = appResult.data;
+  const { config: cfg, view, hasGuild, guildId, guildName, guildLevel, team, teamStatusName, roster, knockoutInfo, oddsInfo, topTeams } = loaded.data;
 
   const md = Format.createMarkdown();
 
   md.addBlockquote(Format.createMarkdown().addText(`当前阶段：${view.phaseName}`));
 
-  const cfg = config;
+  if (hasGuild) {
+    const state = team ? teamStatusName : loaded.data.previousSeason ? '下一届未报名' : '未报名';
+    const summary = [`${guildName}（等级${guildLevel}） · #${guildId}`, '状态：' + state];
 
-  if (appResult.data.previousSeason) {
-    const previous = appResult.data.previousSeason;
-    const history = Format.createMarkdown();
-
-    history.addText(`上一届（${previous.competitionId}）：${previous.message}`);
-    history.addNewline();
-    history.addText(`参赛状态：${previous.teamStatusName}｜积分：${previous.score}`);
-    for (const slot of previous.slots) {
-      history.addNewline();
-      history.addText(`${slot.position}号位：${slot.name}`);
+    if (view.showSignupCount) {
+      summary.push('报名宗门数：' + loaded.data.signupGuildCount);
     }
-    md.addBlockquote(history);
-    md.addNewline();
-    md.addText('下一届赛程');
-    md.addNewline();
+    if (!team && view.canApply) {
+      summary.push('报名条件：宗门等级达到2级');
+    }
+    md.addBlockquote(createQuoteMarkdown(summary, view.canApply ? [{ label: '报名', command: '/宗门大比报名' }] : []));
+  } else {
+    md.addText('你还未加入宗门').addNewline();
   }
+  const previous = loaded.data.previousSeason;
 
-  if (view.showSignupCount && appResult.code === 'OK') {
-    md.addBlockquote(Format.createMarkdown().addText(`报名宗门数：${appResult.data.signupGuildCount}`));
+  if (previous) {
+    md.addBlockquote(
+      createQuoteMarkdown([
+        `上一届（${previous.competitionId}）：${previous.message}`,
+        `参赛状态：${previous.teamStatusName}｜积分：${previous.score}`,
+        ...previous.slots.map(slot => `${slot.position}号位：${slot.name}`)
+      ])
+    );
+    md.addBold('下一届赛程').addNewline();
   }
+  const schedule = [
+    ['报名', cfg.registrationStartTime, cfg.registrationEndTime],
+    ['淘汰赛', cfg.knockoutStartTime, cfg.knockoutEndTime],
+    ['晋级赛', cfg.promotionStartTime, cfg.bettingEndTime],
+    ['结算', cfg.settlementTime]
+  ];
 
-  md.addNewline();
+  md.addBlockquote(
+    createQuoteMarkdown(schedule.flatMap(([label, start, end]) => [label + ' · ' + formatGameTime(start), ...(end ? ['截止 · ' + formatGameTime(end)] : [])]))
+  );
 
-  md.addText('报名');
-  md.addNewline();
-  md.addBlockquote(Format.createMarkdown().addText(`${formatGameTime(cfg.registrationStartTime)} ~ ${formatGameTime(cfg.registrationEndTime)}`));
-  md.addText('淘汰赛');
-  md.addNewline();
-  md.addBlockquote(Format.createMarkdown().addText(`${formatGameTime(cfg.knockoutStartTime)} ~ ${formatGameTime(cfg.knockoutEndTime)}`));
-  md.addText('晋级赛');
-  md.addNewline();
-  md.addBlockquote(Format.createMarkdown().addText(`${formatGameTime(cfg.promotionStartTime)} ~ ${formatGameTime(cfg.bettingEndTime)}`));
-  md.addText('结算');
-  md.addNewline();
-  md.addBlockquote(Format.createMarkdown().addText(`${formatGameTime(cfg.settlementTime)}`));
-
-  if (appResult.code === 'NO_GUILD') {
-    md.addText('你还未加入宗门');
-
-    void message.send(
+  if (!hasGuild) {
+    await message.send(
       FormatGui({
         isPrivate,
         bid,
@@ -86,51 +88,32 @@ export default onResponse(selects, async e => {
           { label: '灵脉攻防战', command: '/灵脉攻防战' },
           { label: '通天塔', command: '/通天塔' }
         ],
-        content: md
+        content: md,
+        footer: [[{ label: '刷新', command: '/宗门大比' }], [{ label: '查看宗门列表', command: '/宗门列表' }]]
       })
     );
 
     return;
   }
 
-  const { guildId, guildName, guildLevel, team, teamStatusName, roster, knockoutInfo, oddsInfo, topTeams } = appResult.data;
-
-  const viewOptions: { label: string; value: string }[] = [];
-  const moveUpOptions: { label: string; value: string }[] = [];
-  const moveDownOptions: { label: string; value: string }[] = [];
-  const removeOptions: { label: string; value: string }[] = [];
-
-  md.addText('我的宗门');
-  md.addNewline();
-  md.addBlockquote(Format.createMarkdown().addText(`${guildName}（等级${guildLevel}）`));
-
-  if (!team) {
-    md.addBlockquote(Format.createMarkdown().addText(appResult.data.previousSeason ? '下一届状态：未报名' : '状态：未报名'));
-  } else {
-    md.addBlockquote(Format.createMarkdown().addText(`状态：${teamStatusName}`));
-
+  if (team) {
     if (view.showRoster && roster) {
       md.addNewline();
-      md.addText('参赛成员');
+      const actions: { label: string; command: string }[] = [];
 
       if (roster.canAdd) {
-        md.addText(' ');
-        md.addButton(markdownButtonLabel('添加'), { data: commandText('添加宗门大比成员') });
+        actions.push({ label: '添加', command: '/添加宗门大比成员' });
       }
-
       if (roster.canClear) {
-        md.addText(' ');
-        md.addButton(markdownButtonLabel('清空'), { data: commandText('清空宗门大比队伍') });
+        actions.push({ label: '清空', command: '/清空宗门大比队伍' });
       }
-
-      md.addNewline();
-
+      md.addBold('参赛成员 · ' + roster.slots.filter(Boolean).length + '/6');
+      addOptions(md, actions);
       for (let i = 0; i < 6; i++) {
         const position = i + 1;
         const slot = roster.slots[i];
 
         if (slot) {
-          const slotDisplayName = slot.optionName;
           const homeBtns: { label: string; command: string }[] = [{ label: '查看', command: `/查看信息 ${slot.userId}` }];
 
           if (slot.canMoveUp) {
@@ -145,19 +128,7 @@ export default onResponse(selects, async e => {
             homeBtns.push({ label: '移除', command: `/移除宗门大比成员 ${position}` });
           }
 
-          viewOptions.push({ label: `查看 ${slotDisplayName}`, value: `/查看信息 ${slot.userId}` });
-          if (slot.canMoveUp) {
-            moveUpOptions.push({ label: `上移 ${slotDisplayName}`, value: `/调整宗门大比位置 ${position} ${position - 1}` });
-          }
-          if (slot.canMoveDown) {
-            moveDownOptions.push({ label: `下移 ${slotDisplayName}`, value: `/调整宗门大比位置 ${position} ${position + 1}` });
-          }
-          if (slot.canRemove) {
-            removeOptions.push({ label: `移除 ${slotDisplayName}`, value: `/移除宗门大比成员 ${position}` });
-          }
-
-          md.addText(`${position} ${slot.name}`);
-
+          md.addText(`${position} ${slot.name} · #${slot.userId}`);
           addOptions(md, homeBtns);
         } else {
           md.addText(`${position} 空`);
@@ -227,10 +198,6 @@ export default onResponse(selects, async e => {
 
   md.addNewline();
 
-  if (view.canApply) {
-    footer.push({ label: '报名', command: '/宗门大比报名' });
-  }
-
   if (view.showPromotionTeams) {
     footer.push({ label: '晋级赛队伍', command: '/查看晋级赛队伍' });
   }
@@ -241,7 +208,7 @@ export default onResponse(selects, async e => {
   footer.push({ label: '押注记录', command: '/查看押注记录' });
   footer.push({ label: '领取奖励', command: '/领取宗门大比奖励' });
 
-  void message.send(
+  await message.send(
     FormatGui({
       isPrivate,
       bid,
@@ -252,9 +219,13 @@ export default onResponse(selects, async e => {
         { label: '妖塔', command: '/妖塔' }
       ],
       content: md,
-      footer
+      footer: [
+        footer,
+        [
+          { label: '刷新', command: '/宗门大比' },
+          { label: '返回宗门', command: '/我的宗门' }
+        ]
+      ]
     })
   );
-
-  void guildId;
 });

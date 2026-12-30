@@ -70,3 +70,13 @@ test('network errors for all four actions stop after one API attempt', async () 
   try {for (const name of Object.values(names)) assert.ok(textOf(await render(name, '', {})).includes('网络超时'));}
   finally {state.transportError=false;}
 });
+
+test('报名回执区分重复报名、条件未达成和结果待核对',async()=>{
+ for(const [reason,status] of [['本宗门已报名本届宗门大比','已报名'],['当前不是宗门大比报名阶段','条件未达成'],['网络超时','结果待核对']]){
+  const nodes=await render('apply','/宗门大比报名',{text:reason},true);
+  assert.ok(textOf(nodes).includes('状态：'+status));
+  assert.ok(commands(nodes).includes('/我的宗门'));
+  assert.ok(!commands(nodes).includes('/宗门大比报名'));
+  assert.deepEqual(commands(nodes).slice(-5),['/我','/属性面板','/查看主线','/我的活动','/商店']);
+ }
+});
