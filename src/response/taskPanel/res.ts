@@ -138,14 +138,17 @@ const response = onResponse(selects, (e, next) => measureTransportStage(
             bid,
             title: '任务面板',
             content: md,
-            footer: [
-              { label: '重新查看', command: refresh },
-              { label: '返回主页', command: '/我' }
-            ]
+            footer: [{ label: '重新查看', command: refresh }, pending ? { label: '返回任务面板', command: '/任务面板' } : { label: '返回主页', command: '/我' }]
           })
         );
       };
-      const response = await runRobotBusiness(e, 'task-panel.view', pending ? { tab: '待办', bubbleOnly: true } : { tab }, parseRobotTaskPanel, parentNext, reply => failure(reply.text)
+      const response = await runRobotBusiness(
+        e,
+        'task-panel.view',
+        pending ? { tab: '待办', bubbleOnly: true } : { tab },
+        parseRobotTaskPanel,
+        parentNext,
+        reply => failure(reply.text)
       ).catch(async error => {
         logger.error('任务面板查询失败:', error);
         await failure('任务进度暂未获取，请刷新核对。');
@@ -210,7 +213,7 @@ const response = onResponse(selects, (e, next) => measureTransportStage(
             bid,
             title: '任务面板',
             content: md,
-            footer: pending ? [{ label: '返回主页', command: '/我' }] : [errands]
+            footer: pending ? [{ label: '返回任务面板', command: '/任务面板' }] : [errands]
           })
         );
         await sendTaskPanelSubscriptionReminder(e);

@@ -3,7 +3,9 @@ import type { TaskPanelView } from '@src/api/schemas/task-panel-view';
 import { buildBubble, type BubbleAction, type BubbleSection } from '@src/response/presentation';
 
 export const errands = { label: '今日待办', command: '/任务面板 待办' };
-const category = { label: '分类查看', command: '/任务面板' };
+const category = { label: '返回任务面板', command: '/任务面板' };
+
+export const receiptFooter = [[{ ...errands, label: '查看待办' }], [category]];
 
 // Leave room for refresh, categories, home and (on longer lists) both page arrows.
 function paginate(rows: Row[]) {
@@ -28,7 +30,13 @@ function paginate(rows: Row[]) {
 type Row = { lines: string[]; actions: BubbleAction[]; priority: number };
 
 // 只合并服务端已给出的相同指令。付费、选择、授权代办和个人操作不互相替代。
-export function errandsBubble(view: TaskPanelView, page: number, frame: { isPrivate: boolean; bid: string }, receipt?: BubbleSection[], miningBlocked = false) {
+export function errandsBubble(
+  view: TaskPanelView,
+  page: number,
+  frame: { isPrivate: boolean; bid: string },
+  receipt?: { sections: BubbleSection[]; status: string },
+  miningBlocked = false
+) {
   const rows: Row[] = [];
   const daily = new Set<string>();
   let reserveDaily = false;
@@ -109,15 +117,26 @@ export function errandsBubble(view: TaskPanelView, page: number, frame: { isPriv
     const lines = [
       ...(issues.size > 3 ? [`${issues.size} 项待办未查到，请打开今日待办核对`] : warnings),
       ...(daily.size ? ['仍待核对：' + (daily.size > 3 ? `${daily.size} 项日常` : [...daily].join('、'))] : []),
-      ...(counts.length ? ['剩余待办 · ' + counts.join(' · ')] : [])
+      ...(counts.length ? ['剩余待办 · ' + counts.join(' · ')] : []),
+      ...(!counts.length && !daily.size && !issues.size && totals.length ? totals : [])
     ];
+
+    let status = receipt.status;
+
+    if (issues.size || daily.size) {
+      if (status === '全部完成') {
+        status = '部分完成';
+      }
+      if (status === '暂无可领') {
+        status = '结果待核对';
+      }
+    }
 
     return buildBubble({
       ...frame,
       title: '一键日常',
-      bar: false,
-      sections: [...receipt, ...(lines.length ? [{ plain: true, lines }] : [])],
-      footer: [errands, { label: '返回主页', command: '/我' }]
+      sections: [{ plain: true, lines: ['状态：' + status] }, ...receipt.sections, { plain: true, lines: lines.length ? lines : ['暂无剩余待办'] }],
+      footer: receiptFooter
     });
   }
   if (reserveDaily) {
@@ -153,7 +172,6 @@ export function errandsBubble(view: TaskPanelView, page: number, frame: { isPriv
 
   return buildBubble({
     ...frame,
-    bar: [{ label: '返回主页', command: '/我' }],
     title: '今日待办 · 含周常',
     sections: [
       { plain: true, lines: summary },
@@ -161,6 +179,6 @@ export function errandsBubble(view: TaskPanelView, page: number, frame: { isPriv
       ...(!rows.length && !issues.size && !daily.size ? [{ lines: ['本次查询没有可操作的待办。'] }] : [])
     ],
     nav: total > 1 ? { current, total, count: rows.length, command: '/任务面板 待办 {page}', autoEnter: false } : undefined,
-    footer: [{ label: '刷新待办', command: current === 1 ? errands.command : `${errands.command} ${current}` }, category]
+    footer: [[{ label: '刷新待办', command: current === 1 ? errands.command : `${errands.command} ${current}` }], [category]]
   });
 }

@@ -245,6 +245,7 @@ test('一键日常真实合并回执与部分故障，查询失败不丢到账�
     remaining: { state: 'settled', receipt: { errands: true, requestedTab: '', view: { defaultTabKey: 'guild', tabs } } }
   };
   const capacity = await send();
+  assert.match(capacity.text, /状态：结果待核对/);
   assert.match(capacity.text, /暂未结算[\s\S]+还差5/);
   assert.ok(capacity.commands.includes(due));
   assert.doesNotMatch(capacity.text, /可领取10灵石|仍待核对/);
@@ -254,6 +255,7 @@ test('一键日常真实合并回执与部分故障，查询失败不丢到账�
     guild: { state: 'unavailable' }
   };
   const partial = await send();
+  assert.match(partial.text, /状态：部分完成/);
   assert.match(partial.text, /灵田结果待核对[\s\S]+剩余待办暂未查到[\s\S]+灵石×11/);
   assert.ok(partial.commands.includes(due));
 });
@@ -285,8 +287,12 @@ test('待办首屏只有一个一键日常，回执只列数量，翻页不再�
     const result = await app.dispatch(app.events.privateMessage({ text, platform: 'qq-bot' }));
     const view = inspectMessage(result.messages[0].nodes);
     assert.ok(!view.commands.some(c => included.includes(c)));
-    assert.ok(view.commands.length <= 10, view.commands.join(','));
-    return view;
+    const bar = result.messages[0].nodes.find(node => node.type === 'BT.group');
+    assert.ok(bar?.type === 'BT.group');
+    assert.deepEqual(bar.value[0].value.map(button => button.value), ['我', '战', '本', '动', '店']);
+    const commands = inspectMessage(result.messages[0].nodes.filter(node => node.type === 'Markdown')).commands;
+    assert.ok(commands.length <= 9, commands.join(','));
+    return { ...view, commands };
   };
   const home = await tap(due);
   assert.equal(home.commands.filter(c => c === routine).length, 1);
@@ -333,9 +339,10 @@ test('一键日常区分已签、未开放和部分领取，保留非零待办',
     return inspectMessage(reply.messages[0].nodes);
   };
   const view = await send();
+  assert.match(view.text, /状态：全部完成/);
   assert.match(view.text, /灵田浇灌 32 项[\s\S]+剩余待办 · 自选 17 项 · 进行中 4 项/);
   assert.doesNotMatch(view.text, /暂无成熟|没有可领取|跳过|后续页|快捷办理|任务0/);
-  assert.deepEqual(view.commands, [due, '/我']);
+  assert.deepEqual(view.commands, [due, '/任务面板', '/我', '/属性面板', '/查看主线', '/我的活动', '/商店']);
   assert.equal(requests.length, 1);
   data.plots = result({ message: '收割：暂无成熟灵植' });
   data.lease = result({ days: 3, spiritCrystal: 18000 });
@@ -353,6 +360,7 @@ test('一键日常区分已签、未开放和部分领取，保留非零待办',
   data.lease = empty;
   const signed = await send();
   assert.doesNotMatch(signed.text, /灵脉租契/);
+  assert.match(signed.text, /状态：暂无可领/);
   assert.match(signed.text, /已签：日常 · 本次无新增领取/);
   data.guild = { state: 'unavailable' };
   data.newcomer = { state: 'unavailable' };
@@ -372,6 +380,6 @@ test('一键日常区分已签、未开放和部分领取，保留非零待办',
   data.plots = result({message: '浇灌：结果未获确认\n除虫：结果未获确认\n除草：结果未获确认\n请核对灵田和记录，不重复整批操作。'});
   const mixed = await send();
   assert.match(mixed.text, /登仙台签到 · 查询失败[\s\S]+灵田浇灌、除虫、除草结果待核对/);
-  assert.match(mixed.text, /已签：日常 · 签到跳过 1 项/);
+  assert.match(mixed.text, /已签：日常 · 签到跳过 1 项 · 宗门签到：未加入宗门/);
   assert.doesNotMatch(mixed.text, /已签：宗门|本次无新增领取/);
 });
