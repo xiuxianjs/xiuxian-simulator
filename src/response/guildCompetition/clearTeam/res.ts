@@ -1,48 +1,42 @@
-import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { parseRobotCompetitionTeamAction } from '@src/api/bot/competition-team-robot-query';
 import { selects } from '@src/response/config';
-import { FormatGui } from '@src/utils/messageHelper';
-import { Format, onResponse, useEvent } from 'alemonjs';
+import { decisionArgs, teamPreview, teamView } from '../teamDecision';
+import { onResponse, useEvent } from 'alemonjs';
 
 export default onResponse(selects, async e => {
-  const [message] = useMessage();
-  const bid = e?.UserId;
-  const isPrivate = e.isPrivate ?? false;
   const [, next] = useEvent();
-  const send = async (text: string) => {
-    const md = Format.createMarkdown();
+  const command = '清空宗门大比队伍';
+  const view = teamView(e, command);
 
-    md.addText(text);
-    md.addNewline();
-    await message.send(
-      FormatGui({
-        isPrivate,
-        bid,
-        title: '宗门大比',
-        header: [{ label: '返回', command: '/宗门大比' }],
-        content: md,
-        footer: [{ label: '宗门大比', command: '/宗门大比' }]
-      })
+  try {
+    const args = decisionArgs(e.MessageText ?? '', command, {});
+    const loaded = await runRobotBusiness(
+      e,
+      'competition.team-clear',
+      args,
+      value => {
+        const preview = teamPreview(value);
+
+        return preview ? { outcome: 'preview' as const, preview } : parseRobotCompetitionTeamAction(value, true);
+      },
+      next,
+      reply => view.failure(reply.text)
     );
-  };
-  const loaded = await runRobotBusiness(
-    e,
-    'competition.team-clear',
-    {},
-    value => parseRobotCompetitionTeamAction(value),
-    next,
-    async reply => {
-      await send(reply.text);
+
+    if (loaded.handled) {
+      return;
     }
-  ).catch(async error => {
-    await send(error instanceof Error ? error.message : '清空失败');
+    const result = loaded.data;
 
-    return { handled: true as const };
-  });
-
-  if (loaded.handled) {
-    return;
+    if (result.outcome === 'preview') {
+      return view.preview(result.preview);
+    }
+    if (result.outcome === 'usage') {
+      return view.failure('队伍操作结果待核对');
+    }
+    await view.result(result.receipt, result.message);
+  } catch (error) {
+    await view.failure(error instanceof Error ? error.message : '队伍操作结果待核对');
   }
-  await send(loaded.data.message);
 });

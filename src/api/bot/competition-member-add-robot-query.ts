@@ -6,7 +6,7 @@ type Result =
   | { outcome: 'usage' | 'no_target' }
   | { outcome: 'list'; data: ReturnType<typeof parseCompetitionMemberCandidates> }
   | { outcome: 'result'; receipt: { message: string } }
-  | { outcome: 'positions'; targetUid: number; availablePositions: number[] };
+  | { outcome: 'positions'; targetUid: number; targetName?: string; availablePositions: number[] };
 export function parseRobotCompetitionMemberAdd(value: unknown): Result {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('宗门大比添加成员响应不完整');
@@ -37,7 +37,12 @@ export function parseRobotCompetitionMemberAdd(value: unknown): Result {
     row.availablePositions.length <= 6 &&
     row.availablePositions.every(p => Number.isSafeInteger(p) && p >= 1 && p <= 6)
   ) {
-    return { outcome: 'positions', targetUid: Number(row.targetUid), availablePositions: row.availablePositions };
+    return {
+      outcome: 'positions',
+      targetUid: Number(row.targetUid),
+      targetName: typeof row.targetName === 'string' ? row.targetName : undefined,
+      availablePositions: row.availablePositions
+    };
   }
   throw new Error('宗门大比添加成员响应不完整');
 }

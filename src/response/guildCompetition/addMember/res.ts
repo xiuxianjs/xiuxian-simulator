@@ -1,3 +1,4 @@
+import { decisionArgs, teamPreview, teamView } from '../teamDecision';
 import { useMessage } from '@src/utils/useMessage';
 import { runRobotBusiness } from '@src/response/robotBusiness';
 import { competitionMemberAddArguments, parseRobotCompetitionMemberAdd } from '@src/api/bot/competition-member-add-robot-query';
@@ -18,30 +19,22 @@ export default onResponse(selects, async e => {
 
   const [, next] = useEvent();
   const args = await competitionMemberAddArguments(e.MessageText ?? '', mention);
-  const sendFailure = async (text: string) => {
-    const md = Format.createMarkdown();
+  const command = '添加宗门大比成员';
+  const view = teamView(e, command);
+  const request = args.mode === 'direct' || /确认(?:\s|$)/.test(e.MessageText) ? decisionArgs(e.MessageText, command, args) : args;
+  const loaded = await runRobotBusiness(
+    e,
+    'competition.member-add',
+    request,
+    value => {
+      const preview = teamPreview(value);
 
-    md.addText(text);
-    if (args.mode === 'direct') {
-      md.addNewline();
-    }
-    await message.send(
-      FormatGui({
-        isPrivate,
-        bid,
-        title: '宗门大比',
-        header: [{ label: '返回', command: '/宗门大比' }],
-        content: md,
-        ...(args.mode === 'direct' ? { footer: [{ label: '宗门大比', command: '/宗门大比' }] } : {})
-      })
-    );
-  };
-  const loaded = await runRobotBusiness(e, 'competition.member-add', args, parseRobotCompetitionMemberAdd, next, async reply => {
-    await sendFailure(reply.text);
-  }).catch(async error => {
-    await sendFailure(
-      error instanceof Error ? error.message : args.mode === 'direct' ? '添加失败' : args.mode === 'positions' ? '获取位置信息失败' : '获取成员列表失败'
-    );
+      return preview ? { outcome: 'preview' as const, preview } : parseRobotCompetitionMemberAdd(value);
+    },
+    next,
+    reply => view.failure(reply.text)
+  ).catch(async error => {
+    await view.failure(error instanceof Error ? error.message : '队伍操作结果待核对');
 
     return { handled: true as const };
   });
@@ -54,24 +47,11 @@ export default onResponse(selects, async e => {
   if (result.outcome === 'no_target') {
     return;
   }
+  if (result.outcome === 'preview') {
+    return view.preview(result.preview);
+  }
   if (result.outcome === 'result') {
-    const md = Format.createMarkdown();
-
-    md.addText(result.receipt.message);
-    md.addNewline();
-
-    void message.send(
-      FormatGui({
-        isPrivate,
-        bid,
-        title: '宗门大比',
-        header: [{ label: '返回', command: '/宗门大比' }],
-        content: md,
-        footer: [{ label: '宗门大比', command: '/宗门大比' }]
-      })
-    );
-
-    return;
+    return view.result(result.receipt, result.receipt.message);
   }
 
   if (result.outcome === 'list') {
@@ -90,12 +70,12 @@ export default onResponse(selects, async e => {
       );
     }
 
-    void message.send(
+    await message.send(
       FormatGui({
         isPrivate,
         bid,
         title: '宗门大比 - 添加成员',
-        header: [{ label: '返回', command: '/宗门大比' }],
+        footer: [{ label: '返回大比', command: '/宗门大比' }],
         content: md,
         nav: totalPages > 1 ? { current: page, total: totalPages, count, command: '/添加宗门大比成员 p{page}' } : undefined
       })
@@ -109,7 +89,9 @@ export default onResponse(selects, async e => {
     const { availablePositions } = result;
     const md = Format.createMarkdown();
 
-    md.addText('请选择要添加到的位置：');
+    md.addText('成员：' + (result.targetName?.trim() ? result.targetName : '名称未知') + ' #' + targetUid)
+      .addNewline()
+      .addText('请选择要添加到的位置：');
     const footer: GuiButton[] = [];
 
     md.addNewline();
@@ -117,7 +99,9 @@ export default onResponse(selects, async e => {
       footer.push({ label: `位置${pos}`, command: `/添加宗门大比成员 ${targetUid} ${pos}` });
     }
 
-    void message.send(FormatGui({ isPrivate, bid, title: '宗门大比 - 选择位置', header: [{ label: '返回', command: '/宗门大比' }], content: md, footer }));
+    await message.send(
+      FormatGui({ isPrivate, bid, title: '宗门大比 - 选择位置', content: md, footer: [footer, [{ label: '返回大比', command: '/宗门大比' }]] })
+    );
 
     return;
   }
@@ -128,6 +112,6 @@ export default onResponse(selects, async e => {
 
     md.addText('指令格式：/添加宗门大比成员 [弟子UID/@目标] [位置(1-6)]');
 
-    void message.send(FormatGui({ isPrivate, bid, title: '宗门大比', header: [{ label: '返回', command: '/宗门大比' }], content: md }));
+    await message.send(FormatGui({ isPrivate, bid, title: '宗门大比', footer: [{ label: '返回大比', command: '/宗门大比' }], content: md }));
   }
 });

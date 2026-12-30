@@ -44,7 +44,7 @@ test('remove and adjust keep their original usage bubbles after one admitted req
   for (const {op, result: row} of receipts.filter(r => r.result.success && r.result.data.outcome === 'usage')) {
     const name = names[op], nodes = await render(name, '', row.data), text = textOf(nodes);
     assert.ok(text.includes(name === 'remove' ? '指令格式：/移除宗门大比成员 [位置(1-6)]' : '指令格式：/调整宗门大比位置 [原位置(1-6)] [新位置(1-6)]'));
-    assert.equal(commands(nodes).includes('/宗门大比'), name === 'adjust');
+    assert.ok(commands(nodes).includes('/宗门大比'));assert.ok(commands(nodes).includes('/我的宗门'));
   }
 });
 test('all four successful actions retain exact backend messages, repeat suffixes and original navigation', async () => {
@@ -77,6 +77,18 @@ test('报名回执区分重复报名、条件未达成和结果待核对',async(
   assert.ok(textOf(nodes).includes('状态：'+status));
   assert.ok(commands(nodes).includes('/我的宗门'));
   assert.ok(!commands(nodes).includes('/宗门大比报名'));
+  assert.deepEqual(commands(nodes).slice(-5),['/我','/属性面板','/查看主线','/我的活动','/商店']);
+ }
+});
+
+test('队伍操作先预览成员和位置，确认及取消入口独立',async()=>{
+ const reference='r1_1_ct_abc_0123456789abcdef01234567';
+ for(const [handler,command] of [['adjust','调整宗门大比位置'],['remove','移除宗门大比成员'],['clear','清空宗门大比队伍']]){
+  const changes=[{name:'青竹',userId:2,from:1,to:handler==='adjust'?2:0}];
+  const nodes=await render(handler,'/'+command,{outcome:'preview',quote:{reference,changes,size:2,role:'弟子'}});
+  assert.ok(textOf(nodes).includes('青竹 #2'));
+  assert.ok(commands(nodes).includes('/'+command+' 确认 '+reference));
+  assert.ok(commands(nodes).includes('/宗门大比'));
   assert.deepEqual(commands(nodes).slice(-5),['/我','/属性面板','/查看主线','/我的活动','/商店']);
  }
 });
