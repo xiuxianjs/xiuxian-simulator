@@ -40,6 +40,7 @@ export function parseCompetitionBattles(value: unknown): GuildCompetitionBattleQ
       !integer(row.defenderTeamId, 0) ||
       !integer(row.winnerTeamId, 0) ||
       !integer(row.opponentTeamId, 0) ||
+      (row.opponentGuildId !== undefined && !integer(row.opponentGuildId, 1)) ||
       !Number.isSafeInteger(row.stage) ||
       typeof row.battleTime !== 'string' ||
       !Number.isFinite(new Date(row.battleTime).getTime()) ||

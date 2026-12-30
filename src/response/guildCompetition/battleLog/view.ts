@@ -10,6 +10,7 @@ type BattleRecord = {
   battleTime: Date;
   formattedTime: string;
   opponentName: string;
+  opponentGuildId?: number;
   isWin: boolean;
   stageName: string;
 };
@@ -26,6 +27,9 @@ export function competitionBattleView(data: GuildCompetitionBattleQueryData): Ap
   }
   if (!data.hasTeams) {
     return { code: 'NO_RECORDS', data: { message: '暂无宗门大比参赛记录' } };
+  }
+  if (data.count && !data.records.length && data.page <= data.totalPages) {
+    return { code: 'LOAD_FAILED', data: { message: '战斗记录不完整，请刷新重试。' } };
   }
   if (!data.count || !data.records.length) {
     return { code: 'NO_RECORDS', data: { message: '暂无战斗记录' } };

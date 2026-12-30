@@ -106,6 +106,9 @@ test('battle details retain names, result, original list navigation and no inven
     for (const value of [`阶段：${data.stageName}`, `对阵：${data.attackerName} VS ${data.defenderName}`, `胜者：${data.winnerName}`]) assert.ok(text.includes(value));
     assert.ok(commands(nodes).includes('/宗门大比战斗记录 1'));
     assert.ok(!commands(nodes).some(c => c.startsWith('/查看战斗过程')));
+    assert.ok(text.includes('青竹') && text.includes('玄风'));
+    assert.ok(text.includes('#'+data.attackerGuildId) && text.includes('#'+data.defenderGuildId));
+    assert.deepEqual(commands(nodes).slice(-5),['/我','/属性面板','/查看主线','/我的活动','/商店']);
   }
 });
 test('all six entries retain original failure behavior and stop after one transport attempt', async () => {
@@ -113,7 +116,7 @@ test('all six entries retain original failure behavior and stop after one transp
   const command = name => name === 'battles' ? '/宗门大比战斗记录 1' : name === 'detail' ? '/宗门大比战斗详情 1' : '/宗门大比';
   for (const {op, result: row} of receipts.filter(r => !r.result.success)) {
     const name = names[op.slice('competition.'.length)], reply = row.middleware.replies.at(-1);
-    assert.ok(textOf(await render(name, command(name), reply, true)).includes(name === 'bets' ? '暂无押注记录' : reply.text));
+    assert.ok(textOf(await render(name, command(name), reply, true)).includes(name === 'bets' ? '暂无押注记录' : name === 'detail' && reply.text === 'record not found' ? '记录失效' : reply.text));
   }
   state.transportError = true;
   try {
@@ -128,4 +131,14 @@ test('挑战次数耗尽时只保留查询和返回入口', async()=>{
  assert.ok(!commands(nodes).some(c=>c.startsWith('/挑战宗门 ')));
  assert.ok(commands(nodes).includes('/宗门大比'));
  assert.deepEqual(commands(nodes).slice(-5),['/我','/属性面板','/查看主线','/我的活动','/商店']);
+});
+
+test('战斗详情仅在服务端提供战报时展示链接',async()=>{
+ const data=rows('battle-detail')[0];
+ const nodes=await render('detail','/宗门大比战斗详情 1',{...data,battleLogId:'guild-competition_example'});
+ assert.ok(commands(nodes).includes('/查看战斗过程 guild-competition_example'));
+ assert.ok(commands(nodes).includes('/宗门大比'));
+ const failed=await render('detail','/宗门大比战斗详情 1',{text:'网络超时'},true);
+ assert.ok(textOf(failed).includes('加载失败'));
+ assert.ok(commands(failed).includes('/宗门大比战斗记录 1'));
 });

@@ -194,6 +194,10 @@ export function parseCompetitionHome(value: unknown): CompetitionHomeData {
   return home as CompetitionHomeData;
 }
 export type CompetitionBattleDetailData = {
+  attackerGuildId?: number;
+  defenderGuildId?: number;
+  automatic?: boolean;
+  lineup?: Array<{ name: string; position: number; side: 'A' | 'B' }>;
   battleId: number;
   stageName: string;
   battleTime: string;
@@ -235,6 +239,17 @@ export function parseCompetitionBattleDetail(value: unknown): CompetitionBattleD
 
   if (
     !integer(data.battleId, 1) ||
+    (data.attackerGuildId !== undefined && !integer(data.attackerGuildId, 1)) ||
+    (data.defenderGuildId !== undefined && !integer(data.defenderGuildId, 1)) ||
+    (data.automatic !== undefined && typeof data.automatic !== 'boolean') ||
+    (data.lineup !== undefined &&
+      (!Array.isArray(data.lineup) ||
+        data.lineup.length > 12 ||
+        !data.lineup.every(value => {
+          const slot = record(value);
+
+          return typeof slot.name === 'string' && integer(slot.position, 1) && slot.position <= 6 && (slot.side === 'A' || slot.side === 'B');
+        }))) ||
     typeof data.stageName !== 'string' ||
     typeof data.battleTime !== 'string' ||
     !Number.isFinite(new Date(data.battleTime).getTime()) ||
@@ -248,6 +263,10 @@ export function parseCompetitionBattleDetail(value: unknown): CompetitionBattleD
   }
 
   return {
+    ...(data.attackerGuildId === undefined ? {} : { attackerGuildId: Number(data.attackerGuildId) }),
+    ...(data.defenderGuildId === undefined ? {} : { defenderGuildId: Number(data.defenderGuildId) }),
+    ...(data.automatic === true ? { automatic: true } : {}),
+    ...(Array.isArray(data.lineup) ? { lineup: data.lineup } : {}),
     battleId: data.battleId,
     stageName: data.stageName,
     battleTime: data.battleTime,

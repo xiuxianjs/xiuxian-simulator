@@ -9,6 +9,7 @@ export interface GuildCompetitionBattleQueryData {
     stage: number;
     battleTime: string;
     opponentTeamId: number;
+    opponentGuildId?: number;
     opponentName: string | null;
     isWin: boolean;
   }>;
