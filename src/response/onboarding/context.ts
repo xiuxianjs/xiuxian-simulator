@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { guestStep, lessonResult, lessonFlow, teachingButtons } from './telemetry';
+import { guestStep, lessonResult, lessonFlow, lessonOffer, teachingButtons } from './telemetry';
 import { trackAction } from '@src/analytics';
 import trackFeature, { trackFeatureOutcome } from '../mwFeatureTrack';
 import { getCommandPrefix, internalCommandText } from '@src/utils/commandPrefix';
@@ -63,10 +63,11 @@ const onboarding = createContext({
           trackAction(state.uid, 'onboarding_detail', teachingCategory(state.view.phase), 'success', state.view.version, {
             ...lessonFlow,
             receiptId: state.receiptId,
+            checkinAtMs: state.view.checkinAtMs,
             screen: state.view.screen
           });
         }
-        await showOnboarding(gameEvent, { ...state.view, summary: undefined });
+        await showOnboarding(gameEvent, { ...state.view, summary: undefined }, undefined, undefined, 'detail');
 
         return;
       }
@@ -162,6 +163,7 @@ const onboarding = createContext({
             {
               ...lessonFlow,
               receiptId: state.receiptId,
+              checkinAtMs: receipt?.checkinAtMs ?? state.view.checkinAtMs,
               screen: state.view.screen,
               source: gameEvent.name.includes('interaction') ? 'interaction' : 'command',
               outcome: receipt?.outcome ?? 'unknown',
@@ -176,6 +178,7 @@ const onboarding = createContext({
           trackAction(uid, 'onboarding_blocked', teachingCategory(state.view.phase), 'fail', state.view.version, {
             ...lessonFlow,
             receiptId: state.receiptId,
+            checkinAtMs: state.view.checkinAtMs,
             screen: state.view.screen
           });
         }
@@ -242,7 +245,7 @@ export async function sendTeachingMessage(
   identity?: Promise<number | undefined>,
   view?: OnboardingView,
   receiptId = randomUUID(),
-  source: 'followup' | 'direct' = 'direct',
+  source: 'followup' | 'direct' | 'detail' = 'direct',
   onRendered?: () => void
 ): Promise<void> {
   let buttons: ReturnType<typeof teachingButtons> | undefined;
@@ -267,14 +270,18 @@ export async function sendTeachingMessage(
       }
       const meta = {
         ...lessonFlow,
-        source: view?.resumeFrom ? 'home' : source,
+        source: source === 'detail' ? source : view?.resumeFrom ? 'home' : source,
         resumeFrom: view?.resumeFrom,
         receiptId,
+        checkinAtMs: view?.checkinAtMs,
         screen: view?.screen ?? phase,
         version: view?.version
       };
 
       if (format === 'bubble') {
+        if (view && source !== 'detail') {
+          lessonOffer(uid, view, meta, outcome === 'ok', buttons);
+        }
         trackAction(uid, 'onboarding_screen', teachingCategory(phase), 'success', view?.version ?? 0, meta);
         trackAction(
           uid,
@@ -350,7 +357,13 @@ export async function sendTeachingMessage(
   }
 }
 
-export async function showOnboarding(event: GameEvent, view: OnboardingView, introduction?: string, page?: OnboardingMenuPage): Promise<void> {
+export async function showOnboarding(
+  event: GameEvent,
+  view: OnboardingView,
+  introduction?: string,
+  page?: OnboardingMenuPage,
+  source: 'direct' | 'detail' = 'direct'
+): Promise<void> {
   view = {
     ...view,
     title: await guideText(view.title),
@@ -433,7 +446,8 @@ export async function showOnboarding(event: GameEvent, view: OnboardingView, int
     view.phase,
     undefined,
     view,
-    receiptId
+    receiptId,
+    source
   );
 }
 

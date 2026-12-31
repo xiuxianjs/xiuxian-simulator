@@ -14,6 +14,11 @@ export type OnboardingView = {
   lines: string[];
   resumeFrom?: 'active' | 'exited' | 'soft';
   sinceCheckinMs?: number;
+  checkinAtMs?: number;
+  lossStreak?: number;
+  battleStage?: string;
+  pendingChoice?: 'claim' | 'defeat';
+  decisionFrom?: 'claim' | 'defeat';
   summary?: string[];
   feedback: string[];
   actions: { label: string; command: string }[];
@@ -46,6 +51,11 @@ export function parseOnboarding(value: unknown): OnboardingView {
     !lines(row.lines) ||
     !lines(row.feedback) ||
     (row.resumeFrom !== undefined && (typeof row.resumeFrom !== 'string' || !['active', 'exited', 'soft'].includes(row.resumeFrom))) ||
+    (row.checkinAtMs !== undefined && (!Number.isSafeInteger(row.checkinAtMs) || Number(row.checkinAtMs) <= 0)) ||
+    (row.lossStreak !== undefined && (!Number.isSafeInteger(row.lossStreak) || Number(row.lossStreak) < 0)) ||
+    (row.battleStage !== undefined && (typeof row.battleStage !== 'string' || !/^1-[1-9]\d{0,3}$/.test(row.battleStage))) ||
+    (row.pendingChoice !== undefined && row.pendingChoice !== 'claim' && row.pendingChoice !== 'defeat') ||
+    (row.decisionFrom !== undefined && row.decisionFrom !== 'claim' && row.decisionFrom !== 'defeat') ||
     (row.sinceCheckinMs !== undefined && (!Number.isSafeInteger(row.sinceCheckinMs) || Number(row.sinceCheckinMs) < 0)) ||
     (row.summary !== undefined && !lines(row.summary)) ||
     (row.branchMenu !== undefined &&

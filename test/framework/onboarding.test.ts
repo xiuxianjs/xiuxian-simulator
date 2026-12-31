@@ -623,6 +623,7 @@ test('引气后签到与查看首章自动发送，教学指令只上报一次�
     ['onboarding_bubble_delivery', '教学/checkin', 'success', 1],
     ['onboarding_button_action','教学/checkin','success',1],
     ['onboarding_operation', '教学/checkin', 'success', 1],
+    ['onboarding_first_battle_offer','教学/chapter','fail',1],
     ['onboarding_screen','教学/chapter','success',1], ['onboarding_button_render','教学/chapter','success',1],
     ['onboarding_bubble_delivery', '教学/chapter', 'fail', 1],
     ['onboarding_text_delivery', '教学/chapter', 'success', 1],
@@ -765,6 +766,9 @@ test('V3 暂离接续后五步直达首突，明细只读，逐屏核对实际�
   const view = (i: number): OnboardingView => ({
     ...initial, status:'soft', phase: i === 5 ? 'rest' : screens[i].split('_')[0], screen:screens[i],
     version:i+10, outcome:i ? 'success' : undefined, title:screens[i],
+    checkinAtMs:i ? 1700000000000 : undefined,
+    pendingChoice:i===3?'claim':undefined,
+    decisionFrom:i===4?'claim':undefined,
     sinceCheckinMs:i===5?95000:undefined,
     summary:[1,2,5].includes(i) ? ['结算摘要'] : undefined, feedback:['完整明细'],
     actions:[{label:'操作',command:commands[i] ?? '/闭关'}]
@@ -798,8 +802,15 @@ test('V3 暂离接续后五步直达首突，明细只读，逐屏核对实际�
   const details=(name:string)=>batches.filter(e=>e.action===name).map(e=>JSON.parse(String(e.detail)));
   const renders=details('onboarding_button_render');
   assert.equal(renders.length,9);
-  assert.ok(renders.every(row=>row.flow===3 && row.revision==='3.2' && row.renderedActions===row.expectedActions && row.rendered>=2));
+  assert.ok(renders.every(row=>row.flow===3 && row.revision==='3.3' && row.renderedActions===row.expectedActions && row.rendered>=2));
   assert.equal(renders[1].renderedActions,1);
+  assert.deepEqual(details('onboarding_first_battle_offer').map(d=>d.available),[['challenge_1']]);
+  assert.deepEqual(details('onboarding_first_battle_choice').map(d=>d.step),['challenge_1']);
+  assert.equal(details('onboarding_bubble_delivery').filter(d=>d.source==='detail').length,3);
+  assert.equal(details('onboarding_claim_offer').length,1);
+  assert.deepEqual(details('onboarding_claim_choice').map(d=>d.step),['sweep']);
+  assert.deepEqual(details('onboarding_funnel_completed').map(d=>[d.checkinAtMs,d.sinceCheckinMs]),[[1700000000000,95000]]);
+  assert.ok(details('onboarding_operation').every(d=>d.checkinAtMs===1700000000000));
   assert.deepEqual(renders.map(r=>r.receiptId),details('onboarding_bubble_delivery').map(r=>r.receiptId));
   assert.deepEqual(details('onboarding_button_action').map(d=>d.screen),screens.slice(0,-1));
   assert.deepEqual(details('onboarding_breakthrough').map(d=>d.sinceCheckinMs),[95000]);
@@ -908,6 +919,8 @@ test('V3.2 道途追加提醒按角色和版本去重，主动查看不受限，
   t.mock.timers.tick(8000);
   await new Promise<void>(resolve=>setImmediate(resolve));
   assert.equal(batches.filter(x=>x.action==='onboarding_reminder_suppressed').length,1);
+  assert.deepEqual(batches.filter(x=>x.action==='onboarding_reminder_shown').map(x=>x.category),
+    ['教学/followup','教学/direct','教学/followup','教学/followup','教学/followup']);
   const detail=JSON.parse(String(batches.find(x=>x.action==='onboarding_button_render')?.detail));
   assert.equal(detail.source,'followup');
   assert.match(detail.pluginVersion,/^\d+\.\d+\.\d+/);
@@ -918,4 +931,78 @@ test('V3.2 道途追加提醒按角色和版本去重，主动查看不受限，
   assert.equal(missing.renderedActions,0);
   assert.deepEqual(missing.missingActionSlots,[0]);
   assert.deepEqual(missing.missingEntrySlots,[0,1,2,3]);
+});
+
+test('V3.3 领箱后继续推图，连败后扫荡，按实际回执区分首次选择、重试与突破', async t => {
+  const push = { label: '再次挑战 1-4', command: '/主线挑战 1-4' };
+  const sweep = { label: '快速修炼 · 扫荡 5 次', command: '/主线扫荡 1-1 5' };
+  const farm: OnboardingView = {
+    ...initial, phase: 'farm', screen: 'farm', pendingChoice: 'claim', checkinAtMs: 1700000000000,
+    title: '宝箱已领取', lines: ['还差 125 修为'], actions: [sweep, push]
+  };
+  for (const invalid of [{battleStage:'任意文本'}, {lossStreak:-1}, {decisionFrom:'x'}, {pendingChoice:{}}, {checkinAtMs:0}]) {
+    assert.throws(() => parseOnboarding({...farm,...invalid}));
+  }
+  const loss: OnboardingView = {
+    ...farm, title: '挑战未胜 · 先突破再战', summary: ['本次未获得通关修为'], feedback: ['战报明细'],
+    version: 2, outcome: 'defeat', pendingChoice: 'defeat', decisionFrom: 'claim', battleStage: '1-4', lossStreak: 1
+  };
+  const replies: OnboardingView[] = [
+    loss,
+    {...loss, version:3, decisionFrom:'defeat', lossStreak:2},
+    {...initial, version:4, phase:'realm', screen:'realm', outcome:'success', decisionFrom:'defeat', actions:[{label:'突破',command:'/突破'}]}
+  ];
+  const {app,requests}=await gameFixture(t,r=>businessEnvelope(r.bid,replies.shift()),200,
+    {analytics_api_url:'https://analytics.invalid',analytics_api_key:'offline-key'});
+  await app.mount({responseContent:onboardingContent});
+  const batches=captureTeachingEvents(t);
+  const event=(text:string)=>Object.assign(app.events.groupMessage({text,platform:'qq-bot'}),{BotId:'100017',uid:1});
+  const start=event('/我');
+  await app.invoke(start,()=>showOnboarding(start as GameEvent,farm));
+  for (let index=0;index<2;index++) {
+    const msg=(await app.dispatch(event(push.command))).messages[0];
+    assert.match(msg.text,/未获得通关修为/);
+    assert.doesNotMatch(msg.text,/战报明细/);
+    const buttons=msg.nodes.flatMap(n=>n.type==='ButtonGroup'||n.type==='BT.group'?n.value.flatMap(row=>row.value):[]);
+    assert.deepEqual(buttons.slice(0,2).map(b=>[b.options?.data,b.options?.autoEnter]),[[sweep.command,true],[push.command,true]]);
+    assert.match(JSON.stringify(msg.nodes),/查看战报/);
+  }
+  await app.dispatch(event(sweep.command));
+  assert.equal(requests.length,3);
+  t.mock.timers.tick(8000);
+  await new Promise<void>(resolve=>setImmediate(resolve));
+  const details=(name:string)=>batches.filter(e=>e.action===name).map(e=>JSON.parse(String(e.detail)));
+  assert.deepEqual(details('onboarding_claim_choice').map(d=>d.step),['challenge_4']);
+  assert.deepEqual(details('onboarding_defeat_offer').map(d=>d.growth),['sweep','sweep']);
+  assert.deepEqual(details('onboarding_retry_count').map(d=>d.retries),[0,1]);
+  assert.deepEqual(details('onboarding_defeat_choice').map(d=>d.step),['challenge_4','sweep']);
+  assert.deepEqual(details('onboarding_defeat_choice').map(d=>d.receiptId),details('onboarding_defeat_offer').map(d=>d.receiptId));
+  assert.equal(details('onboarding_funnel_completed').length,0);
+});
+
+test('V3.3 战败时按服务端可用入口记录无报价和直接突破，查看战报不重复计入推荐', async t => {
+  const { app, requests } = await gameFixture(t, () => assert.fail(), 200,
+    { analytics_api_url: 'https://analytics.invalid', analytics_api_key: 'offline-key' });
+  await app.mount({ responseContent: onboardingContent });
+  const batches = captureTeachingEvents(t);
+  const event = (text: string) => Object.assign(app.events.groupMessage({ text, platform: 'qq-bot' }), { BotId: '100017', uid: 1 });
+  const loss: OnboardingView = {
+    ...initial, phase: 'farm', screen: 'farm', pendingChoice: 'defeat', lossStreak: 2, battleStage: '1-4',
+    blockReason: 'insufficient_energy', actions: [{ label: '再次挑战 1-4', command: '/主线挑战 1-4' }]
+  };
+  const home = event('/我');
+  const limited = await app.invoke(home, () => showOnboarding(home as GameEvent, { ...loss, resumeFrom: 'active' }));
+  assert.doesNotMatch(JSON.stringify(limited.messages[0].nodes), /主线扫荡|快速修炼/);
+  const next = event('/继续引导');
+  const ready = await app.invoke(next, () => showOnboarding(next as GameEvent, {
+    ...loss, phase: 'realm', screen: 'realm', blockReason: undefined, feedback: ['战报'], summary: ['已可突破'],
+    actions: [{ label: '突破至炼气二层', command: '/突破' }]
+  }));
+  assert.match(JSON.stringify(ready.messages[0].nodes), /突破至炼气二层/);
+  await app.dispatch(event('/教学详情'));
+  t.mock.timers.tick(8000);
+  await new Promise<void>(resolve => setImmediate(resolve));
+  assert.equal(requests.length, 0);
+  assert.deepEqual(batches.filter(e => e.action === 'onboarding_defeat_offer').map(e => e.category), ['教学/none', '教学/breakthrough']);
+  assert.equal(batches.filter(e => e.action === 'onboarding_retry_count' || e.action === 'onboarding_defeat_choice').length, 0);
 });

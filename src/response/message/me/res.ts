@@ -370,6 +370,7 @@ export const showPlayerHome = (e: GameEvent, page: 'home' | 'center' | 'assets' 
               trackAction(e.uid, 'onboarding_auto_resume', '教学/resume', response.onboarding ? 'success' : 'fail', response.onboarding?.version ?? 0, {
                 ...lessonFlow,
                 source: 'home',
+                checkinAtMs: response.onboarding?.checkinAtMs,
                 resumeFrom: response.onboarding?.resumeFrom,
                 screen: response.onboarding?.screen ?? response.onboarding?.phase
               });

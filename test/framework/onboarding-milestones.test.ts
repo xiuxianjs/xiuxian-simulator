@@ -46,7 +46,7 @@ for (const [, anchor, command, operation] of courses) {
     assert.equal(requests.length, 1, JSON.stringify(result.messages));
     assert.equal(requests[0].path, `/api/v2/robot/business/${operation}`);
     assert.equal(requests[0].body.messageText, command);
-    assert.deepEqual(requests[0].body.arguments, command === '/查看秘境' ? { pageText: '1' } : {});
+    assert.deepEqual(requests[0].body.arguments, command === '/查看秘境' ? { pageText: '1' } : command === '/元婴道途' ? { view: 'path' } : {});
     assert.equal(result.messages.length, 0, 'middleware response must not fabricate a business receipt');
   });
 }

@@ -112,7 +112,7 @@ test('real queue uses the next server version after a context replacement', asyn
 test('queued old choice cannot repeat a completed step', async () => {
   await open(event('/继续引导'), view());
   await Promise.all([deliver(event('/我')), deliver(event('/我'))]);
-  assert.deepEqual(state.calls.map(c => c.operation), ['onboarding.action', 'onboarding.view']);
+  assert.deepEqual(state.calls.map(c => c.operation), ['onboarding.action']);
 });
 
 test('a real expiration/unload releases messages and explicit view can reopen', async () => {
@@ -173,8 +173,9 @@ test('teaching requires prefixed choices and leaves bare commands untouched',asy
  configureOnboardingCommandMatcher(e=>router.match(e).matched);
  state.respond=async(_e,operation)=>operation==='onboarding.view'?view():view('panel',2);
  await open(event('/继续引导'),view());
- assert.deepEqual(await deliver(event('/灵田收获')),{claimed:true,next:0});
- assert.equal(state.calls[0].operation,'onboarding.view');
+ assert.deepEqual(await deliver(event('/灵田收获')),{claimed:true,next:1});
+ assert.equal(state.calls.length,0);
+ await open(event('/继续引导'),view());
  state.calls=[];
  assert.deepEqual(await deliver(event('/我')),{claimed:true,next:0});
  assert.equal(state.calls[0].operation,'onboarding.action');
@@ -202,11 +203,11 @@ test('production router matcher requires the configured prefix without running l
  assert.equal(app.run(()=>actualMatch(event('普通聊天，不是在发游戏指令'))),false);
  configureOnboardingCommandMatcher(actualMatch);
  state.respond=async()=>view();
- await open(event('/继续引导'),view());
  for(const command of ['/突破','/收割']){
   state.calls=[];
-  assert.deepEqual(await deliver(event(command)),{claimed:true,next:0});
-  assert.equal(state.calls[0].operation,'onboarding.view');
+  await open(event('/继续引导'),view());
+  assert.deepEqual(await deliver(event(command)),{claimed:true,next:1});
+  assert.equal(state.calls.length,0);
  }
 });
 
@@ -477,8 +478,8 @@ test('a realm lesson passes an explicit pending settlement without consuming a l
   assert.equal(state.calls.length,0);
   assert.deepEqual(await deliver(event('/我的师门')), {claimed:false,next:1});
   await open(event('/继续引导'),view());
-  assert.deepEqual(await deliver(event('/出关')), {claimed:true,next:0});
-  assert.equal(state.calls.at(-1).operation,'onboarding.view','original core lesson still controls its choices');
+  assert.deepEqual(await deliver(event('/出关')), {claimed:true,next:1});
+  assert.equal(state.calls.length,0);
 });
 
 
