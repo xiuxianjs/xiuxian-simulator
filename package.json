@@ -8,7 +8,7 @@
     "classnames": "^2.5.1",
     "dayjs": "^1.11.13",
     "dotenv": "^18.0.4",
-    "jsxp": "^1.4.0",
+    "jsxp": "^1.5.1",
     "lodash-es": "^4.17.21",
     "minio": "^8.0.7",
     "node-schedule": "^2.1.1",
@@ -54,6 +54,6 @@
     "test:framework:audit": "node tools/audit-framework-tests.mjs"
   },
   "type": "module",
-  "version": "0.0.950",
-  "gitHead": "32d875927a487a3d443cddf9d4f88a0f274176f4"
+  "version": "0.0.951",
+  "gitHead": "c3210b3c9e6993327c4defb1725efde8033f02c5"
 }
