@@ -1,7 +1,7 @@
 import { createPresentationHarness } from './helpers/framework-presentation.mjs';
 import assert from 'node:assert/strict';
 import {test,after} from 'node:test';
-import {createTestApp} from 'alemonjs/testing';
+import { createTestApp } from './helpers/media-app.ts';
 const renderApp=createTestApp();
 after(()=>renderApp.dispose());
 

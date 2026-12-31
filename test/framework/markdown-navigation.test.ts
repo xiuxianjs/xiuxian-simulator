@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { Format, onResponse, ResultCode, shutdownLogger, useMessage } from 'alemonjs';
-import { createTestApp } from 'alemonjs/testing';
+import { createTestApp } from '../helpers/media-app';
 import { createMarkdownText } from '../../node_modules/@alemonjs/qq-bot/lib/format.js';
 import { FormatGui } from '../../src/utils/messageHelper';
 import { compactButtonSpacing } from '../../src/utils/compactButtonSpacing';

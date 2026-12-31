@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { TestContext } from 'node:test';
-import { createTestApp } from 'alemonjs/testing';
+import { createTestApp } from '../helpers/media-app';
 
 export type BusinessRequest = { path: string; bid: string; body: Record<string, unknown>; idempotencyKey: string; storylinePage?: string; treasureView?: string; masterView?: string; pasture?: string; storagePage?: string; errandsBubble?: string; dailyBubble?: string; towerBatchBubble?: string; bossBubble?: string; meditationBubble?: string; petBubble?: string; listPage?: string; petLoadoutPage?: string; planeView?: string; halfMonthView?: string };
 

@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { Router, getCurrentEvent, shutdownLogger } from 'alemonjs';
-import { createTestApp } from 'alemonjs/testing';
+import { createTestApp } from './helpers/media-app.ts';
 import { clearContexts, expendContext } from '../node_modules/alemonjs/lib/application/context.js';
 import { GROUP_AT_MESSAGE_CREATE, C2C_MESSAGE_CREATE } from '../node_modules/@alemonjs/qq-bot/lib/sends.js';
 

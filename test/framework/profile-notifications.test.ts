@@ -314,7 +314,7 @@ test('道号按普通文本展示，保留原版顶部导航，底部提供个�
   }
   assert.deepEqual(footer.filter(row => row.length).slice(-2), [
     [['‹返回›', '/我的资料'], ['‹资产›', '/全部资产'], ['‹设置›', '/我的设置'], ['‹安全›', '/安全中心']],
-    [['‹成就›', '/我的成就'], ['‹故事›', '/我的故事'], ['‹权益›', '/我的权益'], ['‹登录›', '/登录']]
+    [['‹成就›', '/我的成就'], ['‹权益›', '/我的权益'], ['‹登录›', '/登录']]
   ]);
   const rows = center.messages[0].nodes.flatMap(node => node.type === 'BT.group' ? node.value.map(row => row.value) : []);
   assert.deepEqual(rows.map(row => row.map(button => button.value)), [['加入频道'], ['我', '战', '本', '动', '店']]);

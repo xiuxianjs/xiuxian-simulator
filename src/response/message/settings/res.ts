@@ -73,7 +73,9 @@ export default onResponse(selects, async e => {
 
     for (const row of [categories.slice(0, 2), categories.slice(2)]) {
       row.forEach((item, index) => {
-        if (index > 0) { md.addText(' '); }
+        if (index > 0) {
+          md.addText(' ');
+        }
         md.addButton(markdownButtonLabel(item, category === item), { data: commandText('/我的设置 ' + item), autoEnter: false });
       });
       md.addNewline();
@@ -149,12 +151,16 @@ export default onResponse(selects, async e => {
       sections.push(groupSection(e, inGroup, config.subscription));
       if (inGroup) {
         try {
-          if (config.groupSnapshotUnavailable) { throw new Error('群通道缓存不可用'); }
+          if (config.groupSnapshotUnavailable) {
+            throw new Error('群通道缓存不可用');
+          }
           const scope = e.Target?.scope === 'channel' || e.SpaceId?.startsWith('GUILD:') ? 'channel' : 'group';
           const target: NotificationTarget = { platform: String(e.Platform), BotId: e.BotId, scope, targetId: String(e.ChannelId) };
           const lines = await describeNotificationGroup(target, bid, config.groupSnapshot ?? null);
 
-          if (lines.length) { sections.push({ title: '本群通道', lines }); }
+          if (lines.length) {
+            sections.push({ title: '本群通道', lines });
+          }
         } catch {
           sections.push({ title: '本群通道', lines: ['状态：群通道状态暂时无法确认。'] });
         }
@@ -177,7 +183,7 @@ export default onResponse(selects, async e => {
       FormatGui({
         ...frame,
         header: [
-          { label: '道友小传', command: '/更多 个人资料' },
+          { label: '我的称号', command: '/我的称号' },
           { label: '藏经阁', command: '/更多 游戏资料' },
           { label: '账号安护', command: '/安全中心' }
         ],

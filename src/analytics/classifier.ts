@@ -422,8 +422,6 @@ const classificationRules: Array<{
   { pattern: /^(!|！|\/|#|＃)?切换主题/, feature_name: '切换主题', feature_category: '信息系统' },
   { pattern: /^(!|！|\/|#|＃)?关闭主题$/, feature_name: '关闭主题', feature_category: '信息系统' },
   { pattern: /^(!|！|\/|#|＃)?切换墨色模式/, feature_name: '切换墨色模式', feature_category: '信息系统' },
-  { pattern: /^(!|！|\/|#|＃)?我的回忆$/, feature_name: '我的回忆', feature_category: '信息系统' },
-  { pattern: /^(!|！|\/|#|＃)?我的故事$/, feature_name: '我的故事', feature_category: '信息系统' },
 
   // ==================== 邀请系统 ====================
   { pattern: /^(!|！|\/|#|＃)?绑定邀请码/, feature_name: '绑定邀请码', feature_category: '邀请系统' },

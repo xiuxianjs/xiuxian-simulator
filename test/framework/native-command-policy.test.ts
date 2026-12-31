@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { Format, ResultCode, Router, getConfig, shutdownLogger, useMessage as frameworkMessage } from 'alemonjs';
-import { createTestApp, inspectMessage } from 'alemonjs/testing';
+import { inspectMessage } from 'alemonjs/testing';
+import { createTestApp } from '../helpers/media-app';
 import { createGameRouter } from '../../src/router';
 import { commandCharacterLength, commandText, internalCommandText, prefixCommandFormat } from '../../src/utils/commandPrefix';
 import { legacyCommandHandler } from '../../src/utils/legacyCommandHandler';

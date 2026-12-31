@@ -11,7 +11,7 @@ test('更多和指令大全沿用统一入口和常用指令，兼容旧入口�
   const { app, requests } = await gameFixture(t, request =>
     businessEnvelope(request.bid, {
       registered: true,
-      moreVisibleCommands: ['/珍宝楼', '/我的回忆', '/图鉴'],
+      moreVisibleCommands: ['/珍宝楼', '/我的称号', '/我的回忆', '/我的故事', '/图鉴'],
       foldVisibleCommands: []
     })
   );
@@ -65,7 +65,8 @@ test('更多和指令大全沿用统一入口和常用指令，兼容旧入口�
   assert.ok(trade.buttons.includes('/更多'));
   assert.ok(!trade.buttons.includes('/登录'));
   const profile = await send('/更多 个人资料');
-  assert.ok(profile.buttons.includes('/更多 设置'));
+  assert.ok(profile.buttons.includes('/我的称号'));
+  assert.ok(!profile.buttons.some(x => x === '/我的回忆' || x === '/我的故事'));
   assert.ok(profile.buttons.includes('/更多 游戏资料'));
   assert.ok(!profile.buttons.includes('/更多 个人资料'));
   const requestsAfterMore = requests.length;
@@ -182,4 +183,18 @@ test('更多和指令大全沿用统一入口和常用指令，兼容旧入口�
   }
 
   assert.equal(requests.length, requestsAfterMore);
+});
+
+test('新春之外不再响应个人故事、回忆指令，旧菜单也不能恢复入口', async t => {
+  const { app, requests } = await gameFixture(t, () => { throw new Error('不应发起个人历史查询'); });
+  await app.mount({ responseRouter: app.run(createGameRouter).router });
+  for (const text of ['/我的故事', '/我的回忆']) {
+    assert.ok(!JSON.stringify(COMMAND_CATALOG).includes(text));
+    for (const make of [app.events.groupMessage, app.events.privateMessage]) {
+      const result = await app.dispatch(make({ text, platform: 'qq-bot' }));
+      assert.deepEqual(result.errors, []);
+      assert.equal(result.messages.length, 0);
+    }
+  }
+  assert.equal(requests.length, 0);
 });

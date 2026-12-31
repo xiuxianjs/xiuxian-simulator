@@ -5,7 +5,7 @@ import { resolve, sep } from 'node:path';
 import ts from 'typescript';
 import { Format, onResponse, ResultCode, shutdownLogger } from 'alemonjs';
 import { useMessage } from '../../src/utils/useMessage';
-import { createTestApp } from 'alemonjs/testing';
+import { createTestApp } from '../helpers/media-app';
 import { createMarkdownText } from '../../node_modules/@alemonjs/qq-bot/lib/format.js';
 import { markdownButtonLabel } from '../../src/utils/buttonLabel';
 import { createQuoteMarkdown, FormatGui } from '../../src/utils/messageHelper';

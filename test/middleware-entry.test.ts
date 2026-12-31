@@ -25,7 +25,6 @@ import {parseBackendSecretRealmHome,parseBackendSecretRealmList,parseBackendSecr
 import {parseBackendTianshuContent} from '../src/api/bot/tianshu-content';
 import {parseBackendTianshiBaoluPanel} from '../src/api/bot/tianshi-baolu-panel';
 import {parseTianshiBaoluCommand} from '../src/api/bot/tianshi-baolu-command';
-import {parseBackendMemories,parseBackendStory} from '../src/api/bot/queries';
 import {parseRobotActivityHub} from '../src/api/bot/activity-hub';
 import {parseBackendNewcomerLoginView} from '../src/api/bot/newcomer-login-queries';
 import {parseRobotNewcomerTaskReward} from '../src/api/bot/newcomer-activity';
@@ -657,8 +656,6 @@ test('actual router never retries or calls another game API on combined transpor
       ['/灵脉攻防战查看 1','/api/v2/robot/business/secret-realm.view'],
       ['/天书','/api/v2/robot/business/tianshu.content'],
       ['/天师宝录','/api/v2/robot/business/tianshi-baolu.panel'],
-      ['/我的故事','/api/v2/robot/business/personal-history.story'],
-      ['/我的回忆','/api/v2/robot/business/personal-history.memories'],
       ['/我的活动','/api/v2/robot/business/activity.hub'],
       ['/新人狂欢','/api/v2/robot/business/newcomer-activity.overview'],
       ['/新人任务领取 21','/api/v2/robot/business/newcomer-activity.claim-task'],
@@ -2914,20 +2911,6 @@ test('activity hub composes catalog and menu visibility in one v2 request across
   await dispatchRouterEvent(e,async()=>{throw new Error('activity hub escaped fallback')});
   assert.equal(e.__res,undefined);assert.equal(e.uid,1);assert.deepEqual(calls.map(c=>new URL(c.url).pathname),['/api/v2/robot/business/activity.hub']);assert.deepEqual(JSON.parse(calls[0].data!).arguments,{});
  }}
-});
-
-
-test('personal story and memories use one v2 request across real narrative receipts and admission branches',async t=>{
- const output=execFileSync('go',['test','./internal/httpapi','-run','^TestRobotBusinessPersonalHistory','-v','-count=1'],{cwd:fileURLToPath(new URL('../../xiuxian-game-server/',import.meta.url)),encoding:'utf8',maxBuffer:16*1024*1024});
- const rows=[...output.matchAll(/ROBOT_PERSONAL_HISTORY_RESPONSE=([^|]+)\|(.+)/g)].map(m=>({op:m[1],result:JSON.parse(m[2]).data}));assert.ok(rows.length>=8);
- let answer:unknown;const calls=transport(t,()=>response(answer));
- for(const row of rows){const story=row.op.endsWith('story');const decode:(v:unknown)=>unknown=story?parseBackendStory:parseBackendMemories;
-  for(const result of [row.result,muted,handled,rejected]){
-   parseRobotBusinessEnvelope(result,'player',decode);answer=result;calls.length=0;const e=event(story?'/我的故事':'/我的回忆');
-   await dispatchRouterEvent(e,async()=>{throw new Error('personal history escaped fallback')});
-   assert.equal(e.__res,undefined);assert.equal(e.uid,1);assert.deepEqual(calls.map(c=>new URL(c.url).pathname),[`/api/v2/robot/business/${row.op}`]);assert.deepEqual(JSON.parse(calls[0].data!).arguments,{});
-  }
- }
 });
 
 

@@ -57,7 +57,6 @@ import { mingwuActions } from './mingwu-actions';
 import { newcomerActions } from './newcomer-actions';
 import { onboardingActions } from './onboarding-actions';
 import { peiyuanActions } from './peiyuan-actions';
-import { personalHistoryActions } from './personal-history-actions';
 import { pkActions } from './pk-actions';
 import { pkBattleActions } from './pk-battle-actions';
 import { professionActions } from './profession-actions';
@@ -122,7 +121,6 @@ export const gameExpose = gamePublisher
       ...membershipActions,
       ...tianshuActions,
       ...battleMemoryActions,
-      ...personalHistoryActions,
       ...baoluActions,
       ...activityActions,
       ...referralActions,

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { createResult, Format, ResultCode, shutdownLogger } from 'alemonjs';
-import { createTestApp, inspectMessage } from 'alemonjs/testing';
+import { inspectMessage } from 'alemonjs/testing';
+import { createTestApp } from '../helpers/media-app';
 import { sendBattleResult } from '../../src/utils/battleMemoryMessage';
 import { useMessage } from '../../src/utils/useMessage';
 import pageHandler from '../../src/response/battle/memoryPage/res';

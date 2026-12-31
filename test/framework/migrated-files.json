@@ -436,10 +436,6 @@
     "mode": "adapter"
   },
   {
-    "file": "personal-history-presentation.test.mjs",
-    "mode": "adapter"
-  },
-  {
     "file": "pk-management-presentation.test.mjs",
     "mode": "adapter"
   },

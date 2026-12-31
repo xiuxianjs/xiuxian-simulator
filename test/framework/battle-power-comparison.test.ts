@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, mock, test } from 'node:test';
 import { createResult, ResultCode, shutdownLogger } from 'alemonjs';
 import { inspectMessage } from 'alemonjs/testing';
-import { Playwright } from 'jsxp';
+import { BrowserManager } from 'jsxp';
 import router from '../../src/router';
 import { businessEnvelope, gameFixture } from './fixture';
 
@@ -48,7 +48,7 @@ for (const isPrivate of [false, true]) {
 
 test('战力对比成功只发送报告图片', async t => {
   const image = Buffer.from('offline-generated-report');
-  const render = t.mock.method(Playwright.prototype, 'render', async (_html, _options) => image);
+  const render = t.mock.method(BrowserManager.prototype, 'render', async (_html, _options) => image);
   const { app } = await gameFixture(t, request => businessEnvelope(request.bid, {
     status: 'ready',
     self: { uid: 1, name: '青岚', realm: '炼气一层', power: 100 },

@@ -289,8 +289,6 @@ export function createGameRouter() {
     xiuxian.use('我的称号', () => import('@src/response/title/myTitles/res'));
     xiuxian.use('佩戴称号', () => import('@src/response/title/activateTitle/res'));
     xiuxian.use('卸下称号', () => import('@src/response/title/deactivateTitle/res'));
-    xiuxian.use(['我的回忆'], () => import('@src/response/memory/res'));
-    xiuxian.use(['我的故事'], () => import('@src/response/story/res'));
     // xiuxian.use(['我的主题'], () => import('@src/response/theme/myThemes/res')); // 主题切换下架
     // xiuxian.use('切换主题', () => import('@src/response/theme/activateTheme/res')); // 主题切换下架
     // xiuxian.use('关闭主题', () => import('@src/response/theme/deactivateTheme/res')); // 主题切换下架

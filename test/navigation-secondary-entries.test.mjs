@@ -11,7 +11,7 @@ const rootEntries = MORE_CATEGORIES.filter(category => !category.parent).flatMap
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 const bubbleState = globalThis.__gameNavigationBubble = {
-  sent: [], access: { registered: true, moreVisibleCommands: ['/我的权益', '/充值', '/邀请码', '/我的回忆', '/图鉴'], foldVisibleCommands: [] },
+  sent: [], access: { registered: true, moreVisibleCommands: ['/我的权益', '/充值', '/邀请码', '/我的称号', '/图鉴'], foldVisibleCommands: [] },
   settings: { code: 'OK', data: { dungeonBattleMode: 'auto', teamDungeonNoMental: false, autoApproveFriendTeam: false,
     teamInviteEnabled: true, teamAutoAcceptInvite: 'none', hideProfile: false, confirmSpiritCrystal: 100,
     confirmDaoCrystal: 0, subscription: null } }
@@ -66,8 +66,8 @@ test('actual navigation handlers present named quote blocks and game titles whil
   assert.equal(commercial.header[0].label, '回仙途机缘');
   assert.equal(commercial.header[0].command, '/更多 福利');
   const personal = await renderBubble(handlers.more, '/更多 个人资料');
-  assert.equal(personal.title, '道友小传');
-  assert.ok(personal.header.some(button => button.label === '藏经阁' && button.command === '/更多 游戏资料'));
+  assert.equal(personal.title, '修行设置');
+  assert.ok(quoteButtons(personal).some(button => button.command === '/我的称号'));
   const game = await renderBubble(handlers.more, '/更多 游戏资料');
   assert.equal(game.title, '藏经阁');
   const settings = await renderBubble(handlers.settings, '/我的设置');
@@ -131,15 +131,14 @@ test('More keeps module entry points and moves reference material to a visibilit
   assert.equal(MORE_CATEGORIES.filter(category => !category.parent).length, 8);
   assert.deepEqual(MORE_CATEGORIES.find(category => category.name === '福利').entries.map(entry => entry.label), ['日常活跃', '成就', '活动', '邮件', '礼包码', '仙缘与供奉']);
   assert.ok(!rootEntries.some(entry => entry.command === '/附近道友'));
-  const hidden = ['/我的权益', '/充值', '/宗门红包', '/打坐结束', '/出关', '/队伍列表', '/宗门列表', '/飞信 队伍', '/我的上架', '/丹方', '/属性面板', '/周常活跃', '/新人狂欢', '/限时活动', '/新人返利', '/周周返利', '/里程碑', '/我的称号', '/我的回忆', '/我的故事', '/邀请码', '/图鉴', '/天书', '/词典'];
+  const hidden = ['/我的权益', '/充值', '/宗门红包', '/打坐结束', '/出关', '/队伍列表', '/宗门列表', '/飞信 队伍', '/我的上架', '/丹方', '/属性面板', '/周常活跃', '/新人狂欢', '/限时活动', '/新人返利', '/周周返利', '/里程碑', '/我的回忆', '/我的故事', '/邀请码', '/图鉴', '/天书', '/词典'];
   for (const command of hidden) assert.ok(!rootEntries.some(entry => entry.command === command), command);
   for (const entry of rootEntries) assert.ok(!entry.oneClick);
-  const categories = menu(['/我的回忆']).data.categories;
-  assert.deepEqual(categories.map(category => category.name), ['设置', '个人资料']);
-  assert.deepEqual(categories[0].entries.map(entry => entry.command), ['/更多 个人资料']);
-  assert.deepEqual(categories[1].entries.map(entry => entry.command), ['/我的回忆']);
+  const categories = menu(['/我的称号', '/我的回忆', '/我的故事']).data.categories;
+  assert.deepEqual(categories.map(category => category.name), ['设置']);
+  assert.deepEqual(categories[0].entries.map(entry => entry.command), ['/我的称号']);
   assert.deepEqual(menu([]).data.categories, []);
-  assert.deepEqual(parseMoreNavigation('/更多 资料 2'), { category: '个人资料', page: 2 });
+  assert.deepEqual(parseMoreNavigation('/更多 资料 2'), { catalog: false, category: '设置', page: 2 });
   assert.match(read('src/response/more/res.ts'), /categories\.filter\(item => !item\.parent\)/);
 });
 
@@ -160,7 +159,7 @@ test('relocated gameplay operations remain discoverable through their owning mod
     '/新人返利': 'src/response/recharge/info/res.ts',
     '/周周返利': 'src/response/recharge/info/res.ts',
     '/里程碑': 'src/response/monthCard/rights/res.ts',
-    '/更多 个人资料': 'src/response/message/settings/res.ts',
+    '/我的称号': 'src/response/message/settings/res.ts',
     '/更多 游戏资料': 'src/response/message/settings/res.ts',
     '/飞信': 'src/response/friend/friendList/res.ts',
     '/宗门红包': 'src/response/guild/myGuild/view.ts'

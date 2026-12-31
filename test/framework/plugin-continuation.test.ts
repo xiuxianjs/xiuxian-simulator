@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { createResult, Format, ResultCode, Router, shutdownLogger, useMessage } from 'alemonjs';
-import { createTestApp } from 'alemonjs/testing';
+import { createTestApp } from '../helpers/media-app';
 import router, { matchesGameCommand } from '../../src/router';
 import { onboardingContent, showOnboarding } from '../../src/response/onboarding/context';
 import { configureOnboardingCommandMatcher } from '../../src/response/onboarding/policy';

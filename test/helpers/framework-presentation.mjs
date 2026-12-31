@@ -1,7 +1,7 @@
 import './close-config.mjs';
 import { after } from 'node:test';
 import { createResult, ResultCode, shutdownLogger } from 'alemonjs';
-import { createTestApp } from 'alemonjs/testing';
+import { createTestApp } from './media-app.ts';
 
 const sessions = new Set();
 after(async () => {

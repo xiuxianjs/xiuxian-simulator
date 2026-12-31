@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, before, mock, test } from 'node:test';
 import { Format, ResultCode, shutdownLogger } from 'alemonjs';
-import { createTestApp, inspectMessage } from 'alemonjs/testing';
+import { inspectMessage } from 'alemonjs/testing';
+import { createTestApp } from '../helpers/media-app';
 import handler from '../../src/response/tribulation/publicRes';
 import participationHandler from '../../src/response/tribulation/res';
 import { parseParticipationReward } from '../../src/api/schemas/public-tribulation';

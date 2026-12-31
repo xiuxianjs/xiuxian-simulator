@@ -166,7 +166,6 @@ export const showPlayerHome = (e: GameEvent, page: 'home' | 'center' | 'assets' 
                     ],
                     [
                       { label: '成就', command: '/我的成就' },
-                      { label: '故事', command: '/我的故事' },
                       { label: '权益', command: '/我的权益' },
                       { label: '登录', command: '/登录' }
                     ]

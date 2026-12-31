@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { createResult, ResultCode, shutdownLogger } from 'alemonjs';
 import { inspectMessage } from 'alemonjs/testing';
-import { Playwright } from 'jsxp';
+import { BrowserManager } from 'jsxp';
 import { openingImages } from '../../src/response/springFestival/openingImages';
 import pay from '../../src/response/recharge/pay/res';
 import spring from '../../src/response/springFestival/res';
@@ -39,21 +39,40 @@ test('新春群聊和私聊只投递一个气泡，选择按钮、分页和返�
 });
 
 test('群聊和私聊均能主动查看本人年报，图片发送失败时保留文字版', async t => {
-  const data = { title: '2026 · 修仙年报', lines: ['签到：357 天', '垂钓收竿：628 次', '炼丹记录：192 次', '锻造记录：86 次', '秘境历练：315 次'], buttons: [], back: '/新春', art: 'report' };
-  const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, data));
+  const data = { title: '2026 · 修仙年报', lines: ['签到：357 天', '垂钓收竿：628 次', '炼丹记录：192 次', '锻造记录：86 次', '秘境历练：315 次', '宗门签到：72 天', '主线挑战：18 次', '主线扫荡：183 次', '来源未标记：105 次', '挑战三星：7 关', '年内初识：3 人', '年度关键词：闲钓江湖', '关键词依据：入选玩法活跃 110 天 · 至少 12 天', '年内首次：03.04 · 结交新道友'], buttons: [], back: '/新春', art: 'report' };
+  let fallback = false;
+  let sparse = false;
+  const { app, requests } = await gameFixture(t, r => businessEnvelope(r.bid, sparse
+    ? { ...data, lines: ['签到：2 天', '主线挑战：1 次'] }
+    : data));
 
   const picture = Buffer.from('spring-report');
-  let fallback = false;
 
-  t.mock.method(Playwright.prototype, 'render', async () => fallback ? null : picture);
+  const capture = t.mock.method(BrowserManager.prototype, 'render', async (_html, _options) => fallback ? null : picture);
   for (const make of [app.events.groupMessage, app.events.privateMessage]) {
-    for (fallback of [false, true]) {
+    for (const mode of [0, 1, 2, 3]) {
+      fallback = mode >= 2;
+      sparse = mode % 2 === 1;
       const result = await app.runHandler(spring, make({ text: '/新春 年报', platform: 'qq-bot' }));
       assert.equal(result.messages.length, 1);
       const nodes = result.messages[0].nodes;
+      const [html, options] = capture.mock.calls.at(-1)!.arguments;
+      assert.equal(options?.selector, '#root');
+      if (sparse) {
+        assert.doesNotMatch(html, /<section class="keywords">/);
+        assert.match(html, /主线挑战/);
+      } else {
+        assert.match(html, /同门知交/);
+        for (const label of ['主线挑战','主线扫荡','来源未标记','挑战三星','年内初识','闲钓江湖','至少 12 天']) {
+          assert.ok(html.includes(label), label);
+        }
+        assert.match(html, /03\.04.*你认识了一位新道友/s);
+        assert.doesNotMatch(html, /珍宝楼买入/);
+      }
+      assert.equal(result.actions[result.messages[0].actionIndex].results?.[0].code, ResultCode.Ok);
 
       if (fallback) {
-        assert.match(inspectMessage(nodes).text, /签到：357 天/);
+        assert.match(inspectMessage(nodes).text, sparse ? /签到：2 天/ : /签到：357 天/);
       } else {
         assert.ok(nodes.some(n => n.type === 'Image' && n.value === 'base64://' + picture.toString('base64')));
       }

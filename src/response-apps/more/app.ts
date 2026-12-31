@@ -112,20 +112,9 @@ export const MORE_CATEGORIES: MoreCategory[] = [
       // { label: '我的设置', command: '/我的设置', description: '通知、组队与外观设置' }, // 主题切换下架
       { label: '我的设置', command: '/我的设置', description: '战斗、修炼、社交与通知设置' },
       { label: '安全中心', command: '/安全中心', description: '登录与手机绑定' },
-      { label: '道友小传', command: '/更多 个人资料', description: '称号、回忆与角色故事', subcategory: '个人资料' },
+      { label: '我的称号', command: '/我的称号', description: '查看与佩戴称号' },
       { label: '藏经阁', command: '/更多 游戏资料', description: '图鉴、天书、术语', subcategory: '游戏资料' },
       { label: '反馈', command: '/我的反馈', description: '查看或提交反馈' }
-    ]
-  },
-  {
-    name: '个人资料',
-    displayName: '道友小传',
-    parent: '设置',
-    description: '称号、回忆与角色故事',
-    entries: [
-      { label: '称号', command: '/我的称号', description: '查看与佩戴称号' },
-      { label: '回忆', command: '/我的回忆', description: '查看修仙经历' },
-      { label: '故事', command: '/我的故事', description: '查看角色故事' }
     ]
   },
   {
@@ -208,7 +197,7 @@ export function parseMoreNavigation(text: string) {
   }
 
   const match = normalized.match(/^(?:更多|折叠|扩展)(?:\s+(\S+))?(?:\s+(\d+))?$/);
-  const categoryText = match?.[1] === '资料' ? '个人资料' : match?.[1];
+  const categoryText = match && ['资料', '个人资料'].includes(match[1]) ? '设置' : match?.[1];
   const category = MORE_CATEGORIES.find(item => item.name === categoryText || item.displayName === categoryText)?.name ?? categoryText;
 
   // Old /折叠 2 links open the shared category menu instead of another catalogue.

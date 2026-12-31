@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { ResultCode, shutdownLogger } from 'alemonjs';
-import { inspectMessage, createTestApp } from 'alemonjs/testing';
+import { inspectMessage } from 'alemonjs/testing';
+import { createTestApp } from '../helpers/media-app';
 import axios from 'axios';
 import { createGameRouter } from '../../src/router';
 

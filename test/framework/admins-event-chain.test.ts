@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { createResult, ResultCode, shutdownLogger } from 'alemonjs';
-import { createTestApp, inspectMessage } from 'alemonjs/testing';
+import { inspectMessage } from 'alemonjs/testing';
+import { createTestApp } from '../helpers/media-app';
 import handler from '../../src/response/admins/res';
 
 after(() => shutdownLogger());
