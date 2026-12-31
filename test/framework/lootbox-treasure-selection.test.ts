@@ -22,11 +22,11 @@ const names = {
 };
 const labels = { rare: '稀有宝盒', epic: '史诗宝盒', mythic: '神话宝盒' };
 const bases = { rare: 400, epic: 500, mythic: 600 };
-const selection = (rarity: LootboxTreasureSelection['rarity']): LootboxTreasureSelection => ({
+const selection = (rarity: keyof typeof names): LootboxTreasureSelection => ({
   kind: 'treasure', rarity, choices: names[rarity].map((name, index) => ({ treasureId: bases[rarity] + index + 1, name, rarity }))
 });
-const preview = (rarity: LootboxTreasureSelection['rarity']) => ({ lootboxId: bases[rarity] + 90, lootboxName: labels[rarity], openCount: 0, rewards: [], selection: selection(rarity) });
-const bag = (rarity: LootboxTreasureSelection['rarity']) => ({ page: 1, pageSize: 5, total: 1, items: [{
+const preview = (rarity: keyof typeof names) => ({ lootboxId: bases[rarity] + 90, lootboxName: labels[rarity], openCount: 0, rewards: [], selection: selection(rarity) });
+const bag = (rarity: keyof typeof names) => ({ page: 1, pageSize: 5, total: 1, items: [{
   id: 99, lootboxId: bases[rarity] + 90, name: labels[rarity], quantity: 2, description: '自选同稀有度完整宝物一件',
   capabilities: [{ kind: 'open', valid: true, options: [{ requestedCount: 1, effectiveCount: 1 }] }], selection: selection(rarity)
 }] });
@@ -53,6 +53,32 @@ function successful(result: Awaited<ReturnType<Awaited<ReturnType<typeof gameFix
 }
 
 for (const isPrivate of [false, true]) {
+  test(`artifact box shows 自选本命物 and previews without choosing private=${isPrivate}`, async t => {
+    const selection = { kind: 'soul_artifact', rarity: 'soul_artifact', choices: [
+      { treasureId: 7, name: '天火符', rarity: 'soul_artifact', quantity: 1 },
+      { treasureId: 14, name: '影月环', rarity: 'soul_artifact', quantity: 1 },
+      { treasureId: 2, name: '霸王枪', rarity: 'soul_artifact', quantity: 1 },
+      { treasureId: 13, name: '追风靴', rarity: 'soul_artifact', quantity: 1 },
+      { treasureId: 19, name: '阴阳玉', rarity: 'soul_artifact', quantity: 1 }
+    ] };
+    const item = { ...bag('rare').items[0], lootboxId: 120, name: '法器本命物自选礼盒', description: '每盒任选一种本命物', selection };
+    const { app, requests } = await gameFixture(t, request => businessEnvelope(request.bid, request.path.endsWith('/storage.lootboxes')
+      ? { ...bag('rare'), items: [item] }
+      : { lootboxId: item.lootboxId, lootboxName: item.name, openCount: 0, rewards: [], selection }));
+    const event = (text: string) => isPrivate ? app.events.privateMessage({ text, platform: 'qq-bot' }) : app.events.groupMessage({ text, platform: 'qq-bot' });
+    const view = successful(await app.runHandler(list, event('/储物袋 礼盒')));
+    assert.match(view.text, /自选本命物/);
+    assert.doesNotMatch(view.text, /自选宝物/);
+    assert.ok(view.commands.includes('/开启礼盒 120 1'));
+    const choices = successful(await app.runHandler(open, event('/开启礼盒 120 1')));
+    assert.deepEqual(requests[1].body.arguments, { lootboxName: '120', openCount: 1 });
+    assert.match(choices.text, /五选一/);
+    assert.ok(choices.commands.includes('/储物袋 礼盒'));
+    for (const choice of selection.choices) {
+      assert.ok(choices.text.includes(`${choice.name} ×${choice.quantity}`));
+      assert.ok(choices.commands.includes(`/开启礼盒 120 1 ${choice.treasureId}`));
+    }
+  });
   test(`pill box shows 自选丹药 and previews without choosing private=${isPrivate}`, async t => {
     const selection = { kind: 'pill', rarity: 'pill', choices: [
       { treasureId: 38, name: '精力丹', rarity: 'pill', quantity: 1 },

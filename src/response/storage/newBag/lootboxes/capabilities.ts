@@ -7,7 +7,8 @@ type GuiAction = { label: string; command: string };
  * returned request facts into commands understood by the chat platform.
  */
 export function lootboxActions(lootbox: LootboxListItem): GuiAction[] {
-  const selectionLabel = lootbox.selection?.kind === 'pill' ? '自选丹药' : lootbox.selection?.kind === 'resource' ? '自选资源' : '自选宝物';
+  const selectionLabel =
+    lootbox.selection && { pill: '自选丹药', resource: '自选资源', treasure: '自选宝物', soul_artifact: '自选本命物' }[lootbox.selection.kind];
 
   return lootbox.capabilities.flatMap(capability => {
     if (!capability.valid) {
@@ -17,7 +18,7 @@ export function lootboxActions(lootbox: LootboxListItem): GuiAction[] {
     return capability.options
       .filter(option => lootbox.selection?.kind !== 'treasure' || (option.requestedCount === 1 && option.effectiveCount === 1))
       .map(option => ({
-        label: lootbox.selection
+        label: selectionLabel
           ? option.effectiveCount === 1
             ? selectionLabel
             : selectionLabel + ' ×' + option.effectiveCount

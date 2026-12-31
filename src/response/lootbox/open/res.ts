@@ -85,12 +85,14 @@ const response = onResponse(selects, async e => {
   const result = await App({ load: business.load, bid, uid, messageText: rawText, request: createBackendRequestContext(e) });
 
   if (result.code === 'SELECT_TREASURE') {
-    const batch = result.data.selection.kind === 'treasure' ? 1 : Math.min(10, Math.max(1, Math.trunc(count || 1)));
+    const batch = result.data.selection.kind === 'treasure' ? 1 : Math.min(10, Math.max(1, Math.trunc(count ?? 1)));
+    const artifact = result.data.selection.kind === 'soul_artifact';
     const sections: BubbleSection[] = [
       {
         title: result.data.lootboxName,
-        lines:
-          result.data.selection.kind !== 'treasure'
+        lines: artifact
+          ? [`五选一，预览不消耗。发送所选指令后消耗${batch}个礼盒，获得${batch}件同名法器。`]
+          : result.data.selection.kind !== 'treasure'
             ? [`选择同一种奖励，发送命令后消耗${batch}个礼盒。以下为本次合计。`]
             : ['自选一件完整宝物；已拥有的宝物也可选择。', '当前仅预览，尚未消耗宝盒。发送所选命令后消耗1个宝盒；不计入探索次数与保底。']
       }
@@ -99,14 +101,16 @@ const response = onResponse(selects, async e => {
     for (const choice of result.data.selection.choices) {
       sections.push({
         lines: [choice.quantity ? `${choice.name} ×${choice.quantity * batch}` : choice.name],
-        actions: [{ label: '选择', command: `开启礼盒 ${result.data.lootboxId} ${batch} ${choice.treasureId}`, autoEnter: false }]
+        actions: [
+          { label: artifact ? `选${choice.name}` : '选择', command: `开启礼盒 ${result.data.lootboxId} ${batch} ${choice.treasureId}`, autoEnter: false }
+        ]
       });
     }
     await message.send(
       buildBubble({
         isPrivate,
         bid,
-        title: '宝盒自选',
+        title: artifact ? '自选本命物' : '宝盒自选',
         sections,
         footer: [{ label: '返回礼盒', command: '/储物袋 礼盒', autoEnter: false }]
       })
@@ -163,7 +167,7 @@ const response = onResponse(selects, async e => {
         bid,
         title: '开启失败',
         status: 'fail',
-        sections: [{ lines: [result.data.message] }, ...adviceSections(lootboxRecoveryTips('lootboxes.open', result.data.message))]
+        sections: [{ lines: [result.data.message], actions: [myBoxes] }, ...adviceSections(lootboxRecoveryTips('lootboxes.open', result.data.message))]
       })
     );
 
