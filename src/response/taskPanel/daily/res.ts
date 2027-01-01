@@ -252,21 +252,50 @@ function receipt(value: unknown) {
       issues.push('剩余待办暂未查到，请只刷新待办核对。');
     }
   }
+  const spring = record(data.spring);
+  const lines = (value: unknown) => (Array.isArray(value) ? value.filter((line): line is string => typeof line === 'string' && line.length > 0) : []);
+  const gifts = lines(spring.lines);
+  const pending = lines(spring.pending);
+
+  if (pending.length) { issues.push(pending.join('、') + '待核对 · 已到账部分可查回执'); }
   const incomplete = issues.length > 0 || unavailable.length > 0;
-  const status = done.length ? (incomplete ? '部分完成' : '全部完成') : issues.length ? '结果待核对' : '暂无可领';
+  const status = done.length || gifts.length ? (incomplete ? '部分完成' : '全部完成') : issues.length ? '结果待核对' : '暂无可领';
   const sections: BubbleSection[] = [];
 
   if (issues.length) {
     sections.push({
       title: '未完成或待核对',
       lines: issues,
-      ...(checkLease ? { actions: [{ label: '核对租契', command: '/我的权益 灵脉租契' }] } : {})
+      actions: [
+        ...(checkLease ? [{ label: '核对租契', command: '/我的权益 灵脉租契' }] : []),
+        ...(pending.length ? [{ label: '核对新春', command: '/新春 福利' }] : [])
+      ]
     });
   }
   if (done.length) {
     sections.push({ title: '已办理及领取奖励', lines: done });
-  } else if (!issues.length && !unavailable.length) {
+  } else if (!gifts.length && !issues.length && !unavailable.length) {
     notes.push('本次无新增领取');
+  }
+  if (gifts.length) {
+    sections.push({
+      title: '新春福利',
+      lines: gifts.flatMap(line => line.split('\n').flatMap(part => {
+          const entries = part.split('、');
+
+          if (entries.length < 4 || !entries.every(entry => entry.includes('×'))) { return [part]; }
+
+          return entries.reduce<string[]>((rows, entry) => {
+            const last = rows.at(-1);
+
+            if (last && last.length + entry.length < 21) { rows[rows.length - 1] = last + '、' + entry; } else { rows.push(entry); }
+
+            return rows;
+          }, []);
+        })
+      ),
+      ...(!pending.length ? { actions: [{ label: '新春活动', command: '/新春' }] } : {})
+    });
   }
   if (notes.length) {
     sections.push({ plain: true, lines: [notes.join(' · ')] });
