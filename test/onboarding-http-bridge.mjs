@@ -111,6 +111,9 @@ test('real bot HTTP bridge to isolated Go registration fixture', { skip: !proces
     const cycle = view.checkinAtMs;
     assert.ok(cycle > 0);
     assert.equal(view.actions[0].label,'开始首次战斗');
+    assert.match(text(), /突破目标：.+/);
+    assert.match(text(), /完成首战 → 领取宝箱 → 修炼突破/);
+    assert.deepEqual(buttons().map(b=>b.options.data), ['/主线挑战 1-1','/查看主线 1','/教学详情','/退出引导']);
     view = await choose(first, '/签到', false);
     assert.equal(view.phase, 'chapter'); assert.equal(view.version, first.version + 1);
     if (early) {
@@ -142,11 +145,20 @@ test('real bot HTTP bridge to isolated Go registration fixture', { skip: !proces
       const push = manualPill && view.phase === 'farm' && !trace.includes('/主线挑战 1-2');
       const action = (push ? view.actions.find(a => a.command === '/主线挑战 1-2') : undefined) ?? view.actions.find(action => action.command === '/领取宝箱 1') ?? view.actions.find(action => action.command === '/闭关') ?? view.actions[0];
       assert.ok(action, `stuck at ${JSON.stringify(view)}`);
+      if (action.command === '/领取宝箱 1') {
+        assert.match(text(), /首个宝箱已解锁/);
+        assert.equal(buttons()[0].options.data, action.command);
+        assert.ok(raw().includes('/教学详情'));
+      }
       trace.push(action.command); view = await choose(view, action.command);
       if (action.command === '/领取宝箱 1') {
         assert.equal(view.pendingChoice,'claim');
         assert.equal(view.checkinAtMs,cycle);
-        if (view.phase === 'farm') assert.match(view.actions[0].label,/快速修炼/);
+        if (view.phase === 'farm') {
+          assert.equal(view.actions[0].label,'快速修炼 · 补满修为');
+          assert.match(text(), /突破目标：.+ → .+/);
+          assert.match(text(), /扫荡第一关 \d+ 次，消耗 \d+ 精力，预计获得 \d+ 修为/);
+        }
       }
       if (action.command === '/突破') {
         assert.equal(view.checkinAtMs,cycle);

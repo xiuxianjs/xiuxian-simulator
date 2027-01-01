@@ -767,6 +767,7 @@ test('V3 暂离接续后五步直达首突，明细只读，逐屏核对实际�
     ...initial, status:'soft', phase: i === 5 ? 'rest' : screens[i].split('_')[0], screen:screens[i],
     version:i+10, outcome:i ? 'success' : undefined, title:screens[i],
     checkinAtMs:i ? 1700000000000 : undefined,
+    firstBattleResult:i===2, stars:i===2?3:undefined,
     pendingChoice:i===3?'claim':undefined,
     decisionFrom:i===4?'claim':undefined,
     sinceCheckinMs:i===5?95000:undefined,
@@ -802,11 +803,16 @@ test('V3 暂离接续后五步直达首突，明细只读，逐屏核对实际�
   const details=(name:string)=>batches.filter(e=>e.action===name).map(e=>JSON.parse(String(e.detail)));
   const renders=details('onboarding_button_render');
   assert.equal(renders.length,9);
-  assert.ok(renders.every(row=>row.flow===3 && row.revision==='3.3' && row.renderedActions===row.expectedActions && row.rendered>=2));
+  assert.ok(renders.every(row=>row.flow===3 && row.revision==='3.4' && row.renderedActions===row.expectedActions && row.rendered>=2));
   assert.equal(renders[1].renderedActions,1);
   assert.deepEqual(details('onboarding_first_battle_offer').map(d=>d.available),[['challenge_1']]);
   assert.deepEqual(details('onboarding_first_battle_choice').map(d=>d.step),['challenge_1']);
   assert.equal(details('onboarding_bubble_delivery').filter(d=>d.source==='detail').length,3);
+  assert.deepEqual(details('onboarding_first_battle_result').map(d=>[d.outcome,d.stars]),[['success',3]]);
+  assert.deepEqual(details('onboarding_chest_offer').map(d=>[d.claimRendered,d.delivered]),[[true,true]]);
+  assert.deepEqual(details('onboarding_chest_choice').map(d=>d.step),['detail','claim']);
+  assert.deepEqual(details('onboarding_growth_ready').map(d=>d.delivered),[true]);
+  assert.deepEqual(details('onboarding_breakthrough_choice').map(d=>d.step),['breakthrough']);
   assert.equal(details('onboarding_claim_offer').length,1);
   assert.deepEqual(details('onboarding_claim_choice').map(d=>d.step),['sweep']);
   assert.deepEqual(details('onboarding_funnel_completed').map(d=>[d.checkinAtMs,d.sinceCheckinMs]),[[1700000000000,95000]]);
@@ -1004,5 +1010,34 @@ test('V3.3 战败时按服务端可用入口记录无报价和直接突破，查
   await new Promise<void>(resolve => setImmediate(resolve));
   assert.equal(requests.length, 0);
   assert.deepEqual(batches.filter(e => e.action === 'onboarding_defeat_offer').map(e => e.category), ['教学/none', '教学/breakthrough']);
+  assert.deepEqual(batches.filter(e => e.action === 'onboarding_resume_reason').map(e=>e.category), ['教学/natural']);
   assert.equal(batches.filter(e => e.action === 'onboarding_retry_count' || e.action === 'onboarding_defeat_choice').length, 0);
+});
+
+test('V3.4 首战只计结算，区分缺键、发送失败、跨日暂离和过期选择', async t => {
+  const { lessonResult, lessonOffer, teachingButtons, lessonMenuChoice } = await import('../../src/response/onboarding/telemetry');
+  const { app } = await gameFixture(t, () => ({}), 200, { analytics_api_url: 'https://analytics.invalid', analytics_api_key: 'offline-key' });
+  const batches = captureTeachingEvents(t);
+  const event = Object.assign(app.events.groupMessage({ text: '/我', platform: 'qq-bot' }), { BotId: '100017' });
+  const view: OnboardingView = { ...initial, phase: 'explore', screen: 'explore_1', checkinAtMs: Date.now()-86400000,
+    actions: [{command:'/领取宝箱 1', label:'领取50灵晶'}, {command:'/主线挑战 1-2',label:'继续挑战 1-2'}] };
+  assert.throws(()=>parseOnboarding({...view,firstBattleResult:'true'}));
+  await app.invoke(event, async () => {
+    lessonResult(1, '主线挑战 1-1', {...initial, outcome:'pending'}, 1);
+    lessonResult(1, '自动', {...initial, outcome:'defeat', firstBattleResult:true}, 2);
+    lessonOffer(1, {...view,resumeFrom:'exited',recoveredFirstBattle:'success', stars:3}, {}, true, teachingButtons([],view));
+    lessonOffer(1, view, {}, false, teachingButtons(view.actions.map(a=>({type:'Button',options:{data:a.command}})),view));
+    lessonResult(1, '领取宝箱 1', {...initial,outcome:'stale'}, 3, {view});
+    lessonResult(1, '主线挑战 1-2', {...initial,outcome:'pending'}, 3, {view});
+    lessonMenuChoice(1, {view}, 'exit', 'requested');
+    lessonMenuChoice(1, {view:{...view,actions:[{command:'/突破',label:'突破'}]}}, 'exit', 'requested');
+  });
+  t.mock.timers.tick(8000);
+  await new Promise<void>(resolve=>setImmediate(resolve));
+  const details=(name:string)=>batches.filter(e=>e.action===name).map(e=>JSON.parse(String(e.detail)));
+  assert.deepEqual(details('onboarding_first_battle_result').map(d=>[d.outcome,!!d.recovered]),[['defeat',false],['success',true]]);
+  assert.deepEqual(details('onboarding_chest_offer').map(d=>[d.claimOffered,d.claimRendered,d.delivered]),[[true,false,true],[true,true,false]]);
+  assert.deepEqual(details('onboarding_resume_reason').map(d=>[d.reason,d.crossDaySinceCheckin]),[['explicit_exit',true]]);
+  assert.deepEqual(details('onboarding_chest_choice').map(d=>d.step),['challenge_2','exit']);
+  assert.deepEqual(details('onboarding_breakthrough_choice').map(d=>d.step),['exit']);
 });

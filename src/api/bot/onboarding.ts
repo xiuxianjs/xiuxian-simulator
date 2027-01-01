@@ -6,6 +6,8 @@ export type OnboardingView = {
   status: 'absent' | 'active' | 'soft' | 'completed' | 'exited';
   outcome?: 'success' | 'pending' | 'defeat' | 'partial' | 'refused' | 'stale' | 'unlisted';
   screen?: string;
+  recoveredFirstBattle?: 'success' | 'defeat';
+  firstBattleResult?: boolean;
   stars?: number;
   blockReason?: string;
   phase: string;
@@ -40,6 +42,8 @@ export function parseOnboarding(value: unknown): OnboardingView {
       (typeof row.outcome !== 'string' || !['success', 'pending', 'defeat', 'partial', 'refused', 'stale', 'unlisted'].includes(row.outcome))) ||
     (row.screen !== undefined &&
       (typeof row.screen !== 'string' || !/^(checkin|chapter|explore_[0-3]|farm|retry|realm|break|battle|breakthrough_done)$/.test(row.screen))) ||
+    (row.recoveredFirstBattle !== undefined && row.recoveredFirstBattle !== 'success' && row.recoveredFirstBattle !== 'defeat') ||
+    (row.firstBattleResult !== undefined && typeof row.firstBattleResult !== 'boolean') ||
     (row.stars !== undefined && (!Number.isInteger(row.stars) || Number(row.stars) < 0 || Number(row.stars) > 3)) ||
     (row.blockReason !== undefined && (typeof row.blockReason !== 'string' || !/^[a-z_]{1,48}$/.test(row.blockReason))) ||
     typeof row.phase !== 'string' ||

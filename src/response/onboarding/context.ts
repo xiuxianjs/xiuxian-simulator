@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { guestStep, lessonResult, lessonFlow, lessonOffer, teachingButtons } from './telemetry';
+import { guestStep, lessonMenuChoice, lessonResult, lessonFlow, lessonOffer, teachingButtons } from './telemetry';
 import { trackAction } from '@src/analytics';
 import trackFeature, { trackFeatureOutcome } from '../mwFeatureTrack';
 import { getCommandPrefix, internalCommandText } from '@src/utils/commandPrefix';
@@ -60,6 +60,7 @@ const onboarding = createContext({
       if (command === '教学详情' && state.view.summary?.length && (buttonVersion === undefined || buttonVersion === state.view.version)) {
         if (state.uid) {
           gameEvent.uid = state.uid;
+          lessonMenuChoice(state.uid, state, 'detail', 'opened');
           trackAction(state.uid, 'onboarding_detail', teachingCategory(state.view.phase), 'success', state.view.version, {
             ...lessonFlow,
             receiptId: state.receiptId,
@@ -78,6 +79,9 @@ const onboarding = createContext({
         return;
       }
 
+      if (command === '退出引导' && state.uid && (buttonVersion === undefined || buttonVersion === state.view.version)) {
+        lessonMenuChoice(state.uid, state, 'exit', 'requested');
+      }
       if (command === '继续引导' || command === '退出引导' || isOnboardingHelp(command)) {
         action.pass();
 
@@ -171,7 +175,7 @@ const onboarding = createContext({
               elapsedMs: Math.round(performance.now() - startedAt)
             }
           );
-          lessonResult(uid, command, receipt, buttonVersion ?? state.view.version, state);
+          lessonResult(uid, command, receipt, buttonVersion ?? state.view.version, { ...state, elapsedMs: Math.round(performance.now() - startedAt) });
           trackFeature(gameEvent, Boolean(receipt && (!receipt.outcome || ['success', 'pending'].includes(receipt.outcome))), startedAt, uid);
         }
         if (!execute && uid !== null) {

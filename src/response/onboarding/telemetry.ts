@@ -14,7 +14,7 @@ const pluginVersion = (() => {
   }
 })();
 
-export const lessonFlow = { flow: 3, revision: '3.3', pluginVersion } as const;
+export const lessonFlow = { flow: 3, revision: '3.4', pluginVersion } as const;
 
 // Never include message text, names, button tokens or platform user IDs.
 const steps = new Map([
@@ -124,6 +124,43 @@ export function lessonOffer(
   });
   const detail = { ...meta, available, delivered, block: view.blockReason };
 
+  if (view.resumeFrom) {
+    const reason = view.resumeFrom === 'exited' ? 'explicit_exit' : 'natural';
+    const day = (ms: number) => Math.floor((ms + 28800000) / 86400000);
+
+    trackAction(uid, 'onboarding_resume_reason', `教学/${reason}`, complete ? 'success' : 'fail', view.version, {
+      ...detail,
+      reason,
+      crossDaySinceCheckin: view.checkinAtMs ? day(Date.now()) > day(view.checkinAtMs) : undefined
+    });
+  }
+  if (view.recoveredFirstBattle) {
+    const outcome = view.recoveredFirstBattle;
+
+    trackAction(uid, 'onboarding_first_battle_result', `教学/${outcome}`, outcome === 'success' ? 'success' : 'fail', view.version, {
+      ...meta,
+      outcome,
+      recovered: true,
+      stars: view.stars ?? 0
+    });
+  }
+  const claimOffered = view.actions.some(a => lessonStep(canonicalOnboardingCommand(a.command)) === 'claim');
+  const firstBattle = view.firstBattleResult === true || view.recoveredFirstBattle !== undefined;
+
+  if (view.screen === 'explore_1' || firstBattle || claimOffered) {
+    const claimRendered = available.includes('claim');
+
+    trackAction(uid, 'onboarding_chest_offer', '教学/chest', delivered && claimRendered ? 'success' : 'fail', view.version, {
+      ...detail,
+      claimRendered,
+      claimOffered,
+      stars: view.stars,
+      firstBattle
+    });
+  }
+  if (available.includes('breakthrough')) {
+    trackAction(uid, 'onboarding_growth_ready', '教学/breakthrough', delivered ? 'success' : 'fail', view.version, detail);
+  }
   if (view.screen === 'chapter') {
     trackAction(uid, 'onboarding_first_battle_offer', '教学/chapter', complete && available.includes('challenge_1') ? 'success' : 'fail', view.version, detail);
   }
@@ -158,12 +195,25 @@ export function lessonOffer(
   }
 }
 
+export function lessonMenuChoice(uid: number, origin: { view: OnboardingView; receiptId?: string }, step: string, outcome: string) {
+  const { view, receiptId } = origin;
+  const options = view.actions.map(a => lessonStep(canonicalOnboardingCommand(a.command)));
+  const detail = { ...lessonFlow, receiptId, checkinAtMs: view.checkinAtMs, screen: view.screen, version: view.version, step, outcome };
+
+  if (options.includes('claim') && (step === 'claim' || step.startsWith('challenge_') || step === 'detail' || step === 'exit')) {
+    trackAction(uid, 'onboarding_chest_choice', `教学/${step}`, 'success', view.version, detail);
+  }
+  if (options.includes('breakthrough') && ['breakthrough', 'realm', 'exit'].includes(step)) {
+    trackAction(uid, 'onboarding_breakthrough_choice', `教学/${step}`, 'success', view.version, detail);
+  }
+}
+
 export function lessonResult(
   uid: number | undefined,
   command: string,
   view?: OnboardingView,
   version?: number,
-  origin?: { view: OnboardingView; receiptId?: string }
+  origin?: { view: OnboardingView; receiptId?: string; elapsedMs?: number }
 ) {
   const step = lessonStep(command);
 
@@ -184,6 +234,16 @@ export function lessonResult(
   const cycle = { ...lessonFlow, checkinAtMs: view?.checkinAtMs ?? origin?.view.checkinAtMs, receiptId: origin?.receiptId };
   const choice = { ...cycle, step, outcome, version, next: view?.screen, previousLosses: origin?.view.lossStreak, stage: origin?.view.battleStage };
 
+  if (view?.firstBattleResult && (outcome === 'success' || outcome === 'defeat')) {
+    trackAction(uid, 'onboarding_first_battle_result', `教学/${outcome}`, result, view.version, {
+      ...choice,
+      stars: view.stars ?? 0,
+      elapsedMs: origin?.elapsedMs
+    });
+  }
+  if (origin && ['success', 'pending', 'defeat'].includes(outcome)) {
+    lessonMenuChoice(uid, origin, step, outcome);
+  }
   if (origin?.view.screen === 'chapter' && (step === 'challenge_1' || step === 'chapter')) {
     trackAction(uid, 'onboarding_first_battle_choice', `教学/${step}`, result, view?.version ?? 0, choice);
   }
