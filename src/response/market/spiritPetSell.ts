@@ -1,5 +1,6 @@
+import { trackStage } from '@src/response/mwFeatureTrack';
 import { exitSpiritPetPreview } from '@src/response/spiritPet/previewExitRes';
-import { onResponse, useEvent, type Next } from 'alemonjs';
+import { ResultCode, onResponse, useEvent, type Next } from 'alemonjs';
 import { number, record, text } from '@src/api/schemas/ranking-values';
 import { readMarketSpiritPet } from '@src/api/schemas/market-spirit-pet';
 import { assertMarketMutationResult } from '@src/api/schemas/market-trade';
@@ -45,6 +46,7 @@ export async function spiritPetSell(event: GameEvent, next: Next, args: string[]
     );
 
     if (!result.handled) {
+      trackStage(event, '珍宝楼灵宠上架确认成功');
       const data = result.data;
       const time = data.lockedUntil ? marketRemainingTime(data.lockedUntil) : '';
 
@@ -120,7 +122,7 @@ export async function spiritPetSell(event: GameEvent, next: Next, args: string[]
   if (!referencePattern.test(reference) || [...`${confirmCommand} ${reference}`].length > 80) {
     return invalid('当前报价不可确认，请重新预览。');
   }
-  await message.send(
+  const receipts = await message.send(
     confirmBubble({
       ...target,
       title: '灵宠上架预览',
@@ -136,6 +138,8 @@ export async function spiritPetSell(event: GameEvent, next: Next, args: string[]
       back: exitSpiritPetPreview(reference)
     })
   );
+
+  trackStage(event, '珍宝楼灵宠上架预览送达', receipts.length > 0 && receipts.every(r => r.code === ResultCode.Ok));
 }
 
 export default onResponse(selects, async event => {

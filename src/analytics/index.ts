@@ -591,11 +591,24 @@ const featureSender = createBatchSender<FeaturePayload>('/api/v2/track/features'
  * @param success 是否成功
  * @param ctx 可选上下文覆盖（不传则用当前事件上下文）
  */
-export function trackFeatureEvent(_bid: string, uid: number, commandText: string, responseTimeMs = 0, success = true, ctx?: TrackContext): void {
+export type FlowStage =
+  '新春年报请求' | '新春年报生成' | '新春年报长图发送' | '新春年报文字发送' | `珍宝楼${'普通' | '鱼类' | '灵宠'}上架${'预览送达' | '确认成功'}`;
+
+export function trackFeatureEvent(
+  _bid: string,
+  uid: number,
+  commandText: string,
+  responseTimeMs = 0,
+  success = true,
+  ctx?: TrackContext,
+  stage?: FlowStage
+): void {
   const timestamp = new Date().toISOString();
 
   try {
-    const classification = classifyFeature(commandText);
+    const classification = stage
+      ? { feature_name: stage, feature_category: stage.startsWith('珍宝楼') ? '经济系统' : '活动系统' }
+      : classifyFeature(commandText);
 
     if (!classification) {
       return;

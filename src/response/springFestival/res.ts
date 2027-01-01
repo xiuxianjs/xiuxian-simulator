@@ -1,3 +1,4 @@
+import { trackStage } from '@src/response/mwFeatureTrack';
 import { springMenu } from './springMenu';
 import SpringScroll from '@src/img/views/SpringScroll';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
@@ -176,19 +177,35 @@ export default onResponse(selects, async event => {
   }
   const { title, lines, back, week, weeks, art, lamps } = loaded.data;
 
+  if (art === 'report') {
+    trackStage(event, '新春年报请求');
+  }
   if (art === 'report' || art === 'painting' || art === 'street') {
+    let rendered = false;
+    let sent = false;
+
     try {
       const image = await renderComponentIsHtmlToBuffer(SpringScroll, { data: { art, title, lines, lamps: lamps ?? 0 } }, { selector: '#root' });
 
       if (Buffer.isBuffer(image)) {
+        rendered = true;
         const receipts = await message.send({ format: Format.create().addImage(image) });
 
         if (receipts.length && receipts.every(r => r.code === ResultCode.Ok)) {
+          sent = true;
+
           return;
         }
       }
     } catch {
       // Use the same conversation for the text fallback.
+    } finally {
+      if (art === 'report') {
+        trackStage(event, '新春年报生成', rendered);
+        if (rendered) {
+          trackStage(event, '新春年报长图发送', sent);
+        }
+      }
     }
   }
   const { koi, opening } = loaded.data;
@@ -213,6 +230,19 @@ export default onResponse(selects, async event => {
     } catch {
       // Offline or image transport unavailable. Keep every action in one text bubble.
     }
+  }
+  if (art === 'report') {
+    let delivered = false;
+
+    try {
+      const receipts = await message.send(bubble());
+
+      delivered = receipts.length > 0 && receipts.every(r => r.code === ResultCode.Ok);
+    } finally {
+      trackStage(event, '新春年报文字发送', delivered);
+    }
+
+    return;
   }
   await message.send(bubble());
 });

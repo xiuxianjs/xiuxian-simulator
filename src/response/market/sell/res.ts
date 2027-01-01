@@ -1,3 +1,4 @@
+import { trackStage } from '@src/response/mwFeatureTrack';
 import { saleRef, saleView, saleStatus, saleBack, listings } from '../saleView';
 import { getCommandBusinessErrorMessage } from '@src/utils/commandError';
 import { adviceRenderer } from '@src/response/feedbackRenderer';
@@ -19,7 +20,7 @@ import {
 } from '@src/response/market/categories';
 import type { GuiButton } from '@src/utils/messageHelper';
 import { addOptions, FormatGui } from '@src/utils/messageHelper';
-import { Format, logger, onResponse, useEvent } from 'alemonjs';
+import { Format, ResultCode, logger, onResponse, useEvent } from 'alemonjs';
 import { handleFishingMarketSell } from '@src/response/fishing/marketSell';
 import { spiritPetSell } from '@src/response/market/spiritPetSell';
 
@@ -105,6 +106,7 @@ export default onResponse(selects, async e => {
       );
 
       if (!result.handled) {
+        trackStage(e, '珍宝楼普通上架确认成功');
         await message.send(result.data);
       }
     } catch {
@@ -825,7 +827,9 @@ export default onResponse(selects, async e => {
 
   try {
     if (loaded.data.sale) {
-      await message.send(saleView(e, loaded.data, false));
+      const receipts = await message.send(saleView(e, loaded.data, false));
+
+      trackStage(e, '珍宝楼普通上架预览送达', receipts.length > 0 && receipts.every(r => r.code === ResultCode.Ok));
 
       return;
     }

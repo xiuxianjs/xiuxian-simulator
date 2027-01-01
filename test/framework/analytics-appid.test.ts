@@ -7,7 +7,7 @@ import { AnalyticsOutbox } from '../../src/analytics/outbox';
 import { after, test, type TestContext } from 'node:test';
 import { onResponse, shutdownLogger, logger } from 'alemonjs';
 import { createTestApp } from 'alemonjs/testing';
-import trackFeature from '../../src/response/mwFeatureTrack';
+import trackFeature, { trackStage } from '../../src/response/mwFeatureTrack';
 import { finishRobotBusiness } from '../../src/response/robotBusiness';
 import { parseRobotBusinessEnvelope } from '../../src/api/bot/robot-business';
 import { businessEnvelope } from './fixture';
@@ -31,6 +31,32 @@ function capture(t: TestContext, withDate = false) {
   });
   return requests;
 }
+
+test('年报与上架按业务阶段统计，保留失败回执且不上传确认凭据', async t => {
+  const requests = capture(t);
+  const app = fixture(t, 'official-key');
+  const handler = onResponse('message.create', async event => {
+    Object.assign(event, { uid: 7 });
+    trackStage(event, '珍宝楼普通上架预览送达');
+    trackStage(event, '珍宝楼普通上架确认成功');
+    trackStage(event, '新春年报长图发送', false);
+    trackStage(event, '新春年报文字发送');
+  });
+  const event = app.events.groupMessage({ text: '/交易上架 确认 private-reference', platform: 'qq-bot' });
+  Object.assign(event, { BotId: '102062268' });
+  const result = await app.runHandler(handler, event);
+  assert.deepEqual(result.errors, []);
+  t.mock.timers.tick(8000);
+  await turn();
+  const events = requests.flatMap(r => r.body.events);
+  assert.deepEqual(events.map(e => [e.uid, e.feature_name, e.success]), [
+    [7, '珍宝楼普通上架预览送达', true],
+    [7, '珍宝楼普通上架确认成功', true],
+    [7, '新春年报长图发送', false],
+    [7, '新春年报文字发送', true]
+  ]);
+  assert.doesNotMatch(JSON.stringify(events), /private-reference/);
+});
 
 test('真实功能中间件按 AppID 分批，延迟发送保留各运行实例的密钥；同 UID 登录分别去重', async t => {
   const requests = capture(t);

@@ -1,4 +1,4 @@
-import { canTrackFeature, setTrackContext, trackFeatureEvent } from '@src/analytics';
+import { type FlowStage, canTrackFeature, setTrackContext, trackFeatureEvent } from '@src/analytics';
 import { fetchBackendRobotIdentity } from '@src/api/bot/identity';
 import { getCurrentEvent } from 'alemonjs';
 import { transportEventOffset } from '@src/utils/transportTiming';
@@ -10,6 +10,13 @@ const featureContext = (event: GameEvent) => ({
   channelId: String(event.ChannelId ?? ''),
   platform: String(event.Platform ?? 'unknown')
 });
+
+// Only emit fixed stage labels. Never forward the command, quote or confirmation token.
+export function trackStage(event: GameEvent, stage: FlowStage, success = true) {
+  if (Number.isSafeInteger(event.uid) && event.uid > 0) {
+    trackFeatureEvent(event.UserId, event.uid, '', 0, success, featureContext(event), stage);
+  }
+}
 
 function featureElapsed(event: GameEvent, startedAt?: number): number {
   const elapsed = transportEventOffset(event) ?? transportEventOffset(getCurrentEvent()) ?? (startedAt === undefined ? 0 : performance.now() - startedAt);

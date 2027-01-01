@@ -1,3 +1,4 @@
+import { trackStage } from '@src/response/mwFeatureTrack';
 import { validFishingReference } from '@src/api/bot/fishing';
 import { fishingBubble } from './view';
 import { fishInventoryRealms } from './commands';
@@ -147,6 +148,9 @@ export async function handleFishingMarketSell(event: GameEvent, next: Next): Pro
       const confirmation = data.fishConfirmation;
 
       await send(fishingBubble(confirmation, event, confirmation.confirmationRef ? `/交易上架 鱼类 确认 ${confirmation.confirmationRef}` : undefined));
+      if (confirmation.confirmationRef) {
+        trackStage(event, '珍宝楼鱼类上架预览送达');
+      }
 
       return true;
     }
@@ -161,12 +165,16 @@ export async function handleFishingMarketSell(event: GameEvent, next: Next): Pro
       return true;
     }
     if (data.mode === 'receipt') {
+      if (mode === 'confirm') {
+        trackStage(event, '珍宝楼鱼类上架确认成功');
+      }
       await send(fishingBubble(data.receipt, event));
 
       return true;
     }
     if (mode === 'quote' && data.mode === 'start' && data.fishConfirmation?.confirmationRef) {
       await send(fishingBubble(data.fishConfirmation, event, `/交易上架 鱼类 确认 ${data.fishConfirmation.confirmationRef}`));
+      trackStage(event, '珍宝楼鱼类上架预览送达');
 
       return true;
     }
