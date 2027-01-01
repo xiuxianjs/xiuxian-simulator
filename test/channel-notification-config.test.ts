@@ -5,7 +5,7 @@ import { shutdownLogger } from 'alemonjs';
 import { assertChannelRobotEvent, getBackendConfig, getNotificationBackendConfig } from '../src/api/bot/config';
 import { claimNotificationRelay, getNotificationSubscriptionTarget, recordNotificationSubscriptionDelivery, getLegacySentNotificationIDs, registerNotificationRecipient, scanLegacyNotificationPool } from '../src/api/bot/notification-relay';
 import { readPlatformDeliveryReceipt } from '../src/api/bot/notification-cache';
-import { claimChatNotice, claimNextChatNotice, observeChatContacts } from '../src/api/bot/chat';
+import { observeChatContacts } from '../src/api/bot/chat';
 import { mockBackendConfig } from './backend-config-helper';
 
 after(() => shutdownLogger());
@@ -36,8 +36,8 @@ test('channel relay and cache use BOT_TOKEN and the configured AppID without Wor
   const count = requests.length;
   await assert.rejects(scanLegacyNotificationPool(), /尚未支持渠道/);
   assert.equal(requests.length, count);
-  assert.equal(await claimChatNotice('100017'), null);
-  assert.equal(requests.at(-1)?.path, '/api/v1/internal/chat/claim');
+  assert.equal(await observeChatContacts([]), null);
+  assert.equal(requests.at(-1)?.path, '/api/v1/internal/chat/contacts/observe');
 });
 
 test('alternate API prefix is used for channel chat and notification relay', async t => {
@@ -50,9 +50,9 @@ test('alternate API prefix is used for channel chat and notification relay', asy
       return { data: path.includes('/internal/chat/') ? null : { data: { event: null } } };
     } } as never;
   });
-  await claimChatNotice('100017');
+  await observeChatContacts([]);
   await claimNotificationRelay('player.notification.dispatch', 'consumer');
-  assert.deepEqual(paths, ['/channel-api/v1/internal/chat/claim', '/channel-api/v1/internal/notification-relay/claim']);
+  assert.deepEqual(paths, ['/channel-api/v1/internal/chat/contacts/observe', '/channel-api/v1/internal/notification-relay/claim']);
 });
 
 test('channel origin and platform event must belong to the configured robot', t => {
@@ -121,7 +121,6 @@ test('通知超时保留实际请求编号与时间预算，不输出原始错�
   const requests = [
     () => claimNotificationRelay('player.notification.dispatch', 'consumer'),
     () => readPlatformDeliveryReceipt('event'),
-    () => claimNextChatNotice('100017'),
     () => observeChatContacts([])
   ];
   for (const request of requests) {

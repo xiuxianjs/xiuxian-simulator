@@ -22,6 +22,12 @@ https://github.com/xiuxianjs/xiuxian-game.git
 release
 ```
 
+## 通知与通讯录
+
+机器人按游戏事件处理飞信、玩家通知和群活动提醒。官服兼容旧消息池的玩家投递，世界服按机器人身份隔离收件人。玩家的主动消息设置和平台接收权限继续生效。
+
+好友和群关系通过 `contacts/observe` 同步给 MIS。运营群发由 ALemonJS Console 管理，旧运营队列停止消费。升级时先停用旧运营发送任务，避免旧实例继续发送。历史记录留在原数据库。
+
 ## 代码结构
 
 - `src/router.ts`：指令路由及中间件。

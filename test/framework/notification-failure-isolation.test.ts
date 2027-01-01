@@ -49,13 +49,9 @@ test(`SSE 按范围唤醒通知队列 channel=${channelMode} splitCommunity=${sp
       }
     }), { headers: { 'Content-Type': 'text/event-stream' } });
   });
-  const counts = { chat: 0, relay: 0, flymail: 0, standard: 0, community: 0 };
+  const counts = { relay: 0, flymail: 0, standard: 0, community: 0 };
   t.mock.method(axios, 'create', () => ({
     post: async (path: string, input?: { lane?: string }) => {
-      if (path.endsWith('/claim-next')) {
-        counts.chat++;
-        return { data: { claim: null, pending: false } };
-      }
       if (path.endsWith('/community/claim')) {
         counts.community++;
         return { data: { data: null } };
@@ -70,7 +66,7 @@ test(`SSE 按范围唤醒通知队列 channel=${channelMode} splitCommunity=${sp
   const result = await app.runHandler(async () => {
     runtime.startNotificationStream();
     await settle();
-    assert.ok(counts.chat > 0 && counts.relay > 0 && counts.community > 0);
+    assert.ok(counts.relay > 0 && counts.community > 0);
     const probeFrame = async (expected: string, wireScope?: string) => {
       const before = { ...counts };
       let frame = expected;
@@ -82,7 +78,6 @@ test(`SSE 按范围唤醒通知队列 channel=${channelMode} splitCommunity=${sp
       stream.enqueue(encoder.encode(frame));
       await settle();
       return {
-        chat: counts.chat - before.chat,
         relay: counts.relay - before.relay,
         flymail: counts.flymail - before.flymail,
         standard: counts.standard - before.standard,
@@ -91,21 +86,19 @@ test(`SSE 按范围唤醒通知队列 channel=${channelMode} splitCommunity=${sp
     };
     const frame = (data: string) => `event: notification.ready\ndata: ${data}\n\n`;
     const probe = (data: string, wireScope?: string) => probeFrame(frame(data), wireScope);
-    const chat = await probe('{"scope":"chat"}', 'chat');
     const relay = await probe('{"scope":"relay"}', splitCommunity ? 'split+relay' : 'relay');
     const standardProbes = channelMode ? 1 : 2;
-    const community = { chat: 0, relay: 0, flymail: 0, standard: 0, community: 1 };
-    assert.deepEqual(chat, { chat: 2, relay: 0, flymail: 0, standard: 0, community: 0 });
-    assert.deepEqual(relay, { chat: 0, relay: 1 + standardProbes, flymail: 1, standard: 1, community: splitCommunity ? 0 : 1 });
+    const community = { relay: 0, flymail: 0, standard: 0, community: 1 };
+    assert.deepEqual(relay, { relay: 1 + standardProbes, flymail: 1, standard: 1, community: splitCommunity ? 0 : 1 });
     assert.deepEqual(await probe('{"scope":"community"}', 'community'), community);
-    assert.deepEqual(await probe('{"scope":"flymail"}', 'flymail'), { chat: 0, relay: 1, flymail: 1, standard: 0, community: 0 });
-    assert.deepEqual(await probe('{"scope":"standard"}', 'standard'), { chat: 0, relay: standardProbes, flymail: 0, standard: 1, community: 0 });
-    assert.deepEqual(await probeFrame(frame('{"scope":"chat"}') + frame('{"scope":"standard"}'), 'chat+standard'), {
-      chat: chat.chat, relay: standardProbes, flymail: 0, standard: 1, community: 0
+    assert.deepEqual(await probe('{"scope":"flymail"}', 'flymail'), { relay: 1, flymail: 1, standard: 0, community: 0 });
+    assert.deepEqual(await probe('{"scope":"standard"}', 'standard'), { relay: standardProbes, flymail: 0, standard: 1, community: 0 });
+    assert.deepEqual(await probeFrame(frame('{"scope":"flymail"}') + frame('{"scope":"standard"}'), 'flymail+standard'), {
+      relay: 1 + standardProbes, flymail: 1, standard: 1, community: 0
     });
-    assert.deepEqual(await probe('{}', ''), { ...relay, chat: chat.chat, community: 1 });
+    assert.deepEqual(await probe('{}', ''), { ...relay, community: 1 });
     for (const data of ['{"scope":"future"}', 'invalid']) {
-      assert.deepEqual(await probe(data), { ...relay, chat: chat.chat, community: 1 });
+      assert.deepEqual(await probe(data), { ...relay, community: 1 });
     }
   }, app.events.groupMessage({ platform: 'qq-bot', botId: '100017' }));
   assert.deepEqual(result.errors, []);
@@ -154,7 +147,7 @@ for (const scope of ['standard', 'flymail'] as const) {
           data = { ids: [] };
         } else if (path.endsWith('/ack') && input.eventId) {
           await new Promise<void>(resolve => { receipts.set(input.eventId!, resolve); });
-        } else if (!path.endsWith('/community/claim') && !path.endsWith('/claim-next')) {
+        } else if (!path.endsWith('/community/claim')) {
           throw new Error(`Unexpected notification request: ${path}`);
         }
         return { data: { data } };
@@ -245,7 +238,6 @@ test(`领取失败只重试对应队列，健康 SSE 与其它队列不受影响
   t.mock.method(axios, 'create', options => {
     assert.deepEqual(options?.headers, channelMode ? { Authorization: 'Bearer secret-bot-token' } : { 'X-Worker-Token': 'secret-worker-token' });
     return { post: async (path: string, body: Record<string, unknown>) => {
-    if (path.endsWith('/claim-next')) return { data: { claim: null, pending: false } };
     if (path.endsWith('/community/claim')) { counts.community++; throw unavailable(); }
     if (path.endsWith('/claim')) {
       if (body.eventType !== 'player.notification.dispatch') {
@@ -327,7 +319,6 @@ test('标准通知领取失败只由队列重试层记录一次', async t => {
   const logs: unknown[][] = [];
   t.mock.method(logger, 'error', (...args) => { logs.push(args); });
   t.mock.method(axios, 'create', () => ({ post: async (path: string, body: Record<string, unknown>) => {
-    if (path.endsWith('/claim-next')) return { data: { claim: null, pending: false } };
     if (path.endsWith('/community/claim')) return { data: { data: null } };
     if (body.lane === 'standard') throw unavailable();
     return { data: { data: { event: null } } };

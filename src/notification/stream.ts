@@ -1,6 +1,5 @@
 import { recordBackendStatus } from '../api/bot/backend-availability';
 import { notificationResponseError } from '../api/bot/notification-error';
-import { dispatchChatNotices, startChatNotices, stopChatNotices } from './chat';
 import { dispatchCommunityNotifications } from './communityDelivery';
 import { getNotificationBackendConfig, hasNotificationBackendUrl } from '@src/api/bot/config';
 import { logger, onWatchConfigValue } from 'alemonjs';
@@ -26,7 +25,7 @@ function notificationWakeupScope(lines: string[]): NotificationWakeupScope | und
   try {
     const scope: unknown = JSON.parse(data)?.scope;
 
-    return scope === 'chat' || scope === 'relay' || scope === 'flymail' || scope === 'standard' || scope === 'community' ? scope : undefined;
+    return scope === 'relay' || scope === 'flymail' || scope === 'standard' || scope === 'community' ? scope : undefined;
   } catch {
     return undefined;
   }
@@ -110,12 +109,10 @@ export const startNotificationStream = (): void => {
   const dispatcher = new NotificationDispatcher([
     { name: '飞信', scope: 'flymail', run: PushFlyMailTask, wakeRunning: wakeFlyMailTask },
     { name: '玩家通知', scope: 'standard', run: dispatchStandardMessages, wakeRunning: wakeStandardMessages },
-    { name: '群通知', scope: 'community', run: dispatchCommunityNotifications },
-    { name: '运营消息', scope: 'chat', run: dispatchChatNotices }
+    { name: '群通知', scope: 'community', run: dispatchCommunityNotifications }
   ]);
 
   activeDispatcher = dispatcher;
-  startChatNotices();
   const currentGeneration = ++generation;
 
   void (async () => {
@@ -217,7 +214,6 @@ export const stopNotificationStream = (): void => {
   stopWaitingForConfig?.();
   stopWaitingForConfig = undefined;
   warnedMissingBackendUrl = false;
-  stopChatNotices();
   activeDispatcher?.stop();
   activeDispatcher = undefined;
   generation++;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import axios from 'axios';
 import { shutdownLogger } from 'alemonjs';
-import { claimChatNotice } from '../src/api/bot/chat';
+import { observeChatContacts } from '../src/api/bot/chat';
 import { requestBackend } from '../src/api/bot/client';
 import { getBackendConfig } from '../src/api/bot/config';
 import { mockBackendConfig } from './backend-config-helper';
@@ -42,7 +42,7 @@ test('robot and chat requests share a rolling failure window and switch origin a
 
   await assert.rejects(request(), { status: 502 });
   now = 50_000;
-  await assert.rejects(claimChatNotice('100017'), { code: 'ECONNABORTED' });
+  await assert.rejects(observeChatContacts([]), { code: 'ECONNABORTED' });
 
   now = 60_000;
   status = 200;
@@ -96,13 +96,13 @@ test('channel requests accept non-loopback HTTP origins for both primary and fal
   }) as never);
 
   for (let i = 0; i < 3; i++) {
-    await assert.rejects(claimChatNotice('100017'), { code: 'ECONNABORTED' });
+    await assert.rejects(observeChatContacts([]), { code: 'ECONNABORTED' });
   }
-  assert.equal(await claimChatNotice('100017'), null);
+  assert.equal(await observeChatContacts([]), null);
   assert.deepEqual(requests, [
-    'http://gateway.test/channel-api/v1/internal/chat/claim',
-    'http://gateway.test/channel-api/v1/internal/chat/claim',
-    'http://gateway.test/channel-api/v1/internal/chat/claim',
-    'http://fallback.test/api/v1/internal/chat/claim'
+    'http://gateway.test/channel-api/v1/internal/chat/contacts/observe',
+    'http://gateway.test/channel-api/v1/internal/chat/contacts/observe',
+    'http://gateway.test/channel-api/v1/internal/chat/contacts/observe',
+    'http://fallback.test/api/v1/internal/chat/contacts/observe'
   ]);
 });

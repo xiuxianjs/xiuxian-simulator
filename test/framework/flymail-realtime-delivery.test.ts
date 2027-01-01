@@ -49,7 +49,6 @@ test('SSE 飞信按固定窗口推送，普通消息认领阻塞时也不等待�
   }), { headers: { 'Content-Type': 'text/event-stream' } }));
   t.mock.method(axios, 'create', () => ({ async post(path: string, body: Record<string, unknown>) {
     let data: unknown = null;
-    if (path.endsWith('/claim-next')) return { data: { claim: null, pending: false } };
     if (path.endsWith('/community/claim')) return { data: { data: null } };
     if (path.endsWith('/claim')) {
       if (body.eventType === 'platform.message.dispatch') { standardEntered.resolve(); await standardRelease.promise; }

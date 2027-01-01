@@ -1,6 +1,6 @@
 import { logger } from 'alemonjs';
 
-export type NotificationWakeupScope = 'chat' | 'relay' | 'flymail' | 'standard' | 'community';
+export type NotificationWakeupScope = 'relay' | 'flymail' | 'standard' | 'community';
 
 type Job = { name: string; scope?: NotificationWakeupScope; run: () => Promise<void>; wakeRunning?: () => boolean };
 type Lane = Job & { running: boolean; pending: boolean; delay: number; timer?: ReturnType<typeof setTimeout> };
