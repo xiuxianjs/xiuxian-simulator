@@ -1527,6 +1527,10 @@ export function createGameRouter() {
             return;
           }
 
+          if (!allowSupportPlain) {
+            playedEvents.add(event);
+          }
+
           return true;
         };
         const pass = (_event: GameEvent, next: Next) => next();
@@ -1559,6 +1563,11 @@ function configuredRouter() {
 
   return router;
 }
+// A matched game handler and its resolved player ID are both required.
+// Weak keys let failed/cancelled events fall out without retaining QQ data.
+const playedEvents = new WeakSet<object>();
+
+export const takePlayedEvent = (event: object) => playedEvents.delete(event);
 export const matchesGameCommand = (event: { name?: string; MessageText?: string }): boolean => configuredRouter().matchesGameCommand(event);
 // 在框架挂载时读取实例配置，避免模块导入阶段启动全局配置监听。
 export default {

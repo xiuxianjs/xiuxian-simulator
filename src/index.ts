@@ -12,7 +12,7 @@ import { startNotificationStream, stopNotificationStream } from './notification/
 import { handleCommandError } from './response/commandError';
 import { onboardingContent } from './response/onboarding/context';
 import { configureOnboardingCommandMatcher } from './response/onboarding/policy';
-import router, { matchesGameCommand } from './router';
+import router, { matchesGameCommand, takePlayedEvent } from './router';
 import { isGameEventEnabled } from './utils/eventPolicy';
 import { startFeatureVisibility } from './utils/featureVisibility';
 import { normalizePrivateEvent } from './utils/privateEvent';
@@ -78,13 +78,13 @@ export default defineChildren({
     if (typeof event.UserId === 'number' || typeof event.UserId === 'bigint') {
       event.UserId = normalizeRobotBid(event.UserId);
     }
-    observeChatContact(event);
     // 记录事件处理阶段的时间戳。
     startTransportEvent(event);
   },
   // 事件生命周期结束时触发。
   onEventFinished: ({ event }) => {
     if (isGameEventEnabled(event)) {
+      observeChatContact(event, takePlayedEvent(event));
       transportCheckpoint('event.processor.finished', event);
     }
   },

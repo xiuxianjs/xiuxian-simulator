@@ -62,7 +62,7 @@ export type ChatGroup = {
   lastSeenAt: number;
   relationUnknown: boolean;
 };
-// Keep the durable outbox unchanged. The server derives group visibility from
+// The server derives group visibility from
 // membership and defaults an absent memberId to openId except for alias evidence.
 export const observeChatContacts = (items: ChatContactObservation[]) => post<{ items: ChatContact[]; groups?: ChatGroup[] }>('contacts/observe', {
     items: items.map(({ botId, openId, bid, kind, occurredAt, groupId, memberId, aliasId, timeUnknown }) => ({
